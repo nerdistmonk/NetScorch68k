@@ -20,7 +20,7 @@ run on System 7 (Basilisk68k):
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
 | NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host); a refused connection returns `PR_CONNECT_REFUSED_ERROR` instead of hanging |
 | NSPR file I/O        | `PR_Open`, `PR_Write`, `PR_Seek`, `PR_Read`, `PR_Close` work (`tests/nspr`) |
-| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` all compile (about 250 files); the link still has ~194 unresolved symbols (libmocha glue, security, image callbacks, Mac file layer, unicode) |
+| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` all compile (about 250 files); the app now links (`layouttest.bin`, about 2.6 MB) but has not been run |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
@@ -127,20 +127,25 @@ provides the few Metrowerks headers that don't exist in Retro68. The patch in
 lay out with Mozilla's `lib/layout`, draw with QuickDraw.
 
 **Where it stands:** NSPR, JS, JPEG, Open Transport, sockets and file I/O are
-proven on the emulator. `tests/layout` compiles about 250 client files but the
-link has about 194 unresolved symbols and nothing from it has been run.
-Remaining groups: libmocha/DOM glue (`ET_*`, `lm_*`, `LM_*`, about 48),
-plugins/passwords/misc front end (`NPL_*`, `PC_*`, `HT_*`, `NET_*`, `FE_*`,
-about 47), security (`PORT_`, `SSL`, `MD5`, `SHA1`, about 37), image
-callbacks and PNG (`IMGCB*`, `il_png_*`, about 26), Mac file layer
-(`XP_File*`, `XP_OpenDir`, `MB_*`, about 17), `INTL_*` unicode (about 13),
-and `moz_mkstemp`.
+proven on the emulator. `tests/layout` compiles and links the client layers
+into `layouttest.bin`, but nothing from it has been run yet (`test.c` only
+prints a line). Stand-ins so far: `shims/xpfile68k.c` (XP_File layer over the
+File Manager, replacing the PowerPlant-based `xp_file_mac.cp`),
+`shims/mochastubs.c` (script security checks are permissive, no signed
+scripts), `shims/fe68k.c` (no-op plugins, passwords, bookmarks, PNG, print
+translation), `shims/psimgcb68k.c` (no-op print image callbacks), and
+Netscape's own `modules/security/freenav` stubs (so SSL and MD5/SHA1 are
+stubs; `https:` is unavailable and the hashes fail). The libi18n unicode
+tables load from Mac resources, which this build does not have yet.
+`shims/qdimg.c` is the real QuickDraw image callbacks (`IMGCB`); it expects
+a 16-bit direct (1-5-5-5) colorspace, and icons are not drawn yet.
 
-**Next steps:** stub security, plugins and PNG; implement the file layer,
-`INTL_*`, `moz_mkstemp` and the JS/DOM glue; get a clean link; then write the
-QuickDraw front end (a `ContextFuncs` table filled via the X-macro in
-`include/mk_cx_fn.h`, weak defaults plus drawing overrides) and the image
-callbacks; finally fetch and render a page in an emulator test app.
+**Next steps:** write the QuickDraw `ContextFuncs` table (filled via the
+X-macro in `include/mk_cx_fn.h`, weak defaults plus drawing overrides), create
+the image display context with the 16-bit colorspace, then run a layout of a
+small HTML string in an emulator test app, and after that fetch and render a
+page over NSPR sockets. Later: real MD5/SHA1, `pref_InitInitialObjects`
+defaults, the unicode tables, TLS.
 
 **Facts worth knowing**
 - Source drop has CR line endings and MacRoman; `prepare-tree.sh` converts

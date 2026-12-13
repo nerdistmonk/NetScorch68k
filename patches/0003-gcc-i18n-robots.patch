@@ -1,0 +1,43 @@
+--- a/lib/libi18n/ucs2.c
++++ b/lib/libi18n/ucs2.c
+@@ -21,6 +21,10 @@
+ 	
+ ----------------------------------------------------------------------------*/
+ #include "intlpriv.h"
++#ifdef XP_MAC
++#include <Script.h>
++#include <Resources.h>
++#endif
+ 
+ #include "ugen.h"
+ #include "umap.h"
+--- a/network/main/robotxt.c
++++ b/network/main/robotxt.c
+@@ -31,6 +31,7 @@
+ #include "ntypes.h" /* for MWContext */
+ #include "net.h"
+ #include "robotxt.h"
++#include "netutils.h"
+ #include "prmem.h"
+ #include "prthread.h"
+ #include "prinrval.h"
+@@ -448,7 +449,7 @@
+ PRIVATE void
+ crawl_RobotsTxtConvComplete(NET_StreamClass *stream)
+ {
+-	crwal_robots_txt_stream*obj=stream->data_object;	
++	crawl_robots_txt_stream*obj=stream->data_object;	
+ 	if (obj->parse_obj->foundRecord) obj->control->status = ROBOT_CONTROL_AVAILABLE; 
+ 	if (obj->control->owner_data != NULL) {
+ 		(obj->control->completion_func)(obj->control->owner_data);
+--- a/lib/libi18n/intlcomp.c
++++ b/lib/libi18n/intlcomp.c
+@@ -118,7 +118,7 @@
+ 
+ 
+ 
+-PRIVATE void INTL_DoubleByteToLower(DoubleByteToLowerMap *db_tolowermap, unsigned char* lowertext, unsigned char* text)
++MODULE_PRIVATE void INTL_DoubleByteToLower(DoubleByteToLowerMap *db_tolowermap, unsigned char* lowertext, unsigned char* text)
+ {
+ 	DoubleByteToLowerMap *p;
+ 	for(p = db_tolowermap; !((p->src_b1 == 0) && (p->src_b2_start == 0)); p++)

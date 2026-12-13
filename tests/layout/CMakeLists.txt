@@ -17,7 +17,7 @@ list(FILTER NSRC EXCLUDE REGEX "macsockclient|macdll")
 
 set(MDIRS lib/layout lib/xp lib/libparse lib/libstyle lib/libmisc lib/libi18n lib/liblayer/src
 	lib/libmocha lib/libpics lib/htmldlgs network/main network/cache network/cnvts
-	network/protocol/http modules/libimg/src modules/libpref/src modules/libutil/src
+	network/protocol/http modules/security/freenav modules/libimg/src modules/libpref/src modules/libutil/src
 	modules/libhook/src cmd/stubfe dbm/src)
 set(MSRC)
 foreach(d ${MDIRS})
@@ -27,12 +27,12 @@ endforeach()
 file(GLOB JPSRC ${TREE}/jpeg/jc*.c ${TREE}/jpeg/jd*.c ${TREE}/jpeg/jf*.c ${TREE}/jpeg/ji*.c
 	${TREE}/jpeg/jq*.c ${TREE}/jpeg/jutils.c ${TREE}/jpeg/jerror.c ${TREE}/jpeg/jmemmgr.c
 	${TREE}/jpeg/jmemnobs.c)
-list(APPEND MSRC ${MOZ}/lib/mac/Misc/mactime.c)
+list(APPEND MSRC ${MOZ}/lib/mac/Misc/mactime.c )
 file(GLOB JSSRC ${TREE}/js/src/js*.c ${TREE}/js/src/prmjtime.c)
 list(FILTER JSSRC EXCLUDE REGEX "/js\\.c$|prcpucfg")
 # Not usable: SHACK-only, resource generators, source bugs (typos, static/extern
 # mismatches), PNG/LDAP/zlib and security/Marimba dependencies.
-list(FILTER MSRC EXCLUDE REGEX "stubfe/main|cachedump|lib/xp/xp_stub|stubfe/stubplug|stubfe/stubimg|dbm/src/(memmove|mktemp|snprintf|strerror|nsres)|laybuiltin|robotxt|xp_intl|mkalert|prefetch|intlcomp|miscinit|ucs2|ipng|png_png|prefldap|cvextcon|cvmime|cvproxy|cvunzip|cvview|lm_jsd|lm_trggr|lm_taint|et_mocha")
+list(FILTER MSRC EXCLUDE REGEX "stubfe/main|cachedump|lib/xp/xp_stub|stubfe/stubplug|stubfe/stubimg|dbm/src/(memmove|mktemp|snprintf|strerror|nsres)|laybuiltin|xp_intl|mkalert|prefetch|miscinit|ipng|png_png|prefldap|cvextcon|cvmime|cvproxy|cvunzip|cvview|lm_jsd|lm_trggr|lm_taint")
 
 set(NINC ${TREE}/include ${TREE}/nsprpub/pr/include ${TREE}/nsprpub/pr/include/md
 	${TREE}/nsprpub/pr/include/private ${TREE}/nsprpub/pr/include/obsolete
@@ -61,14 +61,14 @@ set(MINC ${MOZ}/include ${TREE}/include ${TREE}/nsprpub/pr/include ${TREE}/nsprp
 	${MOZ}/network/main ${MOZ}/modules/libimg/src ${MOZ}/modules/libhook/public
 	${MOZ}/network/client ${MOZ}/cmd/macfe/utility ${MOZ}/cmd/macfe/include
 	${MOZ}/modules/libfont/src ${MOZ}/lib/htmldlgs ${MOZ}/modules/libfont/jmcgen/include
-	${MOZ}/network/protocol/file ${MOZ}/dbm/include ${MOZ}/modules/libpref/src ${MOZ}/lib/liblayer/src ${MOZ}/lib/libpics)
+	${MOZ}/network/protocol/file ${MOZ}/dbm/include ${MOZ}/modules/libpref/src ${MOZ}/lib/liblayer/src ${MOZ}/lib/libpics ${MOZ}/js/jsj)
 
-add_library(mozlib STATIC ${MSRC} ${JSSRC} ${JPSRC} ${ROOT}/shims/stubfe_extra.c)
+add_library(mozlib STATIC ${MSRC} ${JSSRC} ${JPSRC} ${ROOT}/shims/stubfe_extra.c ${ROOT}/shims/xpfile68k.c ${ROOT}/shims/mochastubs.c ${ROOT}/shims/fe68k.c ${ROOT}/shims/qdimg.c ${ROOT}/shims/psimgcb68k.c)
 target_include_directories(mozlib PRIVATE ${MINC})
 target_compile_options(mozlib PRIVATE ${OLDC} "SHELL:-include time.h" "SHELL:-include ${ROOT}/shims/mozprefix.h")
 set_source_files_properties(${MOZ}/cmd/stubfe/stubctxt.c PROPERTIES COMPILE_FLAGS "-include ${ROOT}/shims/stubfe_extra.h")
 # mactime.c uses Toolbox types that CodeWarrior's precompiled headers provided.
-set_source_files_properties(${MOZ}/lib/mac/Misc/mactime.c PROPERTIES COMPILE_FLAGS "-include OSUtils.h -include DateTimeUtils.h -DMaclocaltime=MozMaclocaltime")
+set_source_files_properties(${MOZ}/lib/mac/Misc/mactime.c PROPERTIES COMPILE_FLAGS "-include OSUtils.h -include DateTimeUtils.h -include ToolUtils.h -DMaclocaltime=MozMaclocaltime")
 
 add_application(layouttest CONSOLE test.c stubs.c ${ROOT}/shims/linkstubs.c)
 target_include_directories(layouttest PRIVATE ${MINC})
