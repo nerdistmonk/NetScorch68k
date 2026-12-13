@@ -249,7 +249,19 @@
  
  #endif
  
-@@ -644,7 +618,7 @@
+@@ -390,7 +364,10 @@
+ {
+ 	_MD_StopInterrupts();	
+ 
+-	CloseOpenTransport();	
++#ifndef __GNUC__
++	/* The 68k ASLM glue is already gone at quit and this hangs the guest; apps call CloseOpenTransport themselves. */
++	CloseOpenTransport();
++#endif
+ 
+ #if GENERATINGCFM
+ 	CallUniversalProc(gExitToShellPatchCallThru, uppExitToShellProcInfo);
+@@ -644,7 +621,7 @@
  	return strcmpcore(str1, str2, false);
  }
  

@@ -10,7 +10,7 @@ Mac source archive, extracted (e.g. with `unar`), giving
 
 ## Status
 
-Compiled for 68020 with GCC 16 (Retro68). Four test apps have been linked and
+Compiled for 68020 with GCC 16 (Retro68). Five test apps have been linked and
 run on System 7 (Basilisk68k):
 
 | Library              | Result                                                    |
@@ -18,15 +18,18 @@ run on System 7 (Basilisk68k):
 | `jpeg`               | compiles; decodes a JPEG correctly                        |
 | `nsprpub` (Mac layer)| links and runs: `PR_Init`, a thread, `PR_Sleep`, `PR_JoinThread` work (3 x 200 ms measured as 634 ms) |
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
+| NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host) |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
 
-- Open Transport works from a plain app (`tests/ot` fetches a page over TCP),
-  but NSPR is not yet linked against it: `shims/linkstubs.c` still holds
-  link-only stubs for 33 OT symbols (plus `FSClose`, `FSpLocationFromFullPath`,
-  `NSFindSymbol`) that always fail. Replace them with the real libs and
-  `shims/otglue.c`, then test `macsockotpt.c`.
+- NSPR sockets run against the real Open Transport libs (`tests/nsprsock`).
+  The OT stubs in `shims/linkstubs.c` apply only without `-DREAL_OT`; the
+  remaining ones (`FSClose`, `FSpLocationFromFullPath`, `NSFindSymbol`) always
+  fail.
+- NSPR's `ExitToShellPatch` no longer calls `CloseOpenTransport` under GCC:
+  at quit the 68k ASLM glue is gone and the call hangs or bombs the guest.
+  Apps must call `CloseOpenTransport` themselves before exiting.
 - `macsockclient.c` (needs the external "macsock" library) and `macdll.c`
   (Code Fragment Manager loader) are not built.
 - `MacintoshInitializeMemory` is a no-op: NSPR's memory allocator is not linked.
@@ -90,6 +93,12 @@ mkdir /tmp/ns-ot && cd /tmp/ns-ot
 cmake /path/to/NetScorch68k/tests/ot \
   -DCMAKE_TOOLCHAIN_FILE=/path/to/retro68/m68k-apple-macos/cmake/retro68.toolchain.cmake
 make          # produces ottest.bin
+
+# 7. NSPR socket test (same host web server; needs -DTREE like step 4)
+mkdir /tmp/ns-sock && cd /tmp/ns-sock
+cmake /path/to/NetScorch68k/tests/nsprsock -DTREE=/tmp/ns-tree \
+  -DCMAKE_TOOLCHAIN_FILE=/path/to/retro68/m68k-apple-macos/cmake/retro68.toolchain.cmake
+make          # produces nsprsock.bin
 ```
 
 Run `nsprtest` and press Return at each prompt. Expected output: `main reached`,

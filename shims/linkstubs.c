@@ -5,6 +5,7 @@
    No system headers on purpose. */
 #define STUB(name) long name(void) { return -1; }
 
+#ifndef REAL_OT
 /* Open Transport (needs working SLM dispatch glue, not available here) */
 STUB(CLOSEOPENTRANSPORT)
 STUB(INITOPENTRANSPORT)
@@ -38,6 +39,7 @@ STUB(OTSETNONBLOCKING)
 STUB(OTSND)
 STUB(OTSNDORDERLYDISCONNECT)
 STUB(OTSNDUDATA)
+#endif
 
 /* Toolbox / MoreFiles / NSStdLib / CFM */
 STUB(FSClose)

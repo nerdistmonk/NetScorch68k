@@ -6,8 +6,10 @@
 #include <Debugging.h>
 
 /* the OT libraries reference these as plain globals */
+#ifndef OT_NO_ERRNO /* nsprglue.c already defines these */
 int errno;
 int t_errno;
+#endif
 
 static void never(void) { DebugStr((ConstStr255Param)"\pOT SLM dispatcher called"); for (;;) ; }
 
