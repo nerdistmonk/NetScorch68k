@@ -162,6 +162,12 @@ defaults, the unicode tables, TLS.
 - `laybuiltin.c` is SHACK-only and excluded. C++ files are untried.
 - Link with `--whole-archive` or the unresolved list is meaningless.
 - Build flags: `-m68020 -msoft-float` (plain `-m68020` emits 68881 code).
+- Build `tests/layout`: `scripts/prepare-tree.sh "<Mac Mozilla Source>/mozilla" /tmp/ns-tree3`, then
+  `cmake tests/layout -DTREE=/tmp/ns-tree3 -DCMAKE_TOOLCHAIN_FILE=<retro68.toolchain.cmake>` and `make`
+  (toolchain from GCC-Lite, `PATH` must include its `bin`). The source drop is the June 1998 Mac drop.
+- Old Mozilla code builds with `-w`; my own shims must stay warning-free under `-Wall -Wextra`.
+- Emulator: shut the guest down via Special > Shut Down, never kill it. Nothing from `layouttest` has been run yet.
+- Commit and push only when asked, with the Co-authored-by trailer.
 - 68k Toolbox callbacks get arguments in registers with unknown A5; they need
   an asm entry stub. Call `CloseOpenTransport` from the app, not NSPR's exit.
 - Build `tests/layout` with `-DTREE=<prepared tree>` only.
