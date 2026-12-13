@@ -121,6 +121,52 @@ The source was written for CodeWarrior, so `scripts/flags.sh` fakes
 provides the few Metrowerks headers that don't exist in Retro68. The patch in
 `patches/` fixes what shims cannot (see above).
 
+## Resuming this work (notes for a new session)
+
+**Goal:** a real page renderer on 68k System 7: fetch over NSPR sockets,
+lay out with Mozilla's `lib/layout`, draw with QuickDraw.
+
+**Where it stands:** NSPR, JS, JPEG, Open Transport, sockets and file I/O are
+proven on the emulator. `tests/layout` compiles about 250 client files but the
+link has about 194 unresolved symbols and nothing from it has been run.
+Remaining groups: libmocha/DOM glue (`ET_*`, `lm_*`, `LM_*`, about 48),
+plugins/passwords/misc front end (`NPL_*`, `PC_*`, `HT_*`, `NET_*`, `FE_*`,
+about 47), security (`PORT_`, `SSL`, `MD5`, `SHA1`, about 37), image
+callbacks and PNG (`IMGCB*`, `il_png_*`, about 26), Mac file layer
+(`XP_File*`, `XP_OpenDir`, `MB_*`, about 17), `INTL_*` unicode (about 13),
+and `moz_mkstemp`.
+
+**Next steps:** stub security, plugins and PNG; implement the file layer,
+`INTL_*`, `moz_mkstemp` and the JS/DOM glue; get a clean link; then write the
+QuickDraw front end (a `ContextFuncs` table filled via the X-macro in
+`include/mk_cx_fn.h`, weak defaults plus drawing overrides) and the image
+callbacks; finally fetch and render a page in an emulator test app.
+
+**Facts worth knowing**
+- Source drop has CR line endings and MacRoman; `prepare-tree.sh` converts
+  them. Use the LF copy for grep. There is no `lib/libnet`; networking is
+  `network/main`, `cache`, `protocol/*`, `cnvts`.
+- The client JS engine is `js/src`, not `js/ref`; its `pr*.c` files duplicate
+  NSPR's and are excluded, except `prmjtime.c`.
+- Product defines come from `build/mac/NSCrossProductDefines.h`; they are in
+  `shims/mozprefix.h`, force-included for client code (not for NSPR). It
+  includes `<OpenTransport.h>` first because of an `SIGHUP` clash with newlib.
+- Drawing goes through the per-context `ContextFuncs` table. `cmd/stubfe`
+  supplies most front-end stubs; `shims/stubfe_extra.c` adds nine handlers it
+  lacks.
+- `laybuiltin.c` is SHACK-only and excluded. C++ files are untried.
+- Link with `--whole-archive` or the unresolved list is meaningless.
+- Build flags: `-m68020 -msoft-float` (plain `-m68020` emits 68881 code).
+- 68k Toolbox callbacks get arguments in registers with unknown A5; they need
+  an asm entry stub. Call `CloseOpenTransport` from the app, not NSPR's exit.
+- Build `tests/layout` with `-DTREE=<prepared tree>` only.
+
+**Environment:** toolchain is the prebuilt Retro68 in nerdistmonk/GCC-Lite
+(`retro68.md`; GCC 16.x, CMake and GCC only, Linux only). Test in
+Basilisk68k with the System 7 disk, and always quit the guest via Special >
+Shut Down (never kill it, which corrupts the image). Host web server on port
+8000 is reached as 10.0.2.2. The builds must be warning-free.
+
 ## Licence
 
 The Mozilla source is under the Netscape Public License 1.0, and the patch
