@@ -158,6 +158,16 @@
  
  
  // UNIX look-alike routines
+@@ -192,7 +192,9 @@
+ extern struct protoent *getprotobyname(const char * name);
+ extern struct protoent *getprotobynumber(int number);
+ 
++#ifndef __GNUC__
+ extern int gethostname (char *name, int namelen);
++#endif
+ extern struct hostent *gethostbyname(const char * name);
+ extern struct hostent *gethostbyaddr(const void *addr, int addrlen, int type);
+ 
 --- a/nsprpub/pr/src/md/mac/macthr.c
 +++ b/nsprpub/pr/src/md/mac/macthr.c
 @@ -183,47 +183,24 @@

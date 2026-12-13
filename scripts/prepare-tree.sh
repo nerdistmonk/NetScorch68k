@@ -13,7 +13,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd -P)
 
 conv() { # conv <src subdir> <dest subdir>
 	local s="$SRC/$1" d="$OUT/$2" f
-	( cd "$s" && find . -type f \( -name '*.c' -o -name '*.h' -o -name '*.cpp' -o -name '*.cp' -o -name '*.def' \) -not -path '*CVS*' ) |
+	( cd "$s" && find . -type f \( -name '*.c' -o -name '*.h' -o -name '*.cpp' -o -name '*.cp' -o -name '*.def' -o -name '*.i' -o -name '*.rmap' \) -not -path '*CVS*' ) |
 	while read -r f; do
 		mkdir -p "$d/$(dirname "$f")"
 		tr '\r' '\n' < "$s/$f" > "$d/$f"
@@ -27,6 +27,8 @@ conv include include
 conv nsprpub nsprpub
 conv sun-java/stubs sun-java/stubs
 conv lib/mac/NSStdLib/include nsstd
+# client layers (layout, parser, style, network, ...) for tests/layout
+for d in lib network modules dbm cmd/stubfe cmd/macfe/include cmd/macfe/utility; do conv $d $d; done
 conv lib/mac/MacMemoryAllocator/include nsprpub/lib/macmem
 
 if [ "$3" != "--no-patch" ]; then

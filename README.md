@@ -20,6 +20,7 @@ run on System 7 (Basilisk68k):
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
 | NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host); a refused connection returns `PR_CONNECT_REFUSED_ERROR` instead of hanging |
 | NSPR file I/O        | `PR_Open`, `PR_Write`, `PR_Seek`, `PR_Read`, `PR_Close` work (`tests/nspr`) |
+| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` all compile (about 250 files); the link still has ~194 unresolved symbols (libmocha glue, security, image callbacks, Mac file layer, unicode) |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
