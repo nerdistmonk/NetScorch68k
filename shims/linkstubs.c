@@ -41,8 +41,6 @@ STUB(OTSNDORDERLYDISCONNECT)
 STUB(OTSNDUDATA)
 #endif
 
-/* Toolbox / MoreFiles / NSStdLib / CFM */
-STUB(FSClose)
-STUB(FSpLocationFromFullPath)
-STUB(NSFindSymbol)
+/* NSPR's allocator (lib/macmem) is not in this source drop, only its headers,
+   so there is nothing to initialise; NSPR falls back to the C library malloc. */
 void MacintoshInitializeMemory(void) { }

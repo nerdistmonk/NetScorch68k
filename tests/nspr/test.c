@@ -31,6 +31,25 @@ int main(void)
 	b = PR_IntervalNow();
 	printf("joined, counter=%d, %u ms\n", counter,
 		(unsigned)PR_IntervalToMilliseconds(b - a));
+	{
+		PRFileDesc *f;
+		char rb[16] = "";
+		PRInt32 w = -1, r = -1;
+		printf("file: opening\n");
+		f = PR_Open("nsprfile.txt", PR_RDWR | PR_CREATE_FILE | PR_TRUNCATE, 0644);
+		printf("file: open %s\n", f ? "ok" : "FAILED");
+		if (f) {
+			w = PR_Write(f, "hello", 5);
+			printf("file: wrote %d\n", (int)w);
+			PR_Seek(f, 0, PR_SEEK_SET);
+			printf("file: seeked\n");
+			r = PR_Read(f, rb, 5);
+			rb[r > 0 ? r : 0] = 0;
+			printf("file: read %d \"%s\"\n", (int)r, rb);
+			PR_Close(f);
+			printf("file: closed\n");
+		}
+	}
 	printf("DONE\n");
 	printf("press Return to quit\n");
 	getchar();

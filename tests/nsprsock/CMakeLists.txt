@@ -9,7 +9,7 @@ file(GLOB NSRC ${P}/md/mac/*.c ${P}/threads/*.c ${P}/io/*.c ${P}/memory/*.c ${P}
 	${P}/md/prosdep.c ${P}/malloc/*.c ${P}/linking/*.c ${P}/threads/combined/*.c
 	${TREE}/nsprpub/lib/libc/src/*.c)
 list(FILTER NSRC EXCLUDE REGEX "macsockclient|macdll")
-add_application(nsprsock CONSOLE test.c ${ROOT}/shims/nsprglue.c ${ROOT}/shims/linkstubs.c ${NSRC})
+add_application(nsprsock CONSOLE test.c ${ROOT}/shims/nsprglue.c ${ROOT}/shims/linkstubs.c ${ROOT}/shims/nsprtoolbox.c ${NSRC})
 target_include_directories(nsprsock PRIVATE ${ROOT}/shims ${TREE}/include ${TREE}/nsstd
 	${TREE}/sun-java/stubs/include ${TREE}/nsprpub/pr/include ${TREE}/nsprpub/pr/include/md
 	${TREE}/nsprpub/pr/include/private ${TREE}/nsprpub/pr/include/obsolete

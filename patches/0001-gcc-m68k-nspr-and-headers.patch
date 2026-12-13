@@ -25,6 +25,20 @@
  #define INIT_STACKPTR(stackTop) ((unsigned char*)stackTop - 4)
  #define kDefaultMacintoshStackSize 58 * 1024
  #define PR_NUM_GCREGS 13
+@@ -300,7 +307,13 @@
+ #define _MD_INIT_IO()
+ 
+ #define _MD_OPEN 					_MD_Open
++#ifdef __GNUC__
++/* FSClose is a Pascal trap call; use a C wrapper (shims/nsprtoolbox.c) */
++extern long _MD_MacCloseFile(long refNum);
++#define _MD_CLOSE_FILE 				_MD_MacCloseFile
++#else
+ #define _MD_CLOSE_FILE 				FSClose
++#endif
+ #define _MD_READ(fd,buf,amount) 	ReadWriteProc(fd,buf,amount,READ_ASYNC)
+ #define _MD_WRITE(fd,buf,amount) 	ReadWriteProc(fd,buf,amount,WRITE_ASYNC)
+ #define _MD_WRITE_SYNC(fd,buf,amount) WriteSyncProc(fd,buf,amount)
 --- a/nsprpub/pr/src/io/prmapopt.c
 +++ b/nsprpub/pr/src/io/prmapopt.c
 @@ -345,7 +345,7 @@
@@ -48,7 +62,68 @@
  OSErr ConvertUnixPathToMacPath(const char *, char **);
  OSErr ConvertUnixPathToFSSpec(const char *unixPath, FSSpec *fileSpec);
  extern unsigned long gJanuaryFirst1970Seconds;
-@@ -1049,7 +1052,7 @@
+@@ -45,7 +48,11 @@
+ 
+ /* XXX Not done yet for 68K */
+ /* I/O completion routne for _MD_READ and _MD_WRITE */
++#ifdef __GNUC__
++void AsyncIOCompletion (ExtendedParamBlock *pbAsyncPtr)
++#else
+ static void AsyncIOCompletion (ExtendedParamBlock *pbAsyncPtr)
++#endif
+ {
+     _PRCPU *cpu = _PR_MD_CURRENT_CPU();
+ 	PRThread *thread = pbAsyncPtr->thread;
+@@ -64,6 +71,31 @@
+ 
+ }
+ 
++#ifdef __GNUC__
++/* 68k File Manager completion routines get the parameter block in A0, with
++   A5 unknown; same trick as the Time Manager callback in macthr.c. The first
++   call (from the application, A0 ignored) records A5. */
++void gAsyncIOCompletionRD(void);
++__asm__(
++"\t.text\n"
++"\t.globl gAsyncIOCompletionRD\n"
++"gAsyncIOCompletionRD:\n"
++"\tlea IOLocalA5,%a1\n"
++"\tmove.l (%a1),%d0\n"
++"\tbne.s 1f\n"
++"\tmove.l %a5,(%a1)\n"
++"\trts\n"
++"1:\tmove.l %a5,-(%sp)\n"
++"\tmove.l %d0,%a5\n"
++"\tmove.l %a0,-(%sp)\n"
++"\tjsr AsyncIOCompletion\n"
++"\taddq.l #4,%sp\n"
++"\tmove.l (%sp)+,%a5\n"
++"\trts\n"
++"IOLocalA5:\n"
++"\t.long 0\n");
++#endif
++
+ void  _MD_SetError(OSErr oserror)
+ {
+     PRErrorCode code;
+@@ -247,7 +279,16 @@
+ 		/* grab the thread so we know which one to post to at completion */
+ 		pbAsync.thread	= me;
+ 
++#ifdef __GNUC__
++		static int a5Saved = 0;
++		if (!a5Saved) {
++			a5Saved = 1;
++			gAsyncIOCompletionRD();
++		}
++		pbAsync.pb.ioParam.ioCompletion	= (IOCompletionUPP)&gAsyncIOCompletionRD;
++#else
+ 		pbAsync.pb.ioParam.ioCompletion	= NewIOCompletionProc((ProcPtr)&AsyncIOCompletion);
++#endif
+ 		pbAsync.pb.ioParam.ioResult		= noErr;
+ 		pbAsync.pb.ioParam.ioRefNum		= refNum;
+ 		pbAsync.pb.ioParam.ioBuffer		= buf;
+@@ -1049,7 +1090,7 @@
  
  	strcpy(*macPath, "");						// Clear the Mac path
  	
@@ -57,7 +132,7 @@
  	tgt = *macPath;
  	
  	if (PL_strchr(src, PR_DIRECTORY_SEPARATOR) == src)				// If weÕre dealing with an absolute
-@@ -1616,7 +1619,7 @@
+@@ -1616,7 +1657,7 @@
  
  	strcpy(*macPath, "");						// Clear the Mac path
  	
@@ -289,3 +364,40 @@
  #		if !__option(enumsalwaysint)
  #			error You need to define 'Enums Always Int' for your project.
  #		endif
+--- a/nsprpub/pr/src/md/mac/macsockotpt.c
++++ b/nsprpub/pr/src/md/mac/macsockotpt.c
+@@ -235,8 +235,19 @@
+ 		case T_PASSCON:
+ 			break;
+ 
+-// T_DISCONNECT; disconnect is available; nothing to do
++// T_DISCONNECT; if a thread is blocked on this endpoint (e.g. a refused
++// connect) wake it so it can fetch the reason with OTRcvDisconnect
+ 		case T_DISCONNECT:
++			if (!thread->io_pending)
++				break;
++			thread->md.osErrCode = kOTLookErr;
++			thread->md.cookie = cookie;
++		    if (_PR_MD_GET_INTSOFF()) {
++		        cpu->u.missed[cpu->where] |= _PR_MISSED_IO;
++		        thread->md.notifyPending = PR_TRUE;
++				return;
++		    }
++			DoneWaitingOnThisThread(thread);
+ 			break;
+ 
+ // UDP Send error; clear the error
+@@ -984,6 +995,13 @@
+ 	WaitOnThisThread(me, timeout);
+ 
+ 	err = me->md.osErrCode;
++	if (err == kOTLookErr && OTLook(endpoint) == T_DISCONNECT) {
++		TDiscon discon;
++
++		memset(&discon, 0, sizeof(discon));
++		if (OTRcvDisconnect(endpoint, &discon) == kOTNoError)
++			err = discon.reason;
++	}
+ 	if (err != kOTNoError)
+ 		goto ErrorExit;
+ 

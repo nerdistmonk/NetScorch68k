@@ -18,15 +18,21 @@ run on System 7 (Basilisk68k):
 | `jpeg`               | compiles; decodes a JPEG correctly                        |
 | `nsprpub` (Mac layer)| links and runs: `PR_Init`, a thread, `PR_Sleep`, `PR_JoinThread` work (3 x 200 ms measured as 634 ms) |
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
-| NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host) |
+| NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host); a refused connection returns `PR_CONNECT_REFUSED_ERROR` instead of hanging |
+| NSPR file I/O        | `PR_Open`, `PR_Write`, `PR_Seek`, `PR_Read`, `PR_Close` work (`tests/nspr`) |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
 
 - NSPR sockets run against the real Open Transport libs (`tests/nsprsock`).
   The OT stubs in `shims/linkstubs.c` apply only without `-DREAL_OT`; the
-  remaining ones (`FSClose`, `FSpLocationFromFullPath`, `NSFindSymbol`) always
-  fail.
+  Toolbox shims (`_MD_MacCloseFile`, `FSpLocationFromFullPath`) are in
+  `shims/nsprtoolbox.c`; `NSFindSymbol` always fails (no CFM on 68k).
+- NSPR's `AsyncIOCompletion` took its parameter block from the stack, but the
+  68k File Manager passes it in A0 with an unknown A5. `macio.c` now has an asm
+  entry stub (like the Time Manager one in `macthr.c`) under GCC.
+- Open Transport `T_DISCONNECT` now wakes a blocked `PR_Connect` (it used to hang
+  on a refused connection).
 - NSPR's `ExitToShellPatch` no longer calls `CloseOpenTransport` under GCC:
   at quit the 68k ASLM glue is gone and the call hangs or bombs the guest.
   Apps must call `CloseOpenTransport` themselves before exiting.
