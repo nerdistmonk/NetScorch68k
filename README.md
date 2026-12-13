@@ -10,14 +10,14 @@ Mac source archive, extracted (e.g. with `unar`), giving
 
 ## Status
 
-Compiled for 68020 with GCC 16 (Retro68). Two test apps have been linked and
+Compiled for 68020 with GCC 16 (Retro68). Three test apps have been linked and
 run on System 7 (Basilisk68k):
 
 | Library              | Result                                                    |
 |----------------------|-----------------------------------------------------------|
 | `jpeg`               | compiles; decodes a JPEG correctly                        |
 | `nsprpub` (Mac layer)| links and runs: `PR_Init`, a thread, `PR_Sleep`, `PR_JoinThread` work (3 x 200 ms measured as 634 ms) |
-| `js/ref`             | 23 of 24 compile; not linked or run; `js.c` needs `JSFILE` |
+| `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
 
@@ -32,6 +32,10 @@ Known gaps:
 - `prmapopt.c`: Open Transport defines `TCP_NODELAY` as an enum, so the
   `#if defined(TCP_NODELAY)` check is disabled by the patch.
 - `shims/fcntl.h` uses guessed `O_*` values; check them before relying on file I/O.
+- Use `-msoft-float` for code that uses doubles (the JS test does): `-m68020`
+  alone emits 68881 instructions, but the toolchain's libm is soft-float, so
+  `floor()`/`sqrt()` results were read from `fp0` and came out wrong. This also
+  suits Macs without an FPU.
 - `jcparam.c` in `jpeg` has a pointer-type error modern GCC rejects.
 - The compile-only script is run with `-std=gnu89`, which accepts implicit
   declarations, so "compiles" there does not prove Toolbox calls are right;
@@ -72,10 +76,17 @@ mkdir /tmp/ns-nspr && cd /tmp/ns-nspr
 cmake /path/to/NetScorch68k/tests/nspr -DTREE=/tmp/ns-tree \
   -DCMAKE_TOOLCHAIN_FILE=/path/to/retro68/m68k-apple-macos/cmake/retro68.toolchain.cmake
 make          # produces nsprtest.bin
+
+# 5. JavaScript engine test
+mkdir /tmp/ns-js && cd /tmp/ns-js
+cmake /path/to/NetScorch68k/tests/js -DTREE=/tmp/ns-tree \
+  -DCMAKE_TOOLCHAIN_FILE=/path/to/retro68/m68k-apple-macos/cmake/retro68.toolchain.cmake
+make          # produces jstest.bin
 ```
 
 Run `nsprtest` and press Return at each prompt. Expected output: `main reached`,
 `PR_Init ok`, `thread created`, `worker A: 1..3`, `joined, counter=3`, `DONE`.
+`jstest` evaluates a few scripts and prints each result (e.g. `Math.sqrt(2) => 1.4142135623730951`).
 
 ## How the tree is made to build
 
