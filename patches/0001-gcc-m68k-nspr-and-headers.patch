@@ -1,13 +1,27 @@
 --- a/nsprpub/pr/include/md/_macos.h
 +++ b/nsprpub/pr/include/md/_macos.h
-@@ -171,8 +171,8 @@
+@@ -151,6 +151,7 @@
+ ** Locks Related definitions
+ */
+ 
++#define _MD_EXIT_THREAD(thread)
+ #define _MD_INIT_LOCKS()
+ #define _MD_NEW_LOCK(lock) (PR_SUCCESS)
+ #define _MD_FREE_LOCK(lock)
+@@ -171,8 +172,14 @@
  #define kDefaultMacintoshStackSize 58 * 1024
  #define PR_NUM_GCREGS 70
  #else
 -#define _MD_GET_PC(_t) (*((PRUint32 *)((_t)->>md.jb) + 6))
 -#define _MD_GET_SP(_t) (*((PRUint32 *)((_t)->>md.jb) + 12))
++#ifdef __GNUC__
++/* newlib m68k jmp_buf: sp at byte 8, return pc at byte 12 */
++#define _MD_GET_PC(_t) (*((PRUint32 *)((_t)->md.jb) + 3))
++#define _MD_GET_SP(_t) (*((PRUint32 *)((_t)->md.jb) + 2))
++#else
 +#define _MD_GET_PC(_t) (*((PRUint32 *)((_t)->md.jb) + 6))
 +#define _MD_GET_SP(_t) (*((PRUint32 *)((_t)->md.jb) + 12))
++#endif
  #define INIT_STACKPTR(stackTop) ((unsigned char*)stackTop - 4)
  #define kDefaultMacintoshStackSize 58 * 1024
  #define PR_NUM_GCREGS 13
@@ -24,7 +38,17 @@
  
 --- a/nsprpub/pr/src/md/mac/macio.c
 +++ b/nsprpub/pr/src/md/mac/macio.c
-@@ -1049,7 +1049,7 @@
+@@ -27,6 +27,9 @@
+ #include "MacErrorHandling.h"
+ 
+ /* forward declarations */
++#if defined(MAC_NSPR_STANDALONE)
++static
++#endif
+ OSErr ConvertUnixPathToMacPath(const char *, char **);
+ OSErr ConvertUnixPathToFSSpec(const char *unixPath, FSSpec *fileSpec);
+ extern unsigned long gJanuaryFirst1970Seconds;
+@@ -1049,7 +1052,7 @@
  
  	strcpy(*macPath, "");						// Clear the Mac path
  	
@@ -33,7 +57,7 @@
  	tgt = *macPath;
  	
  	if (PL_strchr(src, PR_DIRECTORY_SEPARATOR) == src)				// If we’re dealing with an absolute
-@@ -1616,7 +1616,7 @@
+@@ -1616,7 +1619,7 @@
  
  	strcpy(*macPath, "");						// Clear the Mac path
  	
@@ -119,7 +143,7 @@
 +"1:\tmove.l %a5,-(%sp)\n"
 +"\tmove.l %d0,%a5\n"
 +"\tmove.l %a1,-(%sp)\n"
-+"\tjsr TimerCallback\n"
++"\tjsr TIMERCALLBACK\n"
 +"\tmove.l (%sp)+,%a5\n"
 +"\trts\n"
 +"LocalA5:\n"
@@ -216,7 +240,7 @@
 +"1:\tmove.l %a5,-(%sp)\n"
 +"\tmove.l %d0,%a5\n"
 +"\tclr.l -(%sp)\n"
-+"\tjsr StackSpacePatch\n"
++"\tjsr STACKSPACEPATCH\n"
 +"\tmove.l (%sp)+,%d0\n"
 +"\tmove.l (%sp)+,%a5\n"
 +"\trts\n"

@@ -55,7 +55,7 @@ int main(void)
 		px[2][0], px[2][1], px[2][2]);
 	printf("expect 0,2,125 / 127,129,128 / 249,248,132 (+-3)\nDONE\n");
 	jpeg_destroy_decompress(&cinfo);
-	/* park here so the console stays up; quit with Cmd-Option-Esc */
-	for (;;) ;
+	printf("press Return to quit\n");
+	getchar();
 	return 0;
 }

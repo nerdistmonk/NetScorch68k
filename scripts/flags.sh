@@ -9,7 +9,7 @@ export PATH="$TOOLCHAIN/bin:$PATH"
 # implicit-declaration errors.
 NS_DEFS=(-include time.h '-D__option(x)=__option_##x' -D__option_enumsalwaysint=1
 	-D__option_fourbyteints=1 -D__option_bool=0 '-D__declspec(x)=' -Ddprintf=moz_dprintf
-	-DXP_MAC -DDEBUG -std=gnu89 -w)
+	-DXP_MAC -DDEBUG -DMAC_NSPR_STANDALONE -std=gnu89 -w)
 
 NS_INC=(-I"$HERE/shims" -I"$TREE/include" -I"$TREE/nsstd" -I"$TREE/sun-java/stubs/include"
 	-I"$TREE/jpeg" -I"$TREE/nsprpub/pr/include" -I"$TREE/nsprpub/pr/include/md"

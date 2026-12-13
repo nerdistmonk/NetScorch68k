@@ -10,26 +10,38 @@ Mac source archive, extracted (e.g. with `unar`), giving
 
 ## Status
 
-Compiled for 68020 with GCC 16 (Retro68), nothing beyond the JPEG test
-has been linked or run yet:
+Compiled for 68020 with GCC 16 (Retro68). Two test apps have been linked and
+run on System 7 (Basilisk68k):
 
 | Library              | Result                                                    |
 |----------------------|-----------------------------------------------------------|
-| `jpeg`               | compiles; decodes a JPEG correctly on System 7 (Basilisk68k) |
-| `nsprpub` (Mac layer)| 43 of 43 files compile (see below)                        |
-| `js/ref`             | 23 of 24 compile; `js.c` is the shell and needs `JSFILE`  |
+| `jpeg`               | compiles; decodes a JPEG correctly                        |
+| `nsprpub` (Mac layer)| links and runs: `PR_Init`, a thread, `PR_Sleep`, `PR_JoinThread` work (3 x 200 ms measured as 634 ms) |
+| `js/ref`             | 23 of 24 compile; not linked or run; `js.c` needs `JSFILE` |
 
 Known gaps:
 
-- `macsockclient.c` is skipped: it needs the external "macsock" library, which
-  is not in the tree. `macsockotpt.c` (Open Transport) compiles.
+- Open Transport is **not** functional. `shims/linkstubs.c` holds link-only
+  stubs for 33 Open Transport symbols (plus `FSClose`, `FSpLocationFromFullPath`,
+  `NSFindSymbol`): they always fail, use the wrong calling convention and exist
+  only so the link succeeds. Retro68's OT libraries lack the `__SLM11*Dispatch`
+  helpers. No networking has been tested.
+- `macsockclient.c` (needs the external "macsock" library) and `macdll.c`
+  (Code Fragment Manager loader) are not built.
+- `MacintoshInitializeMemory` is a no-op: NSPR's memory allocator is not linked.
 - `prmapopt.c`: Open Transport defines `TCP_NODELAY` as an enum, so the
-  `#if defined(TCP_NODELAY)` check is disabled by the patch. Needs a proper fix.
+  `#if defined(TCP_NODELAY)` check is disabled by the patch.
 - `shims/fcntl.h` uses guessed `O_*` values; check them before relying on file I/O.
-- The three CodeWarrior inline-assembly blocks (Time Manager callback in
-  `macthr.c`, StackSpace patch glue in `mdmac.c`) were rewritten for GCC and are
-  untested at run time.
-- The 68k-specific `_MD_GET_PC`/`_MD_GET_SP` macros had a typo (`->>`); fixed.
+- `jcparam.c` in `jpeg` has a pointer-type error modern GCC rejects.
+- The compile-only script is run with `-std=gnu89`, which accepts implicit
+  declarations, so "compiles" there does not prove Toolbox calls are right;
+  the link test does.
+
+Fixed so far (all in `patches/`): the `->>md.jb` typo in `_macos.h`; the
+CodeWarrior inline asm in `macthr.c` and `mdmac.c` rewritten as GCC asm
+(Time Manager callback now verified to run); `_MD_GET_PC`/`_MD_GET_SP` used
+CodeWarrior's `jmp_buf` layout, but newlib's differs, which caused an address
+error (type 3) on the first thread switch.
 
 ## Requirements
 
@@ -52,11 +64,18 @@ mkdir /tmp/ns-jpeg && cd /tmp/ns-jpeg
 cmake /path/to/NetScorch68k/tests/jpeg -DTREE=/tmp/ns-tree \
   -DCMAKE_TOOLCHAIN_FILE=/path/to/retro68/m68k-apple-macos/cmake/retro68.toolchain.cmake
 make          # produces jpegtest.bin (MacBinary), jpegtest.APPL, jpegtest.dsk
+# jpegtest prints three pixel values: 0,2,125 / 127,129,128 / 249,248,132
+# (press Return to quit)
+
+# 4. NSPR test application (links the Mac layer, runs a thread)
+mkdir /tmp/ns-nspr && cd /tmp/ns-nspr
+cmake /path/to/NetScorch68k/tests/nspr -DTREE=/tmp/ns-tree \
+  -DCMAKE_TOOLCHAIN_FILE=/path/to/retro68/m68k-apple-macos/cmake/retro68.toolchain.cmake
+make          # produces nsprtest.bin
 ```
 
-The test prints the decoded size and three pixel values; they should read
-`0,2,125 / 127,129,128 / 249,248,132`. It then idles with the console open;
-quit it with Cmd-Option-Esc.
+Run `nsprtest` and press Return at each prompt. Expected output: `main reached`,
+`PR_Init ok`, `thread created`, `worker A: 1..3`, `joined, counter=3`, `DONE`.
 
 ## How the tree is made to build
 

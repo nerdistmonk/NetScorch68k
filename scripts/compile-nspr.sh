@@ -10,7 +10,9 @@ for f in pr/src/md/mac/*.c pr/src/{threads,io,memory,misc,malloc,linking}/*.c; d
 	n=$(basename "$f" .c)
 	# macsockclient.c needs the external "macsock" library, which isn't in the tree
 	[ "$n" = macsockclient ] && continue
-	if m68k-apple-macos-gcc -m68020 -O2 "${NS_DEFS[@]}" "${NS_INC[@]}" -c "$f" -o "$OUT/$n.o" 2>"$OUT/$n.err"; then
+	extra=()
+	case $f in pr/src/md/mac/*) extra=(-include "$HERE/shims/nsprmac.h");; esac
+	if m68k-apple-macos-gcc -m68020 -O2 "${NS_DEFS[@]}" "${extra[@]}" "${NS_INC[@]}" -c "$f" -o "$OUT/$n.o" 2>"$OUT/$n.err"; then
 		ok=$((ok+1))
 	else
 		bad=$((bad+1)); echo "FAIL $f: $(grep -m1 error "$OUT/$n.err")"
