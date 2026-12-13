@@ -10,22 +10,23 @@ Mac source archive, extracted (e.g. with `unar`), giving
 
 ## Status
 
-Compiled for 68020 with GCC 16 (Retro68). Three test apps have been linked and
+Compiled for 68020 with GCC 16 (Retro68). Four test apps have been linked and
 run on System 7 (Basilisk68k):
 
 | Library              | Result                                                    |
 |----------------------|-----------------------------------------------------------|
 | `jpeg`               | compiles; decodes a JPEG correctly                        |
 | `nsprpub` (Mac layer)| links and runs: `PR_Init`, a thread, `PR_Sleep`, `PR_JoinThread` work (3 x 200 ms measured as 634 ms) |
+| Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
 
-- Open Transport is **not** functional. `shims/linkstubs.c` holds link-only
-  stubs for 33 Open Transport symbols (plus `FSClose`, `FSpLocationFromFullPath`,
-  `NSFindSymbol`): they always fail, use the wrong calling convention and exist
-  only so the link succeeds. Retro68's OT libraries lack the `__SLM11*Dispatch`
-  helpers. No networking has been tested.
+- Open Transport works from a plain app (`tests/ot` fetches a page over TCP),
+  but NSPR is not yet linked against it: `shims/linkstubs.c` still holds
+  link-only stubs for 33 OT symbols (plus `FSClose`, `FSpLocationFromFullPath`,
+  `NSFindSymbol`) that always fail. Replace them with the real libs and
+  `shims/otglue.c`, then test `macsockotpt.c`.
 - `macsockclient.c` (needs the external "macsock" library) and `macdll.c`
   (Code Fragment Manager loader) are not built.
 - `MacintoshInitializeMemory` is a no-op: NSPR's memory allocator is not linked.
@@ -82,10 +83,18 @@ mkdir /tmp/ns-js && cd /tmp/ns-js
 cmake /path/to/NetScorch68k/tests/js -DTREE=/tmp/ns-tree \
   -DCMAKE_TOOLCHAIN_FILE=/path/to/retro68/m68k-apple-macos/cmake/retro68.toolchain.cmake
 make          # produces jstest.bin
+
+# 6. Open Transport test (needs a web server on the host, port 8000,
+#    reached from Basilisk68k's slirp network as 10.0.2.2)
+mkdir /tmp/ns-ot && cd /tmp/ns-ot
+cmake /path/to/NetScorch68k/tests/ot \
+  -DCMAKE_TOOLCHAIN_FILE=/path/to/retro68/m68k-apple-macos/cmake/retro68.toolchain.cmake
+make          # produces ottest.bin
 ```
 
 Run `nsprtest` and press Return at each prompt. Expected output: `main reached`,
 `PR_Init ok`, `thread created`, `worker A: 1..3`, `joined, counter=3`, `DONE`.
+`ottest` needs the Shared Library Manager and Open Transport 68K libraries (System 7.6 has them) and prints the HTTP response size.
 `jstest` evaluates a few scripts and prints each result (e.g. `Math.sqrt(2) => 1.4142135623730951`).
 
 ## How the tree is made to build
@@ -101,3 +110,14 @@ provides the few Metrowerks headers that don't exist in Retro68. The patch in
 The Mozilla source is under the Netscape Public License 1.0, and the patch
 modifies files from it. No licence has been chosen yet for the remaining
 original files in this repo.
+
+## Open Transport on 68k
+
+Retro68's `libOpenTransport.a` calls the Shared Library Manager through
+`__SLM11FuncDispatch`, which is in `libOpenTransportApp.a`, so the plain C
+entry points (`OTBind`, `OTSnd`, ...) work. The same library also drags in
+C++ internals that need `__SLM11{VTable,Extbl,Constructor,Destructor}Dispatch`
+and `operator delete`; apps never call those, so `shims/otglue.c` defines
+them as stubs that stop in the debugger. It also defines `errno`/`t_errno`,
+which the OT libraries expect as plain globals. Link order:
+`OpenTptInet OpenTransport OpenTransportApp`.
