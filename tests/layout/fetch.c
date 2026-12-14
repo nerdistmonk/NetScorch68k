@@ -1,24 +1,27 @@
-/* Fetch a page over NSPR sockets (HTTP/1.0 GET from the host web server at
- * 10.0.2.2:8000, Basilisk68k's slirp network) and feed the body through the
- * real parser and layout engine into the QuickDraw front end. */
+/* Load a page through Mozilla's netlib (NET_GetURL from the host web server
+ * at 10.0.2.2:8000, Basilisk68k's slirp network): HTTP over NSPR sockets,
+ * then the charset converter, parser and layout engine, drawn by the
+ * QuickDraw front end. */
 
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <Events.h>
 #include <Quickdraw.h>
 #include <Windows.h>
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
 #include "nspr.h"
+#include "libi18n.h"
+#include "gui.h"
 #include "qdfe.h"
+#include "fetimer68k.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 
-#define HOST_IP 0x0A000202 /* 10.0.2.2 */
-#define HOST_PORT 8000
 #define PAGE_URL "http://10.0.2.2:8000/"
-#define HEAD_MAX 2048
+#define TIMEOUT_TICKS (60L * 60) /* one minute */
 
 static void *pa_alloc(unsigned int n) { return malloc(n); }
 static void pa_free(void *p) { free(p); }
@@ -31,92 +34,42 @@ static void step(const char *what)
 	fflush(stdout);
 }
 
-static PRFileDesc *http_get(void)
+static int done;
+static int exit_status;
+
+static void url_exit(URL_Struct *url, int status, MWContext *cx)
 {
-	static const char req[] = "GET / HTTP/1.0\r\nHost: 10.0.2.2\r\n\r\n";
-	PRFileDesc *fd;
-	PRNetAddr addr;
-
-	fd = PR_NewTCPSocket();
-	if (!fd)
-		return NULL;
-	PR_InitializeNetAddr(PR_IpAddrNull, HOST_PORT, &addr);
-	addr.inet.ip = PR_htonl(HOST_IP);
-	if (PR_Connect(fd, &addr, PR_INTERVAL_NO_TIMEOUT) != PR_SUCCESS ||
-	    PR_Send(fd, req, (PRInt32)(sizeof req - 1), 0,
-		    PR_INTERVAL_NO_TIMEOUT) != (PRInt32)(sizeof req - 1)) {
-		printf("connect/send failed, err %ld\n", (long)PR_GetError());
-		PR_Close(fd);
-		return NULL;
-	}
-	return fd;
-}
-
-/* Read the response, check the status line, and pass the body to the parser
- * stream in the chunks the network delivers. Returns the body size, or -1. */
-static long stream_body(PRFileDesc *fd, NET_StreamClass *stream)
-{
-	static char head[HEAD_MAX + 1];
-	char buf[512];
-	long hlen = 0, body = 0;
-	PRInt32 n;
-	char *end;
-
-	while ((n = PR_Recv(fd, buf, sizeof buf, 0, PR_INTERVAL_NO_TIMEOUT)) > 0) {
-		if (hlen >= 0) {
-			long take = n;
-
-			if (take > HEAD_MAX - hlen)
-				take = HEAD_MAX - hlen;
-			memcpy(head + hlen, buf, (size_t)take);
-			hlen += take;
-			head[hlen] = 0;
-			end = strstr(head, "\r\n\r\n");
-			if (!end) {
-				if (hlen >= HEAD_MAX) {
-					step("response header too long");
-					return -1;
-				}
-				continue;
-			}
-			*strchr(head, '\r') = 0;
-			step(head);
-			if (strncmp(head, "HTTP/1.", 7) || strncmp(head + 8, " 200", 4))
-				return -1;
-			/* Body bytes that arrived in this chunk after the header. */
-			take -= hlen - ((end + 4) - head);
-			n -= (PRInt32)take;
-			memmove(buf, buf + take, (size_t)n);
-			hlen = -1;
-		}
-		if (n > 0) {
-			stream->put_block(stream, buf, n);
-			body += n;
-		}
-	}
-	if (n < 0) {
-		printf("recv failed, err %ld\n", (long)PR_GetError());
-		return -1;
-	}
-	return hlen < 0 ? body : -1;
+	(void)cx;
+	exit_status = status;
+	printf("exit %d, HTTP %d, %s, %ld bytes\n", status, url->server_status,
+	       url->content_type ? url->content_type : "no type",
+	       (long)url->content_length);
+	fflush(stdout);
+	NET_FreeURLStruct(url);
+	done = 1;
 }
 
 int main(void)
 {
+	static PA_InitData parser_data;
 	WindowPtr win;
 	GrafPtr port;
 	MWContext *cx;
 	PA_Functions funcs;
-	PA_InitData init;
 	URL_Struct *url;
-	NET_StreamClass *stream;
-	PRFileDesc *fd;
 	Rect bounds;
+	unsigned long start;
 	int32 w, h;
-	long body;
 	char msg[64];
 
 	step("fetchtest start");
+	/* What macfe's uapp.cp loads from 'STR#' 210; netlib needs these for
+	 * the User-Agent header and asserts that they are set. */
+	XP_AppName = "Netscape";
+	XP_AppCodeName = "Mozilla";
+	XP_AppVersion = "5.0 [en] (Macintosh; I; 68K)";
+	XP_AppLanguage = "EN";
+	XP_AppPlatform = "Mac68k";
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
 	SetRect(&bounds, 330, 45, 635, 470);
 	win = NewWindow(NULL, &bounds, (ConstStr255Param)"\pPage", true,
@@ -140,34 +93,36 @@ int main(void)
 		step("PA_ParserInit FAILED");
 		return 1;
 	}
-	init.output_func = LO_ProcessTag;
+
+	NET_InitNetLib(8192, 4);
+	/* The part of NET_RegisterMIMEDecoders (cvmime.c, not built) that
+	 * HTML needs: charset conversion, then the parser. */
+	parser_data.output_func = LO_ProcessTag;
+	NET_RegisterContentTypeConverter(TEXT_HTML, FO_PRESENT, NULL,
+					 INTL_ConvCharCode);
+	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_PRESENT,
+					 &parser_data, PA_BeginParseMDL);
+
 	url = NET_CreateURLStruct(PAGE_URL, NET_DONT_RELOAD);
 	if (!url) {
 		step("NET_CreateURLStruct FAILED");
 		return 1;
 	}
-	step("GET " PAGE_URL);
-	fd = http_get();
-	if (!fd)
-		goto out;
-	stream = PA_BeginParseMDL(FO_PRESENT, &init, url, cx);
-	if (!stream) {
-		step("PA_BeginParseMDL FAILED");
-		PR_Close(fd);
-		goto out;
+	step("NET_GetURL " PAGE_URL);
+	NET_GetURL(url, FO_PRESENT, cx, url_exit);
+	start = TickCount();
+	while (!done && TickCount() - start < TIMEOUT_TICKS) {
+		NET_PollSockets();
+		fe68k_FireTimeouts();
 	}
-	body = stream_body(fd, stream);
-	PR_Close(fd);
-	if (body < 0) {
-		step("fetch FAILED");
-		stream->abort(stream, -1);
-		goto out;
+	if (!done) {
+		step("timed out");
+		NET_InterruptWindow(cx);
+	} else if (exit_status >= 0) {
+		qdfe_doc_size(&w, &h);
+		sprintf(msg, "doc %ld x %ld", (long)w, (long)h);
+		step(msg);
 	}
-	stream->complete(stream);
-	qdfe_doc_size(&w, &h);
-	sprintf(msg, "%ld bytes, doc %ld x %ld", body, (long)w, (long)h);
-	step(msg);
-out:
 	step("click to quit");
 	while (!Button())
 		;

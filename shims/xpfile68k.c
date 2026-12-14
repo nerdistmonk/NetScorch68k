@@ -41,7 +41,7 @@ static void url_to_native(const char *src, char *dst, int absolute)
 	*d = '\0';
 }
 
-char *xp_FileName(const char *name, XP_FileType type, char *buf, char *unused)
+char *xp_FileName(const char *name, XP_FileType type, char *buf, char * /*unused*/)
 {
 	if (!name)
 		return NULL;
@@ -86,8 +86,8 @@ char *XP_PlatformFileToURL(const char *native)
 	return r;
 }
 
-char *xp_TempName(XP_FileType type, const char *prefix, char *buf, char *buf2,
-		  unsigned int *count)
+char *xp_TempName(XP_FileType type, const char *prefix, char *buf, char * /*buf2*/,
+		  unsigned int * /*count*/)
 {
 	static unsigned int counter = 1;
 
@@ -267,21 +267,21 @@ int moz_mkstemp(const char *path)
 }
 
 /* MacBinary encoding is only used when posting files. */
-int MB_Stat(const char *name, XP_StatStruct *outStat, XP_FileType type)
+int MB_Stat(const char * /*name*/, XP_StatStruct * /*outStat*/, XP_FileType /*type*/)
 {
 	return -1;
 }
 
-OSErr MB_Open(const char *name, MB_FileSpec *spec)
+OSErr MB_Open(const char * /*name*/, MB_FileSpec * /*spec*/)
 {
 	return fnfErr;
 }
 
-int32 MB_Read(char *buf, int bufSize, MB_FileSpec *spec)
+int32 MB_Read(char * /*buf*/, int /*bufSize*/, MB_FileSpec * /*spec*/)
 {
 	return 0;
 }
 
-void MB_Close(MB_FileSpec *spec)
+void MB_Close(MB_FileSpec * /*spec*/)
 {
 }

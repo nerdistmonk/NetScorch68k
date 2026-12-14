@@ -17,4 +17,4 @@ void __SLM11VTableDispatch(void) { never(); }
 void __SLM11ExtblDispatch(void) { never(); }
 void __SLM11ConstructorDispatch(void) { never(); }
 void __SLM11DestructorDispatch(void) { never(); }
-void __dl__FPv(void *p) { never(); }
+void __dl__FPv(void * /*p*/) { never(); }

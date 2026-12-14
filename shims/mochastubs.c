@@ -11,74 +11,74 @@ PREventQueue *mozilla_event_queue;
 
 char lm_unknown_origin_str[] = "[unknown origin]";
 
-const char *lm_GetSubjectOriginURL(JSContext *cx)
+const char *lm_GetSubjectOriginURL(JSContext * /*cx*/)
 {
 	return lm_unknown_origin_str;
 }
 
-const char *lm_GetObjectOriginURL(JSContext *cx, JSObject *object)
+const char *lm_GetObjectOriginURL(JSContext * /*cx*/, JSObject * /*object*/)
 {
 	return lm_unknown_origin_str;
 }
 
-JSPrincipals *lm_GetPrincipalsFromStackFrame(JSContext *cx)
+JSPrincipals *lm_GetPrincipalsFromStackFrame(JSContext * /*cx*/)
 {
 	return NULL;
 }
 
-JSPrincipals *lm_GetCompilationPrincipals(MochaDecoder *decoder,
+JSPrincipals *lm_GetCompilationPrincipals(MochaDecoder * /*decoder*/,
 					  JSPrincipals *layoutPrincipals)
 {
 	return layoutPrincipals;
 }
 
-JSBool lm_CanAccessTarget(JSContext *cx, JSTarget target)
+JSBool lm_CanAccessTarget(JSContext * /*cx*/, JSTarget /*target*/)
 {
 	return JS_TRUE;
 }
 
-JSBool lm_CheckPermissions(JSContext *cx, JSObject *obj, JSTarget target)
+JSBool lm_CheckPermissions(JSContext * /*cx*/, JSObject * /*obj*/, JSTarget /*target*/)
 {
 	return JS_TRUE;
 }
 
-JSBool lm_CheckContainerAccess(JSContext *cx, JSObject *obj,
-			       MochaDecoder *decoder, JSTarget target)
+JSBool lm_CheckContainerAccess(JSContext * /*cx*/, JSObject * /*obj*/,
+			       MochaDecoder * /*decoder*/, JSTarget /*target*/)
 {
 	return JS_TRUE;
 }
 
-JSPrincipals *lm_GetInnermostPrincipals(JSContext *cx, JSObject *container,
-					JSObject **foundIn)
+JSPrincipals *lm_GetInnermostPrincipals(JSContext * /*cx*/, JSObject * /*container*/,
+					JSObject ** /*foundIn*/)
 {
 	return NULL;
 }
 
-JSBool lm_CanCaptureEvent(JSContext *cx, JSFunction *fun, JSEvent *event)
+JSBool lm_CanCaptureEvent(JSContext * /*cx*/, JSFunction * /*fun*/, JSEvent * /*event*/)
 {
 	return JS_TRUE;
 }
 
-void lm_SetExternalCapture(JSContext *cx, JSPrincipals *principals, JSBool b)
+void lm_SetExternalCapture(JSContext * /*cx*/, JSPrincipals * /*principals*/, JSBool /*b*/)
 {
 }
 
-JSBool lm_CheckSetParentSlot(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
-{
-	return JS_TRUE;
-}
-
-JSBool lm_SetDocumentDomain(JSContext *cx, JSPrincipals *principals,
-			    const char *newDomain)
+JSBool lm_CheckSetParentSlot(JSContext * /*cx*/, JSObject * /*obj*/, jsval /*id*/, jsval * /*vp*/)
 {
 	return JS_TRUE;
 }
 
-void lm_InvalidateCertPrincipals(MochaDecoder *decoder, JSPrincipals *principals)
+JSBool lm_SetDocumentDomain(JSContext * /*cx*/, JSPrincipals * /*principals*/,
+			    const char * /*newDomain*/)
+{
+	return JS_TRUE;
+}
+
+void lm_InvalidateCertPrincipals(MochaDecoder * /*decoder*/, JSPrincipals * /*principals*/)
 {
 }
 
-void lm_DestroyPrincipalsList(JSContext *cx, JSPrincipalsList *list)
+void lm_DestroyPrincipalsList(JSContext * /*cx*/, JSPrincipalsList * /*list*/)
 {
 }
 
@@ -87,21 +87,21 @@ JSBool lm_DefineTriggers(void)
 	return JS_TRUE;
 }
 
-JSPrincipals *LM_NewJSPrincipals(URL_Struct *archive, char *name,
-				 const char *codebase)
+JSPrincipals *LM_NewJSPrincipals(URL_Struct * /*archive*/, char * /*name*/,
+				 const char * /*codebase*/)
 {
 	return NULL;
 }
 
-JSPrincipals *LM_RegisterPrincipals(MochaDecoder *decoder,
-				    JSPrincipals *principals, char *name,
-				    char *src)
+JSPrincipals *LM_RegisterPrincipals(MochaDecoder * /*decoder*/,
+				    JSPrincipals *principals, char * /*name*/,
+				    char * /*src*/)
 {
 	return principals;
 }
 
-JSBool LM_SetUntransformedSource(JSPrincipals *principals, char *original,
-				 char *transformed)
+JSBool LM_SetUntransformedSource(JSPrincipals * /*principals*/, char * /*original*/,
+				 char * /*transformed*/)
 {
 	return JS_TRUE;
 }

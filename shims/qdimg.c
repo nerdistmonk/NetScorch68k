@@ -23,20 +23,20 @@ static long image_row_bytes(const IL_Pixmap *p, long width)
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_init(struct IMGCB *self, JMCException **exception)
+_IMGCB_init(struct IMGCB * /*self*/, JMCException ** /*exception*/)
 {
 }
 
 JMC_PUBLIC_API(void *)
-_IMGCB_getBackwardCompatibleInterface(struct IMGCB *self,
-				      const JMCInterfaceID *iid,
-				      JMCException **exception)
+_IMGCB_getBackwardCompatibleInterface(struct IMGCB * /*self*/,
+				      const JMCInterfaceID * /*iid*/,
+				      JMCException ** /*exception*/)
 {
 	return NULL;
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_NewPixmap(IMGCB *img_cb, jint op, void *dpy_cx, jint width, jint height,
+_IMGCB_NewPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, jint width, jint height,
 		 IL_Pixmap *image, IL_Pixmap *mask)
 {
 	/* No scaling support: the pixmaps take the target size. */
@@ -54,19 +54,19 @@ _IMGCB_NewPixmap(IMGCB *img_cb, jint op, void *dpy_cx, jint width, jint height,
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_UpdatePixmap(IMGCB *img_cb, jint op, void *dpy_cx, IL_Pixmap *pixmap,
-		    jint x_offset, jint y_offset, jint width, jint height)
+_IMGCB_UpdatePixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixmap * /*pixmap*/,
+		    jint /*x_offset*/, jint /*y_offset*/, jint /*width*/, jint /*height*/)
 {
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_ControlPixmapBits(IMGCB *img_cb, jint op, void *dpy_cx,
-			 IL_Pixmap *pixmap, IL_PixmapControl message)
+_IMGCB_ControlPixmapBits(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/,
+			 IL_Pixmap * /*pixmap*/, IL_PixmapControl /*message*/)
 {
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_DestroyPixmap(IMGCB *img_cb, jint op, void *dpy_cx, IL_Pixmap *pixmap)
+_IMGCB_DestroyPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixmap *pixmap)
 {
 	free(pixmap->bits);
 	pixmap->bits = NULL;
@@ -83,10 +83,10 @@ static const BitMap *current_dest(void)
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_DisplayPixmap(IMGCB *img_cb, jint op, void *dpy_cx, IL_Pixmap *image,
+_IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixmap *image,
 		     IL_Pixmap *mask, jint x, jint y, jint x_offset,
-		     jint y_offset, jint width, jint height, jint req_w,
-		     jint req_h)
+		     jint y_offset, jint width, jint height, jint /*req_w*/,
+		     jint /*req_h*/)
 {
 	long img_w = image->header.width, img_h = image->header.height;
 	const NI_ColorSpace *cs = image->header.color_space;
@@ -148,15 +148,15 @@ _IMGCB_DisplayPixmap(IMGCB *img_cb, jint op, void *dpy_cx, IL_Pixmap *image,
 
 /* Icons come from resources the front end does not have yet. */
 JMC_PUBLIC_API(void)
-_IMGCB_GetIconDimensions(IMGCB *img_cb, jint op, void *dpy_cx, int *width,
-			 int *height, jint icon_number)
+_IMGCB_GetIconDimensions(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, int *width,
+			 int *height, jint /*icon_number*/)
 {
 	*width = 0;
 	*height = 0;
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_DisplayIcon(IMGCB *img_cb, jint op, void *dpy_cx, jint x, jint y,
-		   jint icon_number)
+_IMGCB_DisplayIcon(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, jint /*x*/, jint /*y*/,
+		   jint /*icon_number*/)
 {
 }

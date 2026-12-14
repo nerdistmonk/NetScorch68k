@@ -32,7 +32,7 @@ file(GLOB JSSRC ${TREE}/js/src/js*.c ${TREE}/js/src/prmjtime.c)
 list(FILTER JSSRC EXCLUDE REGEX "/js\\.c$|prcpucfg")
 # Not usable: SHACK-only, resource generators, source bugs (typos, static/extern
 # mismatches), PNG/LDAP/zlib and security/Marimba dependencies.
-list(FILTER MSRC EXCLUDE REGEX "stubfe/main|cachedump|lib/xp/xp_stub|stubfe/stubplug|stubfe/stubimg|dbm/src/(memmove|mktemp|snprintf|strerror|nsres)|laybuiltin|xp_intl|mkalert|prefetch|miscinit|ipng|png_png|prefldap|cvextcon|cvmime|cvproxy|cvunzip|cvview|lm_jsd|lm_trggr|lm_taint")
+list(FILTER MSRC EXCLUDE REGEX "stubfe/main|stubfe/stubtime|cachedump|lib/xp/xp_stub|stubfe/stubplug|stubfe/stubimg|dbm/src/(memmove|mktemp|snprintf|strerror|nsres)|laybuiltin|xp_intl|mkalert|prefetch|miscinit|ipng|png_png|prefldap|cvextcon|cvmime|cvproxy|cvunzip|cvview|lm_jsd|lm_trggr|lm_taint")
 
 set(NINC ${TREE}/include ${TREE}/nsprpub/pr/include ${TREE}/nsprpub/pr/include/md
 	${TREE}/nsprpub/pr/include/private ${TREE}/nsprpub/pr/include/obsolete
@@ -63,7 +63,7 @@ set(MINC ${MOZ}/include ${TREE}/include ${TREE}/nsprpub/pr/include ${TREE}/nsprp
 	${MOZ}/modules/libfont/src ${MOZ}/lib/htmldlgs ${MOZ}/modules/libfont/jmcgen/include
 	${MOZ}/network/protocol/file ${MOZ}/dbm/include ${MOZ}/modules/libpref/src ${MOZ}/lib/liblayer/src ${MOZ}/lib/libpics ${MOZ}/js/jsj)
 
-add_library(mozlib STATIC ${MSRC} ${JSSRC} ${JPSRC} ${ROOT}/shims/stubfe_extra.c ${ROOT}/shims/xpfile68k.c ${ROOT}/shims/mochastubs.c ${ROOT}/shims/fe68k.c ${ROOT}/shims/qdimg.c ${ROOT}/shims/qdfe.c ${ROOT}/shims/psimgcb68k.c)
+add_library(mozlib STATIC ${MSRC} ${JSSRC} ${JPSRC} ${ROOT}/shims/stubfe_extra.c ${ROOT}/shims/xpfile68k.c ${ROOT}/shims/mochastubs.c ${ROOT}/shims/fe68k.c ${ROOT}/shims/qdimg.c ${ROOT}/shims/qdfe.c ${ROOT}/shims/psimgcb68k.c ${ROOT}/shims/fetimer68k.c)
 target_include_directories(mozlib PRIVATE ${MINC})
 target_compile_options(mozlib PRIVATE ${OLDC} "SHELL:-include time.h" "SHELL:-include ${ROOT}/shims/mozprefix.h")
 set_source_files_properties(${MOZ}/cmd/stubfe/stubctxt.c PROPERTIES COMPILE_FLAGS "-include ${ROOT}/shims/stubfe_extra.h")
