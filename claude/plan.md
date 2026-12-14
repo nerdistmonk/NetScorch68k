@@ -171,7 +171,11 @@ test list.
 
 ## Open decisions
 
-- **The memory budget.**
+- **The memory budget.** The About box shows free heap now and the lowest
+  since launch. First reading, on the IIci after the three local test
+  pages: about 2.6 MB used (mostly the program itself) of the 8 MB
+  partition's 7.7 MB heap. Real sites will need more; measure them once the
+  site test list exists.
 - **The site test list.**
 
 ## How to work on it

@@ -54,6 +54,7 @@ static MWContext *cx;
 static Rect page; /* page area at origin 0 */
 static short scroll_y;
 static int loading, quit;
+static long low_free = -1; /* lowest free heap seen, for the About box */
 static char *history[HIST_MAX];
 static int hist_n;
 static int new_entry; /* the current load added history[hist_n - 1] */
@@ -269,6 +270,37 @@ void XP_AssertFailed(const char *expr, const char *file, int line)
 	debugstr(msg);
 }
 
+/* Free bytes in the application heap, counting the room it can still grow
+ * into (the startup code doesn't call MaxApplZone). */
+static long heap_free(void)
+{
+	THz z = ApplicationZone();
+	long grow = (long)(GetApplLimit() - z->bkLim);
+
+	return FreeMem() + (grow > 0 ? grow : 0);
+}
+
+static void track_memory(void)
+{
+	long f = heap_free();
+
+	if (low_free < 0 || f < low_free)
+		low_free = f;
+}
+
+static void show_about(void)
+{
+	char msg[256];
+	long total = (long)(GetApplLimit() - (Ptr)ApplicationZone());
+
+	track_memory();
+	snprintf(msg, sizeof msg,
+		 "NetScorch: Netscape's June 1998 source for 68k Macs.\n\n"
+		 "Memory: %ld K free of %ld K; lowest %ld K.",
+		 heap_free() / 1024, total / 1024, low_free / 1024);
+	show_alert(ALERT_NOTE, msg, NULL);
+}
+
 static void fe_set_title(MWContext *c, char *title)
 {
 	Str255 p;
@@ -403,7 +435,7 @@ static void do_menu(long choice)
 	switch (menu) {
 	case MENU_APPLE:
 		if (item == 1) {
-			show_alert(ALERT_NOTE, "NetScorch: Netscape's June 1998 source for 68k Macs.", NULL);
+			show_about();
 		} else {
 			GetMenuItemText(GetMenuHandle(MENU_APPLE), item, name);
 			OpenDeskAcc(name);
@@ -635,6 +667,7 @@ int main(void)
 		if (WaitNextEvent(everyEvent, &ev, loading || busy ? 0 : 6, NULL))
 			do_event(&ev);
 		fe68k_FireTimeouts();
+		track_memory();
 		update_bar();
 		qdfe_idle(cx);
 	}
