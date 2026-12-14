@@ -79,8 +79,11 @@ no warnings under `-Wall -Wextra`. To check it:
   4. To turn those addresses into function names: find the code base by
      searching for bytes from a return address in `build/NetScorch.code.bin.gdb`,
      subtract the base, and run `m68k-apple-macos-addr2line -f -e build/NetScorch.code.bin.gdb`.
-- **Error type 12 with trap `ABFF`** is `DebugStr`. It comes from a failed
-  `XP_ASSERT`: with no debugger installed, System 7 turns it into error 12.
+- **"Assertion failure" alerts** come from a failed `XP_ASSERT` or
+  `PR_ASSERT`. The app's `debugstr` (in `browser.c`) shows each message once
+  and carries on. It no longer calls `DebugStr`, which with no debugger
+  installed is error type 12 with trap `ABFF`; a type 12 now means some
+  other code called `DebugStr` directly.
 - **An app that quits silently** has usually failed a C `assert`, which ends
   in `exit`.
 

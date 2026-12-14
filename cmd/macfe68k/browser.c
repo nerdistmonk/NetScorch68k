@@ -7,6 +7,7 @@
  * the page area. Anything that draws the scroll bar switches to "chrome
  * state" (origin 0, full clip) and back. */
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <Quickdraw.h>
@@ -226,6 +227,46 @@ static XP_Bool fe_confirm(MWContext *c, const char *msg)
 	(void)c;
 	show_alert(ALERT_CONFIRM, msg, &item);
 	return item == ok;
+}
+
+/* Failed assertions end here: XP_ASSERT through XP_AssertFailed, PR_ASSERT
+ * through dprintf. NSPR's version called DebugStr, which with no debugger
+ * installed is a fatal system error (type 12). Show each distinct message
+ * once and carry on, so an assertion inside a loop doesn't repeat. */
+void debugstr(const char *s)
+{
+	static unsigned long seen[32];
+	static int n_seen, busy;
+	char msg[256];
+	unsigned long h = 5381;
+	size_t n;
+	int i;
+
+	if (busy || !win)
+		return;
+	strncpy(msg, s, sizeof msg - 1);
+	msg[sizeof msg - 1] = '\0';
+	n = strlen(msg);
+	while (n > 0 && msg[n - 1] == '\n')
+		msg[--n] = '\0';
+	for (i = 0; msg[i]; i++)
+		h = h * 33 + (unsigned char)msg[i];
+	for (i = 0; i < n_seen; i++)
+		if (seen[i] == h)
+			return;
+	if (n_seen < (int)(sizeof seen / sizeof seen[0]))
+		seen[n_seen++] = h;
+	busy = 1;
+	show_alert(ALERT_NOTE, msg, NULL);
+	busy = 0;
+}
+
+void XP_AssertFailed(const char *expr, const char *file, int line)
+{
+	char msg[256];
+
+	snprintf(msg, sizeof msg, "Assertion failure: %s\nat %s, line %d", expr, file, line);
+	debugstr(msg);
 }
 
 static void fe_set_title(MWContext *c, char *title)

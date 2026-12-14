@@ -11,8 +11,9 @@ set(FE ${S}/cmd/macfe68k)
 
 # The 1998 code was written for CodeWarrior: __option() is faked (the two
 # options jri_md.h insists on are on, the rest off), __declspec is dropped,
-# dprintf clashes with POSIX, and gnu89 avoids C23 keywords (bool).
-set(OLDC -m68020 -msoft-float -w -std=gnu89 -DXP_MAC -DDEBUG
+# dprintf clashes with POSIX, and gnu89 avoids C23 keywords (bool). Assertion
+# messages name files relative to the repo.
+set(OLDC -m68020 -msoft-float -w -std=gnu89 -DXP_MAC -DDEBUG -fmacro-prefix-map=${S}/=
 	"-D__option(x)=__option_##x" -D__option_enumsalwaysint=1 -D__option_fourbyteints=1
 	-D__option_bool=0 "-D__declspec(x)=" -Ddprintf=moz_dprintf "SHELL:-include time.h")
 
@@ -68,7 +69,7 @@ set_source_files_properties(${S}/lib/mac/Misc/mactime.c PROPERTIES COMPILE_FLAGS
 	"-include OSUtils.h -include DateTimeUtils.h -include ToolUtils.h -DMaclocaltime=MozMaclocaltime")
 
 # The application. Its start page is http://10.0.2.2:8000/, the host as seen
-# from Basilisk68k's slirp network; serve testpages/ there.
+# from Basilisk68k's slirp network; serve claude/testpages/ there.
 add_application(NetScorch ${FE}/browser.c ${FE}/browser.r ${FE}/size.r
 	${FE}/linkstubs.c ${FE}/otglue.c)
 target_include_directories(NetScorch PRIVATE ${INC})

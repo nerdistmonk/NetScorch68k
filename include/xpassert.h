@@ -107,17 +107,14 @@ XP_END_PROTOS
 				#define XP_ASSERT(X) Assert_(X)
 			#else
 				extern "C" void debugstr(const char* s);
+				extern "C" void XP_AssertFailed(const char *expr, const char *file, int line);
 			#endif
 		#else
 			extern void debugstr(const char* s);
+			extern void XP_AssertFailed(const char *expr, const char *file, int line);
 		#endif
 		#ifndef XP_ASSERT
-            /* The following is wrong... because it will cause
-               the use of an XP_ASSERT within an if ... else ... 
-               construct to match incorrectly with the "last prior if" :-/
-               XXX
-            */
-			#define XP_ASSERT(X) if (!(X)) debugstr(#X)
+			#define XP_ASSERT(X) ((X) ? (void)0 : XP_AssertFailed(#X, __FILE__, __LINE__))
 		#endif
 	#else
 		#define XP_ASSERT(X)

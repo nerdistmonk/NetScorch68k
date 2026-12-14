@@ -473,13 +473,8 @@ void dprintf(const char *format, ...)
 
 #else
 
-void debugstr(const char *debuggerMsg)
-{
-	Str255		pStr;
-	
-	PStrFromCStr(debuggerMsg, pStr);
-	DebugStr(pStr);
-}
+/* debugstr is defined by the application (cmd/macfe68k/browser.c): with no
+   debugger installed, DebugStr is a fatal system error. */
 
 
 char *strdup(const char *source)
