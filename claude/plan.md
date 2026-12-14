@@ -145,6 +145,25 @@ with correct punctuation.
 **Exit test:** the JavaScript pages on the test list work, and a page with a
 runaway script can be stopped.
 
+**Then, upgrade path** (in order, each step only once the previous one works):
+
+1. **SpiderMonkey 1.5 engine.** Our `js/src` (JavaScript 1.3) is its direct
+   ancestor. 1.5 implements ECMAScript 3: `try`/`catch`/`throw`, Perl-style
+   regular expressions, proper `Error` objects and standard `Array` methods.
+   Its C API is mostly the same `JS_*` API libmocha calls (about 1,050 calls
+   in 25 files), so the glue needs adjusting, not rewriting. Source: the
+   Mozilla Suite 1.x era or Classilla trees.
+2. **`document.getElementById`** in libmocha. Layout must record each
+   element's `id`; today it tracks only names, anchors and layers.
+3. **`addEventListener`**, mapped onto the existing `onclick`/`onload`
+   handler slots.
+
+Not planned: ES5/ES6 syntax (`let`, arrow functions, classes, promises),
+`innerHTML` or a full element tree, or swapping in QuickJS. Each means a new
+engine or a new DOM, and elinks68k shows QuickJS with libdom is too slow and
+too large for a IIci (233 s for one scripted page, 32 MB asked for). A small
+`JSON` object written in JavaScript is a possible add-on.
+
 ### 5. Release 1.0
 
 - Memory and speed tuning on the IIci setting.
@@ -173,7 +192,14 @@ test list.
 - **HTTPS speed.** About 30 s per new connection on a IIci (elinks68k's
   measurement). A page with images on several hosts multiplies that;
   session resumption and connection reuse are essential, not optional.
-- **TLS 1.3-only servers** can't be reached with BearSSL.
+- **TLS 1.3-only servers** can't be reached with BearSSL. They are few, so
+  this may never matter; act only if the site test list shows real failures.
+  If it does: add picotls (MIT) for TLS 1.3 only, with BearSSL's primitives
+  as its crypto (AES-GCM, ChaCha20-Poly1305, SHA-256/384 for HKDF, X25519,
+  P-256, ECDSA, X.509 chain checks). Try 1.3 first, fall back to BearSSL's
+  TLS 1.2. Check that our BearSSL has RSA-PSS, which TLS 1.3 requires.
+  Rejected: Mbed TLS (much larger, unproven on 68k) and a home-made TLS 1.3
+  client (unreviewed security code).
 - **Modern pages.** Netscape 1998 layout has no modern CSS. Pages will look
   like 1998 renderings of them; heavy sites may be unusable. The test list
   defines what must work.
