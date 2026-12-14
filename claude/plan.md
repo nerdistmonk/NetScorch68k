@@ -76,8 +76,8 @@ Each milestone ends with its exit test passing in the emulator.
 - Images: `BACKGROUND` images, broken-image and placeholder icons.
 - Measure memory use and set the app's memory size.
 
-**Exit test:** browse the plain-HTTP sites on the test list for an hour on
-the IIci setting with no crash.
+**Exit test:** browse the local test pages and the plain-HTTP retro sites
+(see Testing) for an hour on the IIci setting with no crash.
 
 ### 2. HTTPS without a proxy
 
@@ -150,9 +150,13 @@ test list.
 
 - `claude/test.md`: emulator setup, build, run and debugging.
 - `claude/testpages/`: local pages for each feature, served to the emulator.
-- **The site test list** (to write in milestone 1): real sites, plain HTTP and
-  HTTPS, chosen to cover text-heavy pages, tables, forms, logins, images and
-  JavaScript, plus bad-certificate test sites.
+- **Real sites before HTTPS:** almost the whole web needs HTTPS, so until
+  milestone 2 is done the only real sites are plain-HTTP ones made for old
+  browsers: frogfind.com, 68k.news, wiby.me and theoldnet.com (not yet
+  checked to still answer on plain HTTP).
+- **The site test list** (to write after milestone 2): real HTTPS sites,
+  mostly text-heavy (e.g. Wikipedia's mobile pages), chosen to cover tables,
+  forms, logins, images and JavaScript, plus bad-certificate test sites.
 - Every fix is confirmed in the emulator before and after.
 
 ## Risks
@@ -176,7 +180,7 @@ test list.
   pages: about 2.6 MB used (mostly the program itself) of the 8 MB
   partition's 7.7 MB heap. Real sites will need more; measure them once the
   site test list exists.
-- **The site test list.**
+- **The site test list.** Deferred until milestone 2 (HTTPS) is done.
 
 ## How to work on it
 
