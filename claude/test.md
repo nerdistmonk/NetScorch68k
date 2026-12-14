@@ -83,3 +83,76 @@ no warnings under `-Wall -Wextra`. To check it:
   `XP_ASSERT`: with no debugger installed, System 7 turns it into error 12.
 - **An app that quits silently** has usually failed a C `assert`, which ends
   in `exit`.
+
+## Facts worth knowing
+
+**The source**
+- The original June 1998 drop uses CR line endings and MacRoman. The repo
+  copy is LF. Convert any file you bring over from the drop (`tr '\r' '\n'`).
+- There is no `lib/libnet`; networking is `network/main`, `network/cache`,
+  `network/protocol/*` and `network/cnvts`.
+- The client JS engine is `js/src`, not `js/ref`. Its `pr*.c` files
+  duplicate NSPR's and are left out, except `prmjtime.c`.
+- `cvmime.c` isn't built, so `browser.c` registers the stream converters
+  itself:
+  - HTML and the parser;
+  - each image type → `IL_NewStream`;
+  - `FO_CACHE_AND_INTERNAL_IMAGE` → `NET_CacheConverter`, because libimg
+    fetches images through the cache.
+- `laybuiltin.c` is for a different product (SHACK) and isn't built. C++
+  files are untried.
+
+**Building**
+- Flags are `-m68020 -msoft-float`. Plain `-m68020` emits 68881 FPU code,
+  but the toolchain's libm is soft-float, so maths results come out wrong.
+- The product defines (from `build/mac/NSCrossProductDefines.h`) are in
+  `cmd/macfe68k/compat/prefix68k.h`, which is force-included for client
+  code but not NSPR. It includes `<OpenTransport.h>` first because of a
+  `SIGHUP` clash with newlib.
+- The app links the libraries with `--whole-archive`; without it the list
+  of unresolved symbols is meaningless.
+- `-DDEBUG` is on, so `XP_ASSERT` is live.
+- The original `include/cdefs.h` checked only `__GNUC_MINOR__ < 5`, so
+  under GCC 16.0 it defined `__attribute__` away. Retro68's `pascal` is an
+  attribute, so
+  every Toolbox trap used the C calling convention and corrupted the stack
+  (type 3 crashes). This is fixed in the tree; watch for it in any header
+  brought over from the drop.
+
+**The engine**
+- Set the `XP_App*` globals before the first HTTP request. Netlib asserts
+  `XP_AppCodeName`.
+- Netlib calls the global `FE_Alert`/`FE_Confirm`, not the context's
+  function table. `fedlgs68k.c` forwards them to `cx->funcs`.
+- `XP_GetString` takes an `int` id. Declaring it `int16`, as stubfe did,
+  reads the wrong half of the argument on the big-endian 68k.
+- With JavaScript off, `ET_SendEvent` runs form event closures at once.
+  The startup order is `PREF_Init`, set `javascript.enabled` false, then
+  `LM_InitMocha`.
+- Drawing goes through the context's `ContextFuncs` table. `cmd/stubfe`
+  supplies most entries, and `stubfe_extra.c` adds the handlers stubfe lacks.
+- No compositor is used. Layout draws images only on repaint, and fills
+  cell `BGCOLOR` through `EraseBackground`. It draws a cell's contents
+  before calling `DisplayCell`, so `DisplayCell` draws only the border.
+- libimg starts each image in its source colorspace. `_IMGCB_NewPixmap`
+  switches it to the display's 16-bit colorspace before the converter is
+  chosen.
+- Netlib tracing (`TRACEMSG`) goes through `net_Trace` in
+  `network/main/mktrace.c`.
+
+**The Mac side**
+- Windows must be `NewCWindow`. A plain `NewWindow` port maps
+  `RGBForeColor` to the eight QuickDraw colours.
+- QuickDraw italic leans past its advance width, so `qdfe.c` adds the
+  overhang to the end of italic runs.
+- 68k Toolbox completion routines get their arguments in registers, with
+  an unknown A5, so they need an asm entry stub. See `macio.c`
+  (`AsyncIOCompletion`) and `macthr.c` (the Time Manager).
+- The app must call `CloseOpenTransport` itself before quitting. NSPR's
+  `ExitToShellPatch` no longer does it, because at quit time the 68k ASLM
+  glue is gone and the call hangs.
+- `NSFindSymbol` always fails, because there is no Code Fragment Manager
+  on 68k.
+- To check a Toolbox call, disassemble with `m68k-apple-macos-objdump -d`:
+  a Pascal trap that returns a value must reserve a stack slot for the result.
+- Message text from Netscape breaks lines with LF; Mac dialog text breaks on CR.

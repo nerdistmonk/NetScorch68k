@@ -24,7 +24,8 @@ this repo.
 ## Next, in order
 
 1. Make a failed `XP_ASSERT` show its text in an alert and carry on,
-   instead of crashing with error type 12.
+   instead of crashing with error type 12. (`-DDEBUG` is on, so assertions
+   are live.)
 2. Test what's already written: body `BGCOLOR` repaint, animated GIFs,
    images inside tables, and form submit loading the result page.
 3. Status line and Stop: show loading progress, and let Command-. stop a load.
@@ -36,17 +37,27 @@ this repo.
    - `FILE` fields don't work;
    - lists have no drag-select;
    - disabled controls grey only their text.
-6. Images still missing: page and cell `BACKGROUND` images, and the
+6. Tables: the cellspacing gaps show the page background instead of the
+   table's colour.
+7. Images still missing: page and cell `BACKGROUND` images, and the
    broken-image and placeholder icons.
-7. Frames (`FRAMESET`): `DisplayEdge` does nothing yet, and there is only
+8. Frames (`FRAMESET`): `DisplayEdge` does nothing yet, and there is only
    one window.
-8. Prefs: load the default prefs and save the user's own.
-9. History and bookmarks: a Go menu with recent pages, and a Bookmarks menu.
-10. JavaScript in pages: start mocha (the JS runtime) and turn
+9. Platform layer, before anything writes files:
+   - `cmd/macfe68k/compat/fcntl.h` has guessed `O_*` values; check them
+     against newlib and NSPR.
+   - NSPR's memory allocator isn't linked: `MacintoshInitializeMemory` is
+     an empty stub in `linkstubs.c`.
+   - `prmapopt.c`'s check for `TCP_NODELAY` is switched off, because Open
+     Transport defines it as an enum. Whether the no-delay option works is
+     untested.
+10. Prefs: load the default prefs and save the user's own.
+11. History and bookmarks: a Go menu with recent pages, and a Bookmarks menu.
+12. JavaScript in pages: start mocha (the JS runtime) and turn
     `javascript.enabled` on.
-11. Character sets: libi18n's Unicode tables come from Mac resources this
+13. Character sets: libi18n's Unicode tables come from Mac resources this
     build doesn't have yet.
-12. HTTPS: needs real MD5/SHA1 and a TLS library; the free build's security
+14. HTTPS: needs real MD5/SHA1 and a TLS library; the free build's security
     module is stubs.
 
 Not planned: mail, news, the editor and Java. They aren't in this source.
