@@ -22,6 +22,16 @@ static const char *const chunks[] = {
 	"<table border=2 bgcolor=\"#ffff00\">",
 	"<tr><td bgcolor=\"#00ffff\">A1</td><td>B1</td></tr>",
 	"<tr bgcolor=\"#ff8080\"><td>A2</td><td>wider cell</td></tr></table>", "<hr noshade>", "<hr size=6>",
+	"<form>Name <input name=n value=\"Ann\" size=10>",
+	" <input type=password value=\"pw\" size=6>",
+	"<br><input type=checkbox checked> Mail <input type=checkbox> News",
+	" <input type=radio name=r checked> A <input type=radio name=r> B",
+	"<br><select><option>Red<option selected>Green</select>",
+	" <select size=3 multiple><option>One<option selected>Two",
+	"<option>Three<option>Four</select>",
+	" <textarea rows=2 cols=12 wrap=soft>A long line that wraps</textarea>",
+	"<br><input type=submit> <input type=reset> <input type=button value=Go>",
+	"<br><input type=file size=8 disabled></form>",
 	"</body></html>", NULL
 };
 
@@ -53,7 +63,7 @@ int main(void)
 
 	step("layouttest start");
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
-	SetRect(&bounds, 330, 60, 630, 330);
+	SetRect(&bounds, 330, 45, 630, 470);
 	win = (WindowPtr)NewCWindow(NULL, &bounds, (ConstStr255Param)"\pPage", true, documentProc, (WindowPtr)-1, false, 0);
 	if (!win) {
 		step("NewCWindow FAILED");
@@ -99,7 +109,7 @@ int main(void)
 		sprintf(msg, "doc %ld x %ld", (long)w, (long)h);
 		step(msg);
 		SetPort(win);
-		MoveTo(4, 262);
+		MoveTo(4, 417);
 		DrawText(msg, 0, (short)strlen(msg));
 	}
 	while (!Button())

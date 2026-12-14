@@ -16,6 +16,7 @@
 #include "il_util.h"
 #include "MIMGCB.h"
 #include "layout.h"
+#include "fe_proto.h"
 #include <string.h>
 #include <Quickdraw.h>
 #include <Fonts.h>
@@ -436,6 +437,648 @@ static void qdfe_DisplayCell(MWContext *cx, int loc, LO_CellStruct *c)
 	draw_border(&r, w, style, color);
 }
 
+/* Form elements are drawn, not real Toolbox controls: there is no event
+ * handling yet. Buttons, pop-ups and lists use the system font; text fields
+ * and textareas use Monaco 9 so SIZE and COLS count fixed character cells. */
+#define FIELD_INSET 4  /* 1-pixel frame + 3-pixel margin */
+#define BUTTON_PAD 12
+#define TOGGLE_SIZE 12
+#define POPUP_ARROW 11
+#define FILE_GAP 6
+
+static const char browse_label[] = "Browse\311"; /* MacRoman ellipsis */
+
+typedef struct {
+	short w, h, base;
+} ctl_box;
+
+static void use_font(int field)
+{
+	TextFont(field ? kFontIDMonaco : systemFont);
+	TextFace(0);
+	TextSize(field ? 9 : 12);
+}
+
+static void ink(int disabled)
+{
+	static const RGBColor grey = { 0x8080, 0x8080, 0x8080 };
+
+	if (disabled)
+		RGBForeColor(&grey);
+	else
+		ForeColor(blackColor);
+}
+
+static void fill_white(const Rect *r)
+{
+	ForeColor(whiteColor);
+	PaintRect(r);
+	ForeColor(blackColor);
+}
+
+static char *lock_str(PA_Block b)
+{
+	char *s = NULL;
+
+	if (b)
+		PA_LOCK(s, char *, b);
+	return s;
+}
+
+static void unlock_str(PA_Block b)
+{
+	if (b) {
+		PA_UNLOCK(b);
+	}
+}
+
+static short str_width(PA_Block b)
+{
+	char *s = lock_str(b);
+	short w = s ? TextWidth(s, 0, (short)strlen(s)) : 0;
+
+	unlock_str(b);
+	return w;
+}
+
+static PA_Block dup_block(PA_Block b)
+{
+	char *s = lock_str(b), *d;
+	PA_Block n = NULL;
+
+	if (s) {
+		n = PA_ALLOC(strlen(s) + 1);
+		if (n) {
+			PA_LOCK(d, char *, n);
+			strcpy(d, s);
+			PA_UNLOCK(n);
+		}
+	}
+	unlock_str(b);
+	return n;
+}
+
+/* Intersect the clip with r; returns the old clip for pop_clip. */
+static RgnHandle push_clip(const Rect *r)
+{
+	RgnHandle old = NewRgn(), rgn = NewRgn();
+
+	if (!old || !rgn) {
+		if (old)
+			DisposeRgn(old);
+		if (rgn)
+			DisposeRgn(rgn);
+		return NULL;
+	}
+	GetClip(old);
+	RectRgn(rgn, r);
+	SectRgn(rgn, old, rgn);
+	SetClip(rgn);
+	DisposeRgn(rgn);
+	return old;
+}
+
+static void pop_clip(RgnHandle old)
+{
+	if (old) {
+		SetClip(old);
+		DisposeRgn(old);
+	}
+}
+
+static ctl_box field_box(short cols, short rows)
+{
+	FontInfo fi;
+	ctl_box b;
+	short line;
+
+	use_font(1);
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	b.w = (short)(cols * CharWidth('0') + 2 * FIELD_INSET);
+	b.h = (short)(rows * line - fi.leading + 2 * FIELD_INSET);
+	b.base = (short)(FIELD_INSET + (rows - 1) * line + fi.ascent);
+	return b;
+}
+
+static ctl_box button_box(short text_w)
+{
+	FontInfo fi;
+	ctl_box b;
+
+	use_font(0);
+	GetFontInfo(&fi);
+	b.w = (short)(text_w + 2 * BUTTON_PAD);
+	b.h = (short)(fi.ascent + fi.descent + 5);
+	b.base = (short)((b.h - fi.ascent - fi.descent) / 2 + fi.ascent);
+	return b;
+}
+
+static short options_width(lo_FormElementSelectData *sel)
+{
+	lo_FormElementOptionData *opt;
+	short w = 0, ow;
+	int32 i;
+
+	if (!sel->options_valid || !sel->options)
+		return 0;
+	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	for (i = 0; i < sel->option_cnt; i++) {
+		ow = str_width(opt[i].text_value);
+		if (ow > w)
+			w = ow;
+	}
+	PA_UNLOCK(sel->options);
+	return w;
+}
+
+/* Pop-up: frame with a 1-pixel drop shadow and a down arrow at the right. */
+static ctl_box popup_box(lo_FormElementSelectData *sel)
+{
+	FontInfo fi;
+	ctl_box b;
+	short tw;
+
+	use_font(0);
+	tw = options_width(sel);
+	GetFontInfo(&fi);
+	b.w = (short)(1 + 6 + tw + 6 + POPUP_ARROW + 6 + 1 + 1);
+	b.h = (short)(fi.ascent + fi.descent + 4 + 1);
+	b.base = (short)(2 + fi.ascent);
+	return b;
+}
+
+static ctl_box list_box(lo_FormElementSelectData *sel)
+{
+	FontInfo fi;
+	ctl_box b;
+	short line, rows = (short)(sel->size > 0 ? sel->size : 1);
+
+	use_font(0);
+	b.w = (short)(options_width(sel) + 2 * FIELD_INSET);
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	b.h = (short)(rows * line + 4);
+	b.base = (short)(2 + (rows - 1) * line + fi.ascent);
+	return b;
+}
+
+/* FILE is a text field and a button sharing a baseline. */
+static ctl_box file_box(short cols, ctl_box *field, ctl_box *button)
+{
+	ctl_box b;
+	short below_f, below_b;
+
+	*field = field_box(cols, 1);
+	use_font(0);
+	*button = button_box(TextWidth(browse_label, 0,
+				       (short)(sizeof browse_label - 1)));
+	b.w = (short)(field->w + FILE_GAP + button->w);
+	b.base = field->base > button->base ? field->base : button->base;
+	below_f = (short)(field->h - field->base);
+	below_b = (short)(button->h - button->base);
+	b.h = (short)(b.base + (below_f > below_b ? below_f : below_b));
+	return b;
+}
+
+static ctl_box form_box(LO_FormElementData *d)
+{
+	ctl_box b = { 0, 0, 0 }, f, bt;
+
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+		b = field_box((short)d->ele_text.size, 1);
+		break;
+	case FORM_TYPE_FILE:
+		b = file_box((short)d->ele_text.size, &f, &bt);
+		break;
+	case FORM_TYPE_TEXTAREA:
+		b = field_box((short)d->ele_textarea.cols,
+			      (short)d->ele_textarea.rows);
+		break;
+	case FORM_TYPE_SUBMIT:
+	case FORM_TYPE_RESET:
+	case FORM_TYPE_BUTTON:
+		use_font(0);
+		b = button_box(str_width(d->ele_minimal.value));
+		break;
+	case FORM_TYPE_RADIO:
+	case FORM_TYPE_CHECKBOX:
+		b.w = b.h = TOGGLE_SIZE;
+		b.base = TOGGLE_SIZE - 1;
+		break;
+	case FORM_TYPE_SELECT_ONE:
+		b = popup_box(&d->ele_select);
+		break;
+	case FORM_TYPE_SELECT_MULT:
+		b = list_box(&d->ele_select);
+		break;
+	default: /* hidden, keygen, object, ...: nothing to show */
+		break;
+	}
+	return b;
+}
+
+/* The front end owns text values and option selection: start them from
+ * the defaults layout parsed. Called again on relayout, so only fill in
+ * what is unset. */
+static void init_value(LO_FormElementData *d)
+{
+	lo_FormElementOptionData *opt;
+	int32 i, any = 0;
+
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+	case FORM_TYPE_FILE:
+		if (!d->ele_text.current_text)
+			d->ele_text.current_text =
+				dup_block(d->ele_text.default_text);
+		break;
+	case FORM_TYPE_TEXTAREA:
+		if (!d->ele_textarea.current_text)
+			d->ele_textarea.current_text =
+				dup_block(d->ele_textarea.default_text);
+		break;
+	case FORM_TYPE_SELECT_ONE:
+	case FORM_TYPE_SELECT_MULT:
+		if (!d->ele_select.options_valid || !d->ele_select.options)
+			break;
+		PA_LOCK(opt, lo_FormElementOptionData *, d->ele_select.options);
+		for (i = 0; i < d->ele_select.option_cnt; i++)
+			any |= opt[i].selected;
+		if (!any)
+			for (i = 0; i < d->ele_select.option_cnt; i++)
+				opt[i].selected = opt[i].def_selected;
+		PA_UNLOCK(d->ele_select.options);
+		break;
+	default:
+		break;
+	}
+}
+
+static void qdfe_GetFormElementInfo(MWContext *cx, LO_FormElementStruct *fe)
+{
+	ctl_box b;
+
+	if (!qdfe_port || !fe->element_data)
+		return;
+	SetPort(qdfe_port);
+	init_value(fe->element_data);
+	b = form_box(fe->element_data);
+	fe->width = b.w;
+	fe->height = b.h;
+	fe->baseline = b.base;
+}
+
+static void draw_field(const Rect *r, PA_Block text, int password,
+		       int disabled)
+{
+	FontInfo fi;
+	RgnHandle clip;
+	Rect in = *r;
+	char *s;
+	short i, n;
+
+	fill_white(r);
+	FrameRect(r);
+	InsetRect(&in, FIELD_INSET, FIELD_INSET);
+	use_font(1);
+	GetFontInfo(&fi);
+	s = lock_str(text);
+	if (s && *s) {
+		clip = push_clip(&in);
+		ink(disabled);
+		MoveTo(in.left, (short)(in.top + fi.ascent));
+		n = (short)strlen(s);
+		if (password)
+			for (i = 0; i < n; i++)
+				DrawChar('\245'); /* MacRoman bullet */
+		else
+			DrawText(s, 0, n);
+		ForeColor(blackColor);
+		pop_clip(clip);
+	}
+	unlock_str(text);
+}
+
+/* Soft and hard wrap break long lines at COLS characters, at the last
+ * space when there is one. */
+static void draw_textarea(const Rect *r, lo_FormElementTextareaData *ta)
+{
+	FontInfo fi;
+	RgnHandle clip;
+	Rect in = *r;
+	char *s, *p, *end;
+	short y, line, len, cut, cols = (short)ta->cols;
+
+	fill_white(r);
+	FrameRect(r);
+	InsetRect(&in, FIELD_INSET, FIELD_INSET);
+	use_font(1);
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	s = lock_str(ta->current_text);
+	if (s) {
+		clip = push_clip(&in);
+		ink(ta->disabled);
+		y = (short)(in.top + fi.ascent);
+		p = s;
+		while (*p && y - fi.ascent < in.bottom) {
+			end = p;
+			while (*end && *end != '\n' && *end != '\r')
+				end++;
+			len = (short)(end - p);
+			cut = len;
+			if (ta->auto_wrap != TEXTAREA_WRAP_OFF && cols > 0 &&
+			    len > cols) {
+				for (cut = cols; cut > 0 && p[cut] != ' '; cut--)
+					;
+				if (cut == 0)
+					cut = cols;
+			}
+			MoveTo(in.left, y);
+			DrawText(p, 0, cut);
+			y = (short)(y + line);
+			p += cut;
+			if (cut < len) {
+				if (*p == ' ')
+					p++;
+			} else if (*p == '\r' && p[1] == '\n') {
+				p += 2;
+			} else if (*p) {
+				p++;
+			}
+		}
+		ForeColor(blackColor);
+		pop_clip(clip);
+	}
+	unlock_str(ta->current_text);
+}
+
+static void draw_button(const Rect *r, const char *s, short base,
+			int disabled)
+{
+	short oval = (short)(r->bottom - r->top < 16 ? r->bottom - r->top : 16);
+	short n;
+
+	ForeColor(whiteColor);
+	PaintRoundRect(r, oval, oval);
+	ForeColor(blackColor);
+	FrameRoundRect(r, oval, oval);
+	use_font(0);
+	if (s) {
+		n = (short)strlen(s);
+		ink(disabled);
+		MoveTo((short)((r->left + r->right - TextWidth(s, 0, n)) / 2),
+		       (short)(r->top + base));
+		DrawText(s, 0, n);
+		ForeColor(blackColor);
+	}
+}
+
+static void draw_toggle(const Rect *r, lo_FormElementToggleData *t)
+{
+	Rect dot = *r;
+
+	ink(t->disabled);
+	if (t->type == FORM_TYPE_RADIO) {
+		ForeColor(whiteColor);
+		PaintOval(r);
+		ink(t->disabled);
+		FrameOval(r);
+		if (t->toggled) {
+			InsetRect(&dot, 3, 3);
+			PaintOval(&dot);
+		}
+	} else {
+		fill_white(r);
+		ink(t->disabled);
+		FrameRect(r);
+		if (t->toggled) {
+			MoveTo(r->left, r->top);
+			LineTo((short)(r->right - 1), (short)(r->bottom - 1));
+			MoveTo((short)(r->right - 1), r->top);
+			LineTo(r->left, (short)(r->bottom - 1));
+		}
+	}
+	ForeColor(blackColor);
+}
+
+static void draw_popup(const Rect *r, lo_FormElementSelectData *sel,
+		       short base)
+{
+	lo_FormElementOptionData *opt;
+	Rect f = *r;
+	RgnHandle clip;
+	char *s;
+	short ax, ay, i;
+	int32 k, pick = 0;
+
+	f.right--;
+	f.bottom--;
+	fill_white(&f);
+	FrameRect(&f);
+	MoveTo((short)(f.left + 3), f.bottom);
+	LineTo(f.right, f.bottom);
+	LineTo(f.right, (short)(f.top + 3));
+	ax = (short)(f.right - 1 - 6 - POPUP_ARROW);
+	ay = (short)(f.top + (f.bottom - f.top - 6) / 2);
+	ink(sel->disabled);
+	for (i = 0; i < 6; i++) {
+		MoveTo((short)(ax + i), (short)(ay + i));
+		LineTo((short)(ax + POPUP_ARROW - 1 - i), (short)(ay + i));
+	}
+	if (sel->options_valid && sel->options && sel->option_cnt > 0) {
+		PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+		for (k = 0; k < sel->option_cnt; k++)
+			if (opt[k].selected) {
+				pick = k;
+				break;
+			}
+		use_font(0);
+		f.right = (short)(ax - 6);
+		clip = push_clip(&f);
+		s = lock_str(opt[pick].text_value);
+		if (s) {
+			MoveTo((short)(f.left + 1 + 6), (short)(r->top + base));
+			DrawText(s, 0, (short)strlen(s));
+		}
+		unlock_str(opt[pick].text_value);
+		pop_clip(clip);
+		PA_UNLOCK(sel->options);
+	}
+	ForeColor(blackColor);
+}
+
+/* Shows the first SIZE options; selected rows are drawn inverted. */
+static void draw_list(const Rect *r, lo_FormElementSelectData *sel)
+{
+	lo_FormElementOptionData *opt;
+	FontInfo fi;
+	RgnHandle clip;
+	Rect in = *r, row;
+	char *s;
+	short line;
+	int32 k;
+
+	fill_white(r);
+	FrameRect(r);
+	InsetRect(&in, 1, 2);
+	if (!sel->options_valid || !sel->options)
+		return;
+	use_font(0);
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	clip = push_clip(&in);
+	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	for (k = 0; k < sel->option_cnt; k++) {
+		row = in;
+		row.top = (short)(in.top + k * line);
+		row.bottom = (short)(row.top + line);
+		if (row.top >= in.bottom)
+			break;
+		if (opt[k].selected) {
+			ink(sel->disabled);
+			PaintRect(&row);
+			ForeColor(whiteColor);
+		} else {
+			ink(sel->disabled);
+		}
+		s = lock_str(opt[k].text_value);
+		if (s) {
+			MoveTo((short)(r->left + FIELD_INSET),
+			       (short)(row.top + fi.ascent));
+			DrawText(s, 0, (short)strlen(s));
+		}
+		unlock_str(opt[k].text_value);
+	}
+	PA_UNLOCK(sel->options);
+	pop_clip(clip);
+	ForeColor(blackColor);
+}
+
+static void qdfe_DisplayFormElement(MWContext *cx, int loc,
+				    LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+	ctl_box b, f, bt;
+	short x, y;
+	Rect r;
+
+	if (!qdfe_port || !d)
+		return;
+	SetPort(qdfe_port);
+	PenNormal();
+	b = form_box(d);
+	if (b.w <= 0 || b.h <= 0)
+		return;
+	x = (short)(fe->x + fe->x_offset + fe->border_horiz_space);
+	y = (short)(fe->y + fe->y_offset + fe->border_vert_space);
+	SetRect(&r, x, y, (short)(x + b.w), (short)(y + b.h));
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+		draw_field(&r, d->ele_text.current_text,
+			   d->type == FORM_TYPE_PASSWORD, d->ele_text.disabled);
+		break;
+	case FORM_TYPE_FILE:
+		b = file_box((short)d->ele_text.size, &f, &bt);
+		SetRect(&r, x, (short)(y + b.base - f.base), (short)(x + f.w),
+			(short)(y + b.base - f.base + f.h));
+		draw_field(&r, d->ele_text.current_text, 0,
+			   d->ele_text.disabled);
+		r.left = (short)(r.right + FILE_GAP);
+		r.right = (short)(r.left + bt.w);
+		r.top = (short)(y + b.base - bt.base);
+		r.bottom = (short)(r.top + bt.h);
+		draw_button(&r, browse_label, bt.base, d->ele_text.disabled);
+		break;
+	case FORM_TYPE_TEXTAREA:
+		draw_textarea(&r, &d->ele_textarea);
+		break;
+	case FORM_TYPE_SUBMIT:
+	case FORM_TYPE_RESET:
+	case FORM_TYPE_BUTTON:
+		draw_button(&r, lock_str(d->ele_minimal.value), b.base,
+			    d->ele_minimal.disabled);
+		unlock_str(d->ele_minimal.value);
+		break;
+	case FORM_TYPE_RADIO:
+	case FORM_TYPE_CHECKBOX:
+		draw_toggle(&r, &d->ele_toggle);
+		break;
+	case FORM_TYPE_SELECT_ONE:
+		draw_popup(&r, &d->ele_select, b.base);
+		break;
+	case FORM_TYPE_SELECT_MULT:
+		draw_list(&r, &d->ele_select);
+		break;
+	default:
+		break;
+	}
+}
+
+/* Nothing is edited in the front end yet, so current_text is already the
+ * value; hiding has no widget to remove. */
+static void qdfe_GetFormElementValue(MWContext *cx, LO_FormElementStruct *fe,
+				     XP_Bool hide)
+{
+	if (fe->element_data)
+		init_value(fe->element_data);
+}
+
+static void qdfe_ResetFormElement(MWContext *cx, LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+	lo_FormElementOptionData *opt;
+	int32 i;
+
+	if (!d)
+		return;
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+	case FORM_TYPE_FILE:
+		if (d->ele_text.current_text)
+			PA_FREE(d->ele_text.current_text);
+		d->ele_text.current_text = NULL;
+		break;
+	case FORM_TYPE_TEXTAREA:
+		if (d->ele_textarea.current_text)
+			PA_FREE(d->ele_textarea.current_text);
+		d->ele_textarea.current_text = NULL;
+		break;
+	case FORM_TYPE_RADIO:
+	case FORM_TYPE_CHECKBOX:
+		d->ele_toggle.toggled = d->ele_toggle.default_toggle;
+		break;
+	case FORM_TYPE_SELECT_ONE:
+	case FORM_TYPE_SELECT_MULT:
+		if (!d->ele_select.options_valid || !d->ele_select.options)
+			break;
+		PA_LOCK(opt, lo_FormElementOptionData *, d->ele_select.options);
+		for (i = 0; i < d->ele_select.option_cnt; i++)
+			opt[i].selected = opt[i].def_selected;
+		PA_UNLOCK(d->ele_select.options);
+		break;
+	default:
+		return;
+	}
+	init_value(d);
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
+static void qdfe_SetFormElementToggle(MWContext *cx, LO_FormElementStruct *fe,
+				      XP_Bool toggle)
+{
+	if (!fe->element_data)
+		return;
+	fe->element_data->ele_toggle.toggled = toggle;
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
 static int init_images(MWContext *cx)
 {
 	IL_RGBBits rgb;
@@ -480,6 +1123,11 @@ MWContext *qdfe_new_context(GrafPtr port)
 	qdfe_funcs.DisplayBorder = qdfe_DisplayBorder;
 	qdfe_funcs.DisplayTable = qdfe_DisplayTable;
 	qdfe_funcs.DisplayCell = qdfe_DisplayCell;
+	qdfe_funcs.GetFormElementInfo = qdfe_GetFormElementInfo;
+	qdfe_funcs.GetFormElementValue = qdfe_GetFormElementValue;
+	qdfe_funcs.ResetFormElement = qdfe_ResetFormElement;
+	qdfe_funcs.SetFormElementToggle = qdfe_SetFormElementToggle;
+	qdfe_funcs.DisplayFormElement = qdfe_DisplayFormElement;
 	cx->funcs = &qdfe_funcs;
 	cx->convertPixX = 1;
 	cx->convertPixY = 1;

@@ -21,7 +21,7 @@ been linked and run on System 7 (Basilisk68k):
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
 | NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host); a refused connection returns `PR_CONNECT_REFUSED_ERROR` instead of hanging |
 | NSPR file I/O        | `PR_Open`, `PR_Write`, `PR_Seek`, `PR_Read`, `PR_Close` work (`tests/nspr`) |
-| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list, rules (sunken bevel, solid black with `noshade`) and a bordered table with table, row and cell `BGCOLOR` (`doc 300 x 219`); `fetchtest` fetches a page from the host through netlib (`NET_GetURL`) and renders it the same way |
+| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list, rules (sunken bevel, solid black with `noshade`) and a bordered table with table, row and cell `BGCOLOR`, and a form with every control type (`doc 300 x 375`); `fetchtest` fetches a page from the host through netlib (`NET_GetURL`) and renders it the same way |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
@@ -165,12 +165,13 @@ a 16-bit direct (1-5-5-5) colorspace, and icons are not drawn yet.
 
 `shims/qdfe.c` builds the QuickDraw `MWContext` (`qdfe_new_context(port)`): it
 copies stubfe's table and overrides text metrics/drawing, background, HR,
-bullets, borders and table/cell borders, and creates the 16-bit image context.
+bullets, borders, table/cell borders and form elements, and creates the
+16-bit image context.
 Elements are drawn in document coordinates (scroll with `SetOrigin`); no
 compositor is used. A shaded HR is a 1-pixel sunken bevel in the page
-background's shades. Text, background, HR, bullets and table borders are
-verified on the emulator; form elements and `DisplayEdge` (frameset dividers)
-are still no-ops. Table borders follow the table's `border_style` (HTML
+background's shades. Text, background, HR, bullets, table borders and form
+elements are verified on the emulator; `DisplayEdge` (frameset dividers) is
+still a no-op. Table borders follow the table's `border_style` (HTML
 default `outset`, in the page background colour) with per-side widths; cells
 get the inset counterpart. Layout draws a cell's contents before calling
 `DisplayCell`, so `DisplayCell` draws only the border. Cell `BGCOLOR`
@@ -180,7 +181,18 @@ and cellspacing gaps show the page background. The test
 windows are `NewCWindow`s: a basic `NewWindow` port maps `RGBForeColor` to
 the eight QuickDraw colours, so bevel greys would come out black or white.
 
-**Next steps:** forms in `qdfe`. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
+Form elements are drawn in System 7 style, not created as Toolbox controls,
+and nothing reacts to the mouse or keyboard yet. Buttons, pop-ups and lists
+use the system font; text fields and textareas use Monaco 9, so `SIZE` and
+`COLS` are exact character cells. The front end owns text values
+(`current_text`, started from the default) and option selection (started
+from `def_selected`); layout owns checkbox/radio state. Reset and toggle
+update the value and redraw. Lists show the first `SIZE` options with no
+scroll bar; `FILE` is a field plus a Browse button; hidden, keygen and
+object elements take no space.
+
+**Next steps:** form interaction (an event loop: clicks on buttons,
+toggles and pop-ups, TextEdit in fields), list scroll bars. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
 unicode tables, TLS.
 
 **Facts worth knowing**
