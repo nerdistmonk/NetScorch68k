@@ -63,6 +63,14 @@ static void set_font(const LO_TextAttr *a)
 	TextSize(size);
 }
 
+/* QuickDraw italic leans 1 pixel right per 2 rows above the baseline and
+ * does not widen the advance, so an italic run overhangs the text after it.
+ * Reserve the lean at mid x-height (about a quarter of the ascent). */
+static short italic_extra(const LO_TextAttr *a, const FontInfo *fi)
+{
+	return (a->fontmask & LO_FONT_ITALIC) ? (short)((fi->ascent + 2) / 4) : 0;
+}
+
 static int qdfe_GetTextInfo(MWContext *cx, LO_TextStruct *text,
 			    LO_TextInfo *info)
 {
@@ -79,21 +87,28 @@ static int qdfe_GetTextInfo(MWContext *cx, LO_TextStruct *text,
 	info->ascent = fi.ascent;
 	info->descent = fi.descent;
 	info->lbearing = 0;
-	info->rbearing = 0;
+	info->rbearing = info->max_width + italic_extra(text->text_attr, &fi);
 	return 0;
 }
 
 static int qdfe_MeasureText(MWContext *cx, LO_TextStruct *text, short *locs)
 {
 	char *s = (char *)text->text;
+	FontInfo fi;
+	short extra;
 	int i;
 
 	if (!qdfe_port || !text->text_attr || !s)
 		return 0;
 	SetPort(qdfe_port);
 	set_font(text->text_attr);
-	for (i = 0; i <= text->text_len; i++)
+	GetFontInfo(&fi);
+	extra = italic_extra(text->text_attr, &fi);
+	for (i = 0; i < text->text_len; i++)
 		locs[i] = TextWidth(s, 0, i);
+	/* Only the run's end gets the overhang; lines that wrap mid-run end
+	 * at the window edge where it doesn't matter. */
+	locs[i] = TextWidth(s, 0, i) + extra;
 	return 0;
 }
 

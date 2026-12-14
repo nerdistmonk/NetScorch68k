@@ -75,3 +75,11 @@ target_include_directories(layouttest PRIVATE ${MINC})
 target_compile_options(layouttest PRIVATE ${OLDC} "SHELL:-include time.h" "SHELL:-include ${ROOT}/shims/mozprefix.h")
 # Pull in every object so the link reports everything the client layers still need.
 target_link_libraries(layouttest -Wl,--whole-archive mozlib nsprlib -Wl,--no-whole-archive)
+
+# fetchtest: GET http://10.0.2.2:8000/ over NSPR sockets and lay out the page
+# (serve tests/layout/www on the host, port 8000). Needs the real OT libraries.
+add_application(fetchtest CONSOLE fetch.c size.r stubs.c ${ROOT}/shims/linkstubs.c ${ROOT}/shims/otglue.c)
+target_include_directories(fetchtest PRIVATE ${MINC})
+target_compile_options(fetchtest PRIVATE ${OLDC} "SHELL:-include time.h" "SHELL:-include ${ROOT}/shims/mozprefix.h")
+target_compile_definitions(fetchtest PRIVATE REAL_OT OT_NO_ERRNO)
+target_link_libraries(fetchtest -Wl,--whole-archive mozlib nsprlib -Wl,--no-whole-archive OpenTptInet OpenTransport OpenTransportApp)

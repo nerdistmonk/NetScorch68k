@@ -20,7 +20,7 @@ run on System 7 (Basilisk68k):
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
 | NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host); a refused connection returns `PR_CONNECT_REFUSED_ERROR` instead of hanging |
 | NSPR file I/O        | `PR_Open`, `PR_Write`, `PR_Seek`, `PR_Read`, `PR_Close` work (`tests/nspr`) |
-| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list and rule (`doc 300 x 141`) |
+| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list and rule (`doc 300 x 141`); `fetchtest` GETs a page from the host over NSPR sockets and renders it the same way |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
@@ -133,7 +133,12 @@ lay out with Mozilla's `lib/layout`, draw with QuickDraw.
 **Where it stands:** NSPR, JS, JPEG, Open Transport, sockets and file I/O are
 proven on the emulator. `tests/layout` (`render.c`) feeds a small HTML
 string through the real parser and layout into `qdfe`, and the Page window
-shows the heading, paragraph, bullets and rule correctly. Stand-ins so far: `shims/xpfile68k.c` (XP_File layer over the
+shows the heading, paragraph, bullets and rule correctly. `fetchtest`
+(`fetch.c`) does an HTTP/1.0 GET of `http://10.0.2.2:8000/` with NSPR
+sockets over real Open Transport and streams the body into the parser as it
+arrives; serve `tests/layout/www` on the host (`python3 -m http.server 8000`).
+QuickDraw italic leans past its advance width, so `qdfe.c` adds the overhang
+to the end of italic runs (`MeasureText`) and to `rbearing`. Stand-ins so far: `shims/xpfile68k.c` (XP_File layer over the
 File Manager, replacing the PowerPlant-based `xp_file_mac.cp`),
 `shims/mochastubs.c` (script security checks are permissive, no signed
 scripts), `shims/fe68k.c` (no-op plugins, passwords, bookmarks, PNG, print
@@ -151,8 +156,8 @@ in document coordinates (scroll with `SetOrigin`); no compositor is used.
 Text, background, HR and bullets are verified on the emulator; tables, form
 elements and `DisplayEdge` are still no-ops.
 
-**Next steps:** fetch and render a page over NSPR sockets (netlib path),
-then tables and forms in `qdfe`. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
+**Next steps:** fetch through Mozilla's netlib (`NET_GetURL`) instead of
+the hand-written GET, then tables and forms in `qdfe`. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
 unicode tables, TLS.
 
 **Facts worth knowing**
