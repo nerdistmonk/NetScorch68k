@@ -18,7 +18,10 @@ static const char *const chunks[] = {
 	"<html>", "<head>", "<title>Hello</title>", "</head>",
 	"<body bgcolor=\"#ffffff\">", "<h1>NetScorch</h1>",
 	"<p>Mozilla layout running on a 68k Mac.</p>",
-	"<ul><li>one<li>two</ul>", "<hr>", "</body></html>", NULL
+	"<ul><li>one<li>two</ul>", "<hr>",
+	"<table border=2><tr><td>A1</td><td>B1</td></tr>",
+	"<tr><td>A2</td><td>wider cell</td></tr></table>", "<hr noshade>", "<hr size=6>",
+	"</body></html>", NULL
 };
 
 static void *pa_alloc(unsigned int n) { return malloc(n); }
@@ -50,9 +53,9 @@ int main(void)
 	step("layouttest start");
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
 	SetRect(&bounds, 330, 60, 630, 330);
-	win = NewWindow(NULL, &bounds, (ConstStr255Param)"\pPage", true, documentProc, (WindowPtr)-1, false, 0);
+	win = (WindowPtr)NewCWindow(NULL, &bounds, (ConstStr255Param)"\pPage", true, documentProc, (WindowPtr)-1, false, 0);
 	if (!win) {
-		step("NewWindow FAILED");
+		step("NewCWindow FAILED");
 		return 1;
 	}
 	SetPort(win);

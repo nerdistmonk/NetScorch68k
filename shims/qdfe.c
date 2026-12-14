@@ -15,6 +15,7 @@
 #include "libimg.h"
 #include "il_util.h"
 #include "MIMGCB.h"
+#include "layout.h"
 #include <string.h>
 #include <Quickdraw.h>
 #include <Fonts.h>
@@ -211,10 +212,15 @@ static void qdfe_SetDocDimension(MWContext *cx, int loc, int32 w, int32 h)
 	qdfe_doc_height = h;
 }
 
+static void draw_border(const Rect *r, const short w[4], int32 style,
+			const LO_Color *color);
+
+/* A shaded rule is a 1-pixel sunken box in the page background's shades,
+ * as Netscape draws it. */
 static void qdfe_DisplayHR(MWContext *cx, int loc, LO_HorizRuleStruct *hr)
 {
+	static const short one[4] = { 1, 1, 1, 1 };
 	Rect r;
-	RGBColor gray = { 0x8000, 0x8000, 0x8000 };
 
 	if (!qdfe_port)
 		return;
@@ -223,13 +229,10 @@ static void qdfe_DisplayHR(MWContext *cx, int loc, LO_HorizRuleStruct *hr)
 		(short)(hr->y + hr->y_offset),
 		(short)(hr->x + hr->x_offset + hr->width),
 		(short)(hr->y + hr->y_offset + hr->height));
-	if (hr->ele_attrmask & 1) { /* LO_ELE_SHADED */
-		RGBForeColor(&gray);
+	if (hr->ele_attrmask & LO_ELE_SHADED)
+		draw_border(&r, one, BORDER_INSET, &qdfe_bg);
+	else
 		PaintRect(&r);
-		ForeColor(blackColor);
-	} else {
-		PaintRect(&r);
-	}
 }
 
 static void qdfe_DisplayBullet(MWContext *cx, int loc, LO_BulletStruct *b)
@@ -265,6 +268,172 @@ static void qdfe_DisplayBorder(MWContext *cx, int loc, int x, int y, int w,
 	FrameRect(&r);
 	PenNormal();
 	ForeColor(blackColor);
+}
+
+/* Bevel shades of a border colour: half way to white for the lit side, half
+ * way to black for the shadow. A near-white colour has no lighter shade, so
+ * it is darkened by a quarter instead, keeping the lit side visible. */
+static void shade(const LO_Color *c, int light, RGBColor *out)
+{
+	unsigned short r = (unsigned short)(c->red * 257);
+	unsigned short g = (unsigned short)(c->green * 257);
+	unsigned short b = (unsigned short)(c->blue * 257);
+
+	if (!light) {
+		r /= 2;
+		g /= 2;
+		b /= 2;
+	} else if (c->red >= 0xF0 && c->green >= 0xF0 && c->blue >= 0xF0) {
+		r -= r / 4;
+		g -= g / 4;
+		b -= b / 4;
+	} else {
+		r += (unsigned short)((0xFFFF - r) / 2);
+		g += (unsigned short)((0xFFFF - g) / 2);
+		b += (unsigned short)((0xFFFF - b) / 2);
+	}
+	out->red = r;
+	out->green = g;
+	out->blue = b;
+}
+
+/* One band of a border: lines i = 0..n-1 inward from the edge of r, starting
+ * at inset `from`. The ends of each line step inward with the neighbouring
+ * sides' widths so the corners meet on a diagonal. */
+static void border_band(const Rect *r, short from, short n, const short w[4],
+			const RGBColor *tl, const RGBColor *br)
+{
+	short i, d, t, l, b, rt;
+
+	for (i = from; i < from + n; i++) {
+		RGBForeColor(tl);
+		if (i < w[0]) { /* top */
+			l = (short)(r->left + i * w[1] / w[0]);
+			rt = (short)(r->right - 1 - i * w[3] / w[0]);
+			MoveTo(l, (short)(r->top + i));
+			LineTo(rt, (short)(r->top + i));
+		}
+		if (i < w[1]) { /* left */
+			t = (short)(r->top + i * w[0] / w[1]);
+			b = (short)(r->bottom - 1 - i * w[2] / w[1]);
+			MoveTo((short)(r->left + i), t);
+			LineTo((short)(r->left + i), b);
+		}
+		RGBForeColor(br);
+		if (i < w[2]) { /* bottom */
+			d = (short)(i * w[1] / w[2]);
+			l = (short)(r->left + d + 1);
+			rt = (short)(r->right - 1 - i * w[3] / w[2]);
+			MoveTo(l, (short)(r->bottom - 1 - i));
+			LineTo(rt, (short)(r->bottom - 1 - i));
+		}
+		if (i < w[3]) { /* right */
+			t = (short)(r->top + i * w[0] / w[3] + 1);
+			b = (short)(r->bottom - 1 - i * w[2] / w[3]);
+			MoveTo((short)(r->right - 1 - i), t);
+			LineTo((short)(r->right - 1 - i), b);
+		}
+	}
+}
+
+/* Draw a CSS-style border inside r. w[] holds the top, left, bottom and
+ * right widths. Dotted and dashed are drawn solid. */
+static void draw_border(const Rect *r, const short w[4], int32 style,
+			const LO_Color *color)
+{
+	RGBColor base, light, dark;
+	short max = 0, i, half, third;
+
+	for (i = 0; i < 4; i++)
+		if (w[i] > max)
+			max = w[i];
+	if (max <= 0 || style == BORDER_NONE)
+		return;
+	base.red = (unsigned short)(color->red * 257);
+	base.green = (unsigned short)(color->green * 257);
+	base.blue = (unsigned short)(color->blue * 257);
+	shade(color, 1, &light);
+	shade(color, 0, &dark);
+	PenNormal();
+	switch (style) {
+	case BORDER_INSET:
+		border_band(r, 0, max, w, &dark, &light);
+		break;
+	case BORDER_OUTSET:
+		border_band(r, 0, max, w, &light, &dark);
+		break;
+	case BORDER_GROOVE:
+	case BORDER_RIDGE:
+		half = (short)((max + 1) / 2);
+		if (style == BORDER_GROOVE) {
+			border_band(r, 0, half, w, &dark, &light);
+			border_band(r, half, (short)(max - half), w, &light, &dark);
+		} else {
+			border_band(r, 0, half, w, &light, &dark);
+			border_band(r, half, (short)(max - half), w, &dark, &light);
+		}
+		break;
+	case BORDER_DOUBLE:
+		if (max >= 3) {
+			third = (short)((max + 1) / 3);
+			border_band(r, 0, third, w, &base, &base);
+			border_band(r, (short)(max - third), third, w, &base,
+				    &base);
+			break;
+		}
+		/* too thin for two lines: draw solid */
+		border_band(r, 0, max, w, &base, &base);
+		break;
+	default:
+		border_band(r, 0, max, w, &base, &base);
+		break;
+	}
+	ForeColor(blackColor);
+}
+
+static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
+{
+	Rect r;
+	short w[4];
+
+	if (!qdfe_port)
+		return;
+	w[0] = (short)t->border_top_width;
+	w[1] = (short)t->border_left_width;
+	w[2] = (short)t->border_bottom_width;
+	w[3] = (short)t->border_right_width;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)(t->x + t->x_offset), (short)(t->y + t->y_offset),
+		(short)(t->x + t->x_offset + t->width),
+		(short)(t->y + t->y_offset + t->height));
+	draw_border(&r, w, t->border_style, &t->border_color);
+}
+
+/* Cells get the inset counterpart of their table's border, in the table's
+ * border colour (by default the page background). */
+static void qdfe_DisplayCell(MWContext *cx, int loc, LO_CellStruct *c)
+{
+	lo_TableRec *table = (lo_TableRec *)c->table;
+	const LO_Color *color = &qdfe_bg;
+	int32 style = BORDER_INSET;
+	Rect r;
+	short w[4];
+
+	if (!qdfe_port || c->border_width <= 0)
+		return;
+	if (table && table->table_ele) {
+		color = &table->table_ele->border_color;
+		if (table->table_ele->border_style == BORDER_INSET)
+			style = BORDER_OUTSET;
+		else if (table->table_ele->border_style != BORDER_OUTSET)
+			style = table->table_ele->border_style;
+	}
+	w[0] = w[1] = w[2] = w[3] = (short)c->border_width;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)(c->x + c->x_offset), (short)(c->y + c->y_offset),
+		(short)(c->x + c->x_offset + c->width),
+		(short)(c->y + c->y_offset + c->height));
+	draw_border(&r, w, style, color);
 }
 
 static int init_images(MWContext *cx)
@@ -309,6 +478,8 @@ MWContext *qdfe_new_context(GrafPtr port)
 	qdfe_funcs.DisplayHR = qdfe_DisplayHR;
 	qdfe_funcs.DisplayBullet = qdfe_DisplayBullet;
 	qdfe_funcs.DisplayBorder = qdfe_DisplayBorder;
+	qdfe_funcs.DisplayTable = qdfe_DisplayTable;
+	qdfe_funcs.DisplayCell = qdfe_DisplayCell;
 	cx->funcs = &qdfe_funcs;
 	cx->convertPixX = 1;
 	cx->convertPixY = 1;

@@ -72,10 +72,10 @@ int main(void)
 	XP_AppPlatform = "Mac68k";
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
 	SetRect(&bounds, 330, 45, 635, 470);
-	win = NewWindow(NULL, &bounds, (ConstStr255Param)"\pPage", true,
+	win = (WindowPtr)NewCWindow(NULL, &bounds, (ConstStr255Param)"\pPage", true,
 			documentProc, (WindowPtr)-1, false, 0);
 	if (!win) {
-		step("NewWindow FAILED");
+		step("NewCWindow FAILED");
 		return 1;
 	}
 	SetPort(win);
