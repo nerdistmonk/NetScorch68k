@@ -1,0 +1,601 @@
+/* NetScorch: the browser application. One page window with a vertical
+ * scroll bar; links, Open Location, Back and form submission load pages
+ * through netlib, and layout draws them with the QuickDraw front end.
+ *
+ * The window port is normally in "page state": origin at the scroll
+ * position (so layout draws in document coordinates) and clip limited to
+ * the page area. Anything that draws the scroll bar switches to "chrome
+ * state" (origin 0, full clip) and back. */
+
+#include <stdlib.h>
+#include <string.h>
+#include <Quickdraw.h>
+#include <Fonts.h>
+#include <Events.h>
+#include <Menus.h>
+#include <TextEdit.h>
+#include <Dialogs.h>
+#include <Controls.h>
+#include <ControlDefinitions.h>
+#include <MacWindows.h>
+#include <Devices.h>
+#include <ToolUtils.h>
+#include <Sound.h>
+#include "structs.h"
+#include "proto.h"
+#include "net.h"
+#include "nspr.h"
+#include "libi18n.h"
+#include "gui.h"
+#include "prefapi.h"
+#include "libmocha.h"
+#include "il_strm.h"
+#include "qdfe.h"
+#include "fetimer68k.h"
+
+extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
+
+#define HOME_URL "http://10.0.2.2:8000/"
+#define BAR_W 16
+#define LINE_H 16
+#define HIST_MAX 32
+#define PSTR(s) ((ConstStr255Param)(s))
+
+enum { MENU_APPLE = 128, MENU_FILE, MENU_GO };
+enum { FILE_OPEN = 1, FILE_QUIT = 3 };
+enum { GO_BACK = 1 };
+enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130 };
+enum { OPEN_FIELD = 4 };
+
+static WindowPtr win;
+static ControlHandle vbar;
+static MWContext *cx;
+static Rect page; /* page area at origin 0 */
+static short scroll_y;
+static int loading, quit;
+static char *history[HIST_MAX];
+static int hist_n;
+static int new_entry; /* the current load added history[hist_n - 1] */
+
+static void *pa_alloc(unsigned int n) { return malloc(n); }
+static void pa_free(void *p) { free(p); }
+
+static void page_state(void)
+{
+	Rect r = page;
+
+	SetPort(win);
+	SetOrigin(0, scroll_y);
+	OffsetRect(&r, 0, scroll_y);
+	ClipRect(&r);
+}
+
+static void chrome_state(void)
+{
+	SetPort(win);
+	SetOrigin(0, 0);
+	ClipRect(&win->portRect);
+}
+
+static short page_h(void)
+{
+	return (short)(page.bottom - page.top);
+}
+
+static void c2p(const char *s, Str255 p)
+{
+	size_t n = strlen(s);
+
+	if (n > 255)
+		n = 255;
+	p[0] = (unsigned char)n;
+	memcpy(p + 1, s, n);
+}
+
+static void update_bar(void)
+{
+	int32 w, h;
+	long max;
+
+	qdfe_doc_size(&w, &h);
+	max = (long)h - page_h();
+	if (max < 0)
+		max = 0;
+	if (max > 32000)
+		max = 32000;
+	if (max == GetControlMaximum(vbar))
+		return;
+	chrome_state();
+	SetControlMaximum(vbar, (short)max);
+	page_state();
+}
+
+/* Scroll the page so document row y is at the top. */
+static void scroll_to(long y)
+{
+	short dy;
+	Rect r;
+	RgnHandle junk;
+
+	if (y > GetControlMaximum(vbar))
+		y = GetControlMaximum(vbar);
+	if (y < 0)
+		y = 0;
+	dy = (short)(scroll_y - y);
+	if (!dy)
+		return;
+	page_state();
+	r = page;
+	OffsetRect(&r, 0, scroll_y);
+	if (dy > -page_h() && dy < page_h()) {
+		junk = NewRgn();
+		ScrollRect(&r, 0, dy, junk);
+		DisposeRgn(junk);
+	}
+	scroll_y = (short)y;
+	page_state();
+	/* Redraw the rows that scrolled into view. */
+	r = page;
+	OffsetRect(&r, 0, scroll_y);
+	if (dy < 0 && -dy < page_h())
+		r.top = r.bottom + dy;
+	else if (dy > 0 && dy < page_h())
+		r.bottom = r.top + dy;
+	ClipRect(&r);
+	qdfe_refresh(cx);
+	chrome_state();
+	SetControlValue(vbar, scroll_y);
+	page_state();
+}
+
+static pascal void bar_action(ControlHandle c, short part)
+{
+	long y = scroll_y;
+
+	switch (part) {
+	case kControlUpButtonPart:
+		y -= LINE_H;
+		break;
+	case kControlDownButtonPart:
+		y += LINE_H;
+		break;
+	case kControlPageUpPart:
+		y -= page_h() - LINE_H;
+		break;
+	case kControlPageDownPart:
+		y += page_h() - LINE_H;
+		break;
+	default:
+		return;
+	}
+	scroll_to(y);
+	chrome_state(); /* TrackControl expects the port as it left it */
+	(void)c;
+}
+
+static void bar_click(Point pt)
+{
+	ControlHandle c;
+	short part;
+
+	chrome_state();
+	part = FindControl(pt, win, &c);
+	if (c != vbar || !part) {
+		page_state();
+		return;
+	}
+	if (part == kControlIndicatorPart) {
+		if (TrackControl(c, pt, NULL))
+			scroll_to(GetControlValue(c));
+	} else {
+		TrackControl(c, pt, (ControlActionUPP)bar_action);
+	}
+	page_state();
+}
+
+static void show_alert(short id, const char *msg, short *item)
+{
+	Str255 p;
+	short i;
+
+	c2p(msg, p);
+	ParamText(p, PSTR("\p"), PSTR("\p"), PSTR("\p"));
+	InitCursor();
+	i = id == ALERT_CONFIRM ? CautionAlert(id, NULL) : NoteAlert(id, NULL);
+	if (item)
+		*item = i;
+	if (loading)
+		SetCursor(*GetCursor(watchCursor));
+	page_state();
+}
+
+static void fe_alert(MWContext *c, const char *msg)
+{
+	(void)c;
+	show_alert(ALERT_NOTE, msg, NULL);
+}
+
+static XP_Bool fe_confirm(MWContext *c, const char *msg)
+{
+	short item;
+
+	(void)c;
+	show_alert(ALERT_CONFIRM, msg, &item);
+	return item == ok;
+}
+
+static void fe_set_title(MWContext *c, char *title)
+{
+	Str255 p;
+
+	(void)c;
+	if ((!title || !*title) && hist_n)
+		title = history[hist_n - 1];
+	c2p(title ? title : "", p);
+	SetWTitle(win, p);
+}
+
+static void fe_get_doc_position(MWContext *c, int loc, int32 *x, int32 *y)
+{
+	(void)c;
+	(void)loc;
+	*x = 0;
+	*y = scroll_y;
+}
+
+static void fe_set_doc_position(MWContext *c, int loc, int32 x, int32 y)
+{
+	(void)c;
+	(void)loc;
+	(void)x;
+	update_bar();
+	scroll_to(y);
+}
+
+static void url_exit(URL_Struct *url, int status, MWContext *c)
+{
+	if (status < 0 && new_entry && hist_n) {
+		XP_FREE(history[--hist_n]);
+		new_entry = 0;
+	}
+	loading = 0;
+	InitCursor();
+	if (status < 0 && url->error_msg)
+		fe_alert(c, url->error_msg);
+	NET_FreeURLStruct(url);
+}
+
+static void push_history(const char *addr)
+{
+	if (hist_n == HIST_MAX) {
+		XP_FREE(history[0]);
+		memmove(history, history + 1, (HIST_MAX - 1) * sizeof *history);
+		hist_n--;
+	}
+	history[hist_n] = XP_STRDUP(addr);
+	if (history[hist_n])
+		hist_n++;
+}
+
+static void go(const char *addr, int add, LO_FormSubmitData *sub)
+{
+	URL_Struct *url;
+
+	new_entry = 0;
+	if (loading)
+		NET_InterruptWindow(cx);
+	qdfe_blur(cx);
+	url = NET_CreateURLStruct(addr, NET_DONT_RELOAD);
+	if (!url)
+		return;
+	if (sub)
+		NET_AddLOSubmitDataToURLStruct(sub, url);
+	if (add) {
+		push_history(url->address);
+		new_entry = 1;
+	}
+	scroll_y = 0;
+	chrome_state();
+	SetControlValue(vbar, 0);
+	page_state();
+	loading = 1;
+	SetCursor(*GetCursor(watchCursor));
+	NET_GetURL(url, FO_PRESENT, cx, url_exit);
+}
+
+static void go_back(void)
+{
+	if (hist_n < 2)
+		return;
+	XP_FREE(history[--hist_n]);
+	go(history[hist_n - 1], 0, NULL);
+}
+
+static void open_location(void)
+{
+	DialogPtr d;
+	short item, type;
+	Handle h;
+	Rect r;
+	Str255 p;
+	char addr[264];
+
+	InitCursor();
+	d = GetNewDialog(DLOG_OPEN, NULL, (WindowPtr)-1);
+	if (!d) {
+		page_state();
+		return;
+	}
+	GetDialogItem(d, OPEN_FIELD, &type, &h, &r);
+	c2p(hist_n ? history[hist_n - 1] : "", p);
+	SetDialogItemText(h, p);
+	SelectDialogItemText(d, OPEN_FIELD, 0, 32767);
+	SetDialogDefaultItem(d, ok);
+	SetDialogCancelItem(d, cancel);
+	do
+		ModalDialog(NULL, &item);
+	while (item != ok && item != cancel);
+	GetDialogItemText(h, p);
+	DisposeDialog(d);
+	page_state();
+	if (item != ok || !p[0])
+		return;
+	addr[0] = '\0';
+	memcpy(addr, p + 1, p[0]);
+	addr[p[0]] = '\0';
+	if (!strstr(addr, "://")) {
+		memmove(addr + 7, addr, (size_t)p[0] + 1);
+		memcpy(addr, "http://", 7);
+	}
+	go(addr, 1, NULL);
+}
+
+static void do_menu(long choice)
+{
+	short menu = (short)(choice >> 16), item = (short)choice;
+	Str255 name;
+
+	switch (menu) {
+	case MENU_APPLE:
+		if (item == 1) {
+			show_alert(ALERT_NOTE, "NetScorch: Netscape's June 1998 source for 68k Macs.", NULL);
+		} else {
+			GetMenuItemText(GetMenuHandle(MENU_APPLE), item, name);
+			OpenDeskAcc(name);
+			page_state();
+		}
+		break;
+	case MENU_FILE:
+		if (item == FILE_OPEN)
+			open_location();
+		else if (item == FILE_QUIT)
+			quit = 1;
+		break;
+	case MENU_GO:
+		if (item == GO_BACK)
+			go_back();
+		break;
+	default:
+		break;
+	}
+	HiliteMenu(0);
+}
+
+static void content_click(EventRecord *ev)
+{
+	Point pt = ev->where;
+	LO_FormSubmitData *sub;
+	char *link;
+
+	chrome_state();
+	GlobalToLocal(&pt);
+	if (pt.h >= page.right) {
+		bar_click(pt);
+		return;
+	}
+	page_state();
+	pt = ev->where;
+	GlobalToLocal(&pt);
+	sub = qdfe_click(cx, pt, ev->modifiers);
+	if (sub) {
+		PA_LOCK(link, char *, sub->action);
+		if (link)
+			go(link, 1, sub);
+		PA_UNLOCK(sub->action);
+		LO_FreeSubmitData(sub);
+		return;
+	}
+	link = qdfe_link_at(cx, pt);
+	if (link) {
+		go(link, 1, NULL);
+		XP_FREE(link);
+	}
+}
+
+static void do_event(EventRecord *ev)
+{
+	WindowPtr w;
+	short part;
+	char c;
+
+	switch (ev->what) {
+	case mouseDown:
+		part = FindWindow(ev->where, &w);
+		if (part == inMenuBar) {
+			do_menu(MenuSelect(ev->where));
+		} else if (part == inSysWindow) {
+			SystemClick(ev, w);
+		} else if (part == inDrag) {
+			DragWindow(w, ev->where, &qd.screenBits.bounds);
+			page_state();
+		} else if (part == inGoAway) {
+			if (TrackGoAway(w, ev->where))
+				quit = 1;
+		} else if (part == inContent && w == win) {
+			if (w != FrontWindow())
+				SelectWindow(w);
+			else
+				content_click(ev);
+		}
+		break;
+	case keyDown:
+	case autoKey:
+		c = (char)(ev->message & charCodeMask);
+		if (ev->modifiers & cmdKey) {
+			if (ev->what == keyDown)
+				do_menu(MenuKey(c));
+		} else {
+			qdfe_key(cx, c, ev->modifiers);
+		}
+		break;
+	case updateEvt:
+		w = (WindowPtr)ev->message;
+		BeginUpdate(w);
+		if (w == win) {
+			chrome_state();
+			DrawControls(win);
+			page_state();
+			qdfe_refresh(cx);
+		}
+		EndUpdate(w);
+		break;
+	case activateEvt:
+		if ((WindowPtr)ev->message == win) {
+			chrome_state();
+			HiliteControl(vbar, (ev->modifiers & activeFlag) ? 0 : 255);
+			page_state();
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+static void make_menus(void)
+{
+	MenuHandle m;
+
+	m = NewMenu(MENU_APPLE, PSTR("\p\024"));
+	AppendMenu(m, PSTR("\pAbout NetScorch\311;(-"));
+	AppendResMenu(m, 'DRVR');
+	InsertMenu(m, 0);
+	m = NewMenu(MENU_FILE, PSTR("\pFile"));
+	AppendMenu(m, PSTR("\pOpen Location\311/L;(-;Quit/Q"));
+	InsertMenu(m, 0);
+	m = NewMenu(MENU_GO, PSTR("\pGo"));
+	AppendMenu(m, PSTR("\pBack/["));
+	InsertMenu(m, 0);
+	DrawMenuBar();
+}
+
+static int make_window(void)
+{
+	Rect b, r;
+
+	SetRect(&b, 4, 42, 636, 476);
+	win = NewCWindow(NULL, &b, PSTR("\pNetScorch"), true, noGrowDocProc,
+			 (WindowPtr)-1, true, 0);
+	if (!win)
+		return 0;
+	SetPort(win);
+	page = win->portRect;
+	page.right -= BAR_W - 1;
+	r = win->portRect;
+	SetRect(&r, (short)(r.right - BAR_W + 1), (short)(r.top - 1),
+		(short)(r.right + 1), (short)(r.bottom + 1));
+	vbar = NewControl(win, &r, PSTR("\p"), true, 0, 0, 0, scrollBarProc, 0);
+	return vbar != NULL;
+}
+
+static int start_engine(void)
+{
+	static PA_InitData parser_data;
+	PA_Functions funcs;
+
+	/* What macfe's uapp.cp loads from 'STR#' 210; netlib needs these for
+	 * the User-Agent header and asserts that they are set. */
+	XP_AppName = "Netscape";
+	XP_AppCodeName = "Mozilla";
+	XP_AppVersion = "5.0 [en] (Macintosh; I; 68K)";
+	XP_AppLanguage = "EN";
+	XP_AppPlatform = "Mac68k";
+	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
+	/* With JavaScript off, ET_SendEvent runs form event closures (e.g.
+	 * Reset) at once. */
+	PREF_Init(NULL);
+	PREF_SetBoolPref("javascript.enabled", FALSE);
+	LM_InitMocha();
+	page_state();
+	cx = qdfe_new_context(win);
+	if (!cx)
+		return 0;
+	cx->type = MWContextBrowser;
+	cx->funcs->Alert = fe_alert;
+	cx->funcs->Confirm = fe_confirm;
+	cx->funcs->SetDocTitle = fe_set_title;
+	cx->funcs->GetDocPosition = fe_get_doc_position;
+	cx->funcs->SetDocPosition = fe_set_doc_position;
+	funcs.mem_allocate = pa_alloc;
+	funcs.mem_free = pa_free;
+	funcs.PA_ParsedTag = LO_ProcessTag;
+	if (!PA_ParserInit(&funcs))
+		return 0;
+	NET_InitNetLib(8192, 4);
+	/* The part of NET_RegisterMIMEDecoders (cvmime.c, not built) that
+	 * HTML needs: charset conversion, then the parser. */
+	parser_data.output_func = LO_ProcessTag;
+	NET_RegisterContentTypeConverter(TEXT_HTML, FO_PRESENT, NULL,
+					 INTL_ConvCharCode);
+	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_PRESENT,
+					 &parser_data, PA_BeginParseMDL);
+	/* Inline images go to the image library (also from cvmime.c). */
+	NET_RegisterContentTypeConverter(IMAGE_GIF, FO_INTERNAL_IMAGE,
+					 (void *)IL_GIF, IL_NewStream);
+	NET_RegisterContentTypeConverter(IMAGE_JPG, FO_INTERNAL_IMAGE,
+					 (void *)IL_JPEG, IL_NewStream);
+	NET_RegisterContentTypeConverter(IMAGE_PJPG, FO_INTERNAL_IMAGE,
+					 (void *)IL_JPEG, IL_NewStream);
+	NET_RegisterContentTypeConverter(IMAGE_XBM, FO_INTERNAL_IMAGE,
+					 (void *)IL_XBM, IL_NewStream);
+	NET_RegisterContentTypeConverter("*", FO_INTERNAL_IMAGE,
+					 (void *)IL_UNKNOWN, IL_NewStream);
+	/* libimg asks for images through the cache (FO_CACHE_AND_INTERNAL_IMAGE). */
+	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_INTERNAL_IMAGE, NULL,
+					 NET_CacheConverter);
+	return 1;
+}
+
+int main(void)
+{
+	EventRecord ev;
+	XP_Bool busy;
+
+	InitGraf(&qd.thePort);
+	InitFonts();
+	InitWindows();
+	InitMenus();
+	TEInit();
+	InitDialogs(NULL);
+	InitCursor();
+	FlushEvents(everyEvent, 0);
+	make_menus();
+	if (!make_window() || !start_engine()) {
+		SysBeep(10);
+		return 1;
+	}
+	go(HOME_URL, 1, NULL);
+	while (!quit) {
+		/* Inline images may still be loading after the page itself. */
+		busy = NET_PollSockets();
+		if (WaitNextEvent(everyEvent, &ev, loading || busy ? 0 : 6, NULL))
+			do_event(&ev);
+		fe68k_FireTimeouts();
+		update_bar();
+		qdfe_idle(cx);
+	}
+	if (loading)
+		NET_InterruptWindow(cx);
+	qdfe_blur(cx);
+	CloseOpenTransport();
+	return 0;
+}

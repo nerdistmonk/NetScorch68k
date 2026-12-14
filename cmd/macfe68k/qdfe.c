@@ -1,0 +1,1873 @@
+/* QuickDraw front end: builds an MWContext whose function table draws layout
+ * output into a GrafPort. Everything not overridden here falls back to
+ * cmd/stubfe's no-op handlers.
+ *
+ * Elements are drawn in document coordinates, so the application scrolls by
+ * calling SetOrigin() on the port. Layers are not used: with no compositor
+ * layout calls the FE_Display* handlers directly. */
+
+/* Handlers must match the fixed ContextFuncs signatures. */
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+
+#include "structs.h"
+#include "lo_ele.h"
+#include "ctxtfunc.h"
+#include "libimg.h"
+#include "il_util.h"
+#include "MIMGCB.h"
+#include "layout.h"
+#include "fe_proto.h"
+#include "proto.h"
+#include <string.h>
+#include <Quickdraw.h>
+#include <Fonts.h>
+#include <Events.h>
+#include <Menus.h>
+#include <TextEdit.h>
+#include <MacWindows.h>
+#include <Controls.h>
+#include "qdfe.h"
+
+
+extern MWContext *STUBFE_CreateMWContext(void);
+
+static ContextFuncs qdfe_funcs;
+static GrafPtr qdfe_port;
+static int32 qdfe_doc_width, qdfe_doc_height;
+static LO_Color qdfe_bg = { 255, 255, 255 };
+
+static void set_color(const LO_Color *c, int fore)
+{
+	RGBColor rgb;
+
+	rgb.red = (unsigned short)(c->red * 257);
+	rgb.green = (unsigned short)(c->green * 257);
+	rgb.blue = (unsigned short)(c->blue * 257);
+	if (fore)
+		RGBForeColor(&rgb);
+	else
+		RGBBackColor(&rgb);
+}
+
+static void set_font(const LO_TextAttr *a)
+{
+	short face = 0, size;
+
+	if (a->fontmask & LO_FONT_FIXED)
+		TextFont(22); /* Courier */
+	else
+		TextFont(20); /* Times */
+	if (a->fontmask & LO_FONT_BOLD)
+		face |= bold;
+	if (a->fontmask & LO_FONT_ITALIC)
+		face |= italic;
+	if (a->attrmask & LO_ATTR_UNDERLINE)
+		face |= underline;
+	TextFace(face);
+	if (a->point_size >= 1.0)
+		size = (short)(a->point_size + 0.5);
+	else
+		size = (short)(8 + 2 * (a->size > 0 ? a->size : 3));
+	TextSize(size);
+}
+
+/* QuickDraw italic leans 1 pixel right per 2 rows above the baseline and
+ * does not widen the advance, so an italic run overhangs the text after it.
+ * Reserve the lean at mid x-height (about a quarter of the ascent). */
+static short italic_extra(const LO_TextAttr *a, const FontInfo *fi)
+{
+	return (a->fontmask & LO_FONT_ITALIC) ? (short)((fi->ascent + 2) / 4) : 0;
+}
+
+static int qdfe_GetTextInfo(MWContext *cx, LO_TextStruct *text,
+			    LO_TextInfo *info)
+{
+	FontInfo fi;
+	char *s;
+
+	if (!qdfe_port || !text->text_attr)
+		return -1;
+	SetPort(qdfe_port);
+	set_font(text->text_attr);
+	GetFontInfo(&fi);
+	s = (char *)text->text;
+	info->max_width = s ? TextWidth(s, 0, text->text_len) : 0;
+	info->ascent = fi.ascent;
+	info->descent = fi.descent;
+	info->lbearing = 0;
+	info->rbearing = info->max_width + italic_extra(text->text_attr, &fi);
+	return 0;
+}
+
+static int qdfe_MeasureText(MWContext *cx, LO_TextStruct *text, short *locs)
+{
+	char *s = (char *)text->text;
+	FontInfo fi;
+	short extra;
+	int i;
+
+	if (!qdfe_port || !text->text_attr || !s)
+		return 0;
+	SetPort(qdfe_port);
+	set_font(text->text_attr);
+	GetFontInfo(&fi);
+	extra = italic_extra(text->text_attr, &fi);
+	for (i = 0; i < text->text_len; i++)
+		locs[i] = TextWidth(s, 0, i);
+	/* Only the run's end gets the overhang; lines that wrap mid-run end
+	 * at the window edge where it doesn't matter. */
+	locs[i] = TextWidth(s, 0, i) + extra;
+	return 0;
+}
+
+static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
+{
+	FontInfo fi;
+	Rect r;
+	char *s = (char *)text->text;
+	short x, base;
+
+	if (!qdfe_port || !text->text_attr || !s)
+		return;
+	if (start < 0)
+		start = 0;
+	if (end >= text->text_len)
+		end = text->text_len - 1;
+	if (end < start)
+		return;
+	SetPort(qdfe_port);
+	set_font(text->text_attr);
+	GetFontInfo(&fi);
+	x = (short)(text->x + text->x_offset + TextWidth(s, 0, (short)start));
+	base = (short)(text->y + text->y_offset + fi.ascent);
+	if (need_bg) {
+		SetRect(&r, x, (short)(text->y + text->y_offset),
+			(short)(x + TextWidth(s, (short)start,
+					      (short)(end - start + 1))),
+			(short)(text->y + text->y_offset + text->height));
+		set_color(&text->text_attr->bg, 1);
+		PaintRect(&r);
+	}
+	set_color(&text->text_attr->fg, 1);
+	MoveTo(x, base);
+	DrawText(s, (short)start, (short)(end - start + 1));
+	ForeColor(blackColor);
+}
+
+static void qdfe_DisplayText(MWContext *cx, int loc, LO_TextStruct *text,
+			     XP_Bool need_bg)
+{
+	draw_text(text, 0, text->text_len - 1, need_bg);
+}
+
+static void qdfe_DisplaySubtext(MWContext *cx, int loc, LO_TextStruct *text,
+				int32 start, int32 end, XP_Bool need_bg)
+{
+	draw_text(text, start, end, need_bg);
+}
+
+/* The page area: the port rect, narrowed by the clip region so an
+ * application can keep scroll bars outside it. */
+static void view_rect(Rect *r)
+{
+	Rect c = (**qdfe_port->clipRgn).rgnBBox;
+
+	if (!SectRect(&qdfe_port->portRect, &c, r))
+		*r = qdfe_port->portRect;
+}
+
+static void qdfe_LayoutNewDocument(MWContext *cx, URL_Struct *url, int32 *w,
+				   int32 *h, int32 *mw, int32 *mh)
+{
+	Rect r;
+
+	view_rect(&r);
+	*w = r.right - r.left;
+	*h = r.bottom - r.top;
+	*mw = 8;
+	*mh = 8;
+	qdfe_doc_width = qdfe_doc_height = 0;
+	/* Layout doesn't clear the view for a new document. */
+	qdfe_bg.red = qdfe_bg.green = qdfe_bg.blue = 255;
+	SetPort(qdfe_port);
+	set_color(&qdfe_bg, 1);
+	PaintRect(&r);
+	ForeColor(blackColor);
+}
+
+/* libi18n has already converted page text to the display charset. */
+static char *qdfe_TranslateISOText(MWContext *cx, int charset, char *s)
+{
+	return s;
+}
+
+static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
+				 uint32 w, uint32 h, LO_Color *bg)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
+	set_color(bg ? bg : &qdfe_bg, 1);
+	PaintRect(&r);
+	ForeColor(blackColor);
+}
+
+static void qdfe_ClearView(MWContext *cx, int which)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	r = qdfe_port->portRect;
+	set_color(&qdfe_bg, 1);
+	PaintRect(&r);
+	ForeColor(blackColor);
+}
+
+static void qdfe_SetBackgroundColor(MWContext *cx, uint8 r, uint8 g, uint8 b)
+{
+	qdfe_bg.red = r;
+	qdfe_bg.green = g;
+	qdfe_bg.blue = b;
+}
+
+static void qdfe_SetDocDimension(MWContext *cx, int loc, int32 w, int32 h)
+{
+	qdfe_doc_width = w;
+	qdfe_doc_height = h;
+}
+
+static void draw_border(const Rect *r, const short w[4], int32 style,
+			const LO_Color *color);
+
+/* A shaded rule is a 1-pixel sunken box in the page background's shades,
+ * as Netscape draws it. */
+static void qdfe_DisplayHR(MWContext *cx, int loc, LO_HorizRuleStruct *hr)
+{
+	static const short one[4] = { 1, 1, 1, 1 };
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)(hr->x + hr->x_offset),
+		(short)(hr->y + hr->y_offset),
+		(short)(hr->x + hr->x_offset + hr->width),
+		(short)(hr->y + hr->y_offset + hr->height));
+	if (hr->ele_attrmask & LO_ELE_SHADED)
+		draw_border(&r, one, BORDER_INSET, &qdfe_bg);
+	else
+		PaintRect(&r);
+}
+
+static void qdfe_DisplayBullet(MWContext *cx, int loc, LO_BulletStruct *b)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)(b->x + b->x_offset), (short)(b->y + b->y_offset),
+		(short)(b->x + b->x_offset + b->width),
+		(short)(b->y + b->y_offset + b->height));
+	if (b->bullet_type == BULLET_SQUARE)
+		PaintRect(&r);
+	else if (b->bullet_type == BULLET_ROUND)
+		FrameOval(&r);
+	else
+		PaintOval(&r);
+}
+
+static void qdfe_DisplayBorder(MWContext *cx, int loc, int x, int y, int w,
+			       int h, int bw, LO_Color *color,
+			       LO_LineStyle style)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
+	set_color(color, 1);
+	PenSize((short)bw, (short)bw);
+	FrameRect(&r);
+	PenNormal();
+	ForeColor(blackColor);
+}
+
+/* Bevel shades of a border colour: half way to white for the lit side, half
+ * way to black for the shadow. A near-white colour has no lighter shade, so
+ * it is darkened by a quarter instead, keeping the lit side visible. */
+static void shade(const LO_Color *c, int light, RGBColor *out)
+{
+	unsigned short r = (unsigned short)(c->red * 257);
+	unsigned short g = (unsigned short)(c->green * 257);
+	unsigned short b = (unsigned short)(c->blue * 257);
+
+	if (!light) {
+		r /= 2;
+		g /= 2;
+		b /= 2;
+	} else if (c->red >= 0xF0 && c->green >= 0xF0 && c->blue >= 0xF0) {
+		r -= r / 4;
+		g -= g / 4;
+		b -= b / 4;
+	} else {
+		r += (unsigned short)((0xFFFF - r) / 2);
+		g += (unsigned short)((0xFFFF - g) / 2);
+		b += (unsigned short)((0xFFFF - b) / 2);
+	}
+	out->red = r;
+	out->green = g;
+	out->blue = b;
+}
+
+/* One band of a border: lines i = 0..n-1 inward from the edge of r, starting
+ * at inset `from`. The ends of each line step inward with the neighbouring
+ * sides' widths so the corners meet on a diagonal. */
+static void border_band(const Rect *r, short from, short n, const short w[4],
+			const RGBColor *tl, const RGBColor *br)
+{
+	short i, d, t, l, b, rt;
+
+	for (i = from; i < from + n; i++) {
+		RGBForeColor(tl);
+		if (i < w[0]) { /* top */
+			l = (short)(r->left + i * w[1] / w[0]);
+			rt = (short)(r->right - 1 - i * w[3] / w[0]);
+			MoveTo(l, (short)(r->top + i));
+			LineTo(rt, (short)(r->top + i));
+		}
+		if (i < w[1]) { /* left */
+			t = (short)(r->top + i * w[0] / w[1]);
+			b = (short)(r->bottom - 1 - i * w[2] / w[1]);
+			MoveTo((short)(r->left + i), t);
+			LineTo((short)(r->left + i), b);
+		}
+		RGBForeColor(br);
+		if (i < w[2]) { /* bottom */
+			d = (short)(i * w[1] / w[2]);
+			l = (short)(r->left + d + 1);
+			rt = (short)(r->right - 1 - i * w[3] / w[2]);
+			MoveTo(l, (short)(r->bottom - 1 - i));
+			LineTo(rt, (short)(r->bottom - 1 - i));
+		}
+		if (i < w[3]) { /* right */
+			t = (short)(r->top + i * w[0] / w[3] + 1);
+			b = (short)(r->bottom - 1 - i * w[2] / w[3]);
+			MoveTo((short)(r->right - 1 - i), t);
+			LineTo((short)(r->right - 1 - i), b);
+		}
+	}
+}
+
+/* Draw a CSS-style border inside r. w[] holds the top, left, bottom and
+ * right widths. Dotted and dashed are drawn solid. */
+static void draw_border(const Rect *r, const short w[4], int32 style,
+			const LO_Color *color)
+{
+	RGBColor base, light, dark;
+	short max = 0, i, half, third;
+
+	for (i = 0; i < 4; i++)
+		if (w[i] > max)
+			max = w[i];
+	if (max <= 0 || style == BORDER_NONE)
+		return;
+	base.red = (unsigned short)(color->red * 257);
+	base.green = (unsigned short)(color->green * 257);
+	base.blue = (unsigned short)(color->blue * 257);
+	shade(color, 1, &light);
+	shade(color, 0, &dark);
+	PenNormal();
+	switch (style) {
+	case BORDER_INSET:
+		border_band(r, 0, max, w, &dark, &light);
+		break;
+	case BORDER_OUTSET:
+		border_band(r, 0, max, w, &light, &dark);
+		break;
+	case BORDER_GROOVE:
+	case BORDER_RIDGE:
+		half = (short)((max + 1) / 2);
+		if (style == BORDER_GROOVE) {
+			border_band(r, 0, half, w, &dark, &light);
+			border_band(r, half, (short)(max - half), w, &light, &dark);
+		} else {
+			border_band(r, 0, half, w, &light, &dark);
+			border_band(r, half, (short)(max - half), w, &dark, &light);
+		}
+		break;
+	case BORDER_DOUBLE:
+		if (max >= 3) {
+			third = (short)((max + 1) / 3);
+			border_band(r, 0, third, w, &base, &base);
+			border_band(r, (short)(max - third), third, w, &base,
+				    &base);
+			break;
+		}
+		/* too thin for two lines: draw solid */
+		border_band(r, 0, max, w, &base, &base);
+		break;
+	default:
+		border_band(r, 0, max, w, &base, &base);
+		break;
+	}
+	ForeColor(blackColor);
+}
+
+static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
+{
+	Rect r;
+	short w[4];
+
+	if (!qdfe_port)
+		return;
+	w[0] = (short)t->border_top_width;
+	w[1] = (short)t->border_left_width;
+	w[2] = (short)t->border_bottom_width;
+	w[3] = (short)t->border_right_width;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)(t->x + t->x_offset), (short)(t->y + t->y_offset),
+		(short)(t->x + t->x_offset + t->width),
+		(short)(t->y + t->y_offset + t->height));
+	draw_border(&r, w, t->border_style, &t->border_color);
+}
+
+/* Cells get the inset counterpart of their table's border, in the table's
+ * border colour (by default the page background). */
+static void qdfe_DisplayCell(MWContext *cx, int loc, LO_CellStruct *c)
+{
+	lo_TableRec *table = (lo_TableRec *)c->table;
+	const LO_Color *color = &qdfe_bg;
+	int32 style = BORDER_INSET;
+	Rect r;
+	short w[4];
+
+	if (!qdfe_port || c->border_width <= 0)
+		return;
+	if (table && table->table_ele) {
+		color = &table->table_ele->border_color;
+		if (table->table_ele->border_style == BORDER_INSET)
+			style = BORDER_OUTSET;
+		else if (table->table_ele->border_style != BORDER_OUTSET)
+			style = table->table_ele->border_style;
+	}
+	w[0] = w[1] = w[2] = w[3] = (short)c->border_width;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)(c->x + c->x_offset), (short)(c->y + c->y_offset),
+		(short)(c->x + c->x_offset + c->width),
+		(short)(c->y + c->y_offset + c->height));
+	draw_border(&r, w, style, color);
+}
+
+/* Form elements are drawn, not real Toolbox controls: there is no event
+ * handling yet. Buttons, pop-ups and lists use the system font; text fields
+ * and textareas use Monaco 9 so SIZE and COLS count fixed character cells. */
+#define FIELD_INSET 4  /* 1-pixel frame + 3-pixel margin */
+#define BUTTON_PAD 12
+#define TOGGLE_SIZE 12
+#define POPUP_ARROW 11
+#define FILE_GAP 6
+
+static const char browse_label[] = "Browse\311"; /* MacRoman ellipsis */
+
+typedef struct {
+	short w, h, base;
+} ctl_box;
+
+static void use_font(int field)
+{
+	TextFont(field ? kFontIDMonaco : systemFont);
+	TextFace(0);
+	TextSize(field ? 9 : 12);
+}
+
+static void ink(int disabled)
+{
+	static const RGBColor grey = { 0x8080, 0x8080, 0x8080 };
+
+	if (disabled)
+		RGBForeColor(&grey);
+	else
+		ForeColor(blackColor);
+}
+
+static void fill_white(const Rect *r)
+{
+	ForeColor(whiteColor);
+	PaintRect(r);
+	ForeColor(blackColor);
+}
+
+static char *lock_str(PA_Block b)
+{
+	char *s = NULL;
+
+	if (b)
+		PA_LOCK(s, char *, b);
+	return s;
+}
+
+static void unlock_str(PA_Block b)
+{
+	if (b) {
+		PA_UNLOCK(b);
+	}
+}
+
+static short str_width(PA_Block b)
+{
+	char *s = lock_str(b);
+	short w = s ? TextWidth(s, 0, (short)strlen(s)) : 0;
+
+	unlock_str(b);
+	return w;
+}
+
+static PA_Block dup_block(PA_Block b)
+{
+	char *s = lock_str(b), *d;
+	PA_Block n = NULL;
+
+	if (s) {
+		n = PA_ALLOC(strlen(s) + 1);
+		if (n) {
+			PA_LOCK(d, char *, n);
+			strcpy(d, s);
+			PA_UNLOCK(n);
+		}
+	}
+	unlock_str(b);
+	return n;
+}
+
+/* Intersect the clip with r; returns the old clip for pop_clip. */
+static RgnHandle push_clip(const Rect *r)
+{
+	RgnHandle old = NewRgn(), rgn = NewRgn();
+
+	if (!old || !rgn) {
+		if (old)
+			DisposeRgn(old);
+		if (rgn)
+			DisposeRgn(rgn);
+		return NULL;
+	}
+	GetClip(old);
+	RectRgn(rgn, r);
+	SectRgn(rgn, old, rgn);
+	SetClip(rgn);
+	DisposeRgn(rgn);
+	return old;
+}
+
+static void pop_clip(RgnHandle old)
+{
+	if (old) {
+		SetClip(old);
+		DisposeRgn(old);
+	}
+}
+
+static ctl_box field_box(short cols, short rows)
+{
+	FontInfo fi;
+	ctl_box b;
+	short line;
+
+	use_font(1);
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	b.w = (short)(cols * CharWidth('0') + 2 * FIELD_INSET);
+	b.h = (short)(rows * line - fi.leading + 2 * FIELD_INSET);
+	b.base = (short)(FIELD_INSET + (rows - 1) * line + fi.ascent);
+	return b;
+}
+
+static ctl_box button_box(short text_w)
+{
+	FontInfo fi;
+	ctl_box b;
+
+	use_font(0);
+	GetFontInfo(&fi);
+	b.w = (short)(text_w + 2 * BUTTON_PAD);
+	b.h = (short)(fi.ascent + fi.descent + 5);
+	b.base = (short)((b.h - fi.ascent - fi.descent) / 2 + fi.ascent);
+	return b;
+}
+
+static short options_width(lo_FormElementSelectData *sel)
+{
+	lo_FormElementOptionData *opt;
+	short w = 0, ow;
+	int32 i;
+
+	if (!sel->options_valid || !sel->options)
+		return 0;
+	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	for (i = 0; i < sel->option_cnt; i++) {
+		ow = str_width(opt[i].text_value);
+		if (ow > w)
+			w = ow;
+	}
+	PA_UNLOCK(sel->options);
+	return w;
+}
+
+/* Pop-up: frame with a 1-pixel drop shadow and a down arrow at the right. */
+static ctl_box popup_box(lo_FormElementSelectData *sel)
+{
+	FontInfo fi;
+	ctl_box b;
+	short tw;
+
+	use_font(0);
+	tw = options_width(sel);
+	GetFontInfo(&fi);
+	b.w = (short)(1 + 6 + tw + 6 + POPUP_ARROW + 6 + 1 + 1);
+	b.h = (short)(fi.ascent + fi.descent + 4 + 1);
+	b.base = (short)(2 + fi.ascent);
+	return b;
+}
+
+/* Lists with more options than rows get a vertical scroll bar at the right;
+ * its frame shares the list frame's right, top and bottom lines. The top
+ * visible row is kept in the select's FE_Data, which layout never uses. */
+#define SCROLL_W 16
+
+static short list_rows(lo_FormElementSelectData *sel)
+{
+	return (short)(sel->size > 0 ? sel->size : 1);
+}
+
+static int32 list_max_top(lo_FormElementSelectData *sel)
+{
+	if (!sel->options_valid || !sel->options ||
+	    sel->option_cnt <= list_rows(sel))
+		return 0;
+	return sel->option_cnt - list_rows(sel);
+}
+
+static int32 list_top(lo_FormElementSelectData *sel)
+{
+	int32 top = (int32)(long)sel->FE_Data, max = list_max_top(sel);
+
+	return top < 0 ? 0 : top > max ? max : top;
+}
+
+static ctl_box list_box(lo_FormElementSelectData *sel)
+{
+	FontInfo fi;
+	ctl_box b;
+	short line, rows = list_rows(sel);
+
+	use_font(0);
+	b.w = (short)(options_width(sel) + 2 * FIELD_INSET);
+	if (list_max_top(sel) > 0)
+		b.w += SCROLL_W - 1;
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	b.h = (short)(rows * line + 4);
+	b.base = (short)(2 + (rows - 1) * line + fi.ascent);
+	return b;
+}
+
+/* FILE is a text field and a button sharing a baseline. */
+static ctl_box file_box(short cols, ctl_box *field, ctl_box *button)
+{
+	ctl_box b;
+	short below_f, below_b;
+
+	*field = field_box(cols, 1);
+	use_font(0);
+	*button = button_box(TextWidth(browse_label, 0,
+				       (short)(sizeof browse_label - 1)));
+	b.w = (short)(field->w + FILE_GAP + button->w);
+	b.base = field->base > button->base ? field->base : button->base;
+	below_f = (short)(field->h - field->base);
+	below_b = (short)(button->h - button->base);
+	b.h = (short)(b.base + (below_f > below_b ? below_f : below_b));
+	return b;
+}
+
+static ctl_box form_box(LO_FormElementData *d)
+{
+	ctl_box b = { 0, 0, 0 }, f, bt;
+
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+		b = field_box((short)d->ele_text.size, 1);
+		break;
+	case FORM_TYPE_FILE:
+		b = file_box((short)d->ele_text.size, &f, &bt);
+		break;
+	case FORM_TYPE_TEXTAREA:
+		b = field_box((short)d->ele_textarea.cols,
+			      (short)d->ele_textarea.rows);
+		break;
+	case FORM_TYPE_SUBMIT:
+	case FORM_TYPE_RESET:
+	case FORM_TYPE_BUTTON:
+		use_font(0);
+		b = button_box(str_width(d->ele_minimal.value));
+		break;
+	case FORM_TYPE_RADIO:
+	case FORM_TYPE_CHECKBOX:
+		b.w = b.h = TOGGLE_SIZE;
+		b.base = TOGGLE_SIZE - 1;
+		break;
+	case FORM_TYPE_SELECT_ONE:
+		b = popup_box(&d->ele_select);
+		break;
+	case FORM_TYPE_SELECT_MULT:
+		b = list_box(&d->ele_select);
+		break;
+	default: /* hidden, keygen, object, ...: nothing to show */
+		break;
+	}
+	return b;
+}
+
+/* The front end owns text values and option selection: start them from
+ * the defaults layout parsed. Called again on relayout, so only fill in
+ * what is unset. */
+static void init_value(LO_FormElementData *d)
+{
+	lo_FormElementOptionData *opt;
+	int32 i, any = 0;
+
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+	case FORM_TYPE_FILE:
+		if (!d->ele_text.current_text)
+			d->ele_text.current_text =
+				dup_block(d->ele_text.default_text);
+		break;
+	case FORM_TYPE_TEXTAREA:
+		if (!d->ele_textarea.current_text)
+			d->ele_textarea.current_text =
+				dup_block(d->ele_textarea.default_text);
+		break;
+	case FORM_TYPE_SELECT_ONE:
+	case FORM_TYPE_SELECT_MULT:
+		if (!d->ele_select.options_valid || !d->ele_select.options)
+			break;
+		PA_LOCK(opt, lo_FormElementOptionData *, d->ele_select.options);
+		for (i = 0; i < d->ele_select.option_cnt; i++)
+			any |= opt[i].selected;
+		if (!any)
+			for (i = 0; i < d->ele_select.option_cnt; i++)
+				opt[i].selected = opt[i].def_selected;
+		PA_UNLOCK(d->ele_select.options);
+		break;
+	default:
+		break;
+	}
+}
+
+static void qdfe_GetFormElementInfo(MWContext *cx, LO_FormElementStruct *fe)
+{
+	ctl_box b;
+
+	if (!qdfe_port || !fe->element_data)
+		return;
+	SetPort(qdfe_port);
+	init_value(fe->element_data);
+	b = form_box(fe->element_data);
+	fe->width = b.w;
+	fe->height = b.h;
+	fe->baseline = b.base;
+}
+
+static void draw_field(const Rect *r, PA_Block text, int password,
+		       int disabled)
+{
+	FontInfo fi;
+	RgnHandle clip;
+	Rect in = *r;
+	char *s;
+	short i, n;
+
+	fill_white(r);
+	FrameRect(r);
+	InsetRect(&in, FIELD_INSET, FIELD_INSET);
+	use_font(1);
+	GetFontInfo(&fi);
+	s = lock_str(text);
+	if (s && *s) {
+		clip = push_clip(&in);
+		ink(disabled);
+		MoveTo(in.left, (short)(in.top + fi.ascent));
+		n = (short)strlen(s);
+		if (password)
+			for (i = 0; i < n; i++)
+				DrawChar('\245'); /* MacRoman bullet */
+		else
+			DrawText(s, 0, n);
+		ForeColor(blackColor);
+		pop_clip(clip);
+	}
+	unlock_str(text);
+}
+
+/* Soft and hard wrap break long lines at COLS characters, at the last
+ * space when there is one. */
+static void draw_textarea(const Rect *r, lo_FormElementTextareaData *ta)
+{
+	FontInfo fi;
+	RgnHandle clip;
+	Rect in = *r;
+	char *s, *p, *end;
+	short y, line, len, cut, cols = (short)ta->cols;
+
+	fill_white(r);
+	FrameRect(r);
+	InsetRect(&in, FIELD_INSET, FIELD_INSET);
+	use_font(1);
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	s = lock_str(ta->current_text);
+	if (s) {
+		clip = push_clip(&in);
+		ink(ta->disabled);
+		y = (short)(in.top + fi.ascent);
+		p = s;
+		while (*p && y - fi.ascent < in.bottom) {
+			end = p;
+			while (*end && *end != '\n' && *end != '\r')
+				end++;
+			len = (short)(end - p);
+			cut = len;
+			if (ta->auto_wrap != TEXTAREA_WRAP_OFF && cols > 0 &&
+			    len > cols) {
+				for (cut = cols; cut > 0 && p[cut] != ' '; cut--)
+					;
+				if (cut == 0)
+					cut = cols;
+			}
+			MoveTo(in.left, y);
+			DrawText(p, 0, cut);
+			y = (short)(y + line);
+			p += cut;
+			if (cut < len) {
+				if (*p == ' ')
+					p++;
+			} else if (*p == '\r' && p[1] == '\n') {
+				p += 2;
+			} else if (*p) {
+				p++;
+			}
+		}
+		ForeColor(blackColor);
+		pop_clip(clip);
+	}
+	unlock_str(ta->current_text);
+}
+
+static void draw_button(const Rect *r, const char *s, short base,
+			int disabled)
+{
+	short oval = (short)(r->bottom - r->top < 16 ? r->bottom - r->top : 16);
+	short n;
+
+	ForeColor(whiteColor);
+	PaintRoundRect(r, oval, oval);
+	ForeColor(blackColor);
+	FrameRoundRect(r, oval, oval);
+	use_font(0);
+	if (s) {
+		n = (short)strlen(s);
+		ink(disabled);
+		MoveTo((short)((r->left + r->right - TextWidth(s, 0, n)) / 2),
+		       (short)(r->top + base));
+		DrawText(s, 0, n);
+		ForeColor(blackColor);
+	}
+}
+
+static void draw_toggle(const Rect *r, lo_FormElementToggleData *t)
+{
+	Rect dot = *r;
+
+	ink(t->disabled);
+	if (t->type == FORM_TYPE_RADIO) {
+		ForeColor(whiteColor);
+		PaintOval(r);
+		ink(t->disabled);
+		FrameOval(r);
+		if (t->toggled) {
+			InsetRect(&dot, 3, 3);
+			PaintOval(&dot);
+		}
+	} else {
+		fill_white(r);
+		ink(t->disabled);
+		FrameRect(r);
+		if (t->toggled) {
+			MoveTo(r->left, r->top);
+			LineTo((short)(r->right - 1), (short)(r->bottom - 1));
+			MoveTo((short)(r->right - 1), r->top);
+			LineTo(r->left, (short)(r->bottom - 1));
+		}
+	}
+	ForeColor(blackColor);
+}
+
+static void draw_popup(const Rect *r, lo_FormElementSelectData *sel,
+		       short base)
+{
+	lo_FormElementOptionData *opt;
+	Rect f = *r;
+	RgnHandle clip;
+	char *s;
+	short ax, ay, i;
+	int32 k, pick = 0;
+
+	f.right--;
+	f.bottom--;
+	fill_white(&f);
+	FrameRect(&f);
+	MoveTo((short)(f.left + 3), f.bottom);
+	LineTo(f.right, f.bottom);
+	LineTo(f.right, (short)(f.top + 3));
+	ax = (short)(f.right - 1 - 6 - POPUP_ARROW);
+	ay = (short)(f.top + (f.bottom - f.top - 6) / 2);
+	ink(sel->disabled);
+	for (i = 0; i < 6; i++) {
+		MoveTo((short)(ax + i), (short)(ay + i));
+		LineTo((short)(ax + POPUP_ARROW - 1 - i), (short)(ay + i));
+	}
+	if (sel->options_valid && sel->options && sel->option_cnt > 0) {
+		PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+		for (k = 0; k < sel->option_cnt; k++)
+			if (opt[k].selected) {
+				pick = k;
+				break;
+			}
+		use_font(0);
+		f.right = (short)(ax - 6);
+		clip = push_clip(&f);
+		s = lock_str(opt[pick].text_value);
+		if (s) {
+			MoveTo((short)(f.left + 1 + 6), (short)(r->top + base));
+			DrawText(s, 0, (short)strlen(s));
+		}
+		unlock_str(opt[pick].text_value);
+		pop_clip(clip);
+		PA_UNLOCK(sel->options);
+	}
+	ForeColor(blackColor);
+}
+
+/* Scroll bar parts (System 7, black and white). */
+enum { BAR_NONE, BAR_UP, BAR_DOWN, BAR_PAGE_UP, BAR_PAGE_DOWN, BAR_THUMB };
+
+typedef struct {
+	Rect bar, up, down, track, thumb;
+	short travel; /* thumb positions - 1; negative: no room for a thumb */
+} bar_geom;
+
+static short list_hot; /* arrow drawn pressed while tracking */
+
+static void bar_layout(const Rect *r, lo_FormElementSelectData *sel,
+		       bar_geom *g)
+{
+	short h, arrow;
+	int32 max = list_max_top(sel);
+
+	g->bar = *r;
+	g->bar.left = (short)(r->right - SCROLL_W);
+	h = (short)(r->bottom - r->top);
+	arrow = (short)(h >= 2 * SCROLL_W - 1 ? SCROLL_W : (h + 1) / 2);
+	g->up = g->bar;
+	g->up.bottom = (short)(r->top + arrow);
+	g->down = g->bar;
+	g->down.top = (short)(r->bottom - arrow);
+	g->track = g->bar;
+	g->track.top = (short)(g->up.bottom - 1);
+	g->track.bottom = (short)(g->down.top + 1);
+	g->travel = (short)(g->track.bottom - g->track.top - SCROLL_W);
+	g->thumb = g->track;
+	if (g->travel >= 0 && max > 0) {
+		g->thumb.top = (short)(g->track.top +
+			(g->travel * list_top(sel) + max / 2) / max);
+		g->thumb.bottom = (short)(g->thumb.top + SCROLL_W);
+	} else {
+		g->travel = -1;
+		g->thumb.bottom = g->thumb.top;
+	}
+}
+
+static int bar_hit(const bar_geom *g, Point pt)
+{
+	if (PtInRect(pt, &g->up))
+		return BAR_UP;
+	if (PtInRect(pt, &g->down))
+		return BAR_DOWN;
+	if (g->travel < 0 || !PtInRect(pt, &g->track))
+		return BAR_NONE;
+	if (PtInRect(pt, &g->thumb))
+		return BAR_THUMB;
+	return pt.v < g->thumb.top ? BAR_PAGE_UP : BAR_PAGE_DOWN;
+}
+
+/* Outlined arrow, filled while pressed; drawn centred in its box. */
+static void draw_arrow(const Rect *box, int up, int pressed)
+{
+	static const short px[] = { 8, 13, 10, 10, 6, 6, 3, 8 };
+	static const short py[] = { 4, 9, 9, 12, 12, 9, 9, 4 };
+	PolyHandle poly;
+	RgnHandle clip;
+	Rect in = *box;
+	short x0 = box->left, y0, i;
+
+	y0 = (short)(box->top + (box->bottom - box->top - SCROLL_W) / 2);
+	InsetRect(&in, 1, 1);
+	clip = push_clip(&in);
+	poly = OpenPoly();
+	for (i = 0; i < 8; i++) {
+		short y = (short)(up ? py[i] : SCROLL_W - 1 - py[i]);
+
+		if (i == 0)
+			MoveTo((short)(x0 + px[i]), (short)(y0 + y));
+		else
+			LineTo((short)(x0 + px[i]), (short)(y0 + y));
+	}
+	ClosePoly();
+	if (poly) {
+		if (pressed)
+			PaintPoly(poly);
+		FramePoly(poly);
+		KillPoly(poly);
+	}
+	pop_clip(clip);
+}
+
+static void draw_bar(const Rect *r, lo_FormElementSelectData *sel)
+{
+	bar_geom g;
+	Rect in;
+
+	bar_layout(r, sel, &g);
+	fill_white(&g.bar);
+	FrameRect(&g.bar);
+	if (sel->disabled)
+		return; /* inactive: an empty frame */
+	FrameRect(&g.up);
+	FrameRect(&g.down);
+	draw_arrow(&g.up, 1, list_hot == BAR_UP);
+	draw_arrow(&g.down, 0, list_hot == BAR_DOWN);
+	if (g.travel < 0)
+		return;
+	in = g.track;
+	InsetRect(&in, 1, 1);
+	FillRect(&in, &qd.gray);
+	fill_white(&g.thumb);
+	FrameRect(&g.thumb);
+}
+
+/* Shows SIZE options from the scrolled-to row; selected rows are drawn
+ * inverted. */
+static void draw_list(const Rect *r, lo_FormElementSelectData *sel)
+{
+	lo_FormElementOptionData *opt;
+	FontInfo fi;
+	RgnHandle clip;
+	Rect in = *r, row;
+	char *s;
+	short line;
+	int32 k, top;
+
+	fill_white(r);
+	FrameRect(r);
+	if (list_max_top(sel) > 0) {
+		in.right = (short)(r->right - SCROLL_W + 1);
+		draw_bar(r, sel);
+	}
+	InsetRect(&in, 1, 2);
+	if (!sel->options_valid || !sel->options)
+		return;
+	use_font(0);
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	top = list_top(sel);
+	clip = push_clip(&in);
+	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	for (k = top; k < sel->option_cnt; k++) {
+		row = in;
+		row.top = (short)(in.top + (k - top) * line);
+		row.bottom = (short)(row.top + line);
+		if (row.top >= in.bottom)
+			break;
+		if (opt[k].selected) {
+			ink(sel->disabled);
+			PaintRect(&row);
+			ForeColor(whiteColor);
+		} else {
+			ink(sel->disabled);
+		}
+		s = lock_str(opt[k].text_value);
+		if (s) {
+			MoveTo((short)(r->left + FIELD_INSET),
+			       (short)(row.top + fi.ascent));
+			DrawText(s, 0, (short)strlen(s));
+		}
+		unlock_str(opt[k].text_value);
+	}
+	PA_UNLOCK(sel->options);
+	pop_clip(clip);
+	ForeColor(blackColor);
+}
+
+/* The text field with keyboard focus. Text and textarea fields edit
+ * through a TextEdit record; password fields are edited here so they can
+ * show bullets. */
+static LO_FormElementData *focus_data;
+static LO_FormElementStruct *focus_fe;
+static TEHandle focus_te;
+
+static void draw_focus(const Rect *r);
+
+/* Element box in document coordinates; false if it has nothing to show. */
+static int form_rect(LO_FormElementStruct *fe, ctl_box *b, Rect *r)
+{
+	short x, y;
+
+	*b = form_box(fe->element_data);
+	if (b->w <= 0 || b->h <= 0)
+		return 0;
+	x = (short)(fe->x + fe->x_offset + fe->border_horiz_space);
+	y = (short)(fe->y + fe->y_offset + fe->border_vert_space);
+	SetRect(r, x, y, (short)(x + b->w), (short)(y + b->h));
+	return 1;
+}
+
+static void qdfe_DisplayFormElement(MWContext *cx, int loc,
+				    LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+	ctl_box b, f, bt;
+	short x, y;
+	Rect r;
+
+	if (!qdfe_port || !d)
+		return;
+	SetPort(qdfe_port);
+	PenNormal();
+	if (!form_rect(fe, &b, &r))
+		return;
+	x = r.left;
+	y = r.top;
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+		draw_field(&r, d->ele_text.current_text,
+			   d->type == FORM_TYPE_PASSWORD, d->ele_text.disabled);
+		break;
+	case FORM_TYPE_FILE:
+		b = file_box((short)d->ele_text.size, &f, &bt);
+		SetRect(&r, x, (short)(y + b.base - f.base), (short)(x + f.w),
+			(short)(y + b.base - f.base + f.h));
+		draw_field(&r, d->ele_text.current_text, 0,
+			   d->ele_text.disabled);
+		r.left = (short)(r.right + FILE_GAP);
+		r.right = (short)(r.left + bt.w);
+		r.top = (short)(y + b.base - bt.base);
+		r.bottom = (short)(r.top + bt.h);
+		draw_button(&r, browse_label, bt.base, d->ele_text.disabled);
+		break;
+	case FORM_TYPE_TEXTAREA:
+		draw_textarea(&r, &d->ele_textarea);
+		break;
+	case FORM_TYPE_SUBMIT:
+	case FORM_TYPE_RESET:
+	case FORM_TYPE_BUTTON:
+		draw_button(&r, lock_str(d->ele_minimal.value), b.base,
+			    d->ele_minimal.disabled);
+		unlock_str(d->ele_minimal.value);
+		break;
+	case FORM_TYPE_RADIO:
+	case FORM_TYPE_CHECKBOX:
+		draw_toggle(&r, &d->ele_toggle);
+		break;
+	case FORM_TYPE_SELECT_ONE:
+		draw_popup(&r, &d->ele_select, b.base);
+		break;
+	case FORM_TYPE_SELECT_MULT:
+		draw_list(&r, &d->ele_select);
+		break;
+	default:
+		break;
+	}
+	if (d == focus_data) {
+		focus_fe = fe;
+		draw_focus(&r);
+	}
+}
+
+/* Copies a focused field's TextEdit text into current_text; hiding has no
+ * widget to remove. */
+static void te_store(void);
+static void te_load(void);
+
+static void qdfe_GetFormElementValue(MWContext *cx, LO_FormElementStruct *fe,
+				     XP_Bool hide)
+{
+	if (!fe->element_data)
+		return;
+	if (fe->element_data == focus_data)
+		te_store();
+	init_value(fe->element_data);
+}
+
+static void qdfe_ResetFormElement(MWContext *cx, LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+	lo_FormElementOptionData *opt;
+	int32 i;
+
+	if (!d)
+		return;
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+	case FORM_TYPE_FILE:
+		if (d->ele_text.current_text)
+			PA_FREE(d->ele_text.current_text);
+		d->ele_text.current_text = NULL;
+		break;
+	case FORM_TYPE_TEXTAREA:
+		if (d->ele_textarea.current_text)
+			PA_FREE(d->ele_textarea.current_text);
+		d->ele_textarea.current_text = NULL;
+		break;
+	case FORM_TYPE_RADIO:
+	case FORM_TYPE_CHECKBOX:
+		d->ele_toggle.toggled = d->ele_toggle.default_toggle;
+		break;
+	case FORM_TYPE_SELECT_ONE:
+	case FORM_TYPE_SELECT_MULT:
+		if (!d->ele_select.options_valid || !d->ele_select.options)
+			break;
+		PA_LOCK(opt, lo_FormElementOptionData *, d->ele_select.options);
+		for (i = 0; i < d->ele_select.option_cnt; i++)
+			opt[i].selected = opt[i].def_selected;
+		PA_UNLOCK(d->ele_select.options);
+		break;
+	default:
+		return;
+	}
+	init_value(d);
+	if (d == focus_data)
+		te_load();
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
+static void qdfe_SetFormElementToggle(MWContext *cx, LO_FormElementStruct *fe,
+				      XP_Bool toggle)
+{
+	if (!fe->element_data)
+		return;
+	fe->element_data->ele_toggle.toggled = toggle;
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
+/* --- Interaction --- */
+
+#define POPUP_MENU_ID 230
+
+static int focus_multiline(void)
+{
+	return focus_data && focus_data->type == FORM_TYPE_TEXTAREA;
+}
+
+static PA_Block *focus_text(void)
+{
+	if (!focus_data)
+		return NULL;
+	if (focus_data->type == FORM_TYPE_TEXTAREA)
+		return &focus_data->ele_textarea.current_text;
+	return &focus_data->ele_text.current_text;
+}
+
+/* TextEdit breaks lines with CR; layout's Mac LINEBREAK is LF. */
+static void te_load(void)
+{
+	PA_Block *text = focus_text();
+	char *s, *buf;
+	long i, n;
+
+	if (!focus_te || !text)
+		return;
+	(**focus_te).destRect = (**focus_te).viewRect;
+	s = lock_str(*text);
+	n = s ? (long)strlen(s) : 0;
+	buf = n ? (char *)NewPtr(n) : NULL;
+	if (buf) {
+		for (i = 0; i < n; i++)
+			buf[i] = s[i] == '\n' ? '\r' : s[i];
+		TESetText(buf, n, focus_te);
+		DisposePtr(buf);
+	} else {
+		TESetText("", 0, focus_te);
+	}
+	unlock_str(*text);
+	TESetSelect(n, n, focus_te);
+}
+
+static void te_store(void)
+{
+	PA_Block *text = focus_text(), n;
+	char *d, *src;
+	long i, len;
+
+	if (!focus_te || !text)
+		return;
+	len = (**focus_te).teLength;
+	n = PA_ALLOC(len + 1);
+	if (!n)
+		return;
+	PA_LOCK(d, char *, n);
+	HLock((**focus_te).hText);
+	src = *(**focus_te).hText;
+	for (i = 0; i < len; i++)
+		d[i] = src[i] == '\r' ? '\n' : src[i];
+	d[len] = '\0';
+	HUnlock((**focus_te).hText);
+	PA_UNLOCK(n);
+	if (*text)
+		PA_FREE(*text);
+	*text = n;
+}
+
+static void field_inner(const Rect *r, Rect *in)
+{
+	*in = *r;
+	InsetRect(in, FIELD_INSET, FIELD_INSET);
+}
+
+static void draw_focus(const Rect *r)
+{
+	Rect in, old;
+	RgnHandle clip;
+	FontInfo fi;
+	char *s;
+	short x;
+
+	field_inner(r, &in);
+	if (focus_te) {
+		/* Follow the element if layout moved it. */
+		old = (**focus_te).viewRect;
+		if (old.left != in.left || old.top != in.top) {
+			OffsetRect(&(**focus_te).destRect,
+				   (short)(in.left - old.left),
+				   (short)(in.top - old.top));
+			(**focus_te).viewRect = in;
+		}
+		fill_white(&in);
+		TEUpdate(&in, focus_te);
+		return;
+	}
+	/* Password: caret after the bullets. */
+	use_font(1);
+	GetFontInfo(&fi);
+	s = lock_str(focus_data->ele_text.current_text);
+	x = (short)(in.left + (s ? (short)strlen(s) : 0) * CharWidth('\245'));
+	unlock_str(focus_data->ele_text.current_text);
+	clip = push_clip(&in);
+	MoveTo(x, in.top);
+	LineTo(x, (short)(in.top + fi.ascent + fi.descent - 1));
+	pop_clip(clip);
+}
+
+static void redraw_focus(MWContext *cx)
+{
+	if (focus_fe)
+		qdfe_DisplayFormElement(cx, FE_VIEW, focus_fe);
+}
+
+void qdfe_blur(MWContext *cx)
+{
+	LO_FormElementStruct *fe = focus_fe;
+
+	if (!focus_data)
+		return;
+	SetPort(qdfe_port);
+	if (focus_te) {
+		te_store();
+		TEDispose(focus_te);
+		focus_te = NULL;
+	}
+	focus_data = NULL;
+	focus_fe = NULL;
+	if (fe)
+		qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
+static void focus_field(MWContext *cx, LO_FormElementStruct *fe,
+			const Rect *r, Point pt, EventModifiers mods)
+{
+	LO_FormElementData *d = fe->element_data;
+	Rect in, dest;
+
+	if (d == focus_data) {
+		if (focus_te)
+			TEClick(pt, (mods & shiftKey) != 0, focus_te);
+		return;
+	}
+	qdfe_blur(cx);
+	focus_data = d;
+	focus_fe = fe;
+	if (d->type != FORM_TYPE_PASSWORD) {
+		field_inner(r, &in);
+		dest = in;
+		use_font(1);
+		focus_te = TENew(&dest, &in);
+		if (!focus_te) {
+			focus_data = NULL;
+			focus_fe = NULL;
+			return;
+		}
+		if (d->type != FORM_TYPE_TEXTAREA ||
+		    d->ele_textarea.auto_wrap == TEXTAREA_WRAP_OFF)
+			(**focus_te).crOnly = -1;
+		TEAutoView(true, focus_te);
+		te_load();
+		TEActivate(focus_te);
+	}
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+	if (focus_te)
+		TEClick(pt, false, focus_te);
+}
+
+/* Follow the mouse until release; buttons show inverted while the mouse is
+ * inside. True if released inside r. */
+static int track(const Rect *r, int button, Point pt)
+{
+	short oval = (short)(r->bottom - r->top < 16 ? r->bottom - r->top : 16);
+	int in = 1, now;
+
+	if (button)
+		InvertRoundRect(r, oval, oval);
+	while (StillDown()) {
+		GetMouse(&pt);
+		now = PtInRect(pt, r);
+		if (button && now != in)
+			InvertRoundRect(r, oval, oval);
+		in = now;
+	}
+	if (button && in)
+		InvertRoundRect(r, oval, oval);
+	return PtInRect(pt, r);
+}
+
+static void c2pstr_copy(const char *s, Str255 p)
+{
+	size_t n = s ? strlen(s) : 0;
+
+	if (n > 255)
+		n = 255;
+	p[0] = (unsigned char)n;
+	if (n)
+		memcpy(p + 1, s, n);
+}
+
+static void popup_click(MWContext *cx, LO_FormElementStruct *fe,
+			const Rect *r)
+{
+	lo_FormElementSelectData *sel = &fe->element_data->ele_select;
+	lo_FormElementOptionData *opt;
+	MenuHandle menu;
+	Str255 item;
+	Point g;
+	long choice;
+	int32 k, cur = 0;
+
+	if (!sel->options_valid || !sel->options || sel->option_cnt <= 0)
+		return;
+	menu = NewMenu(POPUP_MENU_ID, (ConstStr255Param)"\p");
+	if (!menu)
+		return;
+	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	for (k = 0; k < sel->option_cnt && k < 255; k++) {
+		/* AppendMenu parses metacharacters; set the text separately. */
+		AppendMenu(menu, (ConstStr255Param)"\p ");
+		c2pstr_copy(lock_str(opt[k].text_value), item);
+		unlock_str(opt[k].text_value);
+		SetMenuItemText(menu, (short)(k + 1), item);
+		if (opt[k].selected) {
+			CheckItem(menu, (short)(k + 1), true);
+			if (!cur)
+				cur = k + 1;
+		}
+	}
+	InsertMenu(menu, hierMenu);
+	g.h = (short)(r->left + 1);
+	g.v = (short)(r->top + 1);
+	LocalToGlobal(&g);
+	choice = PopUpMenuSelect(menu, g.v, g.h, (short)(cur ? cur : 1));
+	DeleteMenu(POPUP_MENU_ID);
+	DisposeMenu(menu);
+	if ((choice & 0xFFFF) > 0 && (choice & 0xFFFF) <= sel->option_cnt)
+		for (k = 0; k < sel->option_cnt; k++)
+			opt[k].selected = (k == (choice & 0xFFFF) - 1);
+	PA_UNLOCK(sel->options);
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
+static void set_list_top(MWContext *cx, LO_FormElementStruct *fe, int32 top)
+{
+	lo_FormElementSelectData *sel = &fe->element_data->ele_select;
+	int32 max = list_max_top(sel);
+
+	if (top < 0)
+		top = 0;
+	if (top > max)
+		top = max;
+	if (top == list_top(sel))
+		return;
+	sel->FE_Data = (void *)(long)top;
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
+/* Arrows scroll a row and page areas a list-full less one row, repeating
+ * while the button is held: once at once, again after 12 ticks, then every
+ * 3 ticks. The thumb drags as a grey outline (DragGrayRgn). */
+static void bar_click(MWContext *cx, LO_FormElementStruct *fe,
+		      const Rect *r, Point pt)
+{
+	lo_FormElementSelectData *sel = &fe->element_data->ele_select;
+	bar_geom g;
+	RgnHandle rgn;
+	Rect limit, slop;
+	unsigned long next = 0;
+	long moved;
+	int32 page = list_rows(sel) > 1 ? list_rows(sel) - 1 : 1, step;
+	int part, now, first = 1;
+	short pos;
+
+	bar_layout(r, sel, &g);
+	part = bar_hit(&g, pt);
+	if (part == BAR_NONE)
+		return;
+	if (part == BAR_THUMB) {
+		rgn = NewRgn();
+		if (!rgn)
+			return;
+		RectRgn(rgn, &g.thumb);
+		limit = g.bar;
+		limit.top = (short)(g.track.top + (pt.v - g.thumb.top));
+		limit.bottom = (short)(limit.top + g.travel + 1);
+		slop = g.bar;
+		InsetRect(&slop, -24, -24);
+		moved = DragGrayRgn(rgn, pt, &limit, &slop, vAxisOnly, NULL);
+		DisposeRgn(rgn);
+		if ((unsigned long)moved == 0x80008000UL || g.travel <= 0)
+			return;
+		pos = (short)(g.thumb.top - g.track.top + (short)(moved >> 16));
+		set_list_top(cx, fe, (pos * list_max_top(sel) + g.travel / 2) /
+					     g.travel);
+		return;
+	}
+	step = part == BAR_UP ? -1 : part == BAR_DOWN ? 1 :
+	       part == BAR_PAGE_UP ? -page : page;
+	do {
+		GetMouse(&pt);
+		bar_layout(r, sel, &g);
+		now = bar_hit(&g, pt) == part;
+		if ((part == BAR_UP || part == BAR_DOWN) &&
+		    list_hot != (now ? part : BAR_NONE)) {
+			list_hot = (short)(now ? part : BAR_NONE);
+			qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+		}
+		if (now && TickCount() >= next) {
+			set_list_top(cx, fe, list_top(sel) + step);
+			next = TickCount() + (first ? 12 : 3);
+			first = 0;
+		}
+	} while (StillDown());
+	if (list_hot != BAR_NONE) {
+		list_hot = BAR_NONE;
+		qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+	}
+}
+
+/* A click selects one row; in a MULTIPLE list, Command- or Shift-click
+ * toggles a row. */
+static void list_click(MWContext *cx, LO_FormElementStruct *fe,
+		       const Rect *r, Point pt, EventModifiers mods)
+{
+	lo_FormElementSelectData *sel = &fe->element_data->ele_select;
+	lo_FormElementOptionData *opt;
+	FontInfo fi;
+	short line;
+	int32 row, k;
+
+	if (!sel->options_valid || !sel->options)
+		return;
+	if (list_max_top(sel) > 0 && pt.h >= r->right - SCROLL_W) {
+		bar_click(cx, fe, r, pt);
+		return;
+	}
+	use_font(0);
+	GetFontInfo(&fi);
+	line = (short)(fi.ascent + fi.descent + fi.leading);
+	row = (pt.v - (r->top + 2)) / line;
+	if (pt.v < r->top + 2 || row >= list_rows(sel))
+		return;
+	row += list_top(sel);
+	if (row >= sel->option_cnt)
+		return;
+	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	if (sel->multiple && (mods & (cmdKey | shiftKey)))
+		opt[row].selected = !opt[row].selected;
+	else
+		for (k = 0; k < sel->option_cnt; k++)
+			opt[k].selected = (k == row);
+	PA_UNLOCK(sel->options);
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
+LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
+{
+	LO_Element *ele;
+	LO_FormElementStruct *fe;
+	LO_FormElementData *d;
+	ctl_box b;
+	Rect r;
+
+	if (!qdfe_port)
+		return NULL;
+	SetPort(qdfe_port);
+	ele = LO_XYToElement(cx, pt.h, pt.v, NULL);
+	if (!ele || ele->type != LO_FORM_ELE ||
+	    !ele->lo_form.element_data ||
+	    !form_rect(&ele->lo_form, &b, &r) || !PtInRect(pt, &r)) {
+		qdfe_blur(cx);
+		return NULL;
+	}
+	fe = &ele->lo_form;
+	d = fe->element_data;
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+		if (d->ele_text.disabled || d->ele_text.read_only)
+			break;
+		focus_field(cx, fe, &r, pt, mods);
+		break;
+	case FORM_TYPE_TEXTAREA:
+		if (d->ele_textarea.disabled || d->ele_textarea.read_only)
+			break;
+		focus_field(cx, fe, &r, pt, mods);
+		break;
+	case FORM_TYPE_SUBMIT:
+	case FORM_TYPE_RESET:
+	case FORM_TYPE_BUTTON:
+		if (d->ele_minimal.disabled || !track(&r, 1, pt))
+			break;
+		if (d->type == FORM_TYPE_SUBMIT)
+			return LO_SubmitForm(cx, fe);
+		if (d->type == FORM_TYPE_RESET)
+			LO_ResetForm(cx, fe);
+		break;
+	case FORM_TYPE_CHECKBOX:
+		if (d->ele_toggle.disabled || !track(&r, 0, pt))
+			break;
+		d->ele_toggle.toggled = !d->ele_toggle.toggled;
+		qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+		break;
+	case FORM_TYPE_RADIO:
+		if (d->ele_toggle.disabled || !track(&r, 0, pt))
+			break;
+		LO_FormRadioSet(cx, fe);
+		qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+		break;
+	case FORM_TYPE_SELECT_ONE:
+		if (!d->ele_select.disabled)
+			popup_click(cx, fe, &r);
+		break;
+	case FORM_TYPE_SELECT_MULT:
+		if (!d->ele_select.disabled)
+			list_click(cx, fe, &r, pt, mods);
+		break;
+	default:
+		break;
+	}
+	return NULL;
+}
+
+void qdfe_key(MWContext *cx, char c, EventModifiers mods)
+{
+	PA_Block *text, n;
+	char *s, *d;
+	size_t len;
+	long used;
+	int printable = (unsigned char)c >= 0x20 && c != 0x7F;
+
+	if (!focus_data || (mods & cmdKey))
+		return;
+	SetPort(qdfe_port);
+	if (!focus_multiline() && (c == '\r' || c == 0x03 || c == '\t'))
+		return;
+	if (focus_te) {
+		used = (**focus_te).teLength -
+		       ((**focus_te).selEnd - (**focus_te).selStart);
+		if (printable && focus_data->type != FORM_TYPE_TEXTAREA &&
+		    focus_data->ele_text.max_size > 0 &&
+		    used >= focus_data->ele_text.max_size)
+			return;
+		TEKey(c, focus_te);
+		return;
+	}
+	/* Password: append and backspace only. */
+	text = focus_text();
+	s = lock_str(*text);
+	len = s ? strlen(s) : 0;
+	if (c == 0x08) {
+		if (len)
+			s[len - 1] = '\0';
+		unlock_str(*text);
+	} else if (printable) {
+		if (focus_data->ele_text.max_size > 0 &&
+		    (long)len >= focus_data->ele_text.max_size) {
+			unlock_str(*text);
+			return;
+		}
+		n = PA_ALLOC(len + 2);
+		if (n) {
+			PA_LOCK(d, char *, n);
+			if (len)
+				memcpy(d, s, len);
+			d[len] = c;
+			d[len + 1] = '\0';
+			PA_UNLOCK(n);
+		}
+		unlock_str(*text);
+		if (!n)
+			return;
+		if (*text)
+			PA_FREE(*text);
+		*text = n;
+	} else {
+		unlock_str(*text);
+		return;
+	}
+	redraw_focus(cx);
+}
+
+void qdfe_idle(MWContext *cx)
+{
+	if (focus_te) {
+		SetPort(qdfe_port);
+		TEIdle(focus_te);
+	}
+}
+
+void qdfe_refresh(MWContext *cx)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	view_rect(&r);
+	set_color(&qdfe_bg, 1);
+	PaintRect(&r);
+	ForeColor(blackColor);
+	LO_RefreshArea(cx, r.left, r.top, (uint32)(r.right - r.left),
+		       (uint32)(r.bottom - r.top));
+}
+
+char *qdfe_link_at(MWContext *cx, Point pt)
+{
+	LO_Element *ele;
+	LO_AnchorData *a = NULL;
+	char *s, *copy = NULL;
+
+	ele = LO_XYToElement(cx, pt.h, pt.v, NULL);
+	if (!ele)
+		return NULL;
+	if (ele->type == LO_TEXT)
+		a = ele->lo_text.anchor_href;
+	else if (ele->type == LO_IMAGE)
+		a = ele->lo_image.anchor_href;
+	if (!a || !a->anchor)
+		return NULL;
+	PA_LOCK(s, char *, a->anchor);
+	if (s)
+		copy = XP_STRDUP(s);
+	PA_UNLOCK(a->anchor);
+	return copy;
+}
+
+static int init_images(MWContext *cx)
+{
+	IL_RGBBits rgb;
+	JMCException *exc = NULL;
+	IMGCB *cb;
+
+	rgb.red_bits = 5;
+	rgb.red_shift = 10;
+	rgb.green_bits = 5;
+	rgb.green_shift = 5;
+	rgb.blue_bits = 5;
+	rgb.blue_shift = 0;
+	cx->color_space = IL_CreateTrueColorSpace(&rgb, 16);
+	if (!cx->color_space)
+		return 0;
+	cb = IMGCBFactory_Create(&exc);
+	if (exc || !cb)
+		return 0;
+	cx->img_cx = IL_NewGroupContext((void *)cx, (IMGCBIF *)cb);
+	return cx->img_cx != NULL;
+}
+
+MWContext *qdfe_new_context(GrafPtr port)
+{
+	MWContext *cx = STUBFE_CreateMWContext();
+
+	if (!cx || !port)
+		return NULL;
+	qdfe_port = port;
+	memcpy(&qdfe_funcs, cx->funcs, sizeof qdfe_funcs);
+	qdfe_funcs.LayoutNewDocument = qdfe_LayoutNewDocument;
+	qdfe_funcs.TranslateISOText = qdfe_TranslateISOText;
+	qdfe_funcs.GetTextInfo = qdfe_GetTextInfo;
+	qdfe_funcs.MeasureText = qdfe_MeasureText;
+	qdfe_funcs.DisplayText = qdfe_DisplayText;
+	qdfe_funcs.DisplaySubtext = qdfe_DisplaySubtext;
+	qdfe_funcs.EraseBackground = qdfe_EraseBackground;
+	qdfe_funcs.ClearView = qdfe_ClearView;
+	qdfe_funcs.SetBackgroundColor = qdfe_SetBackgroundColor;
+	qdfe_funcs.SetDocDimension = qdfe_SetDocDimension;
+	qdfe_funcs.DisplayHR = qdfe_DisplayHR;
+	qdfe_funcs.DisplayBullet = qdfe_DisplayBullet;
+	qdfe_funcs.DisplayBorder = qdfe_DisplayBorder;
+	qdfe_funcs.DisplayTable = qdfe_DisplayTable;
+	qdfe_funcs.DisplayCell = qdfe_DisplayCell;
+	qdfe_funcs.GetFormElementInfo = qdfe_GetFormElementInfo;
+	qdfe_funcs.GetFormElementValue = qdfe_GetFormElementValue;
+	qdfe_funcs.ResetFormElement = qdfe_ResetFormElement;
+	qdfe_funcs.SetFormElementToggle = qdfe_SetFormElementToggle;
+	qdfe_funcs.DisplayFormElement = qdfe_DisplayFormElement;
+	cx->funcs = &qdfe_funcs;
+	cx->convertPixX = 1;
+	cx->convertPixY = 1;
+	if (!init_images(cx))
+		return NULL;
+	return cx;
+}
+
+void qdfe_doc_size(int32 *w, int32 *h)
+{
+	*w = qdfe_doc_width;
+	*h = qdfe_doc_height;
+}

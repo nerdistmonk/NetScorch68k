@@ -1,0 +1,27 @@
+<html>
+<head><title>NetScorch68k fetch test</title></head>
+<body bgcolor="#ffffff">
+<h1>Fetched page</h1>
+<p>This page came over <b>NSPR sockets</b> and Open Transport, then went
+through Netscape's parser and layout engine.</p>
+<p>Images: <img src="test.jpg" width=96 height=64> and <img src="test.gif" width=64 height=64> (GIF with transparency).</p>
+<h2>A list</h2>
+<ul>
+<li>first item
+<li>second item with <i>italic</i> text
+<li>third item
+</ul>
+<hr>
+<h2>A table</h2>
+<table border=3 cellpadding=3>
+<tr bgcolor="#c0c0ff"><th>Library</th><th>State</th></tr>
+<tr><td>NSPR</td><td>runs</td></tr>
+<tr><td>layout</td><td>draws tables</td></tr>
+</table>
+<p>The paragraph is long enough to wrap across several lines in the page
+window, so line breaking gets tested on text that arrives in network-sized
+chunks rather than in one piece.</p>
+<p>Links: <a href="long.html">a long page</a>, <a href="form.html">a form</a>,
+<a href="http://10.0.2.2:1/">a dead server</a>.</p>
+</body>
+</html>
