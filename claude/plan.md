@@ -1,66 +1,175 @@
-# NetScorch plan
+# NetScorch master plan
 
-**Goal:** a working Netscape browser on 68k System 7, built from the June
-1998 Netscape client source with Retro68 GCC, entirely as source code in
-this repo.
+## What NetScorch is
 
-## Done
+A web browser for 68k Macs running System 7, built from Netscape's June 1998
+client source with Retro68 GCC. It reaches today's web on its own, including
+HTTPS, with no proxy or helper computer.
 
-- Netscape's code (NSPR, JS engine, JPEG, parser, layout, style, netlib,
-  image library, prefs) builds for the 68020 and runs on System 7.
-- Networking: HTTP over NSPR sockets on Open Transport.
-- The NetScorch app (`cmd/macfe68k/browser.c`): one page window with a
-  scroll bar, and File (Open Location, Quit) and Go (Back) menus.
-- QuickDraw front end (`qdfe.c`):
-  - text and styles;
-  - page and table background colours;
-  - rules, bullets, table and cell borders;
-  - all form controls, drawn and usable;
-  - links;
-  - scrolling.
-- GIF and JPEG images, with transparency.
-- Netscape's alerts and confirm dialogs, such as the blocked-port alert.
+## Version 1.0 is done when
 
-## Next, in order
+- It runs on the target machines below and browses for an hour without
+  crashing or running out of memory.
+- It loads every site on the test list (see Testing): HTTP and HTTPS, with
+  the certificate checked.
+- It has the basics people expect: Back/Forward, Stop, a status line, a
+  resizable window, history, bookmarks, saved preferences, forms and logins
+  (cookies), and readable text on UTF-8 pages.
+- It ships as a downloadable app with a Read Me.
 
-1. Make a failed `XP_ASSERT` show its text in an alert and carry on,
-   instead of crashing with error type 12. (`-DDEBUG` is on, so assertions
-   are live.)
-2. Test what's already written: body `BGCOLOR` repaint, animated GIFs,
-   images inside tables, and form submit loading the result page.
-3. Status line and Stop: show loading progress, and let Command-. stop a load.
-4. Window: resizable, with a grow box; reflow when resized.
-5. Form gaps:
-   - text fields don't scroll sideways;
-   - password fields only support typing at the end and Backspace;
-   - no Tab between fields, and Return doesn't submit;
-   - `FILE` fields don't work;
-   - lists have no drag-select;
-   - disabled controls grey only their text.
-6. Tables: the cellspacing gaps show the page background instead of the
-   table's colour.
-7. Images still missing: page and cell `BACKGROUND` images, and the
-   broken-image and placeholder icons.
-8. Frames (`FRAMESET`): `DisplayEdge` does nothing yet, and there is only
-   one window.
-9. Platform layer, before anything writes files:
-   - `cmd/macfe68k/compat/fcntl.h` has guessed `O_*` values; check them
-     against newlib and NSPR.
-   - NSPR's memory allocator isn't linked: `MacintoshInitializeMemory` is
-     an empty stub in `linkstubs.c`.
-   - `prmapopt.c`'s check for `TCP_NODELAY` is switched off, because Open
-     Transport defines it as an enum. Whether the no-delay option works is
-     untested.
-10. Prefs: load the default prefs and save the user's own.
-11. History and bookmarks: a Go menu with recent pages, and a Bookmarks menu.
-12. JavaScript in pages: start mocha (the JS runtime) and turn
-    `javascript.enabled` on.
-13. Character sets: libi18n's Unicode tables come from Mac resources this
-    build doesn't have yet.
-14. HTTPS: needs real MD5/SHA1 and a TLS library; the free build's security
-    module is stubs.
+Not in 1.0: mail, news, the editor and Java (none are in this source), and
+plugins.
 
-Not planned: mail, news, the editor and Java. They aren't in this source.
+## Target machines (assumed; to confirm)
+
+- Minimum: a Mac IIci (68030, 25 MHz) on System 7.5 with Open Transport.
+- Reference: a Quadra 650 (68040, 33 MHz).
+- Basilisk68k's speed limit matches both, so emulator timings count.
+- Memory budget: to be set once we measure it (milestone 1).
+
+## How it fits together
+
+- **The app** (`cmd/macfe68k/browser.c`): window, menus, event loop, dialogs.
+- **The front end** (`cmd/macfe68k`): QuickDraw drawing of layout's
+  elements (`qdfe.c`), images (`qdimg.c`), and the glue the engine expects
+  from a Mac front end.
+- **Netscape's engine**, used as is where possible: parser, layout, style,
+  netlib (HTTP, cache, cookies), the image library, JavaScript, prefs.
+- **NSPR**: threads, files, and sockets over Open Transport.
+- **TLS** (to add): BearSSL under netlib's HTTPS hooks. Netscape's own
+  security code isn't in this source; the free build has only stubs.
+
+## Milestones
+
+Each milestone ends with its exit test passing in the emulator.
+
+### 0. Foundation (done)
+
+- The whole engine builds for the 68020 and runs on System 7.
+- HTTP over NSPR and Open Transport.
+- Page window with scrolling; File and Go menus; Back.
+- Text and styles, colours, rules, lists, tables and borders, all form
+  controls, links, GIF and JPEG images with transparency.
+- Netscape's alerts and confirm dialogs.
+- Failed internal checks show an alert and carry on.
+
+### 1. A browser you can use on plain HTTP
+
+- Test what's written but unproven: body `BGCOLOR` repaint, animated GIFs,
+  images inside tables, form submit loading the result page.
+- Platform layer, before anything writes files:
+  - `compat/fcntl.h` has guessed `O_*` values; check them against newlib
+    and NSPR.
+  - NSPR's allocator isn't linked (`MacintoshInitializeMemory` is a stub
+    in `linkstubs.c`).
+  - `prmapopt.c`'s `TCP_NODELAY` check is off (Open Transport makes it an
+    enum); the option itself is untested.
+- Status line with loading progress; Stop (Command-.).
+- Resizable window with a grow box; reflow on resize.
+- Back and Forward; a history list in the Go menu.
+- Prefs: load the defaults, save the user's own.
+- Disk cache.
+- Tables: cellspacing gaps show the page colour, not the table's.
+- Images: `BACKGROUND` images, broken-image and placeholder icons.
+- Measure memory use and set the app's memory size.
+
+**Exit test:** browse the plain-HTTP sites on the test list for an hour on
+the IIci setting with no crash.
+
+### 2. HTTPS without a proxy
+
+elinks68k (nerdistmonk/elinks68k) already does this on the same machines,
+so we follow it.
+
+- **Library:** BearSSL (MIT), as vendored in elinks68k's
+  `third_party/bearssl`. TLS 1.2 at most; TLS 1.3-only servers fail.
+- **Speed, measured by elinks68k** with the emulator's speed limit on: an
+  HTTPS connection with the full certificate chain checked takes about 30 s
+  on a IIci and 10 s on a Quadra 650. Session resumption and connection
+  reuse are the ways to cut that.
+- **Netlib:** plug BearSSL into the HTTPS path in place of the security
+  stubs, with a non-blocking record pump on NSPR sockets. Server name
+  indication (SNI) on.
+- **Certificates:** the standard root certificate bundle (curl's extract),
+  turned into a C file with BearSSL's `brssl ta`, plus an optional
+  user-trusted CA file. Check names and dates. A failed check shows a clear
+  error page, with a choice to load anyway.
+- **Random numbers:** a pool fed by `Microseconds`, `TickCount`, mouse, key
+  and network timing, saved as a seed file in the prefs folder between runs.
+  With too little entropy, refuse TLS rather than guess.
+- **Time:** build BearSSL with `BR_USE_UNIX_TIME`; newlib's `time()` is UTC.
+- **Build pitfall found by elinks68k:** BearSSL must not be built as
+  position-independent code on the Mac (68k PIC crashes).
+- A padlock or "Secure" mark in the window.
+- **Licence:** elinks68k's glue code is GPL and can't go into this NPL
+  source. We copy BearSSL and the approach, and write our own glue.
+
+**Exit test:** as elinks68k's: a test CA with servers for a good
+certificate, a wrong name, an expired one and a self-signed one (an OT
+`Hosts` file maps the name to the host). The good one loads; the others are
+refused; real HTTPS sites on the test list load.
+
+### 3. The modern web, readably
+
+- UTF-8 and Latin-1 pages convert to Mac Roman, with sensible fallbacks
+  for characters Mac Roman lacks. Almost every site today is UTF-8.
+- HTTP details today's servers expect: `Host` header, a sensible
+  `User-Agent`, redirects, chunked transfer, no compression advertised.
+- Cookies, so logins work.
+- Form gaps: sideways scrolling in text fields, full editing in password
+  fields, Tab between fields, Return to submit, `FILE` uploads, list
+  drag-select, greyed-out disabled controls.
+- Frames (`FRAMESET`).
+- Bookmarks menu.
+
+**Exit test:** log in to a site on the test list and read UTF-8 articles
+with correct punctuation.
+
+### 4. JavaScript
+
+- Start the JavaScript runtime (mocha) and turn `javascript.enabled` on.
+- Scripts that fail must not crash or hang the browser; limit run time.
+
+**Exit test:** the JavaScript pages on the test list work, and a page with a
+runaway script can be stopped.
+
+### 5. Release 1.0
+
+- Memory and speed tuning on the IIci setting.
+- About box, credits and licence notices (NPL, BearSSL's MIT licence).
+- A Read Me: requirements, installing, known limits.
+- Packaging as a downloadable app; version numbering.
+
+**Exit test:** a fresh System 7.5 install, the downloaded app, and the full
+test list.
+
+## Testing
+
+- `claude/test.md`: emulator setup, build, run and debugging.
+- `claude/testpages/`: local pages for each feature, served to the emulator.
+- **The site test list** (to write in milestone 1): real sites, plain HTTP and
+  HTTPS, chosen to cover text-heavy pages, tables, forms, logins, images and
+  JavaScript, plus bad-certificate test sites.
+- Every fix is confirmed in the emulator before and after.
+
+## Risks
+
+- **HTTPS speed.** About 30 s per new connection on a IIci (elinks68k's
+  measurement). A page with images on several hosts multiplies that;
+  session resumption and connection reuse are essential, not optional.
+- **TLS 1.3-only servers** can't be reached with BearSSL.
+- **Modern pages.** Netscape 1998 layout has no modern CSS. Pages will look
+  like 1998 renderings of them; heavy sites may be unusable. The test list
+  defines what must work.
+- **Memory.** Large pages and images may not fit; we need a budget and
+  graceful failure ("not enough memory" rather than a crash).
+- **The 1998 code.** Untried parts of the engine may need fixing as we
+  switch them on.
+
+## Open decisions
+
+- **Minimum machine and System version**, and the memory budget.
+- **The site test list.**
 
 ## How to work on it
 
