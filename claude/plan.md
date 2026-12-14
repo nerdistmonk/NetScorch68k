@@ -20,9 +20,12 @@ HTTPS, with no proxy or helper computer.
 Not in 1.0: mail, news, the editor and Java (none are in this source), and
 plugins.
 
-## Target machines (assumed; to confirm)
+## Target machines
 
-- Minimum: a Mac IIci (68030, 25 MHz) on System 7.5 with Open Transport.
+- System 7.6 or later, with Open Transport. Earlier systems are out: 7.6.1
+  is the only system we have, and getting Open Transport onto an older one
+  isn't worth the work.
+- Minimum: a Mac IIci (68030, 25 MHz). Not yet tested on it.
 - Reference: a Quadra 650 (68040, 33 MHz).
 - Basilisk68k's speed limit matches both, so emulator timings count.
 - Memory budget: to be set once we measure it (milestone 1).
@@ -140,7 +143,7 @@ runaway script can be stopped.
 - A Read Me: requirements, installing, known limits.
 - Packaging as a downloadable app; version numbering.
 
-**Exit test:** a fresh System 7.5 install, the downloaded app, and the full
+**Exit test:** a fresh System 7.6 install, the downloaded app, and the full
 test list.
 
 ## Testing
@@ -168,7 +171,7 @@ test list.
 
 ## Open decisions
 
-- **Minimum machine and System version**, and the memory budget.
+- **The memory budget.**
 - **The site test list.**
 
 ## How to work on it

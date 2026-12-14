@@ -21,6 +21,23 @@ jit false
 ether slirp
 ```
 
+That is a fast Quadra 650 with 64 MB. To test as the minimum machine, a
+IIci at its real speed, use a second prefs file with these lines changed or
+added (`IICI.rom` is also a user upload):
+
+```
+rom /path/IICI.rom
+ramsize 16777216
+modelid 5
+cpu 3
+cpulimit true
+cpuspeed 25
+```
+
+The IIci boots in about 2 minutes, with its screen in black and white.
+For the Quadra 650's real speed, use the first file with `cpulimit true`
+and `cpuspeed 33`.
+
 ## Build
 
     PATH=<retro68>/bin:$PATH

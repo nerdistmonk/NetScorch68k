@@ -36,8 +36,8 @@ You need the Retro68 m68k toolchain and CMake.
     cmake -DCMAKE_TOOLCHAIN_FILE=<retro68>/m68k-apple-macos/cmake/retro68.toolchain.cmake -B build .
     make -C build
 
-This produces `build/NetScorch.bin`, a MacBinary application. It needs System 7
-with Open Transport and an 8 MB memory partition.
+This produces `build/NetScorch.bin`, a MacBinary application. It needs System 7.6
+or later with Open Transport and an 8 MB memory partition.
 
 ## Trying it
 
