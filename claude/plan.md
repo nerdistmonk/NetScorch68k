@@ -58,8 +58,14 @@ Each milestone ends with its exit test passing in the emulator.
 
 ### 1. A browser you can use on plain HTTP
 
-- Test what's written but unproven: body `BGCOLOR` repaint, animated GIFs,
-  images inside tables, form submit loading the result page.
+- Tested with `testpages/m1.html`: body `BGCOLOR`, animated GIFs, images in
+  tables and form submit now work. Still open from that test:
+  - Animations play once: the image library loops by re-reading the GIF
+    from the memory or disk cache, and the memory cache size is 0 until
+    the default prefs are loaded.
+  - Table and cell `BGCOLOR` is only painted on a repaint (scroll,
+    uncover), not on the first draw.
+  - Return in a form's only text field doesn't submit it.
 - Platform layer, before anything writes files:
   - `compat/fcntl.h` has guessed `O_*` values; check them against newlib
     and NSPR.

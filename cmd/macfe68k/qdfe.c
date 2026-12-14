@@ -251,9 +251,12 @@ static void qdfe_ClearView(MWContext *cx, int which)
 
 static void qdfe_SetBackgroundColor(MWContext *cx, uint8 r, uint8 g, uint8 b)
 {
+	if (qdfe_bg.red == r && qdfe_bg.green == g && qdfe_bg.blue == b)
+		return;
 	qdfe_bg.red = r;
 	qdfe_bg.green = g;
 	qdfe_bg.blue = b;
+	qdfe_invalidate();
 }
 
 static void qdfe_SetDocDimension(MWContext *cx, int loc, int32 w, int32 h)

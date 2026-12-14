@@ -320,15 +320,17 @@ lo_XYToNearestCellElement(MWContext *context, lo_DocState *state,
 
 static void lo_MoveElementLayers( LO_Element *eptr )
 {
+	/* Without a compositor, elements have no layers. */
 	if (eptr->type == LO_IMAGE)
-		
 	{
+		if (eptr->lo_image.layer)
 		CL_MoveLayer(eptr->lo_image.layer, 
 			eptr->lo_any.x + eptr->lo_any.x_offset + eptr->lo_image.border_width, 
 			eptr->lo_any.y + eptr->lo_any.y_offset + eptr->lo_image.border_width);
 	}
 	else if (eptr->type == LO_EMBED)
 	{
+		if (eptr->lo_embed.objTag.layer)
 		CL_MoveLayer(eptr->lo_embed.objTag.layer, 
 			eptr->lo_any.x + eptr->lo_any.x_offset + eptr->lo_embed.objTag.border_width, 
 			eptr->lo_any.y + eptr->lo_any.y_offset + eptr->lo_embed.objTag.border_width);
@@ -337,6 +339,7 @@ static void lo_MoveElementLayers( LO_Element *eptr )
 #ifdef JAVA
 	else if (eptr->type == LO_JAVA)
 	{
+		if (eptr->lo_java.objTag.layer)
 		CL_MoveLayer(eptr->lo_java.objTag.layer, 
 			eptr->lo_any.x + eptr->lo_any.x_offset + eptr->lo_java.objTag.border_width, 
 			eptr->lo_any.y + eptr->lo_any.y_offset + eptr->lo_java.objTag.border_width);
@@ -345,6 +348,7 @@ static void lo_MoveElementLayers( LO_Element *eptr )
 #endif
 	else if (eptr->type == LO_FORM_ELE)
 	{
+		if (eptr->lo_form.layer)
 		CL_MoveLayer(eptr->lo_form.layer, 
 			eptr->lo_any.x + eptr->lo_any.x_offset + eptr->lo_form.border_horiz_space, 
 			eptr->lo_any.y + eptr->lo_any.y_offset + eptr->lo_form.border_vert_space);

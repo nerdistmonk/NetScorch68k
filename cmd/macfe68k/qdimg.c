@@ -139,7 +139,11 @@ _IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixm
 	 * which in black and white is almost always black. */
 	dither = qdfe_depth() < 8;
 
-	/* The area may be larger than the image, in which case it is tiled. */
+	/* (x, y) is the image's origin and (x_offset, y_offset) the start of
+	 * the area to draw, within the image. The area may be larger than the
+	 * image, in which case it is tiled. */
+	x += x_offset;
+	y += y_offset;
 	for (dy = 0; dy < height;) {
 		long sy = (y_offset + dy) % img_h;
 		long h = img_h - sy;

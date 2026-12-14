@@ -695,9 +695,6 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
     CL_Layer *layer;
 	lo_TileMode tile_mode = LO_TILE_BOTH;
 
-    if (! context->compositor)
-        return;
-
 	/* if we are here then we must be in the BODY tag.
 	 * Get the top state from the style sheet and get BG color and
 	 * BG Image from it
@@ -756,7 +753,12 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
 		state->text_bg.blue = rgb.blue;
 	}
     
-	if (color_str)
+	if (!context->compositor) {
+		/* No layers: the front end paints the page colour itself. */
+		if (color_str && !lo_InsideLayer(state))
+			FE_SetBackgroundColor(context, rgb.red, rgb.green, rgb.blue);
+	}
+	else if (color_str)
 		LO_SetLayerBgColor(layer, &rgb);
 	else if (!lo_InsideLayer(state))
 		LO_SetLayerBgColor(layer, &state->text_bg);
@@ -776,8 +778,10 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	if (image_url) {
 		if (!lo_InsideLayer(state))
 			state->top_state->doc_specified_bg = TRUE;
-		LO_SetLayerBackdropURL(layer, image_url);
-		lo_SetLayerBackdropTileMode(layer, tile_mode);
+		if (context->compositor) {
+			LO_SetLayerBackdropURL(layer, image_url);
+			lo_SetLayerBackdropTileMode(layer, tile_mode);
+		}
 		XP_FREE(image_url);
 	}
     }
@@ -2652,6 +2656,21 @@ lo_frame_complete(MWContext *context, LO_ImageStruct *lo_image)
 
     if (!is_cell_backdrop)
 	    ET_SendImageEvent(context, lo_image, LM_IMGLOAD);
+
+    /* Without a compositor nothing redraws the image when an animation
+       moves on a frame, so draw it here; a transparent frame goes over the
+       page colour (NULL), not the previous frame. */
+    if (!context->compositor) {
+        if (is_anim && !is_backdrop && !is_cell_backdrop) {
+            if (lo_image->is_transparent)
+                FE_EraseBackground(context, FE_VIEW,
+                                   lo_image->x + lo_image->x_offset + lo_image->border_width,
+                                   lo_image->y + lo_image->y_offset + lo_image->border_width,
+                                   lo_image->width, lo_image->height, NULL);
+            lo_DisplayImageWithoutCompositor(context, lo_image);
+        }
+        return;
+    }
 
     if (!lo_image->layer)
         return;

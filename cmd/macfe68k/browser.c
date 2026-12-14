@@ -662,10 +662,14 @@ int main(void)
 	}
 	go(HOME_URL, 1, NULL);
 	while (!quit) {
+		/* Image decoding and animation, run from socket polling and
+		 * timers, draw into the current port. */
+		SetPort(win);
 		/* Inline images may still be loading after the page itself. */
 		busy = NET_PollSockets();
 		if (WaitNextEvent(everyEvent, &ev, loading || busy ? 0 : 6, NULL))
 			do_event(&ev);
+		SetPort(win);
 		fe68k_FireTimeouts();
 		track_memory();
 		update_bar();
