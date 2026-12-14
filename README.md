@@ -21,7 +21,7 @@ been linked and run on System 7 (Basilisk68k):
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
 | NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host); a refused connection returns `PR_CONNECT_REFUSED_ERROR` instead of hanging |
 | NSPR file I/O        | `PR_Open`, `PR_Write`, `PR_Seek`, `PR_Read`, `PR_Close` work (`tests/nspr`) |
-| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list, rules (sunken bevel, solid black with `noshade`) and a bordered table (`doc 300 x 219`); `fetchtest` fetches a page from the host through netlib (`NET_GetURL`) and renders it the same way |
+| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list, rules (sunken bevel, solid black with `noshade`) and a bordered table with table, row and cell `BGCOLOR` (`doc 300 x 219`); `fetchtest` fetches a page from the host through netlib (`NET_GetURL`) and renders it the same way |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
@@ -62,6 +62,10 @@ error (type 3) on the first thread switch. `include/cdefs.h` tested only
 Retro68's `pascal` is `__attribute__((__pascal__))`, so every Toolbox Pascal
 trap (e.g. `TextWidth`) in files that include it used the C convention and
 corrupted the stack (type 3 crashes, `Delay` hangs). Fixed in `0004`.
+`0005`: cell `BGCOLOR` is normally painted by a compositor layer
+(`cell_bg_layer`); without a compositor `lo_DisplayElement` now fills the
+cell with `FE_EraseBackground` (clipped to the refresh area) before drawing
+its contents.
 
 ## Requirements
 
@@ -169,12 +173,14 @@ verified on the emulator; form elements and `DisplayEdge` (frameset dividers)
 are still no-ops. Table borders follow the table's `border_style` (HTML
 default `outset`, in the page background colour) with per-side widths; cells
 get the inset counterpart. Layout draws a cell's contents before calling
-`DisplayCell`, so `DisplayCell` draws only the border. Cell and table
-`BGCOLOR` is not painted: without a compositor nothing draws it. The test
+`DisplayCell`, so `DisplayCell` draws only the border. Cell `BGCOLOR`
+(including colours inherited from the table or row) is filled by layout
+(`0005`) through `EraseBackground`; cell `BACKGROUND` images are not drawn,
+and cellspacing gaps show the page background. The test
 windows are `NewCWindow`s: a basic `NewWindow` port maps `RGBForeColor` to
 the eight QuickDraw colours, so bevel greys would come out black or white.
 
-**Next steps:** cell/table `BGCOLOR`, then forms in `qdfe`. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
+**Next steps:** forms in `qdfe`. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
 unicode tables, TLS.
 
 **Facts worth knowing**

@@ -19,8 +19,9 @@ static const char *const chunks[] = {
 	"<body bgcolor=\"#ffffff\">", "<h1>NetScorch</h1>",
 	"<p>Mozilla layout running on a 68k Mac.</p>",
 	"<ul><li>one<li>two</ul>", "<hr>",
-	"<table border=2><tr><td>A1</td><td>B1</td></tr>",
-	"<tr><td>A2</td><td>wider cell</td></tr></table>", "<hr noshade>", "<hr size=6>",
+	"<table border=2 bgcolor=\"#ffff00\">",
+	"<tr><td bgcolor=\"#00ffff\">A1</td><td>B1</td></tr>",
+	"<tr bgcolor=\"#ff8080\"><td>A2</td><td>wider cell</td></tr></table>", "<hr noshade>", "<hr size=6>",
 	"</body></html>", NULL
 };
 
