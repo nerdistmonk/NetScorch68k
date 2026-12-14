@@ -1786,6 +1786,20 @@ void qdfe_refresh(MWContext *cx)
 		       (uint32)(r.bottom - r.top));
 }
 
+void qdfe_invalidate(void)
+{
+	GrafPtr save;
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	GetPort(&save);
+	SetPort(qdfe_port);
+	view_rect(&r);
+	InvalRect(&r);
+	SetPort(save);
+}
+
 char *qdfe_link_at(MWContext *cx, Point pt)
 {
 	LO_Element *ele;

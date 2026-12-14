@@ -20,6 +20,8 @@ void qdfe_idle(MWContext *cx);
 /* Repaint the page area: the port rect within the clip region's bounds.
  * Layout also takes the page width from that area. */
 void qdfe_refresh(MWContext *cx);
+/* Ask for the page area to be repainted at the next update event. */
+void qdfe_invalidate(void);
 /* Drop keyboard focus, saving the field's text. Call before the document
  * is discarded. */
 void qdfe_blur(MWContext *cx);

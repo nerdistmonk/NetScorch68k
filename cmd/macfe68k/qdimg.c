@@ -11,6 +11,8 @@
 #include "libimg.h"
 #include "il_util.h"
 #include "MIMGCB.h"
+#include "structs.h"
+#include "qdfe.h"
 #include <stdlib.h>
 #include <string.h>
 #include <Quickdraw.h>
@@ -36,9 +38,20 @@ _IMGCB_getBackwardCompatibleInterface(struct IMGCB * /*self*/,
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_NewPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, jint width, jint height,
+_IMGCB_NewPixmap(IMGCB * /*img_cb*/, jint /*op*/, void *dpy_cx, jint width, jint height,
 		 IL_Pixmap *image, IL_Pixmap *mask)
 {
+	IL_ColorSpace *display = ((MWContext *)dpy_cx)->color_space;
+
+	/* The Image Library starts the image in the source's own colorspace
+	 * and picks its pixel converter after this call, so switching to the
+	 * display colorspace here makes it decode straight into 16-bit pixels. */
+	if (display && image->header.color_space != display) {
+		IL_ReleaseColorSpace(image->header.color_space);
+		image->header.color_space = display;
+		IL_AddRefToColorSpace(display);
+	}
+
 	/* No scaling support: the pixmaps take the target size. */
 	image->header.width = width;
 	image->header.height = height;
@@ -61,8 +74,12 @@ _IMGCB_UpdatePixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixma
 
 JMC_PUBLIC_API(void)
 _IMGCB_ControlPixmapBits(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/,
-			 IL_Pixmap * /*pixmap*/, IL_PixmapControl /*message*/)
+			 IL_Pixmap * /*pixmap*/, IL_PixmapControl message)
 {
+	/* Without a compositor, layout draws images only when the page is
+	 * repainted, so repaint once an image has finished decoding. */
+	if (message == IL_RELEASE_BITS)
+		qdfe_invalidate();
 }
 
 JMC_PUBLIC_API(void)

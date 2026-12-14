@@ -199,6 +199,10 @@ static void show_alert(short id, const char *msg, short *item)
 	short i;
 
 	c2p(msg, p);
+	/* Netscape's messages break lines with LF; dialog text breaks on CR. */
+	for (i = 1; i <= p[0]; i++)
+		if (p[i] == '\n')
+			p[i] = '\r';
 	ParamText(p, PSTR("\p"), PSTR("\p"), PSTR("\p"));
 	InitCursor();
 	i = id == ALERT_CONFIRM ? CautionAlert(id, NULL) : NoteAlert(id, NULL);

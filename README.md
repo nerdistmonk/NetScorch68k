@@ -9,12 +9,12 @@ NetScorch loads pages over HTTP through Open Transport and draws them with
 QuickDraw. It handles:
 
 - text styles, headings, lists, rules and tables, including background colours
+- GIF and JPEG images
 - links and forms
 - scrolling, Back (Command-[) and Open Location (Command-L)
 
 Not yet:
 
-- images (fetched, not yet drawn)
 - JavaScript in pages
 - HTTPS
 - bookmarks
