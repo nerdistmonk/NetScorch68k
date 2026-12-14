@@ -140,12 +140,17 @@ tables load from Mac resources, which this build does not have yet.
 `shims/qdimg.c` is the real QuickDraw image callbacks (`IMGCB`); it expects
 a 16-bit direct (1-5-5-5) colorspace, and icons are not drawn yet.
 
-**Next steps:** write the QuickDraw `ContextFuncs` table (filled via the
-X-macro in `include/mk_cx_fn.h`, weak defaults plus drawing overrides), create
-the image display context with the 16-bit colorspace, then run a layout of a
-small HTML string in an emulator test app, and after that fetch and render a
-page over NSPR sockets. Later: real MD5/SHA1, `pref_InitInitialObjects`
-defaults, the unicode tables, TLS.
+`shims/qdfe.c` builds the QuickDraw `MWContext` (`qdfe_new_context(port)`): it
+copies stubfe's table and overrides text metrics/drawing, background, HR,
+bullets and borders, and creates the 16-bit image context. Elements are drawn
+in document coordinates (scroll with `SetOrigin`); no compositor is used.
+It is compile-tested only, and tables, form elements and `DisplayEdge` are
+still no-ops.
+
+**Next steps:** run a layout of a small HTML string in an emulator test app
+(`test.c` is still just a printf), then fetch and render a page over NSPR
+sockets. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
+unicode tables, TLS.
 
 **Facts worth knowing**
 - Source drop has CR line endings and MacRoman; `prepare-tree.sh` converts

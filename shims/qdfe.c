@@ -1,0 +1,295 @@
+/* QuickDraw front end: builds an MWContext whose function table draws layout
+ * output into a GrafPort. Everything not overridden here falls back to
+ * cmd/stubfe's no-op handlers.
+ *
+ * Elements are drawn in document coordinates, so the application scrolls by
+ * calling SetOrigin() on the port. Layers are not used: with no compositor
+ * layout calls the FE_Display* handlers directly. */
+
+/* Handlers must match the fixed ContextFuncs signatures. */
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+
+#include "structs.h"
+#include "lo_ele.h"
+#include "ctxtfunc.h"
+#include "libimg.h"
+#include "il_util.h"
+#include "MIMGCB.h"
+#include <string.h>
+#include <Quickdraw.h>
+#include <Fonts.h>
+#include "qdfe.h"
+
+
+extern MWContext *STUBFE_CreateMWContext(void);
+
+static ContextFuncs qdfe_funcs;
+static GrafPtr qdfe_port;
+static int32 qdfe_doc_width, qdfe_doc_height;
+static LO_Color qdfe_bg = { 255, 255, 255 };
+
+static void set_color(const LO_Color *c, int fore)
+{
+	RGBColor rgb;
+
+	rgb.red = (unsigned short)(c->red * 257);
+	rgb.green = (unsigned short)(c->green * 257);
+	rgb.blue = (unsigned short)(c->blue * 257);
+	if (fore)
+		RGBForeColor(&rgb);
+	else
+		RGBBackColor(&rgb);
+}
+
+static void set_font(const LO_TextAttr *a)
+{
+	short face = 0, size;
+
+	if (a->fontmask & LO_FONT_FIXED)
+		TextFont(22); /* Courier */
+	else
+		TextFont(20); /* Times */
+	if (a->fontmask & LO_FONT_BOLD)
+		face |= bold;
+	if (a->fontmask & LO_FONT_ITALIC)
+		face |= italic;
+	if (a->attrmask & LO_ATTR_UNDERLINE)
+		face |= underline;
+	TextFace(face);
+	if (a->point_size >= 1.0)
+		size = (short)(a->point_size + 0.5);
+	else
+		size = (short)(8 + 2 * (a->size > 0 ? a->size : 3));
+	TextSize(size);
+}
+
+static int qdfe_GetTextInfo(MWContext *cx, LO_TextStruct *text,
+			    LO_TextInfo *info)
+{
+	FontInfo fi;
+	char *s;
+
+	if (!qdfe_port || !text->text_attr)
+		return -1;
+	SetPort(qdfe_port);
+	set_font(text->text_attr);
+	GetFontInfo(&fi);
+	s = (char *)text->text;
+	info->max_width = s ? TextWidth(s, 0, text->text_len) : 0;
+	info->ascent = fi.ascent;
+	info->descent = fi.descent;
+	info->lbearing = 0;
+	info->rbearing = 0;
+	return 0;
+}
+
+static int qdfe_MeasureText(MWContext *cx, LO_TextStruct *text, short *locs)
+{
+	char *s = (char *)text->text;
+	int i;
+
+	if (!qdfe_port || !text->text_attr || !s)
+		return 0;
+	SetPort(qdfe_port);
+	set_font(text->text_attr);
+	for (i = 0; i <= text->text_len; i++)
+		locs[i] = TextWidth(s, 0, i);
+	return 0;
+}
+
+static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
+{
+	FontInfo fi;
+	Rect r;
+	char *s = (char *)text->text;
+	short x, base;
+
+	if (!qdfe_port || !text->text_attr || !s)
+		return;
+	if (start < 0)
+		start = 0;
+	if (end >= text->text_len)
+		end = text->text_len - 1;
+	if (end < start)
+		return;
+	SetPort(qdfe_port);
+	set_font(text->text_attr);
+	GetFontInfo(&fi);
+	x = (short)(text->x + text->x_offset + TextWidth(s, 0, (short)start));
+	base = (short)(text->y + text->y_offset + fi.ascent);
+	if (need_bg) {
+		SetRect(&r, x, (short)(text->y + text->y_offset),
+			(short)(x + TextWidth(s, (short)start,
+					      (short)(end - start + 1))),
+			(short)(text->y + text->y_offset + text->height));
+		set_color(&text->text_attr->bg, 1);
+		PaintRect(&r);
+	}
+	set_color(&text->text_attr->fg, 1);
+	MoveTo(x, base);
+	DrawText(s, (short)start, (short)(end - start + 1));
+	ForeColor(blackColor);
+}
+
+static void qdfe_DisplayText(MWContext *cx, int loc, LO_TextStruct *text,
+			     XP_Bool need_bg)
+{
+	draw_text(text, 0, text->text_len - 1, need_bg);
+}
+
+static void qdfe_DisplaySubtext(MWContext *cx, int loc, LO_TextStruct *text,
+				int32 start, int32 end, XP_Bool need_bg)
+{
+	draw_text(text, start, end, need_bg);
+}
+
+static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
+				 uint32 w, uint32 h, LO_Color *bg)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
+	set_color(bg ? bg : &qdfe_bg, 1);
+	PaintRect(&r);
+	ForeColor(blackColor);
+}
+
+static void qdfe_ClearView(MWContext *cx, int which)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	r = qdfe_port->portRect;
+	set_color(&qdfe_bg, 1);
+	PaintRect(&r);
+	ForeColor(blackColor);
+}
+
+static void qdfe_SetBackgroundColor(MWContext *cx, uint8 r, uint8 g, uint8 b)
+{
+	qdfe_bg.red = r;
+	qdfe_bg.green = g;
+	qdfe_bg.blue = b;
+}
+
+static void qdfe_SetDocDimension(MWContext *cx, int loc, int32 w, int32 h)
+{
+	qdfe_doc_width = w;
+	qdfe_doc_height = h;
+}
+
+static void qdfe_DisplayHR(MWContext *cx, int loc, LO_HorizRuleStruct *hr)
+{
+	Rect r;
+	RGBColor gray = { 0x8000, 0x8000, 0x8000 };
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)(hr->x + hr->x_offset),
+		(short)(hr->y + hr->y_offset),
+		(short)(hr->x + hr->x_offset + hr->width),
+		(short)(hr->y + hr->y_offset + hr->height));
+	if (hr->ele_attrmask & 1) { /* LO_ELE_SHADED */
+		RGBForeColor(&gray);
+		PaintRect(&r);
+		ForeColor(blackColor);
+	} else {
+		PaintRect(&r);
+	}
+}
+
+static void qdfe_DisplayBullet(MWContext *cx, int loc, LO_BulletStruct *b)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)(b->x + b->x_offset), (short)(b->y + b->y_offset),
+		(short)(b->x + b->x_offset + b->width),
+		(short)(b->y + b->y_offset + b->height));
+	if (b->bullet_type == BULLET_SQUARE)
+		PaintRect(&r);
+	else if (b->bullet_type == BULLET_ROUND)
+		FrameOval(&r);
+	else
+		PaintOval(&r);
+}
+
+static void qdfe_DisplayBorder(MWContext *cx, int loc, int x, int y, int w,
+			       int h, int bw, LO_Color *color,
+			       LO_LineStyle style)
+{
+	Rect r;
+
+	if (!qdfe_port)
+		return;
+	SetPort(qdfe_port);
+	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
+	set_color(color, 1);
+	PenSize((short)bw, (short)bw);
+	FrameRect(&r);
+	PenNormal();
+	ForeColor(blackColor);
+}
+
+static int init_images(MWContext *cx)
+{
+	IL_RGBBits rgb;
+	JMCException *exc = NULL;
+	IMGCB *cb;
+
+	rgb.red_bits = 5;
+	rgb.red_shift = 10;
+	rgb.green_bits = 5;
+	rgb.green_shift = 5;
+	rgb.blue_bits = 5;
+	rgb.blue_shift = 0;
+	cx->color_space = IL_CreateTrueColorSpace(&rgb, 16);
+	if (!cx->color_space)
+		return 0;
+	cb = IMGCBFactory_Create(&exc);
+	if (exc || !cb)
+		return 0;
+	cx->img_cx = IL_NewGroupContext((void *)cx, (IMGCBIF *)cb);
+	return cx->img_cx != NULL;
+}
+
+MWContext *qdfe_new_context(GrafPtr port)
+{
+	MWContext *cx = STUBFE_CreateMWContext();
+
+	if (!cx)
+		return NULL;
+	qdfe_port = port;
+	memcpy(&qdfe_funcs, cx->funcs, sizeof qdfe_funcs);
+	qdfe_funcs.GetTextInfo = qdfe_GetTextInfo;
+	qdfe_funcs.MeasureText = qdfe_MeasureText;
+	qdfe_funcs.DisplayText = qdfe_DisplayText;
+	qdfe_funcs.DisplaySubtext = qdfe_DisplaySubtext;
+	qdfe_funcs.EraseBackground = qdfe_EraseBackground;
+	qdfe_funcs.ClearView = qdfe_ClearView;
+	qdfe_funcs.SetBackgroundColor = qdfe_SetBackgroundColor;
+	qdfe_funcs.SetDocDimension = qdfe_SetDocDimension;
+	qdfe_funcs.DisplayHR = qdfe_DisplayHR;
+	qdfe_funcs.DisplayBullet = qdfe_DisplayBullet;
+	qdfe_funcs.DisplayBorder = qdfe_DisplayBorder;
+	cx->funcs = &qdfe_funcs;
+	cx->convertPixX = 1;
+	cx->convertPixY = 1;
+	if (!init_images(cx))
+		return NULL;
+	return cx;
+}
+
+void qdfe_doc_size(int32 *w, int32 *h)
+{
+	*w = qdfe_doc_width;
+	*h = qdfe_doc_height;
+}

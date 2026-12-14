@@ -63,7 +63,7 @@ set(MINC ${MOZ}/include ${TREE}/include ${TREE}/nsprpub/pr/include ${TREE}/nsprp
 	${MOZ}/modules/libfont/src ${MOZ}/lib/htmldlgs ${MOZ}/modules/libfont/jmcgen/include
 	${MOZ}/network/protocol/file ${MOZ}/dbm/include ${MOZ}/modules/libpref/src ${MOZ}/lib/liblayer/src ${MOZ}/lib/libpics ${MOZ}/js/jsj)
 
-add_library(mozlib STATIC ${MSRC} ${JSSRC} ${JPSRC} ${ROOT}/shims/stubfe_extra.c ${ROOT}/shims/xpfile68k.c ${ROOT}/shims/mochastubs.c ${ROOT}/shims/fe68k.c ${ROOT}/shims/qdimg.c ${ROOT}/shims/psimgcb68k.c)
+add_library(mozlib STATIC ${MSRC} ${JSSRC} ${JPSRC} ${ROOT}/shims/stubfe_extra.c ${ROOT}/shims/xpfile68k.c ${ROOT}/shims/mochastubs.c ${ROOT}/shims/fe68k.c ${ROOT}/shims/qdimg.c ${ROOT}/shims/qdfe.c ${ROOT}/shims/psimgcb68k.c)
 target_include_directories(mozlib PRIVATE ${MINC})
 target_compile_options(mozlib PRIVATE ${OLDC} "SHELL:-include time.h" "SHELL:-include ${ROOT}/shims/mozprefix.h")
 set_source_files_properties(${MOZ}/cmd/stubfe/stubctxt.c PROPERTIES COMPILE_FLAGS "-include ${ROOT}/shims/stubfe_extra.h")
