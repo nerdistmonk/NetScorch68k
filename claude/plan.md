@@ -46,6 +46,9 @@ plugins.
 
 Each milestone ends with its exit test passing in the emulator.
 
+**Where we are:** milestone 1. Its first item is done; next is the platform
+layer. Setting up a fresh machine is in `claude/test.md`.
+
 ### 0. Foundation (done)
 
 - The whole engine builds for the 68020 and runs on System 7.

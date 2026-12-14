@@ -38,6 +38,29 @@ The IIci boots in about 2 minutes, with its screen in black and white.
 For the Quadra 650's real speed, use the first file with `cpulimit true`
 and `cpuspeed 33`.
 
+## Setting up from scratch
+
+A new session starts with nothing installed. You need:
+
+1. **The user's uploads** (not in any repo; ask for them): `Q650.rom`,
+   `IICI.rom`, `SYSTEM7.bz2` (the System 7.6.1 disk, unpacks to
+   `system7.img`) and `devkit.bz2` (Apple's headers and libraries as an HFS
+   image, `devkit.img`). Unpack them into a work folder such as `/root/work`.
+   Two more uploads are only for reference: the original June 1998 source
+   drop (`mozilla-19980603.sit.bin`, unpack with `unar`; needed only to
+   bring over a file the repo left out) and the Inside Macintosh books.
+2. **Host packages:** `apt install cmake p7zip-full unar hfsutils xvfb
+   xdotool imagemagick gdb-multiarch`.
+3. **Retro68:** clone `nerdistmonk/GCC-Lite` and follow its `retro68.md`:
+   unpack the prebuilt toolchain (to `/opt/r68/toolchain`), then run
+   `universal-setup/install-universal.sh devkit.img`. About 22 "Cannot
+   convert" messages and one about `fenv.h` are expected.
+4. **Basilisk68k:** it needs SDL3, which Ubuntu 24.04 doesn't package. Build
+   SDL3's `release-3.2.x` branch from `libsdl-org/SDL` with CMake and install
+   it to `/usr/local`. Then clone `nerdistmonk/basilisk68k` and run
+   `./build_release`; the emulator is `build/release/basilisk68k`.
+5. Write the two prefs files below, with paths to your work folder.
+
 ## Build
 
     PATH=<retro68>/bin:$PATH
@@ -63,9 +86,13 @@ no warnings under `-Wall -Wextra`. To check it:
    `DISPLAY=:99 basilisk68k --config prefs`. Booting takes about 3.5 minutes.
 4. The Mac screen is the 640x480 area at +320+272 on the X display:
    `import -window root -crop 640x480+320+272 s.png`.
-5. Double-click the NetScorch icon in the Finder; it takes about 2 minutes to
-   load. The first xdotool click after boot is often lost, so make a
-   throwaway click first. Command-key shortcuts are sent with `xdotool key alt+<key>`.
+5. Double-click the NetScorch icon in the Finder; the start page is up
+   within about 25 seconds on either machine. The first xdotool click after boot is often lost, so make a
+   throwaway click first. Command-key shortcuts are sent with `xdotool key alt+<key>`:
+   `alt+l` is Open Location (then `alt+a`, type the URL, Return), `alt+q`
+   quits. Menus need a press, a vertical drag and a release: a plain click
+   doesn't hold them open, and moving sideways along the menu bar opens the
+   next menu.
 6. Quit with Command-Q, then shut down with Special > Shut Down
    (`claude/cputest/mac_shutdown.sh` in the basilisk68k repo). Wait for the
    emulator process to exit before stopping Xvfb. **Never kill the emulator**:
@@ -77,6 +104,8 @@ no warnings under `-Wall -Wextra`. To check it:
   transparent GIF, and links.
 - `long.html`: a long page, for scrolling.
 - `form.html`: every form control.
+- `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
+  images in a table, for milestone 1.
 - `http://10.0.2.2:1/`: port 1 is blocked by netlib, so it should show the
   "access to the port number given has been disabled" alert.
 
