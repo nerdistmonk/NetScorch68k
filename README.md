@@ -45,7 +45,7 @@ The start page is `http://10.0.2.2:8000/`, which is the host machine as seen
 from an emulator using slirp networking. To serve the test pages there, run
 this on the host:
 
-    python3 -m http.server 8000 -d testpages
+    python3 -m http.server 8000 -d claude/testpages
 
 ## Licence
 
