@@ -49,6 +49,34 @@ static void set_color(const LO_Color *c, int fore)
 		RGBBackColor(&rgb);
 }
 
+short qdfe_depth(void)
+{
+	GrafPtr port;
+
+	GetPort(&port);
+	if (port->portBits.rowBytes & 0xC000)
+		return (**((CGrafPtr)port)->portPixMap).pixelSize;
+	return 1;
+}
+
+/* Fill r with colour c, then go back to black. In black and white
+ * QuickDraw draws every colour but white as black, so there the fill is the
+ * grey pattern closest in brightness. */
+static void fill_rect(const Rect *r, const LO_Color *c)
+{
+	long y;
+
+	if (qdfe_depth() > 1) {
+		set_color(c, 1);
+		PaintRect(r);
+		ForeColor(blackColor);
+		return;
+	}
+	y = (299L * c->red + 587L * c->green + 114L * c->blue) / 1000;
+	FillRect(r, y >= 240 ? &qd.white : y >= 176 ? &qd.ltGray : y >= 112 ? &qd.gray :
+		 y >= 48 ? &qd.dkGray : &qd.black);
+}
+
 static void set_font(const LO_TextAttr *a)
 {
 	short face = 0, size;
@@ -145,8 +173,7 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 			(short)(x + TextWidth(s, (short)start,
 					      (short)(end - start + 1))),
 			(short)(text->y + text->y_offset + text->height));
-		set_color(&text->text_attr->bg, 1);
-		PaintRect(&r);
+		fill_rect(&r, &text->text_attr->bg);
 	}
 	set_color(&text->text_attr->fg, 1);
 	MoveTo(x, base);
@@ -190,9 +217,7 @@ static void qdfe_LayoutNewDocument(MWContext *cx, URL_Struct *url, int32 *w,
 	/* Layout doesn't clear the view for a new document. */
 	qdfe_bg.red = qdfe_bg.green = qdfe_bg.blue = 255;
 	SetPort(qdfe_port);
-	set_color(&qdfe_bg, 1);
-	PaintRect(&r);
-	ForeColor(blackColor);
+	fill_rect(&r, &qdfe_bg);
 }
 
 /* libi18n has already converted page text to the display charset. */
@@ -210,9 +235,7 @@ static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
 		return;
 	SetPort(qdfe_port);
 	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
-	set_color(bg ? bg : &qdfe_bg, 1);
-	PaintRect(&r);
-	ForeColor(blackColor);
+	fill_rect(&r, bg ? bg : &qdfe_bg);
 }
 
 static void qdfe_ClearView(MWContext *cx, int which)
@@ -223,9 +246,7 @@ static void qdfe_ClearView(MWContext *cx, int which)
 		return;
 	SetPort(qdfe_port);
 	r = qdfe_port->portRect;
-	set_color(&qdfe_bg, 1);
-	PaintRect(&r);
-	ForeColor(blackColor);
+	fill_rect(&r, &qdfe_bg);
 }
 
 static void qdfe_SetBackgroundColor(MWContext *cx, uint8 r, uint8 g, uint8 b)
@@ -1779,9 +1800,7 @@ void qdfe_refresh(MWContext *cx)
 		return;
 	SetPort(qdfe_port);
 	view_rect(&r);
-	set_color(&qdfe_bg, 1);
-	PaintRect(&r);
-	ForeColor(blackColor);
+	fill_rect(&r, &qdfe_bg);
 	LO_RefreshArea(cx, r.left, r.top, (uint32)(r.right - r.left),
 		       (uint32)(r.bottom - r.top));
 }

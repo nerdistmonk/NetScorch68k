@@ -111,6 +111,7 @@ _IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixm
 	PixMap src;
 	BitMap msk;
 	long dy;
+	int dither;
 
 	if (!image->bits || img_w <= 0 || img_h <= 0 || cs->pixmap_depth != 16)
 		return;
@@ -134,6 +135,9 @@ _IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixm
 		mask = NULL;
 
 	dst = current_dest();
+	/* Below 256 colours a plain copy maps each pixel to the nearest colour,
+	 * which in black and white is almost always black. */
+	dither = qdfe_depth() < 8;
 
 	/* The area may be larger than the image, in which case it is tiled. */
 	for (dy = 0; dy < height;) {
@@ -153,10 +157,14 @@ _IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixm
 			SetRect(&from, (short)sx, (short)sy, (short)(sx + w), (short)(sy + h));
 			SetRect(&to, (short)(x + dx), (short)(y + dy), (short)(x + dx + w),
 				(short)(y + dy + h));
-			if (mask)
+			if (mask && dither)
+				CopyDeepMask((BitMap *)&src, &msk, dst, &from, &from, &to,
+					     srcCopy + ditherCopy, NULL);
+			else if (mask)
 				CopyMask((BitMap *)&src, &msk, dst, &from, &from, &to);
 			else
-				CopyBits((BitMap *)&src, dst, &from, &to, srcCopy, NULL);
+				CopyBits((BitMap *)&src, dst, &from, &to,
+					 dither ? srcCopy + ditherCopy : srcCopy, NULL);
 			dx += w;
 		}
 		dy += h;

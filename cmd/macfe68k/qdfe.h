@@ -7,6 +7,9 @@
  * SetOrigin). Returns NULL on failure. */
 MWContext *qdfe_new_context(GrafPtr port);
 
+/* Bits per pixel of the current port (1 for a black-and-white port). */
+short qdfe_depth(void);
+
 /* Document size last reported by layout. */
 void qdfe_doc_size(int32 *w, int32 *h);
 
