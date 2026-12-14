@@ -1,0 +1,105 @@
+/* Lay out a small HTML string through the real parser and layout engine,
+ * drawing with the QuickDraw front end and logging progress to the console. */
+
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <Quickdraw.h>
+#include <Windows.h>
+#include "structs.h"
+#include "proto.h"
+#include "net.h"
+#include "nspr.h"
+#include "qdfe.h"
+
+extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
+
+static const char *const chunks[] = {
+	"<html>", "<head>", "<title>Hello</title>", "</head>",
+	"<body bgcolor=\"#ffffff\">", "<h1>NetScorch</h1>",
+	"<p>Mozilla layout running on a 68k Mac.</p>",
+	"<ul><li>one<li>two</ul>", "<hr>", "</body></html>", NULL
+};
+
+static void *pa_alloc(unsigned int n) { return malloc(n); }
+static void pa_free(void *p) { free(p); }
+
+static WindowPtr win;
+
+/* The console window must exist before any other window: creating it with
+ * another window in front hangs the guest. */
+static void step(const char *what)
+{
+	printf("%s\n", what);
+	fflush(stdout);
+}
+
+int main(void)
+{
+	GrafPtr port;
+	MWContext *cx;
+	PA_Functions funcs;
+	PA_InitData init;
+	URL_Struct *url;
+	NET_StreamClass *stream;
+	int32 w, h;
+	int i;
+
+	Rect bounds;
+
+	step("layouttest start");
+	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
+	SetRect(&bounds, 330, 60, 630, 330);
+	win = NewWindow(NULL, &bounds, (ConstStr255Param)"\pPage", true, documentProc, (WindowPtr)-1, false, 0);
+	if (!win) {
+		step("NewWindow FAILED");
+		return 1;
+	}
+	SetPort(win);
+	GetPort(&port);
+	step("PR_Init ok, window made; creating context");
+	cx = qdfe_new_context(port);
+	if (!cx) {
+		step("qdfe_new_context FAILED");
+		return 1;
+	}
+	cx->type = MWContextBrowser;
+	step("context ok; PA_ParserInit");
+	funcs.mem_allocate = pa_alloc;
+	funcs.mem_free = pa_free;
+	funcs.PA_ParsedTag = LO_ProcessTag;
+	step(PA_ParserInit(&funcs) ? "PA_ParserInit ok" : "PA_ParserInit failed");
+	init.output_func = LO_ProcessTag;
+	step("creating URL struct");
+	url = NET_CreateURLStruct("file:///test.html", NET_DONT_RELOAD);
+	if (!url) {
+		step("NET_CreateURLStruct FAILED");
+		return 1;
+	}
+	step("PA_BeginParseMDL");
+	stream = PA_BeginParseMDL(FO_PRESENT, &init, url, cx);
+	if (!stream) {
+		step("PA_BeginParseMDL FAILED");
+		return 1;
+	}
+	for (i = 0; chunks[i]; i++) {
+		step(chunks[i]);
+		stream->put_block(stream, chunks[i], (int32)strlen(chunks[i]));
+	}
+	step("PA_MDLComplete");
+	stream->complete(stream);
+	qdfe_doc_size(&w, &h);
+	{
+		char msg[64];
+
+		sprintf(msg, "doc %ld x %ld", (long)w, (long)h);
+		step(msg);
+		SetPort(win);
+		MoveTo(4, 262);
+		DrawText(msg, 0, (short)strlen(msg));
+	}
+	while (!Button())
+		;
+	CloseOpenTransport();
+	return 0;
+}

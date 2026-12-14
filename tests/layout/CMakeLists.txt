@@ -70,7 +70,7 @@ set_source_files_properties(${MOZ}/cmd/stubfe/stubctxt.c PROPERTIES COMPILE_FLAG
 # mactime.c uses Toolbox types that CodeWarrior's precompiled headers provided.
 set_source_files_properties(${MOZ}/lib/mac/Misc/mactime.c PROPERTIES COMPILE_FLAGS "-include OSUtils.h -include DateTimeUtils.h -include ToolUtils.h -DMaclocaltime=MozMaclocaltime")
 
-add_application(layouttest CONSOLE test.c stubs.c ${ROOT}/shims/linkstubs.c)
+add_application(layouttest CONSOLE render.c size.r stubs.c ${ROOT}/shims/linkstubs.c)
 target_include_directories(layouttest PRIVATE ${MINC})
 target_compile_options(layouttest PRIVATE ${OLDC} "SHELL:-include time.h" "SHELL:-include ${ROOT}/shims/mozprefix.h")
 # Pull in every object so the link reports everything the client layers still need.

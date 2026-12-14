@@ -20,7 +20,7 @@ run on System 7 (Basilisk68k):
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
 | NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host); a refused connection returns `PR_CONNECT_REFUSED_ERROR` instead of hanging |
 | NSPR file I/O        | `PR_Open`, `PR_Write`, `PR_Seek`, `PR_Read`, `PR_Close` work (`tests/nspr`) |
-| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` all compile (about 250 files); the app now links (`layouttest.bin`, about 2.6 MB) but has not been run |
+| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list and rule (`doc 300 x 141`) |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
@@ -56,7 +56,11 @@ Fixed so far (all in `patches/`): the `->>md.jb` typo in `_macos.h`; the
 CodeWarrior inline asm in `macthr.c` and `mdmac.c` rewritten as GCC asm
 (Time Manager callback now verified to run); `_MD_GET_PC`/`_MD_GET_SP` used
 CodeWarrior's `jmp_buf` layout, but newlib's differs, which caused an address
-error (type 3) on the first thread switch.
+error (type 3) on the first thread switch. `include/cdefs.h` tested only
+`__GNUC_MINOR__ < 5`, so under GCC 16.0 it defined `__attribute__` away;
+Retro68's `pascal` is `__attribute__((__pascal__))`, so every Toolbox Pascal
+trap (e.g. `TextWidth`) in files that include it used the C convention and
+corrupted the stack (type 3 crashes, `Delay` hangs). Fixed in `0004`.
 
 ## Requirements
 
@@ -127,9 +131,9 @@ provides the few Metrowerks headers that don't exist in Retro68. The patch in
 lay out with Mozilla's `lib/layout`, draw with QuickDraw.
 
 **Where it stands:** NSPR, JS, JPEG, Open Transport, sockets and file I/O are
-proven on the emulator. `tests/layout` compiles and links the client layers
-into `layouttest.bin`, but nothing from it has been run yet (`test.c` only
-prints a line). Stand-ins so far: `shims/xpfile68k.c` (XP_File layer over the
+proven on the emulator. `tests/layout` (`render.c`) feeds a small HTML
+string through the real parser and layout into `qdfe`, and the Page window
+shows the heading, paragraph, bullets and rule correctly. Stand-ins so far: `shims/xpfile68k.c` (XP_File layer over the
 File Manager, replacing the PowerPlant-based `xp_file_mac.cp`),
 `shims/mochastubs.c` (script security checks are permissive, no signed
 scripts), `shims/fe68k.c` (no-op plugins, passwords, bookmarks, PNG, print
@@ -144,12 +148,11 @@ a 16-bit direct (1-5-5-5) colorspace, and icons are not drawn yet.
 copies stubfe's table and overrides text metrics/drawing, background, HR,
 bullets and borders, and creates the 16-bit image context. Elements are drawn
 in document coordinates (scroll with `SetOrigin`); no compositor is used.
-It is compile-tested only, and tables, form elements and `DisplayEdge` are
-still no-ops.
+Text, background, HR and bullets are verified on the emulator; tables, form
+elements and `DisplayEdge` are still no-ops.
 
-**Next steps:** run a layout of a small HTML string in an emulator test app
-(`test.c` is still just a printf), then fetch and render a page over NSPR
-sockets. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
+**Next steps:** fetch and render a page over NSPR sockets (netlib path),
+then tables and forms in `qdfe`. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
 unicode tables, TLS.
 
 **Facts worth knowing**
@@ -171,7 +174,14 @@ unicode tables, TLS.
   `cmake tests/layout -DTREE=/tmp/ns-tree3 -DCMAKE_TOOLCHAIN_FILE=<retro68.toolchain.cmake>` and `make`
   (toolchain from GCC-Lite, `PATH` must include its `bin`). The source drop is the June 1998 Mac drop.
 - Old Mozilla code builds with `-w`; my own shims must stay warning-free under `-Wall -Wextra`.
-- Emulator: shut the guest down via Special > Shut Down, never kill it. Nothing from `layouttest` has been run yet.
+- Emulator: shut the guest down via Special > Shut Down, never kill it.
+- Retro68 console apps: call `printf` before creating any window. If stdio
+  first opens its console window while another window exists, the guest hangs.
+- Debugging on the guest: append trace lines to a file (`fopen`/`fclose` each
+  time) and read it from the disk image with hfsutils after a clean Shut Down;
+  it survives crashes. Toolbox trap calls can be checked with
+  `m68k-apple-macos-objdump -d` (a Pascal trap must reserve a result slot).
+- Launch apps from the Finder by typing the name and Cmd-O.
 - Commit and push only when asked, with the Co-authored-by trailer.
 - 68k Toolbox callbacks get arguments in registers with unknown A5; they need
   an asm entry stub. Call `CloseOpenTransport` from the app, not NSPR's exit.

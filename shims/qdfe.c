@@ -143,6 +143,19 @@ static void qdfe_DisplaySubtext(MWContext *cx, int loc, LO_TextStruct *text,
 	draw_text(text, start, end, need_bg);
 }
 
+static void qdfe_LayoutNewDocument(MWContext *cx, URL_Struct *url, int32 *w,
+				   int32 *h, int32 *mw, int32 *mh)
+{
+	Rect r;
+
+	r = qdfe_port->portRect;
+	*w = r.right - r.left;
+	*h = r.bottom - r.top;
+	*mw = 8;
+	*mh = 8;
+	qdfe_doc_width = qdfe_doc_height = 0;
+}
+
 static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
 				 uint32 w, uint32 h, LO_Color *bg)
 {
@@ -265,10 +278,11 @@ MWContext *qdfe_new_context(GrafPtr port)
 {
 	MWContext *cx = STUBFE_CreateMWContext();
 
-	if (!cx)
+	if (!cx || !port)
 		return NULL;
 	qdfe_port = port;
 	memcpy(&qdfe_funcs, cx->funcs, sizeof qdfe_funcs);
+	qdfe_funcs.LayoutNewDocument = qdfe_LayoutNewDocument;
 	qdfe_funcs.GetTextInfo = qdfe_GetTextInfo;
 	qdfe_funcs.MeasureText = qdfe_MeasureText;
 	qdfe_funcs.DisplayText = qdfe_DisplayText;
