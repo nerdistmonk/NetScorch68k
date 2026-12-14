@@ -21,7 +21,7 @@ been linked and run on System 7 (Basilisk68k):
 | Open Transport (toolchain libs) | TCP connect, send and receive work (HTTP GET from the host) |
 | NSPR sockets over Open Transport | `PR_NewTCPSocket`, `PR_Connect`, `PR_Send`, `PR_Recv`, `PR_Close` work through `macsockotpt.c` (HTTP GET from the host); a refused connection returns `PR_CONNECT_REFUSED_ERROR` instead of hanging |
 | NSPR file I/O        | `PR_Open`, `PR_Write`, `PR_Seek`, `PR_Read`, `PR_Close` work (`tests/nspr`) |
-| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list, rules (sunken bevel, solid black with `noshade`) and a bordered table with table, row and cell `BGCOLOR`, and a form with every control type (`doc 300 x 375`); `fetchtest` fetches a page from the host through netlib (`NET_GetURL`) and renders it the same way |
+| client layers (`tests/layout`) | layout, parser, style, network, xp, libimg, libpref and `js/src` compile (about 250 files) and link (`layouttest.bin`, about 2.6 MB); it parses and lays out a small HTML string and draws it with QuickDraw: heading, paragraph, bulleted list, rules (sunken bevel, solid black with `noshade`) and a bordered table with table, row and cell `BGCOLOR`, and a form with every control type (`doc 300 x 375`) that can be edited, toggled, submitted (the data is printed) and reset; Command-Q quits; `fetchtest` fetches a page from the host through netlib (`NET_GetURL`) and renders it the same way |
 | `js/ref`             | links and runs: arithmetic, functions, arrays, regexp, `Math` and float printing correct (`js.c`, the shell, is not built) |
 
 Known gaps:
@@ -181,8 +181,8 @@ and cellspacing gaps show the page background. The test
 windows are `NewCWindow`s: a basic `NewWindow` port maps `RGBForeColor` to
 the eight QuickDraw colours, so bevel greys would come out black or white.
 
-Form elements are drawn in System 7 style, not created as Toolbox controls,
-and nothing reacts to the mouse or keyboard yet. Buttons, pop-ups and lists
+Form elements are drawn in System 7 style, not created as Toolbox controls.
+Buttons, pop-ups and lists
 use the system font; text fields and textareas use Monaco 9, so `SIZE` and
 `COLS` are exact character cells. The front end owns text values
 (`current_text`, started from the default) and option selection (started
@@ -191,14 +191,33 @@ update the value and redraw. Lists show the first `SIZE` options with no
 scroll bar; `FILE` is a field plus a Browse button; hidden, keygen and
 object elements take no space.
 
-**Next steps:** form interaction (an event loop: clicks on buttons,
-toggles and pop-ups, TextEdit in fields), list scroll bars. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
+Interaction: the app's event loop passes clicks to `qdfe_click`, keys to
+`qdfe_key`, idle time to `qdfe_idle` and updates to `qdfe_refresh`.
+Clicking a text field or textarea gives it a TextEdit record (Monaco 9;
+`MAXLENGTH` is enforced) that is written back to `current_text` when the
+value is read or focus leaves. Buttons invert while pressed; checkboxes,
+radios (through `LO_FormRadioSet`), pop-ups (`PopUpMenuSelect`) and lists
+(Command- or Shift-click toggles a row in `MULTIPLE` lists) update and
+redraw. Submit returns `LO_SubmitForm`'s data, which layouttest prints
+instead of navigating. Reset calls `LO_ResetForm`, which goes through
+`ET_SendEvent`: with JavaScript enabled the event is queued for mocha, and
+as mocha is never started here it is dropped. layouttest therefore calls
+`PREF_Init(NULL)`, sets `javascript.enabled` to false and calls
+`LM_InitMocha` at startup (the real front end's order), so form events run
+their closures at once.
+
+**Next steps:** list scroll bars. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
 unicode tables, TLS.
 
 **Known gaps** (in the QuickDraw front end and test apps):
-- Form elements don't react to the mouse or keyboard.
-- Reset and toggle redraw code is untested on the emulator: only clicks
-  trigger it.
+- Text fields don't scroll sideways: typing past the box edge is stored
+  but not shown.
+- Password fields support typing at the end and Backspace only.
+- No Tab between fields; Return doesn't submit.
+- `FILE` fields can't be focused and Browse does nothing.
+- Lists have no drag-select.
+- Submit prints the form data; it doesn't load the result.
+- JavaScript is off in layouttest, so form events never reach scripts.
 - Lists show the first `SIZE` options with no scroll bar.
 - Disabled form elements grey their text only; frames stay black.
 - Hidden, keygen and object form elements take no space.
@@ -251,8 +270,13 @@ unicode tables, TLS.
 - Netlib tracing: `TRACEMSG` goes through `net_Trace` in
   `network/main/mktrace.c` (`PR_LOG`). For a debug build, point it at a
   file-appending function in the test app, then restore it from the source drop.
-- Test apps end in `while (!Button());`, which polls: a quick synthetic click
+- fetchtest ends in `while (!Button());`, which polls: a quick synthetic click
   is missed, so hold the button (`xdotool mousedown 1; sleep 1; xdotool mouseup 1`).
+  layouttest runs an event loop and quits on Command-Q (`xdotool key alt+q`).
+  After boot, the first xdotool click reaches the guest at (-1,-1) and
+  misses; make a throwaway click first.
+- Build with a plain `make`: `make layouttest` relinks the `.gdb` but leaves
+  `layouttest.bin` stale.
 
 **Environment:** toolchain is the prebuilt Retro68 in nerdistmonk/GCC-Lite
 (`retro68.md`; GCC 16.x, CMake and GCC only, Linux only). Test in
