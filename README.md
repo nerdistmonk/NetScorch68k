@@ -10,8 +10,9 @@ Mac source archive, extracted (e.g. with `unar`), giving
 
 ## Status
 
-Compiled for 68020 with GCC 16 (Retro68). Five test apps have been linked and
-run on System 7 (Basilisk68k):
+Compiled for 68020 with GCC 16 (Retro68). Seven test apps (`jpegtest`,
+`nsprtest`, `jstest`, `ottest`, `nsprsock`, `layouttest`, `fetchtest`) have
+been linked and run on System 7 (Basilisk68k):
 
 | Library              | Result                                                    |
 |----------------------|-----------------------------------------------------------|
@@ -199,12 +200,62 @@ unicode tables, TLS.
 - 68k Toolbox callbacks get arguments in registers with unknown A5; they need
   an asm entry stub. Call `CloseOpenTransport` from the app, not NSPR's exit.
 - Build `tests/layout` with `-DTREE=<prepared tree>` only.
+- `make` in a `tests/*` build dir also builds `<app>_APPL`, giving `<app>.bin`
+  (MacBinary) for `hcopy -m`.
+- Lint own code: take the compile line of a mozlib file (`make VERBOSE=1`),
+  swap `-w` for `-Wall -Wextra`, compile each `shims/*.c` and
+  `tests/layout/*.c`; warnings from `<tree>/` headers are old Mozilla code.
+  Unused parameters are written `int /*name*/`.
+- An app that quits silently right after a step has usually failed an
+  `assert`: newlib's `__assert_func` calls NSPR's `abort` (`mdmac.c`), which
+  calls `exit` -> `ExitToShell`. The Finder stays alive; no bomb box.
+- Netlib tracing: `TRACEMSG` goes through `net_Trace` in
+  `network/main/mktrace.c` (`PR_LOG`). For a debug build, point it at a
+  file-appending function in the test app, then restore it from the source drop.
+- Test apps end in `while (!Button());`, which polls: a quick synthetic click
+  is missed, so hold the button (`xdotool mousedown 1; sleep 1; xdotool mouseup 1`).
 
 **Environment:** toolchain is the prebuilt Retro68 in nerdistmonk/GCC-Lite
 (`retro68.md`; GCC 16.x, CMake and GCC only, Linux only). Test in
 Basilisk68k with the System 7 disk, and always quit the guest via Special >
 Shut Down (never kill it, which corrupts the image). Host web server on port
 8000 is reached as 10.0.2.2. The builds must be warning-free.
+
+## Emulator test loop
+
+Emulator: `nerdistmonk/basilisk68k` (`build/release/basilisk68k`). ROM
+`Q650.rom` and the disk `system7.img` (unpacked from the user's
+`SYSTEM7.bz2`, 512 MB HFS, volume "untitled", System 7.6 with Open Transport)
+are user uploads, not in any repo. Prefs file:
+
+```
+rom /path/Q650.rom
+disk /path/system7.img
+ramsize 67108864
+modelid 30
+cpu 4
+fpu true
+screen win/640/480
+nogui true
+nocdrom true
+nosound true
+ignoresegv true
+jit false
+ether slirp
+```
+
+1. With the emulator **stopped**, install apps: `hmount system7.img; hdel app;
+   hcopy -m app.bin :app; humount` (read files back with `hcopy -t`).
+2. Start `Xvfb :99 -screen 0 1280x1024x24` and, for `fetchtest`,
+   `python3 -m http.server 8000` in `tests/layout/www`.
+3. Boot: `DISPLAY=:99 basilisk68k --config prefs` (needs about 3.5 minutes).
+   The 640x480 Mac screen sits at +320+272 on the Xvfb root:
+   `import -window root f.png; convert f.png -crop 640x480+320+272 +repage s.png`.
+4. Launch from the Finder: `xdotool type --delay 150 <name>; xdotool key alt+o`.
+5. Quit the app (held click), then Special > Shut Down with
+   `claude/cputest/mac_shutdown.sh` from the basilisk68k repo, and wait until
+   the emulator process has exited. Stop Xvfb only after that: killing the
+   display kills the emulator, which is a power cut for the guest.
 
 ## Licence
 
