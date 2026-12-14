@@ -195,6 +195,19 @@ object elements take no space.
 toggles and pop-ups, TextEdit in fields), list scroll bars. Later: real MD5/SHA1, `pref_InitInitialObjects` defaults, the
 unicode tables, TLS.
 
+**Known gaps** (in the QuickDraw front end and test apps):
+- Form elements don't react to the mouse or keyboard.
+- Reset and toggle redraw code is untested on the emulator: only clicks
+  trigger it.
+- Lists show the first `SIZE` options with no scroll bar.
+- Disabled form elements grey their text only; frames stay black.
+- Hidden, keygen and object form elements take no space.
+- Cell `BACKGROUND` images are not drawn; cellspacing gaps show the page
+  background.
+- `DisplayEdge` (frameset dividers) is a no-op.
+- Icons are not drawn.
+- The test apps don't scroll; fetchtest's page runs past its window.
+
 **Facts worth knowing**
 - Source drop has CR line endings and MacRoman; `prepare-tree.sh` converts
   them. Use the LF copy for grep. There is no `lib/libnet`; networking is
