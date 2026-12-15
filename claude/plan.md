@@ -25,7 +25,8 @@ plugins.
 - System 7.6 or later, with Open Transport. Earlier systems are out: 7.6.1
   is the only system we have, and getting Open Transport onto an older one
   isn't worth the work.
-- Minimum: a Mac IIci (68030, 25 MHz). Not yet tested on it.
+- Minimum: a Mac IIci (68030, 25 MHz). Tested only in Basilisk68k's IIci
+  setting (there is no real machine).
 - Reference: a Quadra 650 (68040, 33 MHz).
 - Basilisk68k's speed limit matches both, so emulator timings count.
 - Memory budget: to be set once we measure it (milestone 1).
@@ -76,8 +77,15 @@ platform layer item. Setting up a fresh machine is in `claude/test.md`.
     `rmdir`, and `mkstemp` no longer relies on `O_EXCL`. Its `_open_r`
     replaces Retro68's, which opened every file read-write (so locked
     files and a second open of an open file failed), ignored `O_EXCL` and
-    never set errno. Still open: dbm's `open_temp` deletes its temp file
-    while open (Unix style), which Mac OS refuses.
+    never set errno. Still open: dbm's `open_temp` (`dbm/src/h_page.c`
+    around line 1150) deletes its temp file while open (Unix style), which
+    Mac OS refuses, so `_hash...` files would be left behind. It also
+    passes `mkstemp` a static template, which the first call overwrites,
+    so a second call would fail. It only runs for an in-memory database
+    (`dbopen` with no file name) whose pages spill to disk; the 9
+    `dbopen` callers (glhist.c, mkcache.c, mkextcac.c) all seem to pass a
+    file name. First check whether it can run at all; if not, close the
+    item with a note.
   - Allocator: done. Netscape's Mac allocator isn't in the drop, and
     Retro68's `malloc` is a bare `NewPtr`, which took about 36 s of a
     200 s browsing session on the IIci. `malloc68k.c` puts blocks of up to
