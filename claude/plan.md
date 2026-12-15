@@ -46,8 +46,8 @@ plugins.
 
 Each milestone ends with its exit test passing in the emulator.
 
-**Where we are:** milestone 1. Its first item is done; next is the platform
-layer. Setting up a fresh machine is in `claude/test.md`.
+**Where we are:** milestone 1. Its first item and the platform layer's file
+calls are done; next is the rest of the platform layer. Setting up a fresh machine is in `claude/test.md`.
 
 ### 0. Foundation (done)
 
@@ -70,8 +70,12 @@ layer. Setting up a fresh machine is in `claude/test.md`.
     uncover), not on the first draw.
   - Return in a form's only text field doesn't submit it.
 - Platform layer, before anything writes files:
-  - `compat/fcntl.h` has guessed `O_*` values; check them against newlib
-    and NSPR.
+  - File calls: done. `compat/fcntl.h` matches newlib; `posix68k.c`
+    replaces Retro68's stubbed `stat`, `unlink`, `rename`, `mkdir` and
+    `rmdir`, and `mkstemp` no longer relies on `O_EXCL`. Still open:
+    Retro68's `open` and `fopen` open every file read-write, so read-only
+    files and a second open of an open file fail; and dbm's `open_temp`
+    deletes its temp file while open (Unix style), which Mac OS refuses.
   - NSPR's allocator isn't linked (`MacintoshInitializeMemory` is a stub
     in `linkstubs.c`).
   - `prmapopt.c`'s `TCP_NODELAY` check is off (Open Transport makes it an

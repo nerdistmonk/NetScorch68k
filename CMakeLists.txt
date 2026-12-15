@@ -58,7 +58,7 @@ foreach(d ${ENGINE_DIRS})
 endforeach()
 add_library(engine STATIC ${ENGINE_SRC}
 	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/mochastubs.c
-	${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
+	${FE}/posix68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
 	${FE}/xpfile68k.c ${FE}/xpstr68k.c)
 target_include_directories(engine PRIVATE ${INC})
 target_compile_options(engine PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")

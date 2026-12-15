@@ -167,6 +167,14 @@ no warnings under `-Wall -Wextra`. To check it:
   every Toolbox trap used the C calling convention and corrupted the stack
   (type 3 crashes). This is fixed in the tree; watch for it in any header
   brought over from the drop.
+- Retro68's C library stubs out most POSIX file calls: `stat`, `fstat`,
+  `unlink`, `rename` and `mkdir` return -1 without setting errno, and
+  `rmdir` is missing. `open` acts only on `O_CREAT` and `O_TRUNC` and opens
+  every file read-write, so a second open of an open file fails.
+  `cmd/macfe68k/posix68k.c` supplies `stat`, `unlink`, `remove`, `rename`,
+  `mkdir`, `rmdir` and `mkstemp` over the File Manager.
+- `compat/fcntl.h` replaces newlib's because newlib's `O_NONBLOCK` macros
+  break Open Transport's enum; keep its values equal to newlib's.
 
 **The engine**
 - Set the `XP_App*` globals before the first HTTP request. Netlib asserts

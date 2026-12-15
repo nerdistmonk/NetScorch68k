@@ -146,6 +146,8 @@
 /* Delete pseudo-keywords wherever they are not available or needed. */
 #ifndef __dead
 #define	__dead
+#endif
+#ifndef __pure
 #define	__pure
 #endif
 

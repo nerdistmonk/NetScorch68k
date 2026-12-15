@@ -472,10 +472,12 @@ extern struct PRThread *gPrimaryThread;
 
 typedef short PROSFD;
 
-// Errors not found in the Mac StdCLib
+// Errors not found in the Mac StdCLib (newlib has them all)
+#ifndef ENOENT
 #define EACCES  		13      	// Permission denied
 #define ENOENT			-43			// No such file or directory
 #define	EMFILE			24			// Too many open files
+#endif
 #define _OS_INVALID_FD_VALUE -1
 
 #define	STDERR_FILENO	2

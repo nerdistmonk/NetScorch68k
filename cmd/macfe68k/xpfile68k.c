@@ -10,14 +10,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <fcntl.h>
 #include <Files.h>
 #include <Errors.h>
 #include "xp.h"
 #include "xp_file.h"
 #include "MacBinSupport.h"
-
-extern int open(const char *, int, ...);
 
 #define PATH_MAX_XP 1000
 
@@ -239,31 +236,6 @@ OSErr ConvertMacPathToUnixPath(const char *macPath, char **unixPath)
 			*s = '/';
 	*unixPath = p;
 	return noErr;
-}
-
-/* mkstemp() is renamed to this by compat/prefix68k.h; mcom_db.h declares it with a const argument. */
-int moz_mkstemp(const char *path)
-{
-	char *tmpl = (char *)path;
-	static unsigned int seq;
-	size_t len = strlen(path);
-	unsigned int tries;
-
-	if (len < 6 || strcmp(tmpl + len - 6, "XXXXXX") != 0)
-		return -1;
-	for (tries = 0; tries < 1000; tries++) {
-		unsigned long v = (unsigned long)TickCount() + seq++;
-		int i, fd;
-
-		for (i = 0; i < 6; i++) {
-			tmpl[len - 1 - i] = "0123456789abcdefghijklmnopqrstuvwxyz"[v % 36];
-			v /= 36;
-		}
-		fd = open(tmpl, O_RDWR | O_CREAT | O_EXCL, 0600);
-		if (fd >= 0)
-			return fd;
-	}
-	return -1;
 }
 
 /* MacBinary encoding is only used when posting files. */
