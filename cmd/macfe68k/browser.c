@@ -618,9 +618,12 @@ static int start_engine(void)
 	XP_AppLanguage = "EN";
 	XP_AppPlatform = "Mac68k";
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
+	PREF_Init(NULL);
+	/* No disk cache until its files have a folder and its index is
+	 * closed at quit; all.js asks for 7.5 MB. */
+	PREF_SetDefaultIntPref("browser.cache.disk_cache_size", 0);
 	/* With JavaScript off, ET_SendEvent runs form event closures (e.g.
 	 * Reset) at once. */
-	PREF_Init(NULL);
 	PREF_SetBoolPref("javascript.enabled", FALSE);
 	LM_InitMocha();
 	page_state();

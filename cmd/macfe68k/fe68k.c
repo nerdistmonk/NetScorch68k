@@ -77,7 +77,6 @@ void JMCException_Destroy(P /*exception*/) { }
 unsigned long SSL_SecurityCapabilities(void) { return 0; }
 void PRE_AddToList(P /*cx*/, char * /*url*/, double /*value*/) { }
 void PRE_Enable(int /*enabled*/) { }
-int pref_InitInitialObjects(void) { return 1; }
 
 /* Font broker: no web fonts */
 void *WF_fbu;

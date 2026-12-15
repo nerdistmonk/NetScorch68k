@@ -58,7 +58,7 @@ foreach(d ${ENGINE_DIRS})
 endforeach()
 add_library(engine STATIC ${ENGINE_SRC}
 	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/mochastubs.c
-	${FE}/posix68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
+	${FE}/posix68k.c ${FE}/prefs68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
 	${FE}/xpfile68k.c ${FE}/xpstr68k.c)
 target_include_directories(engine PRIVATE ${INC})
 target_compile_options(engine PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")
@@ -70,8 +70,16 @@ set_source_files_properties(${S}/lib/mac/Misc/mactime.c PROPERTIES COMPILE_FLAGS
 
 # The application. Its start page is http://10.0.2.2:8000/, the host as seen
 # from Basilisk68k's slirp network; serve claude/testpages/ there.
+# The default preference scripts, as 'TEXT' resources (see prefs68k.c).
+set(PREFSRC ${S}/modules/libpref/src)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
+	COMMAND ${CMAKE_COMMAND} -DSRC=${PREFSRC} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
+		-P ${FE}/prefjs.cmake
+	DEPENDS ${FE}/prefjs.cmake ${PREFSRC}/initpref.js ${PREFSRC}/init/all.js
+		${PREFSRC}/init/security.js
+		${PREFSRC}/init/configr.js ${PREFSRC}/mac/macprefsNav.js)
 add_application(NetScorch ${FE}/browser.c ${FE}/browser.r ${FE}/size.r
-	${FE}/linkstubs.c ${FE}/otglue.c)
+	${CMAKE_CURRENT_BINARY_DIR}/prefjs.r ${FE}/linkstubs.c ${FE}/otglue.c)
 target_include_directories(NetScorch PRIVATE ${INC})
 target_compile_options(NetScorch PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")
 target_compile_definitions(NetScorch PRIVATE REAL_OT OT_NO_ERRNO)
