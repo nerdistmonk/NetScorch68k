@@ -1,5 +1,7 @@
 # NetScorch
 
+# Warning - NOT READY FOR USE - Currently at MileStone 1 development status (out of 5 total milestones, milestone 5 = release 1.0)
+
 A web browser for 68k Macs running System 7, built from Netscape's June 1998
 client source. It is cross-compiled on Linux with the Retro68 GCC toolchain.
 
