@@ -47,9 +47,12 @@ plugins.
 
 Each milestone ends with its exit test passing in the emulator.
 
-**Where we are:** milestone 1. Its first item and the platform layer's file
-calls, `open` and allocator are done; next is dbm's `open_temp`, the last
-platform layer item. Setting up a fresh machine is in `claude/test.md`.
+**Where we are:** milestone 1. Its first item and the platform layer are
+done (dbm's `open_temp` closed as unreachable), history has a real file,
+and the default prefs load (with a build step for the -192 launch
+failure, and refused connections no longer hang). Next: pick from the
+remaining milestone 1 items. Setting up a
+fresh machine is in `claude/test.md`.
 
 ### 0. Foundation (done)
 
@@ -64,10 +67,9 @@ platform layer item. Setting up a fresh machine is in `claude/test.md`.
 ### 1. A browser you can use on plain HTTP
 
 - Tested with `testpages/m1.html`: body `BGCOLOR`, animated GIFs, images in
-  tables and form submit now work. Still open from that test:
-  - Animations play once: the image library loops by re-reading the GIF
-    from the memory or disk cache, and the memory cache size is 0 until
-    the default prefs are loaded.
+  tables, form submit and looping animations now work (an animation loops
+  by re-reading the GIF from the memory cache, which the default prefs
+  size at 1 MB). Still open from that test:
   - Table and cell `BGCOLOR` is only painted on a repaint (scroll,
     uncover), not on the first draw.
   - Return in a form's only text field doesn't submit it.
@@ -77,22 +79,44 @@ platform layer item. Setting up a fresh machine is in `claude/test.md`.
     `rmdir`, and `mkstemp` no longer relies on `O_EXCL`. Its `_open_r`
     replaces Retro68's, which opened every file read-write (so locked
     files and a second open of an open file failed), ignored `O_EXCL` and
-    never set errno. Still open: dbm's `open_temp` (`dbm/src/h_page.c`
-    around line 1150) deletes its temp file while open (Unix style), which
-    Mac OS refuses, so `_hash...` files would be left behind. It also
-    passes `mkstemp` a static template, which the first call overwrites,
-    so a second call would fail. It only runs for an in-memory database
-    (`dbopen` with no file name) whose pages spill to disk; the 9
-    `dbopen` callers (glhist.c, mkcache.c, mkextcac.c) all seem to pass a
-    file name. First check whether it can run at all; if not, close the
-    item with a note.
+    never set errno.
+  - dbm's `open_temp`: closed, no change. It is unreachable in practice.
+    It runs only for an in-memory database (`dbopen` with no file name)
+    whose pages spill to disk. Nothing calls `hcreate` or `dbm_open`, and
+    the 9 `dbopen` callers (glhist.c, mkcache.c, mkextcac.c) pass a file
+    name. The one way in is glhist.c's three
+    `dbopen(WH_FileName("", xpGlobalHistory), ...)` calls, which don't
+    check for NULL; `WH_FileName` returns NULL only if the `strdup` of the
+    name runs out of memory. If it ever runs: it deletes its temp file
+    while open (Unix style), which Mac OS refuses, so `_hash...` files
+    would be left behind, and it passes `mkstemp` a static template that
+    the first call overwrites, so a second call would fail.
+  - History and cache index file names: fixed. `xp_FileName`
+    (`xpfile68k.c`) ignored the file type, so the name for
+    `xpGlobalHistory` and `xpCacheFAT` was `":"`, the app's folder, and
+    `_open_r` refused it with `EISDIR`; history never opened. They are now
+    "Global History" and "CCache log" (the Mac front end's names) in the
+    app's folder. The app syncs and closes the history database at quit
+    (`GH_SaveGlobalHistory`, `GH_FreeGlobalHistory`), since it doesn't call
+    `NET_ShutdownNetLib`. Checked in the emulator: the file is created,
+    reads back with dbm on the host, and is reopened and updated on the
+    next launch. Still open:
+    - Only images reach history. Netlib records a URL in
+      `NET_CacheConverter`, which pages skip because `browser.c` sends
+      HTML straight to the parser (no `FO_CACHE_AND_PRESENT`). Fix with
+      the history list item.
+    - History is written only at quit, or when it outgrows its 64 KB
+      buffer pool. A crash after such a spill leaves a file with no valid
+      header, which `glhist.c` neither opens nor deletes.
+    - The cache index opens only once the disk cache size is above 0, and
+      nothing closes it at quit yet. Part of the disk cache item.
   - Allocator: done. Netscape's Mac allocator isn't in the drop, and
     Retro68's `malloc` is a bare `NewPtr`, which took about 36 s of a
     200 s browsing session on the IIci. `malloc68k.c` puts blocks of up to
     256 bytes in 2 KB pages (same session: about 1 s), and when the heap is
     full it calls the cache flushers registered with Netscape's
     `InstallMemoryCacheFlusher` (browser.c: image cache, then memory
-    cache) and retries. Both caches are empty until the prefs are loaded.
+    cache) and retries.
   - `TCP_NODELAY` check: done. `prmapopt.c` skips it for `XP_MAC` (Open
     Transport makes it an enum, not a macro). Nothing in the browser sets
     `TCP_NODELAY` (mkconect.c only sets Nonblocking, which never reaches
@@ -100,7 +124,45 @@ platform layer item. Setting up a fresh machine is in `claude/test.md`.
 - Status line with loading progress; Stop (Command-.).
 - Resizable window with a grow box; reflow on resize.
 - Back and Forward; a history list in the Go menu.
-- Prefs: load the defaults, save the user's own.
+- Prefs: load the defaults (done), save the user's own.
+  - Defaults: `prefs68k.c` replaces macpref.cp's loader. Of the 7 scripts
+    the Mac browser-only build loaded, 5 (initpref, all, security,
+    configr, macprefsNav; from the drop, now in `modules/libpref/src`)
+    become 'TEXT' resources 3000-3018, made at build time by
+    `prefjs.cmake`, and are evaluated in macpref.cp's order. mailnews.js
+    and editor.js are left out: the app has neither, and the only compiled
+    readers of their prefs are `#if 0`, under `MOZ_MAIL_NEWS`, or fall back
+    to the same values (mkutils.c's citation style; quoted text just loses
+    an explicit black `FONT COLOR`). `browser.c` then makes the disk cache
+    default 0 (all.js asks for 7.5 MB) until the disk cache item. Adds
+    about 33 KB to the app.
+  - Launch cost: `PREF_Init` takes 584 ticks (9.7 s) on the IIci (933
+    with all 7). Per script, in ticks: initpref 22, all 199, security 77,
+    configr 72, macprefsNav 178 (mailnews was 196, editor 148); JS
+    start-up is the rest.
+  - Launch error -192 (resNotFound): fixed in the build. The Finder
+    refuses an app whose resource map starts at an odd offset in the
+    fork. Retro68's Rez doesn't pad resource data (`Resources::writeFork`
+    in `ResourceFiles/ResourceFork.cc`), so the map's offset is even or
+    odd depending on every resource's length, including the linker's
+    `RELA` data, which changes with the code. `evenmap.cmake` runs after
+    `add_application` (POST_BUILD on `NetScorch_APPL`): if the map is
+    odd, it re-runs Rez on the built app with a 128-byte `'PAD '`
+    resource, which flips the parity, and checks the result. Verified on
+    a forced-odd build, which then launched on the IIci; with an even map
+    it does nothing.
+- Refused connections: fixed. With the start page's server down, the
+  app hung and took the system with it. Found with gdb: the main thread
+  was in `NET_FinishConnect`'s `PR_Poll(..., NO_TIMEOUT)`, spinning in
+  `_MD_poll`. `NET_PollSockets`'s earlier poll had already taken the
+  T_DISCONNECT: `GetState` (macsockotpt.c) consumed it with
+  `OTRcvDisconnect` and reported EXCEPT once, so the second poll found an
+  idle endpoint with nothing pending and never returned. Now, while the
+  endpoint is still connecting (T_OUTCON), `GetState` reports EXCEPT and
+  leaves the event pending, and `_MD_mac_get_nonblocking_connect_error`
+  takes it and returns the reason (ECONNREFUSED). Connected sockets are
+  unchanged. Checked in the emulator: the "connection refused" alert at
+  launch and again later in the session, and normal pages still load.
 - Disk cache.
 - Tables: cellspacing gaps show the page colour, not the table's.
 - Images: `BACKGROUND` images, broken-image and placeholder icons.
