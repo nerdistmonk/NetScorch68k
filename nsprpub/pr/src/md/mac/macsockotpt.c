@@ -1282,6 +1282,12 @@ static PRBool GetState(EndpointRef endpoint, PRBool *readReady, PRBool *writeRea
 			PR_ASSERT(err == kOTNoError);
 			break;		
 		case T_DISCONNECT:
+			// A refused connect: leave the event pending so every poll sees
+			// it; _MD_mac_get_nonblocking_connect_error takes it.
+			if (OTGetEndpointState(endpoint) == T_OUTCON) {
+				*exceptReady = PR_TRUE;
+				break;
+			}
 			memset(&discon, 0 , sizeof(discon));
 			err = OTRcvDisconnect(endpoint, &discon);
 			PR_ASSERT(err == kOTNoError);
@@ -1547,6 +1553,15 @@ int _MD_mac_get_nonblocking_connect_error(PRInt32 osfd)
 	resultOT = OTGetEndpointState(endpoint);
 	switch (resultOT)	{
 		case T_OUTCON:
+			if (OTLook(endpoint) == T_DISCONNECT) {
+				TDiscon discon;
+
+				memset(&discon, 0, sizeof(discon));
+				if (OTRcvDisconnect(endpoint, &discon) == kOTNoError) {
+					macsock_map_error(discon.reason);
+					return -1;
+				}
+			}
 			macsock_map_error(kEINPROGRESSErr);
 			return -1;
 		case T_DATAXFER:
