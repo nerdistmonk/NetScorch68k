@@ -80,6 +80,9 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
 		${PREFSRC}/init/configr.js ${PREFSRC}/mac/macprefsNav.js)
 add_application(NetScorch ${FE}/browser.c ${FE}/browser.r ${FE}/size.r
 	${CMAKE_CURRENT_BINARY_DIR}/prefjs.r ${FE}/linkstubs.c ${FE}/otglue.c)
+add_custom_command(TARGET NetScorch_APPL POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -DREZ=${REZ} -DNAME=NetScorch -P ${FE}/evenmap.cmake
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 target_include_directories(NetScorch PRIVATE ${INC})
 target_compile_options(NetScorch PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")
 target_compile_definitions(NetScorch PRIVATE REAL_OT OT_NO_ERRNO)
