@@ -4,8 +4,9 @@
  *
  * Files for every type other than xpURL live in the application's folder:
  * the name is used as a relative path (a leading colon), with '/' turned
- * into ':'. xpURL names are URL paths ("Volume/folder/file") and become
- * absolute Mac paths. */
+ * into ':'. xpGlobalHistory and xpCacheFAT have fixed names there instead.
+ * xpURL names are URL paths ("Volume/folder/file") and become absolute Mac
+ * paths. */
 
 #include <stdio.h>
 #include <string.h>
@@ -40,6 +41,18 @@ static void url_to_native(const char *src, char *dst, int absolute)
 
 char *xp_FileName(const char *name, XP_FileType type, char *buf, char * /*unused*/)
 {
+	/* These types ignore the name; the file names are the Mac front end's
+	 * (STR# 300 in cmd/macfe/restext/custom.r). */
+	switch (type) {
+	case xpGlobalHistory:
+		strcpy(buf, ":Global History");
+		return buf;
+	case xpCacheFAT:
+		strcpy(buf, ":CCache log");
+		return buf;
+	default:
+		break;
+	}
 	if (!name)
 		return NULL;
 	if (strlen(name) > PATH_MAX_XP - 2)

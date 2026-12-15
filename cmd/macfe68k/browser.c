@@ -30,6 +30,7 @@
 #include "gui.h"
 #include "prefapi.h"
 #include "libmocha.h"
+#include "glhist.h"
 #include "il_strm.h"
 #include "libimg.h"
 #include "qdfe.h"
@@ -700,6 +701,10 @@ int main(void)
 	if (loading)
 		NET_InterruptWindow(cx);
 	qdfe_blur(cx);
+	/* The history database is only written out when it is synced or
+	 * closed; NET_ShutdownNetLib would do this, but isn't called. */
+	GH_SaveGlobalHistory();
+	GH_FreeGlobalHistory();
 	CloseOpenTransport();
 	return 0;
 }
