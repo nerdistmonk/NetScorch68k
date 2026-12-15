@@ -618,7 +618,9 @@ static int start_engine(void)
 	XP_AppLanguage = "EN";
 	XP_AppPlatform = "Mac68k";
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
-	PREF_Init(NULL);
+	/* Loads the defaults, then the user's prefs from the app's folder if
+	 * the file exists; PREF_SavePrefFile writes them back at quit. */
+	PREF_Init(":NetScorch Preferences");
 	/* No disk cache until its files have a folder and its index is
 	 * closed at quit; all.js asks for 7.5 MB. */
 	PREF_SetDefaultIntPref("browser.cache.disk_cache_size", 0);
@@ -708,6 +710,7 @@ int main(void)
 	 * closed; NET_ShutdownNetLib would do this, but isn't called. */
 	GH_SaveGlobalHistory();
 	GH_FreeGlobalHistory();
+	PREF_SavePrefFile();
 	CloseOpenTransport();
 	return 0;
 }
