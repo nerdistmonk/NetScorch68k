@@ -49,8 +49,9 @@ Each milestone ends with its exit test passing in the emulator.
 
 **Where we are:** milestone 1. Its first item and the platform layer are
 done (dbm's `open_temp` closed as unreachable), history has a real file,
-and the default prefs load (with a build step for the -192 launch
-failure, and refused connections no longer hang). Next: pick from the
+the default prefs load and the user's are saved, a build step keeps
+resources even (the -192 launch failure), and refused connections no
+longer hang. Next: pick from the
 remaining milestone 1 items. Setting up a
 fresh machine is in `claude/test.md`.
 
@@ -124,7 +125,7 @@ fresh machine is in `claude/test.md`.
 - Status line with loading progress; Stop (Command-.).
 - Resizable window with a grow box; reflow on resize.
 - Back and Forward; a history list in the Go menu.
-- Prefs: load the defaults (done), save the user's own.
+- Prefs: load the defaults, save the user's own (done).
   - Defaults: `prefs68k.c` replaces macpref.cp's loader. Of the 7 scripts
     the Mac browser-only build loaded, 5 (initpref, all, security,
     configr, macprefsNav; from the drop, now in `modules/libpref/src`)
@@ -141,16 +142,24 @@ fresh machine is in `claude/test.md`.
     configr 72, macprefsNav 178 (mailnews was 196, editor 148); JS
     start-up is the rest.
   - Launch error -192 (resNotFound): fixed in the build. The Finder
-    refuses an app whose resource map starts at an odd offset in the
-    fork. Retro68's Rez doesn't pad resource data (`Resources::writeFork`
-    in `ResourceFiles/ResourceFork.cc`), so the map's offset is even or
-    odd depending on every resource's length, including the linker's
-    `RELA` data, which changes with the code. `evenmap.cmake` runs after
-    `add_application` (POST_BUILD on `NetScorch_APPL`): if the map is
-    odd, it re-runs Rez on the built app with a 128-byte `'PAD '`
-    resource, which flips the parity, and checks the result. Verified on
-    a forced-odd build, which then launched on the IIci; with an even map
-    it does nothing.
+    refuses an app if any resource's data (or the map) starts at an odd
+    offset in the fork. Retro68's Rez doesn't pad resource data
+    (`Resources::writeFork` in `ResourceFiles/ResourceFork.cc`), so one
+    odd-length resource leaves every one after it odd. The odd lengths
+    come from the linker's `RELA` data, which changes with the code, and
+    the pref scripts. `rsrcpad.c`, built with the host's gcc, adds a zero
+    byte to each odd-length resource in `NetScorch.code.bin` after linking
+    (`RELA` lists end in zero terminators, so `relocate.c` ignores it), and
+    `prefjs.cmake` pads odd scripts with a newline, so Rez's packing stays
+    even and all its copies (.bin, .dsk, .APPL, .ad) agree. `rsrcpad
+    --check` then fails the build if anything in `NetScorch.bin` is odd.
+    (The first fix only made the map even; it launched until a build had
+    odd resources before an even map.) Verified on the IIci.
+  - Saving: `PREF_Init` reads, and `PREF_SavePrefFile` at quit writes,
+    `NetScorch Preferences` in the app's folder (Netscape's user prefs
+    format, `user_pref` lines). `javascript.enabled` false is always in it,
+    since `browser.c` sets it. Checked in the emulator: written at quit, and
+    a pref added to the file by hand survives a launch and quit.
 - Refused connections: fixed. With the start page's server down, the
   app hung and took the system with it. Found with gdb: the main thread
   was in `NET_FinishConnect`'s `PR_Poll(..., NO_TIMEOUT)`, spinning in
