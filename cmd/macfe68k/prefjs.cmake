@@ -20,6 +20,12 @@ foreach(i RANGE 0 ${last} 3)
 	list(GET PREFJS ${j} name)
 	list(GET PREFJS ${k} file)
 	file(READ "${SRC}/${file}" hex HEX)
+	# Resources must have even lengths (see rsrcpad.c); a newline pads the script.
+	string(LENGTH "${hex}" len)
+	math(EXPR odd "${len} / 2 % 2")
+	if(odd)
+		string(APPEND hex "0a")
+	endif()
 	string(REGEX REPLACE "([0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])"
 		"\t$\"\\1\"\n" hex "${hex}")
 	string(REGEX REPLACE "\n([0-9a-f]+)$" "\n\t$\"\\1\"\n" hex "\n${hex}")

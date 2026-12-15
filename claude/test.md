@@ -49,8 +49,9 @@ A new session starts with nothing installed. You need:
    Two more uploads are only for reference: the original June 1998 source
    drop (`mozilla-19980603.sit.bin`, unpack with `unar`; needed only to
    bring over a file the repo left out) and the Inside Macintosh books.
-2. **Host packages:** `apt install cmake p7zip-full unar hfsutils xvfb
-   xdotool imagemagick gdb-multiarch`.
+2. **Host packages:** `apt install cmake gcc p7zip-full unar hfsutils xvfb
+   xdotool imagemagick gdb-multiarch`. The build uses the host's gcc for
+   one small tool, `rsrcpad`.
 3. **Retro68:** clone `nerdistmonk/GCC-Lite` and follow its `retro68.md`:
    unpack the prebuilt toolchain (to `/opt/r68/toolchain`), then run
    `universal-setup/install-universal.sh devkit.img`. About 22 "Cannot

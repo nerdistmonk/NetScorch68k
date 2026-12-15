@@ -80,8 +80,25 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
 		${PREFSRC}/init/configr.js ${PREFSRC}/mac/macprefsNav.js)
 add_application(NetScorch ${FE}/browser.c ${FE}/browser.r ${FE}/size.r
 	${CMAKE_CURRENT_BINARY_DIR}/prefjs.r ${FE}/linkstubs.c ${FE}/otglue.c)
+# Every resource's data must start at an even offset in the fork, or the
+# Finder won't launch the app (error -192). Rez doesn't pad resource data, so
+# rsrcpad, built with the host's gcc, pads the linker's odd-length resources
+# before Rez packs them, and checks the finished app (see rsrcpad.c).
+find_program(HOST_CC NAMES gcc cc NO_CMAKE_FIND_ROOT_PATH)
+if(NOT HOST_CC)
+	message(FATAL_ERROR "A host C compiler (gcc) is needed to build rsrcpad")
+endif()
+set(RSRCPAD ${CMAKE_CURRENT_BINARY_DIR}/rsrcpad)
+add_custom_command(OUTPUT ${RSRCPAD}
+	COMMAND ${HOST_CC} -O2 -Wall -Wextra -o ${RSRCPAD} ${FE}/rsrcpad.c
+	DEPENDS ${FE}/rsrcpad.c)
+add_custom_target(rsrcpad_tool DEPENDS ${RSRCPAD})
+add_dependencies(NetScorch rsrcpad_tool)
+add_custom_command(TARGET NetScorch POST_BUILD
+	COMMAND ${RSRCPAD} NetScorch.code.bin
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 add_custom_command(TARGET NetScorch_APPL POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -DREZ=${REZ} -DNAME=NetScorch -P ${FE}/evenmap.cmake
+	COMMAND ${RSRCPAD} --check NetScorch.bin
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 target_include_directories(NetScorch PRIVATE ${INC})
 target_compile_options(NetScorch PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")
