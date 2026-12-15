@@ -57,7 +57,7 @@ foreach(d ${ENGINE_DIRS})
 	list(APPEND ENGINE_SRC ${F})
 endforeach()
 add_library(engine STATIC ${ENGINE_SRC}
-	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/mochastubs.c
+	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/mochastubs.c
 	${FE}/posix68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
 	${FE}/xpfile68k.c ${FE}/xpstr68k.c)
 target_include_directories(engine PRIVATE ${INC})

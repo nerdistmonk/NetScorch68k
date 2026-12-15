@@ -31,8 +31,10 @@
 #include "prefapi.h"
 #include "libmocha.h"
 #include "il_strm.h"
+#include "libimg.h"
 #include "qdfe.h"
 #include "fetimer68k.h"
+#include "malloc68k.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 
@@ -584,6 +586,24 @@ static int make_window(void)
 	return vbar != NULL;
 }
 
+/* Cache flushers for the allocator: each frees the least recently used
+ * image or document not in use, if there is one. */
+static unsigned char flush_image(size_t size)
+{
+	uint32 before = IL_GetCacheSize();
+
+	(void)size;
+	return IL_ShrinkCache() < before;
+}
+
+static unsigned char flush_document(size_t size)
+{
+	int32 before = NET_GetMemoryCacheSize();
+
+	(void)size;
+	return NET_RemoveLastMemoryCacheObject() < before;
+}
+
 static int start_engine(void)
 {
 	static PA_InitData parser_data;
@@ -618,6 +638,8 @@ static int start_engine(void)
 	if (!PA_ParserInit(&funcs))
 		return 0;
 	NET_InitNetLib(8192, 4);
+	InstallMemoryCacheFlusher(flush_image);
+	InstallMemoryCacheFlusher(flush_document);
 	/* The part of NET_RegisterMIMEDecoders (cvmime.c, not built) that
 	 * HTML needs: charset conversion, then the parser. */
 	parser_data.output_func = LO_ProcessTag;

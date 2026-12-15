@@ -175,6 +175,14 @@ no warnings under `-Wall -Wextra`. To check it:
   `mkdir`, `rmdir` and `mkstemp` over the File Manager.
 - `compat/fcntl.h` replaces newlib's because newlib's `O_NONBLOCK` macros
   break Open Transport's enum; keep its values equal to newlib's.
+- `cmd/macfe68k/malloc68k.c` defines every entry point of Retro68's
+  `malloc.c` (`malloc`, `free`, `realloc`, `calloc` and their `_r` forms),
+  so Retro68's `malloc` never links. Every block has a 4-byte owner word in
+  front, so never `DisposePtr` a `malloc` block or `free` a `NewPtr` one.
+  Adding `memalign` or another allocator call would pull Retro68's back in
+  and fail with duplicate symbols.
+- To profile allocations, link a wrapper with
+  `-Wl,--wrap=malloc,--wrap=free,...`; `__real_malloc` is then ours.
 
 **The engine**
 - Set the `XP_App*` globals before the first HTTP request. Netlib asserts

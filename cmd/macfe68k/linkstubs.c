@@ -41,6 +41,6 @@ STUB(OTSNDORDERLYDISCONNECT)
 STUB(OTSNDUDATA)
 #endif
 
-/* NSPR's allocator (lib/macmem) is not in this source drop, only its headers,
-   so there is nothing to initialise; NSPR falls back to the C library malloc. */
+/* NSPR's allocator (lib/macmem) is not in this source drop, only its headers.
+   malloc68k.c replaces it and needs no initialising. */
 void MacintoshInitializeMemory(void) { }

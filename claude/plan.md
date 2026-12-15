@@ -47,7 +47,7 @@ plugins.
 Each milestone ends with its exit test passing in the emulator.
 
 **Where we are:** milestone 1. Its first item and the platform layer's file
-calls are done; next is the rest of the platform layer. Setting up a fresh machine is in `claude/test.md`.
+calls and allocator are done; next is the rest of the platform layer. Setting up a fresh machine is in `claude/test.md`.
 
 ### 0. Foundation (done)
 
@@ -76,8 +76,13 @@ calls are done; next is the rest of the platform layer. Setting up a fresh machi
     Retro68's `open` and `fopen` open every file read-write, so read-only
     files and a second open of an open file fail; and dbm's `open_temp`
     deletes its temp file while open (Unix style), which Mac OS refuses.
-  - NSPR's allocator isn't linked (`MacintoshInitializeMemory` is a stub
-    in `linkstubs.c`).
+  - Allocator: done. Netscape's Mac allocator isn't in the drop, and
+    Retro68's `malloc` is a bare `NewPtr`, which took about 36 s of a
+    200 s browsing session on the IIci. `malloc68k.c` puts blocks of up to
+    256 bytes in 2 KB pages (same session: about 1 s), and when the heap is
+    full it calls the cache flushers registered with Netscape's
+    `InstallMemoryCacheFlusher` (browser.c: image cache, then memory
+    cache) and retries. Both caches are empty until the prefs are loaded.
   - `prmapopt.c`'s `TCP_NODELAY` check is off (Open Transport makes it an
     enum); the option itself is untested.
 - Status line with loading progress; Stop (Command-.).
