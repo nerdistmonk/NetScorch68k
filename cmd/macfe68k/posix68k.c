@@ -2,6 +2,9 @@
  * open, read, write, lseek and close, but its stat, unlink, rename and
  * mkdir always fail without setting errno, and rmdir is missing. Defining
  * them here (the engine library is linked whole) replaces newlib's.
+ * Retro68's _open_r opens every file read-write, ignores O_EXCL and never
+ * sets errno; it shares an object with read, write and the rest, so it is
+ * replaced through the linker's --wrap instead (see CMakeLists.txt).
  *
  * Paths are Mac paths, as Retro68's open() takes them: ":name" is relative
  * to the default directory (the application's folder), "Disk:dir:name" is
@@ -236,9 +239,57 @@ int rename(const char *from, const char *to)
 	return 0;
 }
 
+/* Retro68's file descriptors are File Manager reference numbers plus this
+ * (its kMacRefNumOffset); lower numbers are the console. */
+#define REFNUM_OFFSET 10
+
+int __wrap__open_r(struct _reent *reent, const char *path, int flags, int mode);
+
+int __wrap__open_r(struct _reent *reent, const char *path, int flags, int mode)
+{
+	FSSpec spec;
+	CInfoPBRec pb;
+	SInt8 perm;
+	short ref;
+	OSErr err = path_spec(path, &spec);
+
+	(void)reent;
+	(void)mode;
+	if (err == fnfErr && (flags & O_CREAT))
+		err = FSpCreate(&spec, '????', 'TEXT', smSystemScript);
+	else if (err == noErr && (flags & (O_CREAT | O_EXCL)) == (O_CREAT | O_EXCL)) {
+		errno = EEXIST;
+		return -1;
+	} else if (err == noErr) {
+		err = spec_info(&spec, &pb);
+		if (err == noErr && is_dir(&pb)) {
+			errno = EISDIR;
+			return -1;
+		}
+	}
+	if (err != noErr)
+		return set_errno(err);
+	switch (flags & O_ACCMODE) {
+	case O_RDONLY: perm = fsRdPerm; break;
+	case O_WRONLY: perm = fsWrPerm; break;
+	default:       perm = fsRdWrPerm; break;
+	}
+	err = FSpOpenDF(&spec, perm, &ref);
+	if (err != noErr)
+		return set_errno(err);
+	if ((flags & O_TRUNC) && perm != fsRdPerm) {
+		err = SetEOF(ref, 0);
+		if (err != noErr) {
+			FSClose(ref);
+			return set_errno(err);
+		}
+	}
+	return ref + REFNUM_OFFSET;
+}
+
 /* mkstemp() is renamed to this by compat/prefix68k.h; mcom_db.h declares it
- * with a const argument. Retro68's open() ignores O_EXCL, so the file is
- * created here, which fails if the name is taken. */
+ * with a const argument. The file is created here, which fails if the name
+ * is taken, and then opened. */
 int moz_mkstemp(const char *path)
 {
 	char *tmpl = (char *)path;

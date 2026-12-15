@@ -172,7 +172,10 @@ no warnings under `-Wall -Wextra`. To check it:
   `rmdir` is missing. `open` acts only on `O_CREAT` and `O_TRUNC` and opens
   every file read-write, so a second open of an open file fails.
   `cmd/macfe68k/posix68k.c` supplies `stat`, `unlink`, `remove`, `rename`,
-  `mkdir`, `rmdir` and `mkstemp` over the File Manager.
+  `mkdir`, `rmdir` and `mkstemp` over the File Manager, plus `_open_r`
+  (honours the access mode and `O_EXCL`, sets errno). Retro68's `_open_r`
+  shares an object with `_read_r`, `_write_r` and the rest, so ours is
+  `__wrap__open_r`, linked with `-Wl,--wrap=_open_r`.
 - `compat/fcntl.h` replaces newlib's because newlib's `O_NONBLOCK` macros
   break Open Transport's enum; keep its values equal to newlib's.
 - `cmd/macfe68k/malloc68k.c` defines every entry point of Retro68's

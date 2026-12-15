@@ -47,7 +47,8 @@ plugins.
 Each milestone ends with its exit test passing in the emulator.
 
 **Where we are:** milestone 1. Its first item and the platform layer's file
-calls and allocator are done; next is the rest of the platform layer. Setting up a fresh machine is in `claude/test.md`.
+calls, `open` and allocator are done; next is dbm's `open_temp`, the last
+platform layer item. Setting up a fresh machine is in `claude/test.md`.
 
 ### 0. Foundation (done)
 
@@ -72,10 +73,11 @@ calls and allocator are done; next is the rest of the platform layer. Setting up
 - Platform layer, before anything writes files:
   - File calls: done. `compat/fcntl.h` matches newlib; `posix68k.c`
     replaces Retro68's stubbed `stat`, `unlink`, `rename`, `mkdir` and
-    `rmdir`, and `mkstemp` no longer relies on `O_EXCL`. Still open:
-    Retro68's `open` and `fopen` open every file read-write, so read-only
-    files and a second open of an open file fail; and dbm's `open_temp`
-    deletes its temp file while open (Unix style), which Mac OS refuses.
+    `rmdir`, and `mkstemp` no longer relies on `O_EXCL`. Its `_open_r`
+    replaces Retro68's, which opened every file read-write (so locked
+    files and a second open of an open file failed), ignored `O_EXCL` and
+    never set errno. Still open: dbm's `open_temp` deletes its temp file
+    while open (Unix style), which Mac OS refuses.
   - Allocator: done. Netscape's Mac allocator isn't in the drop, and
     Retro68's `malloc` is a bare `NewPtr`, which took about 36 s of a
     200 s browsing session on the IIci. `malloc68k.c` puts blocks of up to
@@ -83,8 +85,10 @@ calls and allocator are done; next is the rest of the platform layer. Setting up
     full it calls the cache flushers registered with Netscape's
     `InstallMemoryCacheFlusher` (browser.c: image cache, then memory
     cache) and retries. Both caches are empty until the prefs are loaded.
-  - `prmapopt.c`'s `TCP_NODELAY` check is off (Open Transport makes it an
-    enum); the option itself is untested.
+  - `TCP_NODELAY` check: done. `prmapopt.c` skips it for `XP_MAC` (Open
+    Transport makes it an enum, not a macro). Nothing in the browser sets
+    `TCP_NODELAY` (mkconect.c only sets Nonblocking, which never reaches
+    Open Transport), so the option itself has no caller to test.
 - Status line with loading progress; Stop (Command-.).
 - Resizable window with a grow box; reflow on resize.
 - Back and Forward; a history list in the Go menu.

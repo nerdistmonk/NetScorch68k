@@ -77,3 +77,6 @@ target_compile_options(NetScorch PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/pr
 target_compile_definitions(NetScorch PRIVATE REAL_OT OT_NO_ERRNO)
 target_link_libraries(NetScorch -Wl,--whole-archive engine nspr -Wl,--no-whole-archive
 	OpenTptInet OpenTransport OpenTransportApp m)
+# posix68k.c's _open_r replaces Retro68's, which shares an object with the
+# other file calls and so can't be overridden by defining it.
+target_link_options(NetScorch PRIVATE -Wl,--wrap=_open_r)

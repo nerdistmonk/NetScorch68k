@@ -345,7 +345,8 @@ PRStatus PR_CALLBACK _PR_SocketSetSocketOption(PRFileDesc *fd, const PRSocketOpt
 #error "SO_LINGER is not defined"
 #endif
 
-#if 0
+/* Open Transport declares TCP_NODELAY as an enum, not a macro. */
+#if !defined(TCP_NODELAY) && !defined(XP_MAC)
 #error "TCP_NODELAY is not defined"
 #endif
 
