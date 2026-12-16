@@ -158,7 +158,19 @@ fresh machine is in `claude/test.md`.
     over the page 26 pixels up.
   - Open issue: a host name that starts with "." (".0.2.2") trips an
     NSPR assertion in `macsockotpt.c:1414`; it is not toolbar-specific.
-- Resizable window with a grow box; reflow on resize.
+- Resizable window with a grow box; reflow on resize (done).
+  - Reflow is Netscape's resize-reload: the page is reloaded from the cache
+    with `NET_RESIZE_RELOAD`, keeping the scroll position and form text.
+    The in-place relayout (`lib/layout/layrelay.c`) was not used: it is
+    from late 1997, nothing calls it, and it was likely never shipped.
+  - Only a width change reloads, once on mouse-up; a height change just
+    redraws. The minimum size is 220×120. The zoom box toggles between the
+    Window Manager's standard state (the screen) and the user's size, and
+    resizes the same way.
+  - Fixed in `lib/libparse/pa_parse.c`: a resize-reload holds the parser's
+    data until JavaScript's unload event is done. With JavaScript off the
+    callback came at once but never released the hold, so the page never
+    appeared. `pa_unload_complete` now releases it.
 - Back and Forward; a history list in the Go menu (done).
   - Built on Netscape's session history (`lib/libmisc/shist.c`), which
     was compiled but never set up. Each new document becomes an entry in
