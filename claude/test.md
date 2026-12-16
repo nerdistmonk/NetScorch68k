@@ -162,10 +162,14 @@ Testing section) and find its clone through `$AB_DIR` (default
 - `ghist.py`: list Global History (last and first visit, count, URL,
   title).
 - `abping.py`: ping the AppleBridge daemon every second. Timeouts mean a
-  guest app is hogging the CPU.
+  guest app is hogging the CPU. Pings also fail while AppleBridge types
+  (about 4 s per key on the IIci, with the app idle in `WaitNextEvent`),
+  so stop the probe while typing a URL and restart it before pressing
+  Return. A few failed pings right after LAUNCH are the Segment Loader
+  loading the app, before `main`.
 - `sampler.py SECONDS INTERVAL [OUT]`: with the emulator started with
   `--gdb-port 1234`, sample the guest's PC and frame chain, to see where
-  the CPU goes.
+  the CPU goes. Not for timings: sampling slows the IIci about 3x.
 - `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
   an odd offset (the cause of the -192 launch failure).
 

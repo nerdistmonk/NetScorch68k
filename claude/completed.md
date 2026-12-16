@@ -286,11 +286,28 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Launch: done. Almost all of the ~10 s is `PREF_Init` compiling and
     running the pref scripts (325 + 220 ticks), each in one JS call; the
     JS branch callback never fires there (the scripts have no loops).
-    `prefs68k.c` now evaluates each script in ~1 KB pieces, split at
-    top-level line ends, and `fe68k_Yield()` (`fetimer68k.c`: an empty-mask
+    `prefs68k.c` now evaluates each script in ~1 KB pieces (later 512),
+    split at top-level line ends, and `fe68k_Yield()` (`fetimer68k.c`: an empty-mask
     `WaitNextEvent`, at most every 6 ticks) runs between pieces. The
     longest piece takes 0.9 s. Verified with the ping probe: the daemon
     stays connected through launch.
+  - First page load: done. Measured with a temporary tick trace (gdb
+    sampling slows the IIci about 3x, so its timings were misleading).
+    Netlib passes a whole read to the parser, and the 1 KB start page was
+    laid out in one 170-tick call (~40 tags of 3-19 ticks each).
+    `process_tag` in `browser.c` wraps `LO_ProcessTag` and yields after
+    each tag. The end of launch still had 41-54-tick pref pieces, then the
+    user prefs and `JS_GC` (29 ticks) without a break, so `CHUNK` is now
+    512 and `pref_InitInitialObjects` yields before returning (launch is
+    ~0.5 s longer). 512 exposed a splitter bug: it split after a function
+    header line whose `{` is on the next line, so the script failed and
+    `PREF_Init` silently stopped after 3 pieces. Pieces now end only after
+    a line whose last code character is `;` or `}`; checked offline by
+    compiling every piece of all five scripts at 256/512/1024 bytes.
+    Result on the IIci: the longest stretch without a yield after `main`
+    is ~43 ticks (an image decode plus a draw), and pings fail only in the
+    ~4-6 s before `main`, while the Segment Loader loads the 2.7 MB code,
+    which the app can't share.
 - Apple Events: handle at least the required ones (Open Application, Open
   Documents, Print Documents, Quit Application).
   - Done: the SIZE resource is high-level-event aware and `browser.c`

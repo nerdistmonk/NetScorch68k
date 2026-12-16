@@ -1374,6 +1374,17 @@ static unsigned char flush_document(size_t size)
 	return NET_RemoveLastMemoryCacheObject() < before;
 }
 
+/* Netlib hands a whole network or cache read to the parser in one call, and
+ * laying out a page's text is slow on a 68k (about 3 s for the 1 KB start
+ * page on a IIci), so give background apps time between tags. */
+static intn process_tag(void *data_object, PA_Tag *tag, intn status)
+{
+	intn result = LO_ProcessTag(data_object, tag, status);
+
+	fe68k_Yield();
+	return result;
+}
+
 static int start_engine(void)
 {
 	static PA_InitData parser_data;
@@ -1414,7 +1425,7 @@ static int start_engine(void)
 	cx->funcs->SetDocPosition = fe_set_doc_position;
 	funcs.mem_allocate = pa_alloc;
 	funcs.mem_free = pa_free;
-	funcs.PA_ParsedTag = LO_ProcessTag;
+	funcs.PA_ParsedTag = process_tag;
 	if (!PA_ParserInit(&funcs))
 		return 0;
 	/* NET_InitNetLib opens the disk cache's index in this folder. */
@@ -1424,7 +1435,7 @@ static int start_engine(void)
 	InstallMemoryCacheFlusher(flush_document);
 	/* The part of NET_RegisterMIMEDecoders (cvmime.c, not built) that
 	 * HTML needs: charset conversion, then the parser. */
-	parser_data.output_func = LO_ProcessTag;
+	parser_data.output_func = process_tag;
 	NET_RegisterContentTypeConverter(TEXT_HTML, FO_PRESENT, NULL,
 					 INTL_ConvCharCode);
 	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_PRESENT,

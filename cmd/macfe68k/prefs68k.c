@@ -6,10 +6,10 @@
  *
  * Compiling and running a script is one call that can't yield, and all.js
  * alone takes over 3 s on a IIci, so each script is run in pieces of about
- * CHUNK bytes, split at line ends outside any bracket, string or comment,
- * with background apps given time in between. The scripts are flat lists
- * of statements, and initpref.js defines its functions before using them,
- * so the pieces run as the whole script would. */
+ * CHUNK bytes, split at line ends that follow a ';' or '}' outside any
+ * bracket, string or comment, with background apps given time in between.
+ * The scripts are flat lists of statements, and initpref.js defines its
+ * functions before using them, so the pieces run as the whole script would. */
 
 #include <Resources.h>
 #include <MacMemory.h>
@@ -18,7 +18,7 @@
 
 int pref_InitInitialObjects(void);
 
-#define CHUNK 1024
+#define CHUNK 512
 
 static int eval_piece(const char *s, size_t n)
 {
@@ -30,7 +30,7 @@ static int eval_chunked(const char *s, size_t n)
 {
 	size_t start = 0, i;
 	int depth = 0, block = 0, line = 0;
-	char quote = 0;
+	char quote = 0, last = 0;
 
 	for (i = 0; i < n; i++) {
 		char c = s[i], next = i + 1 < n ? s[i + 1] : 0;
@@ -52,6 +52,9 @@ static int eval_chunked(const char *s, size_t n)
 		if (line && c != '\n')
 			continue;
 		line = 0;
+		if (c != ' ' && c != '\t' && c != '\r' && c != '\n' &&
+		    !(c == '/' && (next == '*' || next == '/')))
+			last = c;
 		switch (c) {
 		case '/':
 			if (next == '*' || next == '/') {
@@ -71,7 +74,10 @@ static int eval_chunked(const char *s, size_t n)
 			depth--;
 			break;
 		case '\n':
-			if (depth <= 0 && i + 1 - start >= CHUNK) {
+			/* Only after a statement: a function's header line ends
+			 * outside any bracket, with its body still to come. */
+			if (depth <= 0 && i + 1 - start >= CHUNK &&
+			    (last == ';' || last == '}')) {
 				if (!eval_piece(s + start, i + 1 - start))
 					return 0;
 				start = i + 1;
@@ -113,5 +119,8 @@ int pref_InitInitialObjects(void)
 		if (!read_resource(ids[i]))
 			return 0;
 	}
+	/* PREF_Init then reads the user's prefs and runs the JS garbage
+	 * collector without a break. */
+	fe68k_Yield();
 	return 1;
 }

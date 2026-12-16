@@ -75,7 +75,7 @@ status line and Stop; the toolbar and address field; the resizable window;
 Back and Forward with a Go menu; prefs, and the -192 launch failure;
 refused connections; the disk cache and global history dates; images
 (broken-image icons and placeholders, `BACKGROUND` images); CPU sharing
-while an alert is up and at launch; Apple Events, the Finder bundle and
+(alerts, launch and the first page load); Apple Events, the Finder bundle and
 document icon, `file:` URLs and folder listings; table backgrounds
 between cells.
 
@@ -84,12 +84,6 @@ Left:
 - Measure memory use and set the app's memory size. (AppleBridge's
   PROCLIST, with the start page loaded: 8,404,992-byte partition, 5,191,624
   bytes used.)
-- Share the CPU on the first page load (alerts and launch are done; see
-  `completed.md`).
-  - One `NET_PollSockets` call can take ~3 s
-    on the test page (pings stall ~8 s in all), because netlib runs layout
-    (text measuring) and GIF/JPEG decoding inside `net_pull_http_data`.
-    Confirmed by gdb sampling; OT waits are not involved.
 
 Open issues found along the way:
 
