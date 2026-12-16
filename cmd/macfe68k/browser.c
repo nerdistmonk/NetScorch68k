@@ -22,6 +22,8 @@
 #include <Devices.h>
 #include <ToolUtils.h>
 #include <Sound.h>
+#include <AppleEvents.h>
+#include <Files.h>
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
@@ -439,6 +441,135 @@ static void go(const char *addr, int add, LO_FormSubmitData *sub)
 	NET_GetURL(url, FO_PRESENT, cx, url_exit);
 }
 
+/* A file: URL for a file, e.g. file:///untitled/My%20Page.html: each name
+ * from the file up to its volume, escaped (netlib unescapes the path). */
+static char *fsspec_url(const FSSpec *fs)
+{
+	CInfoPBRec pb;
+	Str63 name;
+	char cname[64], *url, *esc, *t;
+	long dir = fs->parID;
+
+	url = XP_STRDUP("");
+	memcpy(name, fs->name, (size_t)fs->name[0] + 1);
+	for (;;) {
+		memcpy(cname, name + 1, name[0]);
+		cname[name[0]] = '\0';
+		esc = NET_Escape(cname, URL_PATH);
+		t = esc && url ? (char *)XP_ALLOC(strlen(esc) + strlen(url) + 2) : NULL;
+		if (t)
+			sprintf(t, "/%s%s", esc, url);
+		XP_FREEIF(esc);
+		XP_FREEIF(url);
+		url = t;
+		if (!url || dir == fsRtParID)
+			break;
+		memset(&pb, 0, sizeof pb);
+		pb.dirInfo.ioNamePtr = name;
+		pb.dirInfo.ioVRefNum = fs->vRefNum;
+		pb.dirInfo.ioFDirIndex = -1;
+		pb.dirInfo.ioDrDirID = dir;
+		if (PBGetCatInfoSync(&pb) != noErr) {
+			XP_FREE(url);
+			return NULL;
+		}
+		dir = pb.dirInfo.ioDrParID;
+	}
+	if (!url)
+		return NULL;
+	t = (char *)XP_ALLOC(strlen(url) + 8);
+	if (t)
+		sprintf(t, "file://%s", url);
+	XP_FREE(url);
+	return t;
+}
+
+/* An Apple Event handler must fail if the event has required parameters
+ * it didn't read. */
+static OSErr got_required_params(const AppleEvent *ae)
+{
+	DescType type;
+	Size size;
+	OSErr err = AEGetAttributePtr(ae, keyMissedKeywordAttr, typeWildCard,
+				      &type, NULL, 0, &size);
+
+	if (err == errAEDescNotFound)
+		return noErr;
+	return err != noErr ? err : errAEParamMissed;
+}
+
+/* Launched without documents: show the home page. */
+static pascal OSErr ae_open_app(const AppleEvent *ae, AppleEvent *reply, long refcon)
+{
+	OSErr err = got_required_params(ae);
+
+	(void)reply;
+	(void)refcon;
+	if (err != noErr)
+		return err;
+	go(HOME_URL, 1, NULL);
+	return noErr;
+}
+
+/* There is one window, so only the first document is shown. */
+static pascal OSErr ae_open_docs(const AppleEvent *ae, AppleEvent *reply, long refcon)
+{
+	AEDescList list;
+	AEKeyword key;
+	DescType type;
+	Size size;
+	FSSpec fs;
+	char *url;
+	OSErr err;
+
+	(void)reply;
+	(void)refcon;
+	err = AEGetParamDesc(ae, keyDirectObject, typeAEList, &list);
+	if (err != noErr)
+		return err;
+	err = got_required_params(ae);
+	if (err == noErr)
+		err = AEGetNthPtr(&list, 1, typeFSS, &key, &type, &fs, sizeof fs, &size);
+	AEDisposeDesc(&list);
+	if (err != noErr)
+		return err;
+	url = fsspec_url(&fs);
+	if (!url)
+		return memFullErr;
+	go(url, 1, NULL);
+	XP_FREE(url);
+	return noErr;
+}
+
+static pascal OSErr ae_quit(const AppleEvent *ae, AppleEvent *reply, long refcon)
+{
+	OSErr err = got_required_params(ae);
+
+	(void)reply;
+	(void)refcon;
+	if (err != noErr)
+		return err;
+	quit = 1;
+	return noErr;
+}
+
+/* Print Documents has no handler: there is no printing, and
+ * AEProcessAppleEvent answers errAEEventNotHandled for it. */
+static OSErr install_ae_handlers(void)
+{
+	OSErr err;
+
+	err = AEInstallEventHandler(kCoreEventClass, kAEOpenApplication,
+				    NewAEEventHandlerUPP(ae_open_app), 0, false);
+	if (err == noErr)
+		err = AEInstallEventHandler(kCoreEventClass, kAEOpenDocuments,
+					    NewAEEventHandlerUPP(ae_open_docs), 0, false);
+	if (err == noErr)
+		err = AEInstallEventHandler(kCoreEventClass, kAEQuitApplication,
+					    NewAEEventHandlerUPP(ae_quit), 0, false);
+	return err;
+}
+
 static void go_back(void)
 {
 	if (hist_n < 2)
@@ -596,6 +727,9 @@ static void do_event(EventRecord *ev)
 		}
 		EndUpdate(w);
 		break;
+	case kHighLevelEvent:
+		AEProcessAppleEvent(ev);
+		break;
 	case activateEvt:
 		if ((WindowPtr)ev->message == win) {
 			chrome_state();
@@ -744,11 +878,12 @@ int main(void)
 	InitCursor();
 	FlushEvents(everyEvent, 0);
 	make_menus();
-	if (!make_window() || !start_engine()) {
+	/* The first page comes from the Open Application or Open Documents
+	 * event that the Finder sends at launch. */
+	if (!make_window() || !start_engine() || install_ae_handlers() != noErr) {
 		SysBeep(10);
 		return 1;
 	}
-	go(HOME_URL, 1, NULL);
 	while (!quit) {
 		/* Image decoding and animation, run from socket polling and
 		 * timers, draw into the current port. */

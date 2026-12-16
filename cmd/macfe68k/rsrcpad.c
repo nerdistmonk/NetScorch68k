@@ -10,6 +10,8 @@
  *                         so Rez's later packing keeps every one even.
  *   rsrcpad --check FILE  fails if any resource data (or the map) is at
  *                         an odd offset.
+ *   rsrcpad --bundle FILE sets the file's bundle bit, which Rez can't, so
+ *                         the Finder reads the app's BNDL.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -93,16 +95,25 @@ int main(int argc, char **argv)
 	uint32_t datalen, forklen, doff, moff, dlen, mlen, ndlen;
 	uint32_t ntypes, t, r, nrefs, off, len;
 	int check = argc == 3 && !strcmp(argv[1], "--check");
+	int bundle = argc == 3 && !strcmp(argv[1], "--bundle");
 	int bad = 0;
 
-	if (argc != 2 + check) {
-		fprintf(stderr, "usage: rsrcpad [--check] FILE\n");
+	if (argc != 2 + (check || bundle)) {
+		fprintf(stderr, "usage: rsrcpad [--check | --bundle] FILE\n");
 		return 2;
 	}
-	path = argv[1 + check];
+	path = argv[1 + (check || bundle)];
 	bin = readfile(&binlen);
 	if (binlen < 128 || bin[0] || get(bin + 124, 2) != crc16(bin, 124))
 		fail("not a MacBinary II file");
+	if (bundle) {
+		/* Byte 73 is the high byte of the Finder flags: hasBundle is
+		 * 0x2000. */
+		bin[73] |= 0x20;
+		put(bin + 124, 2, crc16(bin, 124));
+		writefile(bin, binlen);
+		return 0;
+	}
 	datalen = get(bin + 83, 4);
 	forklen = get(bin + 87, 4);
 	rsrc = 128 + ((size_t)datalen + 127) / 128 * 128;
