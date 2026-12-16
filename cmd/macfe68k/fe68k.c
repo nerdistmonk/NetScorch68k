@@ -62,16 +62,17 @@ void FE_MochaImageGroupObserver(P /*observable*/, int /*msg*/, P /*data*/, P /*c
 void FE_Trace(const char *msg) { fputs(msg, stderr); }
 char **FE_GetSingleByteTable(short /*from*/, short /*to*/, long /*resid*/) { return NULL; }
 void FE_FreeSingleByteTable(char ** /*table*/) { }
-/* Only HTTP and the memory cache are built so far. */
+/* Only HTTP, local files and the memory cache are built so far. */
 void NET_InitHTTPProtocol(void);
+void NET_InitFileProtocol(void);
 void NET_InitMemCacProtocol(void);
 void NET_ClientProtocolInitialize(void)
 {
 	NET_InitHTTPProtocol();
+	NET_InitFileProtocol();
 	NET_InitMemCacProtocol();
 }
 P NET_CreateMochaConverter(int /*fmt*/, P /*data*/, P /*url*/, P /*cx*/) { return NULL; }
-P net_CloneWysiwygLocalFile(P /*cx*/, P /*url*/, unsigned long /*n*/, const char * /*wysiwyg*/, const char * /*base*/) { return NULL; }
 char *MSG_MakeFullAddress(const char * /*name*/, const char *addr) { return addr ? strdup(addr) : NULL; }
 void JMCException_Destroy(P /*exception*/) { }
 unsigned long SSL_SecurityCapabilities(void) { return 0; }

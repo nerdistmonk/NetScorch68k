@@ -710,6 +710,9 @@ static int start_engine(void)
 					 INTL_ConvCharCode);
 	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_PRESENT,
 					 &parser_data, PA_BeginParseMDL);
+	/* Folder listings from file: URLs (mkfile.c) become HTML. */
+	NET_RegisterContentTypeConverter(APPLICATION_HTTP_INDEX, FO_PRESENT,
+					 NULL, NET_HTTPIndexFormatToHTMLConverter);
 	/* Inline images go to the image library (also from cvmime.c). */
 	NET_RegisterContentTypeConverter(IMAGE_GIF, FO_INTERNAL_IMAGE,
 					 (void *)IL_GIF, IL_NewStream);

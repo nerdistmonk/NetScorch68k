@@ -251,6 +251,16 @@ OSErr ConvertMacPathToUnixPath(const char *macPath, char **unixPath)
 	return noErr;
 }
 
+/* mkfile.c: a local file's MIME type from its Mac file type. Not mapped yet,
+ * so netlib goes by the name's extension and, failing that, sniffs the data
+ * for HTML (images are recognised by their contents before this is asked). */
+void FE_FileType(char * /*path*/, Bool *useDefault, char **fileType, char **encoding)
+{
+	*useDefault = TRUE;
+	*fileType = NULL;
+	*encoding = NULL;
+}
+
 /* MacBinary encoding is only used when posting files. */
 int MB_Stat(const char * /*name*/, XP_StatStruct * /*outStat*/, XP_FileType /*type*/)
 {

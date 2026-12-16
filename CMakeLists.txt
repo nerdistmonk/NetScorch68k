@@ -50,7 +50,7 @@ set(ENGINE_DIRS cmd/stubfe dbm/src jpeg js/src lib/htmldlgs lib/layout lib/libi1
 	lib/liblayer/src lib/libmisc lib/libmocha lib/libparse lib/libpics lib/libstyle
 	lib/mac/Misc lib/xp modules/libhook/src modules/libimg/src modules/libpref/src
 	modules/libutil/src modules/security/freenav network/cache network/cnvts
-	network/main network/protocol/http)
+	network/main network/protocol/file network/protocol/http)
 set(ENGINE_SRC)
 foreach(d ${ENGINE_DIRS})
 	file(GLOB F ${S}/${d}/*.c)

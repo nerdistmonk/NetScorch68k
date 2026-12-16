@@ -1402,7 +1402,7 @@ PRIVATE void net_IdxConvComplete(NET_StreamClass *inputStream)
 	{
 		path = NET_ParseURL(base_url, GET_PATH_PART);
 
-	    if (path && path != '\0')  /* Not Empty path: */
+	    if (path)
         {
         	int end;
         	NET_UnEscape(path);
@@ -1411,7 +1411,7 @@ PRIVATE void net_IdxConvComplete(NET_StreamClass *inputStream)
         	/* if the path ends with a slash kill it.
          	 * that includes the path "/"
          	 */
-        	if(path[end] == '/')
+        	if(end >= 0 && path[end] == '/')
           	{
              	path[end] = 0; /* kill the last slash */
           	}
@@ -1668,6 +1668,7 @@ NET_HTTPIndexFormatToHTMLConverter(int         format_out,
 	  {
 		PR_Free(stream);
 		PR_Free(obj);
+		return(NULL);
 	  }
 
 	obj->context = window_id;
