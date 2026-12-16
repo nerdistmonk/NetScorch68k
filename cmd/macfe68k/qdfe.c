@@ -127,6 +127,32 @@ static int qdfe_GetTextInfo(MWContext *cx, LO_TextStruct *text,
 	return 0;
 }
 
+/* The box of characters start..end of a text element, in document
+ * coordinates. Layout uses it to check that a failed image's ALT text fits
+ * its placeholder. */
+static void qdfe_GetTextFrame(MWContext *cx, LO_TextStruct *text, int32 start,
+			      int32 end, XP_Rect *frame)
+{
+	char *s = (char *)text->text;
+	FontInfo fi;
+	short left = 0, width = 0;
+
+	frame->left = frame->right = text->x + text->x_offset;
+	frame->top = frame->bottom = text->y + text->y_offset;
+	if (!qdfe_port || !text->text_attr)
+		return;
+	SetPort(qdfe_port);
+	set_font(text->text_attr);
+	GetFontInfo(&fi);
+	if (s && start >= 0 && start <= end && end < text->text_len) {
+		left = TextWidth(s, 0, (short)start);
+		width = TextWidth(s, (short)start, (short)(end - start + 1));
+	}
+	frame->left += left;
+	frame->right = frame->left + width;
+	frame->bottom = frame->top + fi.ascent + fi.descent;
+}
+
 static int qdfe_MeasureText(MWContext *cx, LO_TextStruct *text, short *locs)
 {
 	char *s = (char *)text->text;
@@ -306,6 +332,11 @@ static void qdfe_DisplayBullet(MWContext *cx, int loc, LO_BulletStruct *b)
 		PaintOval(&r);
 }
 
+static void draw_border(const Rect *r, const short w[4], int32 style,
+			const LO_Color *color);
+
+/* LO_BEVEL (the frame layout draws round a failed image's icon and ALT
+ * text) is drawn raised, as in Netscape's Mac front end. */
 static void qdfe_DisplayBorder(MWContext *cx, int loc, int x, int y, int w,
 			       int h, int bw, LO_Color *color,
 			       LO_LineStyle style)
@@ -316,6 +347,13 @@ static void qdfe_DisplayBorder(MWContext *cx, int loc, int x, int y, int w,
 		return;
 	SetPort(qdfe_port);
 	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
+	if (style == LO_BEVEL) {
+		short widths[4];
+
+		widths[0] = widths[1] = widths[2] = widths[3] = (short)bw;
+		draw_border(&r, widths, BORDER_OUTSET, color);
+		return;
+	}
 	set_color(color, 1);
 	PenSize((short)bw, (short)bw);
 	FrameRect(&r);
@@ -1878,6 +1916,7 @@ MWContext *qdfe_new_context(GrafPtr port)
 	qdfe_funcs.TranslateISOText = qdfe_TranslateISOText;
 	qdfe_funcs.GetTextInfo = qdfe_GetTextInfo;
 	qdfe_funcs.MeasureText = qdfe_MeasureText;
+	qdfe_funcs.GetTextFrame = qdfe_GetTextFrame;
 	qdfe_funcs.DisplayText = qdfe_DisplayText;
 	qdfe_funcs.DisplaySubtext = qdfe_DisplaySubtext;
 	qdfe_funcs.EraseBackground = qdfe_EraseBackground;

@@ -418,8 +418,11 @@ lo_DisplayImageWithoutCompositor(MWContext *context, LO_ImageStruct *image)
         return;
     }
 
+    /* lo_internal_image redraws an image that is already on screen. */
+    image->ele_attrmask |= LO_ELE_DRAWN;
+
     if (image->is_icon) {
-        IL_DisplayIcon(context->img_cx, image->icon_number, x, y);
+        lo_DisplayIcon(context, image, x, y);
     }
     else {
         int cnv_x = context->convertPixX;
@@ -476,10 +479,11 @@ lo_DisplaySubImageWithoutCompositor(MWContext *context, LO_ImageStruct *image,
     if (y + height > y_pos + image->height)
         sub_h += (y_pos + image->height - y - height);            
 
+    image->ele_attrmask |= LO_ELE_DRAWN;
+
     if (sub_w > 0 && sub_h > 0) {
         if (image->is_icon) {
-                IL_DisplayIcon(context->img_cx, image->icon_number,
-                               x_pos, y_pos);
+                lo_DisplayIcon(context, image, x_pos, y_pos);
         }
         else {
                 int cnv_x = context->convertPixX;

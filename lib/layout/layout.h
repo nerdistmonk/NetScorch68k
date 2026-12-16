@@ -1204,6 +1204,7 @@ extern void lo_DisplayText(MWContext *, LO_TextStruct *, Bool);
 extern void lo_DisplayEmbed(MWContext *, LO_EmbedStruct *);
 extern void lo_DisplayJavaApp(MWContext *, LO_JavaAppStruct *);
 extern void lo_DisplayImageWithoutCompositor(MWContext *, LO_ImageStruct *);
+extern void lo_DisplayIcon(MWContext *, LO_ImageStruct *, int, int);
 extern void lo_DisplaySubImageWithoutCompositor(MWContext *, LO_ImageStruct *,
 	int32, int32, uint32, uint32);
 extern void lo_ClipImage(MWContext *, LO_ImageStruct *,

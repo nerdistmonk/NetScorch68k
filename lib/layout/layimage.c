@@ -2794,6 +2794,7 @@ lo_internal_image(MWContext *context, LO_ImageStruct *lo_image, int icon_number,
                   int icon_width, int icon_height)
 {
     int bw = lo_image->border_width;
+    XP_Bool had_size = lo_image->width && lo_image->height;
 
 
     /* Don't draw icons for mocha images. */
@@ -2813,6 +2814,13 @@ lo_internal_image(MWContext *context, LO_ImageStruct *lo_image, int icon_number,
 
     /* Tell layout the dimensions of the image. */
 	LO_SetImageInfo (context, lo_image->ele_id, lo_image->width, lo_image->height);
+
+    /* Without a compositor nothing redraws an image already on screen when
+       it becomes an icon, so draw it here. One that is given a size now is
+       drawn by the relayout, and one not yet drawn when layout reaches it. */
+    if (!context->compositor && had_size &&
+        (lo_image->ele_attrmask & LO_ELE_DRAWN))
+        lo_DisplayImageWithoutCompositor(context, lo_image);
 
     /* Refresh the area occupied by the image. */
     if (context->compositor && lo_image->layer) {

@@ -2610,6 +2610,28 @@ lo_ImageDelayed(MWContext *context, LO_ImageStruct *image, int icon_number, int 
 }
 
 
+/* Draw the icon of an image shown as one, at (x, y). An icon explicitly
+   requested by URL is drawn alone; one standing in for a failed image
+   request is drawn as a placeholder, with the ALT text and placeholder
+   border. Used with and without a compositor. */
+void
+lo_DisplayIcon(MWContext *context, LO_ImageStruct *image, int x, int y)
+{
+    char *image_url;
+
+    PA_LOCK(image_url, char *, image->image_url);
+    if (image_url &&
+        (*image_url == 'i'              ||
+         !XP_STRNCMP(image_url, "/mc-", 4)  ||
+         !XP_STRNCMP(image_url, "/ns-", 4))) {
+        IL_DisplayIcon(context->img_cx, image->icon_number, x, y);
+    }
+    else {
+        lo_ImageDelayed(context, image, image->icon_number, x, y);
+    }
+    PA_UNLOCK(image->image_url);
+}
+
 /* Called for each rectangle in the update region */
 static void
 lo_image_rect_func(void *inclosure,
@@ -2633,23 +2655,7 @@ lo_image_rect_func(void *inclosure,
 
     /* Draw the image or icon. */
     if (image->is_icon) {
-		char *image_url;
-
-		PA_LOCK(image_url, char *, image->image_url);
-		/* Determine whether the icon was explicitly requested by URL
-		   (in which case only the icon is drawn) or whether it needs
-		   to be drawn as a placeholder (along with the ALT text and
-		   placeholder border) as a result of a failed image request. */
-		if (image_url &&
-            (*image_url == 'i'              ||
-             !XP_STRNCMP(image_url, "/mc-", 4)  ||
-             !XP_STRNCMP(image_url, "/ns-", 4))) {
-			IL_DisplayIcon(closure->context->img_cx, image->icon_number, 0, 0);
-		}
-		else {
-			lo_ImageDelayed(closure->context, image, image->icon_number, 0, 0);
-		}
-		PA_UNLOCK(image->image_url);
+		lo_DisplayIcon(closure->context, image, 0, 0);
     }
     else {
         /* Note: if the compositor is ever used with contexts which have a
