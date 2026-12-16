@@ -1078,13 +1078,22 @@ lo_BeginCellSubDoc(MWContext *context,
 		}
 
 		/*
-		 * Else may inherit a bg_color from your table.
+		 * Else may inherit a bg_color from your table. Without a
+		 * compositor the table paints its own backdrop under its cells
+		 * (laydisp.c), so a cell takes the colour only if there is no
+		 * table image to show through it.
 		 */
-		else if (table->backdrop.bg_color != NULL)
+		else if (table->backdrop.bg_color != NULL ||
+			 (!context->compositor && table->backdrop.url != NULL))
 		{
-			subdoc->backdrop.bg_color = XP_NEW(LO_Color);
-			if (subdoc->backdrop.bg_color != NULL)
-				*subdoc->backdrop.bg_color = *table->backdrop.bg_color;
+			if (table->backdrop.bg_color != NULL &&
+			    (context->compositor || table->backdrop.url == NULL))
+			{
+				subdoc->backdrop.bg_color = XP_NEW(LO_Color);
+				if (subdoc->backdrop.bg_color != NULL)
+					*subdoc->backdrop.bg_color =
+						*table->backdrop.bg_color;
+			}
 		}
 		/*
 		 * Else possibly inherit the background color attribute
@@ -1135,12 +1144,16 @@ lo_BeginCellSubDoc(MWContext *context,
 		}
 
 		/*
-		 * Else may inherit a backdrop_url from parent table.
+		 * Else may inherit a backdrop_url from parent table (without a
+		 * compositor the table tiles it across itself instead).
 		 */
 		else if (table->backdrop.url != NULL)
 		{
-			subdoc->backdrop.url = XP_STRDUP(table->backdrop.url);
-			subdoc->backdrop.tile_mode = table->backdrop.tile_mode;
+			if (context->compositor)
+			{
+				subdoc->backdrop.url = XP_STRDUP(table->backdrop.url);
+				subdoc->backdrop.tile_mode = table->backdrop.tile_mode;
+			}
 		}
 		/*
 		 * Else possibly inherit the backdrop_url
@@ -5178,6 +5191,7 @@ lo_BeginTableAttributes(MWContext *context,
 	table->backdrop.bg_color = NULL;
     table->backdrop.url = NULL;
     table->backdrop.tile_mode = LO_TILE_BOTH;
+	table->bg_image = NULL;
 
 	/* Copied to lo_InitTableRecord()
 	/*
@@ -5328,6 +5342,9 @@ lo_BeginTableAttributes(MWContext *context,
 
     if (background_attr)
         table->backdrop.url = XP_STRDUP(background_attr);
+	if (!context->compositor && table->backdrop.url != NULL)
+		lo_LoadBackdrop(context, state->top_state, &table->backdrop,
+				&table->bg_image);
 	XP_FREEIF(bgcolor_from_style);
 
 
@@ -6763,6 +6780,11 @@ void lo_free_table_record(MWContext *context, lo_DocState *state,
 
     XP_FREEIF(table->backdrop.bg_color);
     XP_FREEIF(table->backdrop.url);
+	if (table->bg_image != NULL)
+	{
+		lo_FreeBackdropImage(table->bg_image);
+		table->bg_image = NULL;
+	}
 
 	/*
 	 * Whether the partial flag is set or not, we always

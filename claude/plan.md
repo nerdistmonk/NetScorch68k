@@ -76,11 +76,11 @@ Back and Forward with a Go menu; prefs, and the -192 launch failure;
 refused connections; the disk cache and global history dates; images
 (broken-image icons and placeholders, `BACKGROUND` images); CPU sharing
 while an alert is up and at launch; Apple Events, the Finder bundle and
-document icon, `file:` URLs and folder listings.
+document icon, `file:` URLs and folder listings; table backgrounds
+between cells.
 
 Left:
 
-- Tables: cellspacing gaps show the page colour, not the table's.
 - Measure memory use and set the app's memory size. (AppleBridge's
   PROCLIST, with the start page loaded: 8,404,992-byte partition, 5,191,624
   bytes used.)

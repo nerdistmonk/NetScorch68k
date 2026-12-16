@@ -320,6 +320,7 @@ typedef struct lo_TableRec_struct {
 	int32 percent_width;
 	int32 percent_height;
     lo_Backdrop backdrop;       /* default for cells to inherit */
+    LO_ImageStruct *bg_image;   /* BACKGROUND without a compositor */
 	int32 rows, cols;
 	int32 width, height;
 	int32 inner_top_pad;
@@ -929,6 +930,8 @@ extern char *lo_ParseBackgroundAttribute(MWContext *,
 extern void lo_BodyBackground(MWContext *, lo_DocState *, PA_Tag *, Bool);
 extern void lo_FreeDocBackdrop(lo_TopState *);
 extern void lo_LoadCellBackdrop(MWContext *, lo_TopState *, LO_CellStruct *);
+extern void lo_LoadBackdrop(MWContext *, lo_TopState *, lo_Backdrop *,
+                            LO_ImageStruct **);
 extern void lo_FreeBackdropImage(LO_ImageStruct *);
 extern void lo_BodyForeground(MWContext *, lo_DocState *, PA_Tag *);
 extern int32 lo_ValueOrPercent(char *, Bool *);

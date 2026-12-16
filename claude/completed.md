@@ -252,9 +252,23 @@ the plan, and open issues found along the way are listed in `plan.md`.
     page runs from a timeout (never inside the image library or layout);
     an animated backdrop shows its first frame. CSS tile modes are honoured.
     Checked with `testpages/bg.html` (body; scrolling keeps the tiles
-    aligned), `bgcell.html` (cell, GIF over BGCOLOR, inherited from table,
+    aligned), `bgcell.html` (cell, GIF over BGCOLOR, table background,
     row overriding table) and `bgmiss.html` (404s: colours only, no
     icons); `m1.html` unchanged.
+- Table backgrounds between cells: done. Netscape copied a table's
+  `BGCOLOR` and `BACKGROUND` down to its cells, so `CELLSPACING` gaps
+  showed the page (as in Netscape 4). CSS 2.1 (17.5.1) says the gaps show
+  the table's background, and today's HTML maps `bgcolor` to it. Now,
+  without a compositor, `lo_DisplayElement` (laydisp.c) paints the table's
+  colour and image under the whole table before its cells; the image is
+  loaded once per table (`bg_image` on `lo_TableRec`, by `lo_LoadBackdrop`
+  in layimage.c) and tiles from the table's corner. Cells no longer take
+  the table's image, nor its colour when it has an image (it would cover
+  the image); a colour-only table's cells still take its colour, so text
+  backgrounds stay right. Row colours and images still go to their cells.
+  Checked with `testpages/cellspace.html` on the Quadra setting (first draw
+  and after scrolling); `bg.html`, `bgcell.html`, `m1.html` and
+  `index.html` otherwise unchanged.
 - Share the CPU: background apps get no time while `PREF_Init` runs at
   launch (about 10 s on the IIci) or while one of Netscape's alerts is up.
   Found with AppleBridge, whose daemon missed its heartbeats from about

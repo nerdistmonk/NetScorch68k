@@ -750,31 +750,39 @@ lo_FreeDocBackdrop(lo_TopState *top_state)
     top_state->doc_backdrop = NULL;
 }
 
-/* A cell's BACKGROUND (its own, or its row's or table's) when there is no
-   compositor; laydisp.c tiles it once it has loaded. */
+/* A cell's or table's BACKGROUND when there is no compositor: makes the URL
+   absolute and starts loading it. laydisp.c tiles it once it has loaded. */
 void
-lo_LoadCellBackdrop(MWContext *context, lo_TopState *top_state,
-                    LO_CellStruct *cell)
+lo_LoadBackdrop(MWContext *context, lo_TopState *top_state,
+                lo_Backdrop *backdrop, LO_ImageStruct **out)
 {
     LO_ImageStruct *image;
     char *url;
 
-    if (!*cell->backdrop.url)
+    if (!*backdrop->url)
         return;
-    url = NET_MakeAbsoluteURL(top_state->base_url, cell->backdrop.url);
+    url = NET_MakeAbsoluteURL(top_state->base_url, backdrop->url);
     if (!url)
         return;
-    XP_FREE(cell->backdrop.url);
-    cell->backdrop.url = url;
+    XP_FREE(backdrop->url);
+    backdrop->url = url;
     image = lo_new_backdrop_image(LO_ATTR_BACKDROP | LO_ATTR_CELL_BACKDROP);
     if (!image)
         return;
-    cell->cell_bg_image = image;
+    *out = image;
     /* As lo_CreateCellBackgroundLayer: a nested table's relayout may have
        destroyed the request, so don't insist on the cache. */
     LO_SetImageURL(context, context->img_cx, image, url,
                    ((top_state->force_reload == NET_CACHE_ONLY_RELOAD) ?
                     NET_DONT_RELOAD : top_state->force_reload));
+}
+
+/* A cell's BACKGROUND (its own or its row's). */
+void
+lo_LoadCellBackdrop(MWContext *context, lo_TopState *top_state,
+                    LO_CellStruct *cell)
+{
+    lo_LoadBackdrop(context, top_state, &cell->backdrop, &cell->cell_bg_image);
 }
 
 LO_ImageStruct *

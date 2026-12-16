@@ -85,15 +85,23 @@ no warnings under `-Wall -Wextra`. To check it:
    start page.
 3. Start `Xvfb :99 -screen 0 1280x1024x24`, then boot the emulator with
    `DISPLAY=:99 basilisk68k --config prefs`. Booting takes about 3.5 minutes.
+   Some machines already run an Xvfb on `:99` (1280x800, with its
+   Xauthority in `/tmp/xvfb-run.*/`); if `Xvfb` says the server is already
+   active, use that one with `XAUTHORITY` set.
 4. The Mac screen is the 640x480 area at +320+272 on the X display:
-   `import -window root -crop 640x480+320+272 s.png`.
+   `import -window root -crop 640x480+320+272 s.png`. On another screen
+   size it moves: find it with `xwininfo -root -tree | grep Basilisk68k`
+   (on the 1280x800 Xvfb it is at +319+133).
 5. Double-click the NetScorch icon in the Finder; the start page is up
    within about 25 seconds on either machine. The first xdotool click after boot is often lost, so make a
    throwaway click first. Command-key shortcuts are sent with `xdotool key alt+<key>`:
    `alt+l` is Open Location (then `alt+a`, type the URL, Return), `alt+q`
    quits. Menus need a press, a vertical drag and a release: a plain click
    doesn't hold them open, and moving sideways along the menu bar opens the
-   next menu.
+   next menu. Clicks on Finder icons can fail to select them, even when
+   held for 0.3 s (seen on the IIci setting; perhaps the press arrives
+   before the guest has seen the move, untested). Typing the icon's name
+   to select it, then `alt+o`, always works.
 6. Quit with Command-Q, then shut down with Special > Shut Down
    (`claude/cputest/mac_shutdown.sh` in the basilisk68k repo). Wait for the
    emulator process to exit before stopping Xvfb. **Never kill the emulator**:
@@ -107,6 +115,9 @@ no warnings under `-Wall -Wextra`. To check it:
 - `form.html`: every form control.
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
   images in a table, for milestone 1.
+- `cellspace.html`: table, row and cell colours and a table `BACKGROUND`
+  with `CELLSPACING`; the gaps must show the table's backdrop. Needs the
+  Quadra setting (the IIci screen is black and white).
 - `http://10.0.2.2:1/`: port 1 is blocked by netlib, so it should show the
   "access to the port number given has been disabled" alert.
 

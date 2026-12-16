@@ -682,20 +682,19 @@ lo_DisplayFormElement(MWContext *context, LO_FormElementStruct *form_element)
 
 
 /*
- * A cell's BGCOLOR and, once it has loaded, its BACKGROUND tiled from the
- * cell's corner, as its background layer would draw them.
+ * A BGCOLOR and, once it has loaded, a BACKGROUND tiled from the box's
+ * corner, over the box (cx, cy, w, h) clipped to the refresh rectangle, as
+ * a background layer would draw them.
  */
 static void
-lo_display_cell_background(MWContext *context, LO_CellStruct *cell,
-			   int32 x, int32 y, uint32 width, uint32 height)
+lo_display_backdrop(MWContext *context, LO_Color *bg_color,
+		    LO_ImageStruct *image, int tile,
+		    int32 cx, int32 cy, int32 w, int32 h,
+		    int32 x, int32 y, uint32 width, uint32 height)
 {
-	LO_ImageStruct *image = cell->cell_bg_image;
-	int32 cx = cell->x + cell->x_offset;
-	int32 cy = cell->y + cell->y_offset;
 	int32 l = cx, t = cy;
-	int32 r = cx + cell->width;
-	int32 b = cy + cell->height;
-	int tile = (int)cell->backdrop.tile_mode;
+	int32 r = cx + w;
+	int32 b = cy + h;
 
 	if (l < x)
 		l = x;
@@ -707,9 +706,9 @@ lo_display_cell_background(MWContext *context, LO_CellStruct *cell,
 		b = y + height;
 	if (r <= l || b <= t)
 		return;
-	if (cell->backdrop.bg_color != NULL)
+	if (bg_color != NULL)
 		FE_EraseBackground(context, FE_VIEW, l, t, (uint32)(r - l),
-				   (uint32)(b - t), cell->backdrop.bg_color);
+				   (uint32)(b - t), bg_color);
 
 	if (image == NULL || image->is_icon || image->image_req == NULL ||
 	    (image->image_status != IL_IMAGE_COMPLETE &&
@@ -723,6 +722,37 @@ lo_display_cell_background(MWContext *context, LO_CellStruct *cell,
 	if (r > l && b > t)
 		IL_DisplaySubImage(image->image_req, cx, cy, l - cx, t - cy,
 				   r - l, b - t);
+}
+
+static void
+lo_display_cell_background(MWContext *context, LO_CellStruct *cell,
+			   int32 x, int32 y, uint32 width, uint32 height)
+{
+	lo_display_backdrop(context, cell->backdrop.bg_color,
+			    cell->cell_bg_image, (int)cell->backdrop.tile_mode,
+			    cell->x + cell->x_offset, cell->y + cell->y_offset,
+			    cell->width, cell->height, x, y, width, height);
+}
+
+/*
+ * A table's BGCOLOR and BACKGROUND, under the whole table so they show
+ * between its cells (CSS 2.1 17.5.1). Its cells don't inherit them (see
+ * lo_BeginCellSubDoc), apart from the colour of a table with no image.
+ */
+static void
+lo_display_table_background(MWContext *context, LO_TableStruct *table_ele,
+			    int32 x, int32 y, uint32 width, uint32 height)
+{
+	lo_TableRec *table = (lo_TableRec *)table_ele->table;
+
+	if (table == NULL)
+		return;
+	lo_display_backdrop(context, table->backdrop.bg_color,
+			    table->bg_image, (int)table->backdrop.tile_mode,
+			    table_ele->x + table_ele->x_offset,
+			    table_ele->y + table_ele->y_offset,
+			    table_ele->width, table_ele->height,
+			    x, y, width, height);
 }
 
 void
@@ -792,6 +822,10 @@ lo_DisplayElement(MWContext *context, LO_Element *tptr,
 		break;
 
     case LO_TABLE:
+		if (!context->compositor)
+			lo_display_table_background(context,
+						    (LO_TableStruct *)tptr,
+						    x, y, width, height);
 		lo_DisplayTable(context, (LO_TableStruct *)tptr);
 		break;
 
