@@ -49,7 +49,7 @@ A new session starts with nothing installed. You need:
    Two more uploads are only for reference: the original June 1998 source
    drop (`mozilla-19980603.sit.bin`, unpack with `unar`; needed only to
    bring over a file the repo left out) and the Inside Macintosh books.
-2. **Host packages:** `apt install cmake gcc p7zip-full unar hfsutils xvfb
+2. **Host packages:** `apt install cmake gcc p7zip-full unar hfsutils hfsprogs xvfb
    xdotool imagemagick gdb-multiarch`. The build uses the host's gcc for
    one small tool, `rsrcpad`.
 3. **Retro68:** clone `nerdistmonk/GCC-Lite` and follow its `retro68.md`:
@@ -133,6 +133,43 @@ no warnings under `-Wall -Wextra`. To check it:
   other code called `DebugStr` directly.
 - **An app that quits silently** has usually failed a C `assert`, which ends
   in `exit`.
+
+## Tools
+
+In `claude/tools`. The Python ones talk to AppleBridge (see the plan's
+Testing section) and find its clone through `$AB_DIR` (default
+`/root/work/AppleBridge`); run them from that folder or put it on
+`sys.path`.
+
+- `install.sh [image]`: with the emulator stopped, put `build/NetScorch.bin`
+  on the disk image (default `system7-ab.img` next to the repo) and check
+  the image with `fsck.hfs`.
+- `ab.py`: `cmd(verb)`, `readfile(path)`, `shot(png)`, `click(x, y)`,
+  `goto(url)` and `reload()`, for use from Python.
+- `readfile.py <path>`: print a guest text file, e.g.
+  `"untitled:NetScorch Preferences"`.
+- `ghist.py`: list Global History (last and first visit, count, URL,
+  title).
+- `abping.py`: ping the AppleBridge daemon every second. Timeouts mean a
+  guest app is hogging the CPU.
+- `sampler.py SECONDS INTERVAL [OUT]`: with the emulator started with
+  `--gdb-port 1234`, sample the guest's PC and frame chain, to see where
+  the CPU goes.
+- `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
+  an odd offset (the cause of the -192 launch failure).
+
+`claude/tools/icons` makes the app's icons and reads Netscape's artwork in
+the 1998 drop (`$NS1998`, default `/tmp/drop/Mac Mozilla Source/mozilla`).
+Run them from that folder; each says how to use it at the top.
+
+- `toolbar.py cmd/macfe68k/toolbar.r [preview.png]`: the toolbar buttons'
+  16x16 pixel art, written out as `toolbar.r`. Edit or add buttons there.
+- `docicon.py [preview.png]`: the document icon, the end of `bundle.r`.
+- `derez.py FILE TYPE ID...`: copy resources as Rez `data` statements;
+  `imgicons.r` came from it.
+- `sheet.py FILE large|small FIRST LAST out.png` and `cicn.py FILE ID...
+  out.png`: draw a file's icons as PNGs, to browse for art to reuse.
+- `macrsrc.py`: what they share (resource forks, palettes, PNG writing).
 
 ## Facts worth knowing
 

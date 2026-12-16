@@ -55,13 +55,14 @@ commit before fixing it.
 
 Each milestone ends with its exit test passing in the emulator.
 
-**Where we are:** milestone 1. Its first item and the platform layer are
-done (dbm's `open_temp` closed as unreachable), history has a real file,
-the default prefs load and the user's are saved, a build step keeps
-resources even (the -192 launch failure), and refused connections no
-longer hang. Next: pick from the
-remaining milestone 1 items. Setting up a
-fresh machine is in `claude/test.md`.
+**Where we are:** milestone 1. Done: the platform layer, history and
+global history (with real dates), prefs, refused connections, the status
+line and Stop, the toolbar and address field, Back/Forward, the resizable
+window, the disk cache, `BACKGROUND` images and image icons, Apple Events
+and `file:` folder listings. Left: table cellspacing colour, the app's
+memory size, and sharing the CPU during the first page load. Setting up
+a fresh machine is in `claude/test.md`; the AppleBridge test loop is
+under Testing below.
 
 ### 0. Foundation (done)
 
@@ -531,6 +532,19 @@ test list.
     `MACSTATUS`, `LISTDIR:untitled:`, `READFILE:untitled:<file>`,
     `PROCLIST`, `LAUNCH:untitled:NetScorch`, `SHUTDOWN`). For a PNG
     screenshot, call `mcp.tools.mac_screenshot()` from the repo folder.
+  - The test loop (from the AppleBridge folder):
+    1. `send_command.py QUIT:NSRC`, then `SHUTDOWN`; wait until the
+       emulator process has exited.
+    2. Install with `claude/tools/install.sh` (it copies the app onto
+       `system7-ab.img` and checks the image with `fsck.hfs`).
+    3. Boot with `DISPLAY=:99 basilisk68k --config prefs-iici-ab`. When
+       `LISTDIR:untitled:` answers, send `LAUNCH:untitled:NetScorch` and
+       wait about 45 s.
+    4. Drive it from Python with `claude/tools/ab.py`: `goto(url)` types a
+       URL into the address field, `reload()`, `click(x, y)`, `shot(png)`
+       and `readfile("untitled:<file>")`. A page is checked once per
+       session, so an edited test page needs `reload()`. The other tools
+       are listed in `claude/test.md`.
   - If the daemon drops off, the server blames the network routing and
     suggests another address. Ignore that here: so far it has meant a
     guest app (NetScorch) was hogging the CPU.
