@@ -123,6 +123,13 @@ fresh machine is in `claude/test.md`.
     `TCP_NODELAY` (mkconect.c only sets Nonblocking, which never reaches
     Open Transport), so the option itself has no caller to test.
 - Status line with loading progress; Stop (Command-.).
+- Toolbar and address field: Back, Forward, Reload and Stop buttons, and an
+  editable field showing the page's URL (Return loads it). Netscape's own
+  Mac interface (`cmd/macfe`) can't be used: it is C++ on Metrowerks
+  PowerPlant, which isn't in the drop and wouldn't build with GCC. So this
+  is new Toolbox code in `browser.c`, like the rest of the window. Today
+  URLs are typed only in the Open Location dialog (Command-L). A
+  preferences window comes later.
 - Resizable window with a grow box; reflow on resize.
 - Back and Forward; a history list in the Go menu.
 - Prefs: load the defaults, save the user's own (done).
@@ -212,8 +219,38 @@ fresh machine is in `claude/test.md`.
     (text measuring) and GIF/JPEG decoding inside `net_pull_http_data`.
     Confirmed by gdb sampling; OT waits are not involved.
 - Apple Events: handle at least the required ones (Open Application, Open
-  Documents, Print Documents, Quit Application). Today a Quit Apple Event
-  fails (AppleBridge's `QUIT:NetScorch` answers "Quit failed").
+  Documents, Print Documents, Quit Application).
+  - Done: the SIZE resource is high-level-event aware and `browser.c`
+    handles Open Application (loads the home page, which no longer loads
+    unasked at startup), Open Documents (loads the first document as a
+    `file:` URL; there is one window) and Quit Application (the normal
+    quit path). Print Documents has no handler, as there is no printing,
+    so it answers errAEEventNotHandled. Each name in the path is escaped
+    with `NET_Escape`; a name containing `/` would still map to the wrong
+    path.
+  - Creator code `NSRC` (not in the Type/Creator Database 3.1 of 1997;
+    Netscape's `MOSS` would clash with a real Navigator). `bundle.r` has
+    the owner resource, a BNDL and FREFs for the app and `TEXT` files.
+    Rez can't set Finder flags, so `rsrcpad --bundle` sets the bundle bit;
+    Rez also leaves the 7-byte FREFs at odd offsets, so the finished app
+    is padded again.
+  - Verified in the emulator: AppleBridge `QUIT:NSRC` quits cleanly
+    (prefs and history written); `LAUNCH:` with a document opens it,
+    including `Test #1:a%b ™.html`; an `odoc` sent to the running app
+    switches pages; the Finder opens a `TEXT`/`NSRC` document by
+    launching NetScorch; dropping a text file on the app icon opens it.
+  - The drop only works with icons: without an ICN# for each FREF the
+    Finder doesn't record the `TEXT` FREF (tested: the drop moved the file
+    instead).
+  - Icons: the document icon is Netscape's 1998 HTML file icon (ID 129,
+    all six sizes and depths), used under the NPL, with the square
+    Netscape had blacked out (its "N" badge) erased. The app icon is
+    still a placeholder: both 1998 app icons are out. The lighthouse is
+    excluded by NPL section III, and the ship's wheel was Navigator's
+    emblem (the marks are now AOL's). A new app icon has to be drawn.
+  - AppleBridge's `LAUNCH:` with a document does nothing if the app is
+    already running (the Process Manager ignores launch parameters then);
+    use `mac_send_apple_event` to reach a running app.
   - `file:` URLs: done, needed for Open Documents. Netscape's own
     `network/protocol/file/mkfile.c` and `mkfile.h`, which the restructure
     had left out, are back unchanged. `fe68k.c` registers the protocol,
