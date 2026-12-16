@@ -13,9 +13,11 @@
 #include "MIMGCB.h"
 #include "structs.h"
 #include "qdfe.h"
+#include "il_icons.h"
 #include <stdlib.h>
 #include <string.h>
 #include <Quickdraw.h>
+#include <Icons.h>
 
 #define ROUNDUP4(n) (((n) + 3) & ~3)
 
@@ -175,17 +177,42 @@ _IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixm
 	}
 }
 
-/* Icons come from resources the front end does not have yet. */
-JMC_PUBLIC_API(void)
-_IMGCB_GetIconDimensions(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, int *width,
-			 int *height, jint /*icon_number*/)
+/* The gopher icons, used for directory listings, are drawn with the system's
+ * generic folder and document icons. Other icons are not available yet and
+ * take up no space. */
+#define GOPHER_ICON_SIZE 16
+
+static int is_gopher_icon(jint icon_number)
 {
-	*width = 0;
-	*height = 0;
+	return icon_number >= IL_GOPHER_FIRST && icon_number <= IL_GOPHER_LAST;
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_DisplayIcon(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, jint /*x*/, jint /*y*/,
-		   jint /*icon_number*/)
+_IMGCB_GetIconDimensions(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, int *width,
+			 int *height, jint icon_number)
 {
+	/* Layout waits for the size of a 0x0 image, so an icon given no size
+	 * stops the page from laying out past it. */
+	if (is_gopher_icon(icon_number)) {
+		*width = GOPHER_ICON_SIZE;
+		*height = GOPHER_ICON_SIZE;
+	} else {
+		*width = 0;
+		*height = 0;
+	}
+}
+
+JMC_PUBLIC_API(void)
+_IMGCB_DisplayIcon(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, jint x, jint y,
+		   jint icon_number)
+{
+	Rect r;
+
+	if (!is_gopher_icon(icon_number))
+		return;
+	SetRect(&r, (short)x, (short)y, (short)(x + GOPHER_ICON_SIZE),
+		(short)(y + GOPHER_ICON_SIZE));
+	PlotIconID(&r, kAlignNone, kTransformNone,
+		   icon_number == IL_GOPHER_FOLDER ? kGenericFolderIconResource
+						   : kGenericDocumentIconResource);
 }
