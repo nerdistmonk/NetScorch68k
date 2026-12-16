@@ -102,10 +102,10 @@ fresh machine is in `claude/test.md`.
     `NET_ShutdownNetLib`. Checked in the emulator: the file is created,
     reads back with dbm on the host, and is reopened and updated on the
     next launch. Still open:
-    - Only images reach history. Netlib records a URL in
-      `NET_CacheConverter`, which pages skip because `browser.c` sends
-      HTML straight to the parser (no `FO_CACHE_AND_PRESENT`). Fix with
-      the history list item.
+    - Only images reached history: netlib records a URL in
+      `NET_CacheConverter`, which pages skipped. Pages now load with
+      `FO_CACHE_AND_PRESENT` (history list item), so they go through it;
+      not yet checked in the history file.
     - History is written only at quit, or when it outgrows its 64 KB
       buffer pool. A crash after such a spill leaves a file with no valid
       header, which `glhist.c` neither opens nor deletes.
@@ -134,7 +134,7 @@ fresh machine is in `claude/test.md`.
     breaks the connection.
   - A stopped load that has already replaced the page now keeps its
     history entry. Before, Back skipped it. A load that fails or stops
-    before layout starts is still dropped.
+    before layout starts never makes an entry.
 - Toolbar and address field (done). Netscape's own Mac interface
   (`cmd/macfe`) can't be used: it is C++ on Metrowerks PowerPlant, which
   isn't in the drop and wouldn't build with GCC. So this is new Toolbox
@@ -145,9 +145,8 @@ fresh machine is in `claude/test.md`.
     32x32 toolbar art, which has no small sizes. Disabled and pressed looks
     are System 7's icon transforms; they read fine on the IIci's 1-bit
     screen.
-  - Back is enabled with something to go back to, Reload with a page, Stop
-    while there are connections. Forward stays disabled until the Back and
-    Forward item: today Back drops the page it leaves.
+  - Back and Forward are enabled when there is somewhere to go, Reload
+    with a page, Stop while there are connections.
   - The field is a TextEdit record in Geneva 10. Each new document puts its
     URL there; Return or Enter loads the text (http:// is added when there
     is no scheme), as does Open Location. Clicking the page or a form field
@@ -160,7 +159,26 @@ fresh machine is in `claude/test.md`.
   - Open issue: a host name that starts with "." (".0.2.2") trips an
     NSPR assertion in `macsockotpt.c:1414`; it is not toolbar-specific.
 - Resizable window with a grow box; reflow on resize.
-- Back and Forward; a history list in the Go menu.
+- Back and Forward; a history list in the Go menu (done).
+  - Built on Netscape's session history (`lib/libmisc/shist.c`), which
+    was compiled but never set up. Each new document becomes an entry in
+    `FE_LayoutNewDocument`; following a link from the middle of the list
+    drops the Forward entries; Reload and failed loads leave it alone.
+  - Going back to a page restores where it was scrolled to (the element at
+    the top of the view is saved before leaving) and what was typed into
+    its form, as Navigator does.
+  - Form contents come back only when the page comes from the cache, so
+    pages now load through the memory cache (`FO_CACHE_AND_PRESENT`, 1 MB
+    by default) as in Netscape; before, only images did. Going back no
+    longer refetches the page.
+  - Go menu: Back (Command-[), Forward (Command-]), then the last 15 pages
+    by title, the current one checked.
+  - Fixed while testing: a restored position left the page above it blank
+    (layout holds back drawing until it gets there and leaves the repaint
+    to the compositor, which we don't have), and since the toolbar, clicks
+    in the page were 26 pixels off, so links and form fields missed when
+    the Location field didn't have the focus.
+  - Reload keeps the scroll position, as Navigator does.
 - Prefs: load the defaults, save the user's own (done).
   - Defaults: `prefs68k.c` replaces macpref.cp's loader. Of the 7 scripts
     the Mac browser-only build loaded, 5 (initpref, all, security,
