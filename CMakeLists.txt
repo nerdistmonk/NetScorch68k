@@ -79,7 +79,8 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
 		${PREFSRC}/init/security.js
 		${PREFSRC}/init/configr.js ${PREFSRC}/mac/macprefsNav.js)
 add_application(NetScorch ${FE}/browser.c ${FE}/browser.r ${FE}/size.r
-	${FE}/bundle.r ${FE}/imgicons.r ${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
+	${FE}/bundle.r ${FE}/imgicons.r ${FE}/toolbar.r
+	${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
 	${FE}/linkstubs.c ${FE}/otglue.c CREATOR NSRC)
 # Every resource's data must start at an even offset in the fork, or the
 # Finder won't launch the app (error -192). Rez doesn't pad resource data, so

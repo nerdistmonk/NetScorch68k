@@ -2,9 +2,9 @@
  * scroll bar; links, Open Location, Back and form submission load pages
  * through netlib, and layout draws them with the QuickDraw front end.
  *
- * The window port is normally in "page state": origin at the scroll
- * position (so layout draws in document coordinates) and clip limited to
- * the page area. Anything that draws the scroll bar switches to "chrome
+ * The window port is normally in "page state": origin set so layout draws
+ * in document coordinates, and clip limited to the page area. Anything
+ * that draws the toolbar, scroll bar or status line switches to "chrome
  * state" (origin 0, full clip) and back. */
 
 #include <stdio.h>
@@ -24,6 +24,7 @@
 #include <Sound.h>
 #include <AppleEvents.h>
 #include <Files.h>
+#include <Icons.h>
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
@@ -46,6 +47,8 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define BAR_W 16
 #define LINE_H 16
 #define STATUS_H 15
+#define TOOL_H 26 /* toolbar: 22-pixel buttons, then a dividing line */
+#define BTN_W 22
 #define HIST_MAX 32
 #define PSTR(s) ((ConstStr255Param)(s))
 
@@ -55,7 +58,15 @@ enum { GO_BACK = 1 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130 };
 enum { OPEN_FIELD = 4 };
 
+/* Toolbar buttons; each has a 16x16 icon family, ID 130 + its index. */
+enum { BTN_BACK, BTN_FORWARD, BTN_RELOAD, BTN_STOP, BTN_N };
+#define BTN_ICON 130
+
 static WindowPtr win;
+static TEHandle loc; /* the Location field */
+static Rect loc_frame;
+static int loc_active;
+static signed char btn_shown[BTN_N]; /* enabled state as drawn; -1 = never */
 static ControlHandle vbar;
 static MWContext *cx;
 static Rect page; /* page area at origin 0 */
@@ -81,8 +92,8 @@ static void page_state(void)
 	Rect r = page;
 
 	SetPort(win);
-	SetOrigin(0, scroll_y);
-	OffsetRect(&r, 0, scroll_y);
+	SetOrigin(0, (short)(scroll_y - page.top));
+	OffsetRect(&r, 0, (short)(scroll_y - page.top));
 	ClipRect(&r);
 }
 
@@ -106,11 +117,12 @@ static void c2p(const char *s, Str255 p)
 /* The status strip below the page and scroll bar. */
 static void draw_status(void)
 {
-	Rect r = win->portRect;
+	Rect r;
 	short font = win->txFont, size = win->txSize, face = win->txFace;
 	Str255 p;
 
 	chrome_state();
+	r = win->portRect;
 	r.top = (short)(r.bottom - STATUS_H);
 	MoveTo(r.left, r.top);
 	LineTo(r.right, r.top);
@@ -136,6 +148,106 @@ static void set_status(const char *msg)
 		return;
 	strncpy(status, msg, sizeof status - 1);
 	draw_status();
+}
+
+static int btn_enabled(int i)
+{
+	switch (i) {
+	case BTN_BACK:
+		return hist_n > 1;
+	case BTN_RELOAD:
+		return hist_n > 0;
+	case BTN_STOP:
+		return cx && NET_AreThereActiveConnectionsForWindow(cx);
+	default:
+		return 0; /* Forward: Back drops the page it leaves */
+	}
+}
+
+static void btn_rect(int i, Rect *r)
+{
+	short left = (short)(4 + i * (BTN_W + 2));
+
+	SetRect(r, left, 2, (short)(left + BTN_W), 2 + BTN_W);
+}
+
+/* In chrome state. */
+static void draw_button(int i, int pressed)
+{
+	Rect r, icon;
+	int on = btn_enabled(i);
+
+	btn_rect(i, &r);
+	EraseRect(&r);
+	SetRect(&icon, (short)(r.left + 3), (short)(r.top + 3),
+		(short)(r.left + 19), (short)(r.top + 19));
+	PlotIconID(&icon, kAlignNone,
+		   !on ? kTransformDisabled :
+		   pressed ? kTransformSelected : kTransformNone,
+		   (short)(BTN_ICON + i));
+	btn_shown[i] = (signed char)on;
+}
+
+/* Redraws the buttons whose enabled state has changed. */
+static void update_buttons(void)
+{
+	int i, drawn = 0;
+
+	for (i = 0; i < BTN_N; i++) {
+		if (btn_enabled(i) == btn_shown[i])
+			continue;
+		if (!drawn)
+			chrome_state();
+		drawn = 1;
+		draw_button(i, 0);
+	}
+	if (drawn)
+		page_state();
+}
+
+/* In chrome state. */
+static void draw_toolbar(void)
+{
+	int i;
+
+	for (i = 0; i < BTN_N; i++)
+		draw_button(i, 0);
+	FrameRect(&loc_frame);
+	TEUpdate(&(**loc).viewRect, loc);
+	MoveTo(win->portRect.left, TOOL_H - 1);
+	LineTo(win->portRect.right, TOOL_H - 1);
+}
+
+static void set_loc(const char *addr)
+{
+	Rect r;
+
+	chrome_state();
+	TESetText(addr, (long)strlen(addr), loc);
+	(**loc).destRect = (**loc).viewRect;
+	TECalText(loc);
+	TESetSelect(32767, 32767, loc);
+	r = (**loc).viewRect;
+	EraseRect(&r);
+	TEUpdate(&r, loc);
+	page_state();
+}
+
+static void loc_focus(int on)
+{
+	if (on == loc_active)
+		return;
+	if (on) {
+		page_state();
+		qdfe_blur(cx);
+	}
+	chrome_state();
+	if (on)
+		TEActivate(loc);
+	else
+		TEDeactivate(loc);
+	loc_active = on;
+	page_state();
 }
 
 static void fe_progress(MWContext *c, const char *msg)
@@ -228,7 +340,7 @@ static void scroll_to(long y)
 		return;
 	page_state();
 	r = page;
-	OffsetRect(&r, 0, scroll_y);
+	OffsetRect(&r, 0, (short)(scroll_y - page.top));
 	if (dy > -page_h() && dy < page_h()) {
 		junk = NewRgn();
 		ScrollRect(&r, 0, dy, junk);
@@ -238,7 +350,7 @@ static void scroll_to(long y)
 	page_state();
 	/* Redraw the rows that scrolled into view. */
 	r = page;
-	OffsetRect(&r, 0, scroll_y);
+	OffsetRect(&r, 0, (short)(scroll_y - page.top));
 	if (dy < 0 && -dy < page_h())
 		r.top = r.bottom + dy;
 	else if (dy > 0 && dy < page_h())
@@ -489,6 +601,8 @@ static void fe_layout_new_doc(MWContext *c, URL_Struct *url, int32 *w,
 			      int32 *h, int32 *mw, int32 *mh)
 {
 	laid_out = 1;
+	if (url && url->address)
+		set_loc(url->address);
 	layout_new_doc(c, url, w, h, mw, mh);
 }
 
@@ -519,7 +633,8 @@ static void push_history(const char *addr)
 		hist_n++;
 }
 
-static void go(const char *addr, int add, LO_FormSubmitData *sub)
+static void load(const char *addr, int add, LO_FormSubmitData *sub,
+		 NET_ReloadMethod how)
 {
 	URL_Struct *url;
 
@@ -529,7 +644,7 @@ static void go(const char *addr, int add, LO_FormSubmitData *sub)
 	laid_out = 0;
 	stopped = 0;
 	qdfe_blur(cx);
-	url = NET_CreateURLStruct(addr, NET_DONT_RELOAD);
+	url = NET_CreateURLStruct(addr, how);
 	if (!url)
 		return;
 	if (sub)
@@ -547,6 +662,40 @@ static void go(const char *addr, int add, LO_FormSubmitData *sub)
 	prog_unknown = 0;
 	SetCursor(*GetCursor(watchCursor));
 	NET_GetURL(url, FO_PRESENT, cx, url_exit);
+}
+
+static void go(const char *addr, int add, LO_FormSubmitData *sub)
+{
+	load(addr, add, sub, NET_DONT_RELOAD);
+}
+
+/* Loads typed text; without a scheme it is taken as an http: host. */
+static void go_typed(const char *text)
+{
+	char addr[264];
+	size_t n = strlen(text);
+
+	if (!n)
+		return;
+	if (n > 255)
+		n = 255;
+	if (strstr(text, "://")) {
+		memcpy(addr, text, n);
+		addr[n] = '\0';
+	} else {
+		memcpy(addr, "http://", 7);
+		memcpy(addr + 7, text, n);
+		addr[n + 7] = '\0';
+	}
+	go(addr, 1, NULL);
+}
+
+static void stop_load(void)
+{
+	if (NET_AreThereActiveConnectionsForWindow(cx)) {
+		stopped = 1;
+		NET_InterruptWindow(cx);
+	}
 }
 
 /* A file: URL for a file, e.g. file:///untitled/My%20Page.html: each name
@@ -686,6 +835,91 @@ static void go_back(void)
 	go(history[hist_n - 1], 0, NULL);
 }
 
+static void loc_key(char c)
+{
+	char addr[256];
+	long n;
+
+	if (c == '\r' || c == 0x03) {
+		n = (**loc).teLength;
+		if (n > 255)
+			n = 255;
+		memcpy(addr, *(**loc).hText, (size_t)n);
+		addr[n] = '\0';
+		loc_focus(0);
+		go_typed(addr);
+		return;
+	}
+	if (c == '\t')
+		return;
+	chrome_state();
+	TEKey(c, loc);
+	page_state();
+}
+
+static void button_action(int i)
+{
+	switch (i) {
+	case BTN_BACK:
+		go_back();
+		break;
+	case BTN_RELOAD:
+		load(history[hist_n - 1], 0, NULL, NET_NORMAL_RELOAD);
+		break;
+	case BTN_STOP:
+		stop_load();
+		break;
+	default:
+		break;
+	}
+}
+
+/* pt is in chrome coordinates. */
+static void toolbar_click(Point pt, EventModifiers mods)
+{
+	Rect r;
+	int i, in;
+
+	if (PtInRect(pt, &loc_frame)) {
+		if (!loc_active) {
+			/* The first click selects the whole URL to type over. */
+			loc_focus(1);
+			chrome_state();
+			TESetSelect(0, 32767, loc);
+			page_state();
+			return;
+		}
+		chrome_state();
+		TEClick(pt, (mods & shiftKey) != 0, loc);
+		page_state();
+		return;
+	}
+	for (i = 0; i < BTN_N; i++) {
+		btn_rect(i, &r);
+		if (!PtInRect(pt, &r))
+			continue;
+		if (!btn_enabled(i))
+			break;
+		in = 1;
+		chrome_state();
+		draw_button(i, 1);
+		while (StillDown()) {
+			GetMouse(&pt);
+			if (PtInRect(pt, &r) != in) {
+				in = !in;
+				draw_button(i, in);
+			}
+		}
+		if (in)
+			draw_button(i, 0);
+		page_state();
+		if (in)
+			button_action(i);
+		return;
+	}
+	page_state();
+}
+
 static void open_location(void)
 {
 	DialogPtr d;
@@ -693,7 +927,7 @@ static void open_location(void)
 	Handle h;
 	Rect r;
 	Str255 p;
-	char addr[264];
+	char addr[256];
 
 	InitCursor();
 	d = GetNewDialog(DLOG_OPEN, NULL, (WindowPtr)-1);
@@ -716,14 +950,9 @@ static void open_location(void)
 	page_state();
 	if (item != ok || !p[0])
 		return;
-	addr[0] = '\0';
 	memcpy(addr, p + 1, p[0]);
 	addr[p[0]] = '\0';
-	if (!strstr(addr, "://")) {
-		memmove(addr + 7, addr, (size_t)p[0] + 1);
-		memcpy(addr, "http://", 7);
-	}
-	go(addr, 1, NULL);
+	go_typed(addr);
 }
 
 static void do_menu(long choice)
@@ -765,11 +994,19 @@ static void content_click(EventRecord *ev)
 
 	chrome_state();
 	GlobalToLocal(&pt);
+	if (pt.v < page.top) {
+		toolbar_click(pt, ev->modifiers);
+		return;
+	}
+	if (pt.v >= page.bottom) {
+		page_state();
+		return;
+	}
 	if (pt.h >= page.right) {
 		bar_click(pt);
 		return;
 	}
-	page_state();
+	loc_focus(0);
 	pt = ev->where;
 	GlobalToLocal(&pt);
 	sub = qdfe_click(cx, pt, ev->modifiers);
@@ -818,14 +1055,12 @@ static void do_event(EventRecord *ev)
 	case autoKey:
 		c = (char)(ev->message & charCodeMask);
 		if (ev->modifiers & cmdKey) {
-			if (c == '.') {
-				if (NET_AreThereActiveConnectionsForWindow(cx)) {
-					stopped = 1;
-					NET_InterruptWindow(cx);
-				}
-			} else if (ev->what == keyDown) {
+			if (c == '.')
+				stop_load();
+			else if (ev->what == keyDown)
 				do_menu(MenuKey(c));
-			}
+		} else if (loc_active) {
+			loc_key(c);
 		} else {
 			qdfe_key(cx, c, ev->modifiers);
 		}
@@ -836,6 +1071,7 @@ static void do_event(EventRecord *ev)
 		if (w == win) {
 			chrome_state();
 			DrawControls(win);
+			draw_toolbar();
 			draw_status();
 			qdfe_refresh(cx);
 		}
@@ -848,6 +1084,10 @@ static void do_event(EventRecord *ev)
 		if ((WindowPtr)ev->message == win) {
 			chrome_state();
 			HiliteControl(vbar, (ev->modifiers & activeFlag) ? 0 : 255);
+			if (loc_active && (ev->modifiers & activeFlag))
+				TEActivate(loc);
+			else if (loc_active)
+				TEDeactivate(loc);
 			page_state();
 		}
 		break;
@@ -884,13 +1124,30 @@ static int make_window(void)
 		return 0;
 	SetPort(win);
 	page = win->portRect;
+	page.top += TOOL_H;
 	page.right -= BAR_W - 1;
 	page.bottom -= STATUS_H;
 	r = win->portRect;
-	SetRect(&r, (short)(r.right - BAR_W + 1), (short)(r.top - 1),
-		(short)(r.right + 1), (short)(r.bottom - STATUS_H + 1));
+	SetRect(&r, (short)(r.right - BAR_W + 1), (short)(page.top - 1),
+		(short)(r.right + 1), (short)(page.bottom + 1));
 	vbar = NewControl(win, &r, PSTR("\p"), true, 0, 0, 0, scrollBarProc, 0);
-	return vbar != NULL;
+	if (!vbar)
+		return 0;
+	memset(btn_shown, -1, sizeof btn_shown);
+	SetRect(&loc_frame, (short)(4 + BTN_N * (BTN_W + 2) + 6), 4,
+		(short)(win->portRect.right - 6), 22);
+	r = loc_frame;
+	InsetRect(&r, 3, 2);
+	TextFont(kFontIDGeneva);
+	TextSize(10);
+	loc = TENew(&r, &r);
+	TextFont(0);
+	TextSize(0);
+	if (!loc)
+		return 0;
+	(**loc).crOnly = -1;
+	TEAutoView(true, loc);
+	return 1;
 }
 
 /* Cache flushers for the allocator: each frees the least recently used
@@ -1018,6 +1275,12 @@ int main(void)
 		fe68k_FireTimeouts();
 		track_memory();
 		update_bar();
+		update_buttons();
+		if (loc_active && FrontWindow() == win) {
+			chrome_state();
+			TEIdle(loc);
+			page_state();
+		}
 		qdfe_idle(cx);
 	}
 	if (loading)
