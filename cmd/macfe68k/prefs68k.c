@@ -2,13 +2,87 @@
  * the default preference scripts are 'TEXT' resources in the application
  * (made by prefjs.cmake from modules/libpref/src), evaluated in macpref.cp's
  * order. macpref.cp's mailnews.js (3016) and editor.js (3017) are left
- * out: the app has neither, and they were a third of the load time. */
+ * out: the app has neither, and they were a third of the load time.
+ *
+ * Compiling and running a script is one call that can't yield, and all.js
+ * alone takes over 3 s on a IIci, so each script is run in pieces of about
+ * CHUNK bytes, split at line ends outside any bracket, string or comment,
+ * with background apps given time in between. The scripts are flat lists
+ * of statements, and initpref.js defines its functions before using them,
+ * so the pieces run as the whole script would. */
 
 #include <Resources.h>
 #include <MacMemory.h>
 #include "prefapi.h"
+#include "fetimer68k.h"
 
 int pref_InitInitialObjects(void);
+
+#define CHUNK 1024
+
+static int eval_piece(const char *s, size_t n)
+{
+	fe68k_Yield();
+	return !n || PREF_QuietEvaluateJSBuffer(s, n) > 0;
+}
+
+static int eval_chunked(const char *s, size_t n)
+{
+	size_t start = 0, i;
+	int depth = 0, block = 0, line = 0;
+	char quote = 0;
+
+	for (i = 0; i < n; i++) {
+		char c = s[i], next = i + 1 < n ? s[i + 1] : 0;
+
+		if (block) {
+			if (c == '*' && next == '/') {
+				block = 0;
+				i++;
+			}
+			continue;
+		}
+		if (quote) {
+			if (c == '\\')
+				i++;
+			else if (c == quote || c == '\n')
+				quote = 0;
+			continue;
+		}
+		if (line && c != '\n')
+			continue;
+		line = 0;
+		switch (c) {
+		case '/':
+			if (next == '*' || next == '/') {
+				block = next == '*';
+				line = !block;
+				i++;
+			}
+			break;
+		case '"':
+		case '\'':
+			quote = c;
+			break;
+		case '(': case '[': case '{':
+			depth++;
+			break;
+		case ')': case ']': case '}':
+			depth--;
+			break;
+		case '\n':
+			if (depth <= 0 && i + 1 - start >= CHUNK) {
+				if (!eval_piece(s + start, i + 1 - start))
+					return 0;
+				start = i + 1;
+			}
+			break;
+		default:
+			break;
+		}
+	}
+	return eval_piece(s + start, n - start);
+}
 
 static int read_resource(short id)
 {
@@ -19,7 +93,7 @@ static int read_resource(short id)
 		return 0;
 	DetachResource(data);
 	HLock(data);
-	ok = PREF_QuietEvaluateJSBuffer(*data, (size_t)GetHandleSize(data)) > 0;
+	ok = eval_chunked(*data, (size_t)GetHandleSize(data));
 	DisposeHandle(data);
 	return ok;
 }

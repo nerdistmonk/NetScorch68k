@@ -1,6 +1,7 @@
 /* Front-end timeouts (FE_SetTimeout/FE_ClearTimeout) on the Tick count.
  * The application's event loop calls fe68k_FireTimeouts to run the due ones;
- * netlib uses them to keep connections moving. */
+ * netlib uses them to keep connections moving. fe68k_Yield gives background
+ * apps time during long work outside the event loop. */
 
 #include <stdlib.h>
 #include <Events.h>
@@ -72,4 +73,18 @@ void fe68k_FireTimeouts(void)
 			pp = &t->next;
 		}
 	}
+}
+
+/* An empty event mask leaves every event queued for the main loop; with
+ * nothing to return, WaitNextEvent lets the Process Manager run background
+ * apps. At most about ten times a second, so the work isn't slowed much. */
+void fe68k_Yield(void)
+{
+	static unsigned long last;
+	EventRecord ev;
+
+	if (TickCount() - last < 6)
+		return;
+	WaitNextEvent(0, &ev, 0, NULL);
+	last = TickCount();
 }

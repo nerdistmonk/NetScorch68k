@@ -198,6 +198,59 @@ static void bar_click(Point pt)
 	page_state();
 }
 
+/*
+ * Modal filter for alerts and dialogs.  A NULL filter ignores updates for
+ * other windows, so a damaged browser window keeps returning its update
+ * event, the app never sees a null event and background apps get no time.
+ * Drawing the page here could re-enter layout (alerts come from inside
+ * netlib), so the damage is saved, cleared, and handed back afterwards by
+ * modal_done().
+ */
+static RgnHandle modal_damage;
+
+static pascal Boolean modal_filter(DialogPtr d, EventRecord *ev, short *item)
+{
+	ModalFilterUPP std;
+	WindowPtr w;
+
+	if (ev->what == updateEvt && (w = (WindowPtr)ev->message) != d) {
+		if (w == win) {
+			if (!modal_damage)
+				modal_damage = NewRgn();
+			if (modal_damage)
+				UnionRgn(modal_damage, ((WindowPeek)w)->updateRgn,
+					modal_damage);
+		}
+		BeginUpdate(w);
+		EndUpdate(w);
+		ev->what = nullEvent;
+		return false;
+	}
+	if (GetStdFilterProc(&std) == noErr && std)
+		return InvokeModalFilterUPP(d, ev, item, std);
+	return false;
+}
+
+static void modal_done(void)
+{
+	GrafPtr old;
+	Point o;
+
+	if (!modal_damage)
+		return;
+	if (win && !EmptyRgn(modal_damage)) {
+		GetPort(&old);
+		SetPort(win);
+		o.h = o.v = 0;
+		LocalToGlobal(&o);
+		OffsetRgn(modal_damage, (short)-o.h, (short)-o.v);
+		InvalRgn(modal_damage);
+		SetPort(old);
+	}
+	DisposeRgn(modal_damage);
+	modal_damage = NULL;
+}
+
 static void show_alert(short id, const char *msg, short *item)
 {
 	Str255 p;
@@ -210,7 +263,10 @@ static void show_alert(short id, const char *msg, short *item)
 			p[i] = '\r';
 	ParamText(p, PSTR("\p"), PSTR("\p"), PSTR("\p"));
 	InitCursor();
-	i = id == ALERT_CONFIRM ? CautionAlert(id, NULL) : NoteAlert(id, NULL);
+	i = id == ALERT_CONFIRM ?
+		CautionAlert(id, (ModalFilterUPP)modal_filter) :
+		NoteAlert(id, (ModalFilterUPP)modal_filter);
+	modal_done();
 	if (item)
 		*item = i;
 	if (loading)
@@ -413,10 +469,11 @@ static void open_location(void)
 	SetDialogDefaultItem(d, ok);
 	SetDialogCancelItem(d, cancel);
 	do
-		ModalDialog(NULL, &item);
+		ModalDialog((ModalFilterUPP)modal_filter, &item);
 	while (item != ok && item != cancel);
 	GetDialogItemText(h, p);
 	DisposeDialog(d);
+	modal_done();
 	page_state();
 	if (item != ok || !p[0])
 		return;

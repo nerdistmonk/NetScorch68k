@@ -182,8 +182,28 @@ fresh machine is in `claude/test.md`.
   launch (about 10 s on the IIci) or while one of Netscape's alerts is up.
   Found with AppleBridge, whose daemon missed its heartbeats from about
   14 s after launch and stayed disconnected until the refused-connection
-  alert was dismissed. Long work needs to yield (`WaitNextEvent`), and the
-  alerts' event loop needs to give background time.
+  alert was dismissed.
+  - Alerts: done. With a NULL filter, Alert and ModalDialog ignore updates
+    for other windows. A damaged browser window kept returning its update
+    event, so no null events came and the Process Manager never switched
+    (confirmed in gdb: the window's update region was non-empty while the
+    alert was up). `modal_filter` in `browser.c` saves that damage, clears
+    it, and passes everything else to the standard filter. `modal_done`
+    invalidates the saved damage afterwards, so the page isn't drawn from
+    inside netlib. Verified with the ping probe: the daemon stayed connected
+    with the alert up for a minute, and Return/Esc still work.
+  - Launch: done. Almost all of the ~10 s is `PREF_Init` compiling and
+    running the pref scripts (325 + 220 ticks), each in one JS call; the
+    JS branch callback never fires there (the scripts have no loops).
+    `prefs68k.c` now evaluates each script in ~1 KB pieces, split at
+    top-level line ends, and `fe68k_Yield()` (`fetimer68k.c`: an empty-mask
+    `WaitNextEvent`, at most every 6 ticks) runs between pieces. The
+    longest piece takes 0.9 s. Verified with the ping probe: the daemon
+    stays connected through launch.
+  - First page load: still open. One `NET_PollSockets` call can take ~3 s
+    on the test page (pings stall ~8 s in all), because netlib runs layout
+    (text measuring) and GIF/JPEG decoding inside `net_pull_http_data`.
+    Confirmed by gdb sampling; OT waits are not involved.
 - Apple Events: handle at least the required ones (Open Application, Open
   Documents, Print Documents, Quit Application). Today a Quit Apple Event
   fails (AppleBridge's `QUIT:NetScorch` answers "Quit failed").
