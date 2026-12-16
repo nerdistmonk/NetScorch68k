@@ -43,6 +43,14 @@ plugins.
 - **TLS** (to add): BearSSL under netlib's HTTPS hooks. Netscape's own
   security code isn't in this source; the free build has only stubs.
 
+**Look in the 1998 source before writing engine code.** The repo holds only
+files that are compiled, so a missing file may just have been trimmed out.
+The original drop is not in the repo: ask the user to upload
+`mozilla-19980603.sit.bin` each session (it lands under
+`~/.copilot/uploads`), unpack it with `unar`, and convert its CR line
+endings with `tr '\r' '\n'`. Restore an original file unchanged in its own
+commit before fixing it.
+
 ## Milestones
 
 Each milestone ends with its exit test passing in the emulator.
