@@ -240,9 +240,13 @@ fresh machine is in `claude/test.md`.
     now returns NULL.
   - Open: `text/plain` files have no converter, so a dropped `.txt` would
     fail with MK_UNABLE_TO_CONVERT.
-  - Open: the heading and window title of a listing for a folder whose
-    name has a space are garbled: `file:///untitled/System%20Folder/`
-    shows "System" + one odd glyph + "lder". Not investigated yet.
+  - Fixed: the heading and window title of a listing for a folder whose
+    name has a space were garbled ("System" + Apple logo + "lder").
+    NET_PrintDirectory (mkfsort.c) passed the URL to PR_snprintf as the
+    format string, so `%20` was eaten and `%Fo` later unescaped to 0xF0.
+    It now uses `"%s"`. A scan of every compiled source for other
+    non-literal printf formats found only constants, resource strings and
+    the intended LDAP URL templates in dirprefs.c.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
