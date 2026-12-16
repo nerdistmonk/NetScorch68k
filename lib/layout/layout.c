@@ -6070,6 +6070,7 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 
 	if ( bWholeDoc )
 	{
+		lo_FreeDocBackdrop(state->top_state);
 		XP_FREEIF(state->top_state->inline_stream_blocked_base_url);
         XP_FREEIF(state->top_state->main_stream_blocked_base_url);
         XP_FREEIF(state->top_state->base_url);

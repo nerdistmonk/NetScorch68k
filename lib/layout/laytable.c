@@ -7637,6 +7637,10 @@ fprintf(stderr, "lo_EndTable called\n");
 					{
 						cell_ele->cell_bg_layer = NULL;
 					}
+					cell_ele->cell_bg_image = NULL;
+					if (!context->compositor && cell_ele->backdrop.url)
+						lo_LoadCellBackdrop(context, state->top_state,
+						                    cell_ele);
 				}
 			}
 			/*

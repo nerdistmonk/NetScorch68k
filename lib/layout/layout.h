@@ -739,6 +739,10 @@ struct lo_TopState_struct {
 #endif /* MEMORY_ARENAS */
     PA_Tag *tags;		/* Held tags while layout is blocked */
     PA_Tag **tags_end;		/* End of held tags list */
+    /* BODY backdrop when there is no compositor (no background layer) */
+    LO_ImageStruct *doc_backdrop;
+    lo_TileMode doc_backdrop_tile;
+    void *backdrop_redraw_timeout;	/* pending redraw once a backdrop has loaded */
     PRPackedBool doc_specified_bg;
     PRPackedBool nothing_displayed;
     PRPackedBool in_head;	/* Still in the HEAD of the HTML doc. */
@@ -923,6 +927,9 @@ extern char *lo_ParseBackgroundAttribute(MWContext *,
                                          lo_DocState *, PA_Tag *, 
                                          Bool);
 extern void lo_BodyBackground(MWContext *, lo_DocState *, PA_Tag *, Bool);
+extern void lo_FreeDocBackdrop(lo_TopState *);
+extern void lo_LoadCellBackdrop(MWContext *, lo_TopState *, LO_CellStruct *);
+extern void lo_FreeBackdropImage(LO_ImageStruct *);
 extern void lo_BodyForeground(MWContext *, lo_DocState *, PA_Tag *);
 extern int32 lo_ValueOrPercent(char *, Bool *);
 extern void lo_BreakOldElement(MWContext *, lo_DocState *);

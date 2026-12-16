@@ -684,6 +684,145 @@ lo_GetStyleSheetBodyBackgroundAndColor(MWContext *context,
 }
 
 
+/*
+ * Without a compositor there is no background layer to own the BODY
+ * backdrop, so the top state keeps it and the front end tiles it wherever
+ * it paints the page colour (LO_GetDocBackdrop).
+ */
+static LO_ImageStruct *
+lo_new_backdrop_image(int32 attrmask)
+{
+    LO_ImageStruct *image = XP_NEW_ZAP(LO_ImageStruct);
+
+    if (!image)
+        return NULL;
+    image->image_attr = XP_NEW_ZAP(LO_ImageAttr);
+    if (!image->image_attr) {
+        XP_FREE(image);
+        return NULL;
+    }
+    /* Fake layout ID, guaranteed not to match any real layout element */
+    image->ele_id = -1;
+    image->type = LO_IMAGE;
+    image->image_attr->attrmask = attrmask;
+    return image;
+}
+
+void
+lo_FreeBackdropImage(LO_ImageStruct *image)
+{
+    if (image->image_req)
+        IL_DestroyImage(image->image_req);
+    XP_FREEIF(image->image_url);
+    XP_FREE(image->image_attr);
+    XP_FREE(image);
+}
+
+static void
+lo_set_doc_backdrop(MWContext *context, lo_TopState *top_state, char *url,
+                    lo_TileMode tile_mode)
+{
+    LO_ImageStruct *image = top_state->doc_backdrop;
+
+    if (!image) {
+        image = lo_new_backdrop_image(LO_ATTR_BACKDROP);
+        if (!image)
+            return;
+        top_state->doc_backdrop = image;
+    }
+    top_state->doc_backdrop_tile = tile_mode;
+    LO_SetImageURL(context, context->img_cx, image, url,
+                   top_state->force_reload);
+}
+
+void
+lo_FreeDocBackdrop(lo_TopState *top_state)
+{
+    LO_ImageStruct *image = top_state->doc_backdrop;
+
+    if (top_state->backdrop_redraw_timeout) {
+        FE_ClearTimeout(top_state->backdrop_redraw_timeout);
+        top_state->backdrop_redraw_timeout = NULL;
+    }
+    if (!image)
+        return;
+    lo_FreeBackdropImage(image);
+    top_state->doc_backdrop = NULL;
+}
+
+/* A cell's BACKGROUND (its own, or its row's or table's) when there is no
+   compositor; laydisp.c tiles it once it has loaded. */
+void
+lo_LoadCellBackdrop(MWContext *context, lo_TopState *top_state,
+                    LO_CellStruct *cell)
+{
+    LO_ImageStruct *image;
+    char *url;
+
+    if (!*cell->backdrop.url)
+        return;
+    url = NET_MakeAbsoluteURL(top_state->base_url, cell->backdrop.url);
+    if (!url)
+        return;
+    XP_FREE(cell->backdrop.url);
+    cell->backdrop.url = url;
+    image = lo_new_backdrop_image(LO_ATTR_BACKDROP | LO_ATTR_CELL_BACKDROP);
+    if (!image)
+        return;
+    cell->cell_bg_image = image;
+    /* As lo_CreateCellBackgroundLayer: a nested table's relayout may have
+       destroyed the request, so don't insist on the cache. */
+    LO_SetImageURL(context, context->img_cx, image, url,
+                   ((top_state->force_reload == NET_CACHE_ONLY_RELOAD) ?
+                    NET_DONT_RELOAD : top_state->force_reload));
+}
+
+LO_ImageStruct *
+LO_GetDocBackdrop(MWContext *context, lo_TileMode *tile_mode)
+{
+    lo_TopState *top_state = lo_FetchTopState(XP_DOCID(context));
+    LO_ImageStruct *image;
+
+    if (!top_state || !(image = top_state->doc_backdrop) || image->is_icon ||
+        !image->image_req ||
+        (image->image_status != IL_IMAGE_COMPLETE &&
+         image->image_status != IL_FRAME_COMPLETE))
+        return NULL;
+    *tile_mode = top_state->doc_backdrop_tile;
+    return image;
+}
+
+/* Redraw the visible page once a backdrop (the page's or a cell's) has
+   loaded. This runs from a timeout so that it never happens inside the
+   image library or layout, and backdrops that finish together share it. */
+static void
+lo_backdrop_redraw(void *closure)
+{
+    MWContext *context = (MWContext *)closure;
+    lo_TopState *top_state = lo_FetchTopState(XP_DOCID(context));
+    lo_DocState *state;
+    int32 x, y;
+
+    if (!top_state || !(state = top_state->doc_state))
+        return;
+    top_state->backdrop_redraw_timeout = NULL;
+    FE_GetDocPosition(context, FE_VIEW, &x, &y);
+    FE_EraseBackground(context, FE_VIEW, x, y, (uint32)state->win_width,
+                       (uint32)state->win_height, NULL);
+    LO_RefreshArea(context, x, y, (uint32)state->win_width,
+                   (uint32)state->win_height);
+}
+
+static void
+lo_backdrop_loaded(MWContext *context)
+{
+    lo_TopState *top_state = lo_FetchTopState(XP_DOCID(context));
+
+    if (top_state && !top_state->backdrop_redraw_timeout)
+        top_state->backdrop_redraw_timeout =
+            FE_SetTimeout(lo_backdrop_redraw, context, 0);
+}
+
 void
 lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	Bool from_user)
@@ -782,6 +921,9 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
 			LO_SetLayerBackdropURL(layer, image_url);
 			lo_SetLayerBackdropTileMode(layer, tile_mode);
 		}
+		else if (!lo_InsideLayer(state))
+			lo_set_doc_backdrop(context, state->top_state, image_url,
+			                    tile_mode);
 		XP_FREE(image_url);
 	}
     }
@@ -2661,7 +2803,13 @@ lo_frame_complete(MWContext *context, LO_ImageStruct *lo_image)
        moves on a frame, so draw it here; a transparent frame goes over the
        page colour (NULL), not the previous frame. */
     if (!context->compositor) {
-        if (is_anim && !is_backdrop && !is_cell_backdrop) {
+        /* Only the first frame of an animated backdrop: each redraw is
+           the whole visible page. */
+        if (is_backdrop) {
+            if (!is_anim)
+                lo_backdrop_loaded(context);
+        }
+        else if (is_anim && !is_backdrop && !is_cell_backdrop) {
             if (lo_image->is_transparent)
                 FE_EraseBackground(context, FE_VIEW,
                                    lo_image->x + lo_image->x_offset + lo_image->border_width,

@@ -252,6 +252,30 @@ static char *qdfe_TranslateISOText(MWContext *cx, int charset, char *s)
 	return s;
 }
 
+/* The page background: its colour and, if it has loaded, the BODY backdrop
+ * tiled from the document's origin (r is in document coordinates). */
+static void paint_page(MWContext *cx, const Rect *r)
+{
+	lo_TileMode tile = LO_TILE_BOTH;
+	LO_ImageStruct *bd = cx ? LO_GetDocBackdrop(cx, &tile) : NULL;
+	Rect a = *r, t;
+
+	if (!bd || bd->is_transparent || tile != LO_TILE_BOTH)
+		fill_rect(r, &qdfe_bg);
+	if (!bd)
+		return;
+	/* Like the compositor's background layer: one row and/or column only
+	 * when CSS limits the tiling. */
+	SetRect(&t, -32767, -32767, 32767, 32767);
+	if ((int)tile & LO_TILE_HORIZ)
+		t.top = 0, t.bottom = (short)bd->height;
+	if ((int)tile & LO_TILE_VERT)
+		t.left = 0, t.right = (short)bd->width;
+	if (SectRect(&a, &t, &a))
+		IL_DisplaySubImage(bd->image_req, 0, 0, a.left, a.top,
+				   a.right - a.left, a.bottom - a.top);
+}
+
 static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
 				 uint32 w, uint32 h, LO_Color *bg)
 {
@@ -261,7 +285,10 @@ static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
 		return;
 	SetPort(qdfe_port);
 	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
-	fill_rect(&r, bg ? bg : &qdfe_bg);
+	if (bg)
+		fill_rect(&r, bg);
+	else
+		paint_page(cx, &r);
 }
 
 static void qdfe_ClearView(MWContext *cx, int which)
@@ -272,7 +299,7 @@ static void qdfe_ClearView(MWContext *cx, int which)
 		return;
 	SetPort(qdfe_port);
 	r = qdfe_port->portRect;
-	fill_rect(&r, &qdfe_bg);
+	paint_page(cx, &r);
 }
 
 static void qdfe_SetBackgroundColor(MWContext *cx, uint8 r, uint8 g, uint8 b)
@@ -1841,7 +1868,7 @@ void qdfe_refresh(MWContext *cx)
 		return;
 	SetPort(qdfe_port);
 	view_rect(&r);
-	fill_rect(&r, &qdfe_bg);
+	paint_page(cx, &r);
 	LO_RefreshArea(cx, r.left, r.top, (uint32)(r.right - r.left),
 		       (uint32)(r.bottom - r.top));
 }

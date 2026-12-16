@@ -371,6 +371,9 @@ extern LO_Element* LO_PreviousEditableElement( LO_Element *pElement );
 extern LO_Element* LO_NextEditableElement( LO_Element *pElement );
 extern LO_ImageStruct* LO_NewImageElement( MWContext* context );
 extern void LO_SetBackgroundImage( MWContext *context, char *pUrl );
+/* The BODY backdrop to tile under the page when there is no compositor:
+   NULL unless it has loaded. */
+extern LO_ImageStruct *LO_GetDocBackdrop( MWContext *context, lo_TileMode *tile_mode );
 extern void LO_RefetchWindowDimensions( MWContext *pContext );
 extern void LO_Relayout( MWContext *context, ED_TagCursor *pCursor,
 	int32 iLine, int iStartEditOffset, XP_Bool bDisplayTables );

@@ -680,6 +680,51 @@ lo_DisplayFormElement(MWContext *context, LO_FormElementStruct *form_element)
         }
 }
 
+
+/*
+ * A cell's BGCOLOR and, once it has loaded, its BACKGROUND tiled from the
+ * cell's corner, as its background layer would draw them.
+ */
+static void
+lo_display_cell_background(MWContext *context, LO_CellStruct *cell,
+			   int32 x, int32 y, uint32 width, uint32 height)
+{
+	LO_ImageStruct *image = cell->cell_bg_image;
+	int32 cx = cell->x + cell->x_offset;
+	int32 cy = cell->y + cell->y_offset;
+	int32 l = cx, t = cy;
+	int32 r = cx + cell->width;
+	int32 b = cy + cell->height;
+	int tile = (int)cell->backdrop.tile_mode;
+
+	if (l < x)
+		l = x;
+	if (t < y)
+		t = y;
+	if (r > (int32)(x + width))
+		r = x + width;
+	if (b > (int32)(y + height))
+		b = y + height;
+	if (r <= l || b <= t)
+		return;
+	if (cell->backdrop.bg_color != NULL)
+		FE_EraseBackground(context, FE_VIEW, l, t, (uint32)(r - l),
+				   (uint32)(b - t), cell->backdrop.bg_color);
+
+	if (image == NULL || image->is_icon || image->image_req == NULL ||
+	    (image->image_status != IL_IMAGE_COMPLETE &&
+	     image->image_status != IL_FRAME_COMPLETE))
+		return;
+	/* CSS background-repeat: one row and/or column only */
+	if ((tile & LO_TILE_HORIZ) && b > cy + image->height)
+		b = cy + image->height;
+	if ((tile & LO_TILE_VERT) && r > cx + image->width)
+		r = cx + image->width;
+	if (r > l && b > t)
+		IL_DisplaySubImage(image->image_req, cx, cy, l - cx, t - cy,
+				   r - l, b - t);
+}
+
 void
 lo_DisplayElement(MWContext *context, LO_Element *tptr,
 				  int32 base_x, int32 base_y,
@@ -785,31 +830,12 @@ lo_DisplayElement(MWContext *context, LO_Element *tptr,
         */
 		/*
 		 * Without a compositor there is no cell_bg_layer, so paint
-		 * BGCOLOR here (the area the layer would cover, clipped to the
-		 * refresh rectangle) before the contents.
+		 * BGCOLOR and BACKGROUND here (the area the layer would cover,
+		 * clipped to the refresh rectangle) before the contents.
 		 */
-		if (!context->compositor &&
-		    ((LO_CellStruct *)tptr)->backdrop.bg_color != NULL)
-		{
-			LO_CellStruct *cell = (LO_CellStruct *)tptr;
-			int32 l = cell->x + cell->x_offset;
-			int32 t = cell->y + cell->y_offset;
-			int32 r = l + cell->width;
-			int32 b = t + cell->height;
-
-			if (l < x)
-				l = x;
-			if (t < y)
-				t = y;
-			if (r > (int32)(x + width))
-				r = x + width;
-			if (b > (int32)(y + height))
-				b = y + height;
-			if (r > l && b > t)
-				FE_EraseBackground(context, FE_VIEW, l, t,
-					(uint32)(r - l), (uint32)(b - t),
-					cell->backdrop.bg_color);
-		}
+		if (!context->compositor)
+			lo_display_cell_background(context, (LO_CellStruct *)tptr,
+						   x, y, width, height);
 		lo_DisplayCellContents(context, (LO_CellStruct *)tptr,
 			    			   base_x, base_y, x, y, width, height);
 		lo_DisplayCell(context, (LO_CellStruct *)tptr);

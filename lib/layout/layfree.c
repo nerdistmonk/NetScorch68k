@@ -734,6 +734,11 @@ lo_ScrapeElement(MWContext *context, LO_Element *element)
                                 CL_DestroyLayer(layer);
                                 element->lo_cell.cell_bg_layer = NULL;
                             }
+                            if (element->lo_cell.cell_bg_image != NULL)
+                            {
+                                lo_FreeBackdropImage(element->lo_cell.cell_bg_image);
+                                element->lo_cell.cell_bg_image = NULL;
+                            }
 			}
 			break;
 

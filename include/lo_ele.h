@@ -941,6 +941,7 @@ struct LO_CellStruct_struct {
                                     exists to encapsulate
                                     an in-flow layer (ILAYER) */
     CL_Layer *cell_bg_layer; /* BGCOLOR/BACKGROUND for cell */
+    LO_ImageStruct *cell_bg_image; /* BACKGROUND without a compositor */
     void *table_cell;	/* An lo_TableCell *.  For use during relayout without reload. */
     void *table_row;	/* An lo_TableRow *.  Parent row state struct */
     void *table;		/* An lo_TableRec *. Parent table state struct */

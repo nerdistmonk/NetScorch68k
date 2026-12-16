@@ -1,0 +1,17 @@
+<html>
+<head><title>Cell backgrounds</title></head>
+<body>
+<h1>Cell backgrounds</h1>
+<table border=1 cellpadding=8>
+<tr>
+<td background="test.jpg">Cell with a JPEG background<br>and a second line<br>and a third<br>and a fourth<br>and a fifth</td>
+<td bgcolor="#c0c0c0" background="test.gif">Transparent GIF over a grey BGCOLOR<br>second line<br>third line</td>
+<td>Cell with no background</td>
+</tr>
+</table>
+<table border=1 background="test.gif" cellpadding=8>
+<tr><td>Table BACKGROUND</td><td>inherited by each cell</td></tr>
+<tr background="test.jpg"><td>Row BACKGROUND</td><td>overrides the table's</td></tr>
+</table>
+</body>
+</html>
