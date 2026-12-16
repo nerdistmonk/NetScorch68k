@@ -167,7 +167,7 @@ NET_PrintDirectory(SortStruct **sort_base, NET_StreamClass * stream, char * path
 	/* emit 300: URL CRLF */
 	PL_strcpy(out_buf, "300: ");
     PD_PUTS(out_buf);
-    PR_snprintf(out_buf, sizeof(out_buf), URL_s->address);
+    PR_snprintf(out_buf, sizeof(out_buf), "%s", URL_s->address);
     PD_PUTS(out_buf);
 
 	PL_strcpy(out_buf, CRLF);
