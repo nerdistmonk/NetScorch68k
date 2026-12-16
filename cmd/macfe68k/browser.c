@@ -1,6 +1,6 @@
 /* NetScorch: the browser application. One page window with a vertical
- * scroll bar; links, Open Location, Back and form submission load pages
- * through netlib, and layout draws them with the QuickDraw front end.
+ * scroll bar; links, Open Location, Back, Forward and form submission load
+ * pages through netlib, and layout draws them with the QuickDraw front end.
  *
  * The window port is normally in "page state": origin set so layout draws
  * in document coordinates, and clip limited to the page area. Anything
@@ -34,6 +34,7 @@
 #include "prefapi.h"
 #include "libmocha.h"
 #include "glhist.h"
+#include "shist.h"
 #include "il_strm.h"
 #include "libimg.h"
 #include "qdfe.h"
@@ -49,12 +50,12 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define STATUS_H 15
 #define TOOL_H 26 /* toolbar: 22-pixel buttons, then a dividing line */
 #define BTN_W 22
-#define HIST_MAX 32
+#define GO_MENU_MAX 15 /* pages listed in the Go menu */
 #define PSTR(s) ((ConstStr255Param)(s))
 
 enum { MENU_APPLE = 128, MENU_FILE, MENU_GO };
 enum { FILE_OPEN = 1, FILE_QUIT = 3 };
-enum { GO_BACK = 1 };
+enum { GO_BACK = 1, GO_FORWARD, GO_FIRST_PAGE = 4 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130 };
 enum { OPEN_FIELD = 4 };
 
@@ -73,10 +74,7 @@ static Rect page; /* page area at origin 0 */
 static short scroll_y;
 static int loading, quit;
 static long low_free = -1; /* lowest free heap seen, for the About box */
-static char *history[HIST_MAX];
-static int hist_n;
-static int new_entry; /* the current load added history[hist_n - 1] */
-static int laid_out; /* the current load has replaced the page */
+static int go_first; /* session history index of the Go menu's first page */
 static void (*layout_new_doc)(MWContext *, URL_Struct *, int32 *, int32 *,
 			      int32 *, int32 *);
 static int stopped; /* Command-. stopped the current load */
@@ -154,13 +152,13 @@ static int btn_enabled(int i)
 {
 	switch (i) {
 	case BTN_BACK:
-		return hist_n > 1;
+		return cx && SHIST_CanGoBack(cx);
+	case BTN_FORWARD:
+		return cx && SHIST_CanGoForward(cx);
 	case BTN_RELOAD:
-		return hist_n > 0;
-	case BTN_STOP:
-		return cx && NET_AreThereActiveConnectionsForWindow(cx);
+		return cx && SHIST_GetCurrent(&cx->hist);
 	default:
-		return 0; /* Forward: Back drops the page it leaves */
+		return cx && NET_AreThereActiveConnectionsForWindow(cx);
 	}
 }
 
@@ -571,11 +569,17 @@ static void show_about(void)
 
 static void fe_set_title(MWContext *c, char *title)
 {
+	History_entry *he;
 	Str255 p;
 
-	(void)c;
-	if ((!title || !*title) && hist_n)
-		title = history[hist_n - 1];
+	if (title && *title)
+		StrAllocCopy(c->title, title);
+	else
+		XP_FREEIF(c->title);
+	SHIST_SetTitleOfCurrentDoc(c);
+	he = SHIST_GetCurrent(&c->hist);
+	if ((!title || !*title) && he)
+		title = he->address;
 	c2p(title ? title : "", p);
 	SetWTitle(win, p);
 }
@@ -595,25 +599,27 @@ static void fe_set_doc_position(MWContext *c, int loc, int32 x, int32 y)
 	(void)x;
 	update_bar();
 	scroll_to(y);
+	/* Layout positions the view after holding back drawing (restored
+	 * history position, #name targets) and expects the compositor to
+	 * repaint it all; without one, repaint the whole view here. */
+	page_state();
+	qdfe_refresh(cx);
 }
 
 static void fe_layout_new_doc(MWContext *c, URL_Struct *url, int32 *w,
 			      int32 *h, int32 *mw, int32 *mh)
 {
-	laid_out = 1;
+	/* Layout has saved the old page's form data in its entry; the new page
+	 * becomes the current one, or an existing entry if it came from
+	 * history. */
+	SHIST_AddDocument(c, SHIST_CreateHistoryEntry(url, NULL));
 	if (url && url->address)
 		set_loc(url->address);
 	layout_new_doc(c, url, w, h, mw, mh);
 }
 
-/* A load that fails, or is stopped, before it replaces the page leaves no
- * history entry. */
 static void url_exit(URL_Struct *url, int status, MWContext *c)
 {
-	if (status < 0 && !laid_out && new_entry && hist_n) {
-		XP_FREE(history[--hist_n]);
-		new_entry = 0;
-	}
 	loading = 0;
 	InitCursor();
 	if (status < 0 && url->error_msg)
@@ -621,38 +627,26 @@ static void url_exit(URL_Struct *url, int status, MWContext *c)
 	NET_FreeURLStruct(url);
 }
 
-static void push_history(const char *addr)
+/* Records the element at the top of the view in the current entry, so
+ * coming back to the page returns there. */
+static void save_position(void)
 {
-	if (hist_n == HIST_MAX) {
-		XP_FREE(history[0]);
-		memmove(history, history + 1, (HIST_MAX - 1) * sizeof *history);
-		hist_n--;
-	}
-	history[hist_n] = XP_STRDUP(addr);
-	if (history[hist_n])
-		hist_n++;
+	LO_Element *e;
+
+	if (!SHIST_GetCurrent(&cx->hist))
+		return;
+	e = LO_XYToNearestElement(cx, 0, scroll_y, NULL);
+	if (e)
+		SHIST_SetPositionOfCurrentDoc(&cx->hist, e->lo_any.ele_id);
 }
 
-static void load(const char *addr, int add, LO_FormSubmitData *sub,
-		 NET_ReloadMethod how)
+static void load_url(URL_Struct *url)
 {
-	URL_Struct *url;
-
-	new_entry = 0;
 	if (loading)
 		NET_InterruptWindow(cx);
-	laid_out = 0;
 	stopped = 0;
 	qdfe_blur(cx);
-	url = NET_CreateURLStruct(addr, how);
-	if (!url)
-		return;
-	if (sub)
-		NET_AddLOSubmitDataToURLStruct(sub, url);
-	if (add) {
-		push_history(url->address);
-		new_entry = 1;
-	}
+	save_position();
 	scroll_y = 0;
 	chrome_state();
 	SetControlValue(vbar, 0);
@@ -661,12 +655,53 @@ static void load(const char *addr, int add, LO_FormSubmitData *sub,
 	prog_total = prog_read = prog_start = 0;
 	prog_unknown = 0;
 	SetCursor(*GetCursor(watchCursor));
-	NET_GetURL(url, FO_PRESENT, cx, url_exit);
+	NET_GetURL(url, FO_CACHE_AND_PRESENT, cx, url_exit);
 }
 
-static void go(const char *addr, int add, LO_FormSubmitData *sub)
+static void load(const char *addr, LO_FormSubmitData *sub,
+		 NET_ReloadMethod how)
 {
-	load(addr, add, sub, NET_DONT_RELOAD);
+	URL_Struct *url = NET_CreateURLStruct(addr, how);
+
+	if (!url)
+		return;
+	if (sub)
+		NET_AddLOSubmitDataToURLStruct(sub, url);
+	load_url(url);
+}
+
+static void go(const char *addr, LO_FormSubmitData *sub)
+{
+	load(addr, sub, NET_DONT_RELOAD);
+}
+
+/* Reloads the current page, keeping where it was scrolled to. */
+static void reload(void)
+{
+	History_entry *h = SHIST_GetCurrent(&cx->hist);
+	URL_Struct *url;
+
+	if (!h)
+		return;
+	url = NET_CreateURLStruct(h->address, NET_NORMAL_RELOAD);
+	if (!url)
+		return;
+	save_position();
+	url->position_tag = h->position_tag;
+	load_url(url);
+}
+
+/* Goes to session history entry n (1 is the first). */
+static void go_entry(int n)
+{
+	History_entry *he = SHIST_GetObjectNum(&cx->hist, n);
+	URL_Struct *url;
+
+	if (!he)
+		return;
+	url = SHIST_CreateURLStructFromHistoryEntry(cx, he);
+	if (url)
+		load_url(url);
 }
 
 /* Loads typed text; without a scheme it is taken as an http: host. */
@@ -687,7 +722,7 @@ static void go_typed(const char *text)
 		memcpy(addr + 7, text, n);
 		addr[n + 7] = '\0';
 	}
-	go(addr, 1, NULL);
+	go(addr, NULL);
 }
 
 static void stop_load(void)
@@ -764,7 +799,7 @@ static pascal OSErr ae_open_app(const AppleEvent *ae, AppleEvent *reply, long re
 	(void)refcon;
 	if (err != noErr)
 		return err;
-	go(HOME_URL, 1, NULL);
+	go(HOME_URL, NULL);
 	return noErr;
 }
 
@@ -793,7 +828,7 @@ static pascal OSErr ae_open_docs(const AppleEvent *ae, AppleEvent *reply, long r
 	url = fsspec_url(&fs);
 	if (!url)
 		return memFullErr;
-	go(url, 1, NULL);
+	go(url, NULL);
 	XP_FREE(url);
 	return noErr;
 }
@@ -829,10 +864,14 @@ static OSErr install_ae_handlers(void)
 
 static void go_back(void)
 {
-	if (hist_n < 2)
-		return;
-	XP_FREE(history[--hist_n]);
-	go(history[hist_n - 1], 0, NULL);
+	if (SHIST_CanGoBack(cx))
+		go_entry(cx->hist.cur_doc - 1);
+}
+
+static void go_forward(void)
+{
+	if (SHIST_CanGoForward(cx))
+		go_entry(cx->hist.cur_doc + 1);
 }
 
 static void loc_key(char c)
@@ -863,8 +902,11 @@ static void button_action(int i)
 	case BTN_BACK:
 		go_back();
 		break;
+	case BTN_FORWARD:
+		go_forward();
+		break;
 	case BTN_RELOAD:
-		load(history[hist_n - 1], 0, NULL, NET_NORMAL_RELOAD);
+		reload();
 		break;
 	case BTN_STOP:
 		stop_load();
@@ -936,7 +978,8 @@ static void open_location(void)
 		return;
 	}
 	GetDialogItem(d, OPEN_FIELD, &type, &h, &r);
-	c2p(hist_n ? history[hist_n - 1] : "", p);
+	c2p(SHIST_GetCurrent(&cx->hist) ?
+	    SHIST_GetCurrent(&cx->hist)->address : "", p);
 	SetDialogItemText(h, p);
 	SelectDialogItemText(d, OPEN_FIELD, 0, 32767);
 	SetDialogDefaultItem(d, ok);
@@ -953,6 +996,54 @@ static void open_location(void)
 	memcpy(addr, p + 1, p[0]);
 	addr[p[0]] = '\0';
 	go_typed(addr);
+}
+
+/* Brings the Go menu up to date with the session history: Back and Forward,
+ * then the last GO_MENU_MAX pages, the current one checked. */
+static void update_go_menu(void)
+{
+	MenuHandle m = GetMenuHandle(MENU_GO);
+	History_entry *he;
+	const char *name;
+	char text[64];
+	Str255 p;
+	int i, n = cx->hist.num_entries;
+	size_t len;
+
+	while (CountMenuItems(m) >= GO_FIRST_PAGE - 1)
+		DeleteMenuItem(m, GO_FIRST_PAGE - 1);
+	if (SHIST_CanGoBack(cx))
+		EnableItem(m, GO_BACK);
+	else
+		DisableItem(m, GO_BACK);
+	if (SHIST_CanGoForward(cx))
+		EnableItem(m, GO_FORWARD);
+	else
+		DisableItem(m, GO_FORWARD);
+	if (!n)
+		return;
+	AppendMenu(m, PSTR("\p(-"));
+	go_first = n > GO_MENU_MAX ? n - GO_MENU_MAX + 1 : 1;
+	for (i = go_first; i <= n; i++) {
+		he = SHIST_GetObjectNum(&cx->hist, i);
+		name = he && he->title && *he->title ? he->title :
+		       he && he->address ? he->address : "";
+		len = strlen(name);
+		if (len > 40) {
+			memcpy(text, name, 40);
+			text[40] = '\311'; /* ellipsis */
+			text[41] = '\0';
+		} else {
+			memcpy(text, name, len + 1);
+		}
+		/* Appended as a plain item, then named, so that characters
+		 * like ; and ( in the title aren't read as menu commands. */
+		AppendMenu(m, PSTR("\p "));
+		c2p(text, p);
+		SetMenuItemText(m, (short)(GO_FIRST_PAGE + i - go_first), p);
+		if (i == cx->hist.cur_doc)
+			CheckItem(m, (short)(GO_FIRST_PAGE + i - go_first), true);
+	}
 }
 
 static void do_menu(long choice)
@@ -979,6 +1070,10 @@ static void do_menu(long choice)
 	case MENU_GO:
 		if (item == GO_BACK)
 			go_back();
+		else if (item == GO_FORWARD)
+			go_forward();
+		else if (item >= GO_FIRST_PAGE)
+			go_entry(go_first + item - GO_FIRST_PAGE);
 		break;
 	default:
 		break;
@@ -1007,20 +1102,21 @@ static void content_click(EventRecord *ev)
 		return;
 	}
 	loc_focus(0);
+	page_state();
 	pt = ev->where;
 	GlobalToLocal(&pt);
 	sub = qdfe_click(cx, pt, ev->modifiers);
 	if (sub) {
 		PA_LOCK(link, char *, sub->action);
 		if (link)
-			go(link, 1, sub);
+			go(link, sub);
 		PA_UNLOCK(sub->action);
 		LO_FreeSubmitData(sub);
 		return;
 	}
 	link = qdfe_link_at(cx, pt);
 	if (link) {
-		go(link, 1, NULL);
+		go(link, NULL);
 		XP_FREE(link);
 	}
 }
@@ -1035,6 +1131,7 @@ static void do_event(EventRecord *ev)
 	case mouseDown:
 		part = FindWindow(ev->where, &w);
 		if (part == inMenuBar) {
+			update_go_menu();
 			do_menu(MenuSelect(ev->where));
 		} else if (part == inSysWindow) {
 			SystemClick(ev, w);
@@ -1057,8 +1154,10 @@ static void do_event(EventRecord *ev)
 		if (ev->modifiers & cmdKey) {
 			if (c == '.')
 				stop_load();
-			else if (ev->what == keyDown)
+			else if (ev->what == keyDown) {
+				update_go_menu();
 				do_menu(MenuKey(c));
+			}
 		} else if (loc_active) {
 			loc_key(c);
 		} else {
@@ -1108,7 +1207,7 @@ static void make_menus(void)
 	AppendMenu(m, PSTR("\pOpen Location\311/L;(-;Quit/Q"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_GO, PSTR("\pGo"));
-	AppendMenu(m, PSTR("\pBack/["));
+	AppendMenu(m, PSTR("\pBack/[;Forward/]"));
 	InsertMenu(m, 0);
 	DrawMenuBar();
 }
@@ -1196,6 +1295,7 @@ static int start_engine(void)
 	if (!cx)
 		return 0;
 	cx->type = MWContextBrowser;
+	SHIST_InitSession(cx);
 	cx->funcs->Alert = fe_alert;
 	cx->funcs->Confirm = fe_confirm;
 	cx->funcs->SetDocTitle = fe_set_title;
@@ -1237,6 +1337,10 @@ static int start_engine(void)
 					 (void *)IL_XBM, IL_NewStream);
 	NET_RegisterContentTypeConverter("*", FO_INTERNAL_IMAGE,
 					 (void *)IL_UNKNOWN, IL_NewStream);
+	/* Pages go through the memory cache too, as in Netscape, so going back
+	 * to one restores its form contents rather than refetching it. */
+	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_PRESENT, NULL,
+					 NET_CacheConverter);
 	/* libimg asks for images through the cache (FO_CACHE_AND_INTERNAL_IMAGE). */
 	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_INTERNAL_IMAGE, NULL,
 					 NET_CacheConverter);
