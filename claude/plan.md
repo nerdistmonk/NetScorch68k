@@ -175,7 +175,18 @@ fresh machine is in `claude/test.md`.
 - Disk cache.
 - Tables: cellspacing gaps show the page colour, not the table's.
 - Images: `BACKGROUND` images, broken-image and placeholder icons.
-- Measure memory use and set the app's memory size.
+- Measure memory use and set the app's memory size. (AppleBridge's
+  PROCLIST, with the start page loaded: 8,404,992-byte partition, 5,191,624
+  bytes used.)
+- Share the CPU: background apps get no time while `PREF_Init` runs at
+  launch (about 10 s on the IIci) or while one of Netscape's alerts is up.
+  Found with AppleBridge, whose daemon missed its heartbeats from about
+  14 s after launch and stayed disconnected until the refused-connection
+  alert was dismissed. Long work needs to yield (`WaitNextEvent`), and the
+  alerts' event loop needs to give background time.
+- Apple Events: handle at least the required ones (Open Application, Open
+  Documents, Print Documents, Quit Application). Today a Quit Apple Event
+  fails (AppleBridge's `QUIT:NetScorch` answers "Quit failed").
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
@@ -278,6 +289,30 @@ test list.
   mostly text-heavy (e.g. Wikipedia's mobile pages), chosen to cover tables,
   forms, logins, images and JavaScript, plus bad-certificate test sites.
 - Every fix is confirmed in the emulator before and after.
+- **AppleBridge** (`LoetLuemmel/AppleBridge`, MIT; tried with 0.8d70): a
+  daemon in the guest that takes commands from a host server over slirp.
+  It reads files, lists folders and running apps, launches apps, takes
+  guest screenshots and shuts the Mac down cleanly, all without stopping
+  the emulator. It runs on a second system disk, so the plain one stays the
+  baseline; running alongside it is also a test that NetScorch shares the
+  machine. No AppleBridge code was changed. Setup:
+  - Copy the system disk to `system7-ab.img`, and make `prefs-iici-ab`
+    from `prefs-iici` with that disk plus a second line,
+    `disk AppleBridgeKit.dmg` (from the release page).
+  - Skip its `install_bridge.py`, which is written for a macOS host
+    (launchd, a Mac emulator). Clone the repo and start the server by
+    hand: `APPLEBRIDGE_HOST_IP=127.0.0.1 python3 host/host_server.py`
+    (daemon port 9000, control port 9001, both on loopback).
+  - Boot, open the AppleBridge Kit disk, run AppleBridgeInstaller,
+    Install, Restart. The kit's `IP=10.0.2.2` is already slirp's host
+    address; no network setup is needed in the guest.
+  - Send commands with `python3 host/send_command.py <VERB>` (e.g.
+    `MACSTATUS`, `LISTDIR:untitled:`, `READFILE:untitled:<file>`,
+    `PROCLIST`, `LAUNCH:untitled:NetScorch`, `SHUTDOWN`). For a PNG
+    screenshot, call `mcp.tools.mac_screenshot()` from the repo folder.
+  - If the daemon drops off, the server blames the network routing and
+    suggests another address. Ignore that here: so far it has meant a
+    guest app (NetScorch) was hogging the CPU.
 
 ## Risks
 
