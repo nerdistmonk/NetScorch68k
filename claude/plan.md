@@ -182,13 +182,30 @@ fresh machine is in `claude/test.md`.
 - Disk cache.
 - Tables: cellspacing gaps show the page colour, not the table's.
 - Images: `BACKGROUND` images, broken-image and placeholder icons.
-  - Only the gopher icons have a size and a picture (`qdimg.c`). All other
-    internal icons (broken image, delayed image, insecure, news, mail and
-    so on) still get 0x0 from `_IMGCB_GetIconDimensions` and draw nothing.
-    A 0x0 icon is risky beyond looks: layout blocks on a 0x0 image until it
-    is given a size, which is how the folder listing stopped after its
-    first entry. A missing image without WIDTH and HEIGHT may stall the
-    page the same way; not yet tested.
+  - Icons for images that can't be shown: done. They are Netscape's 1998
+    'cicn's 317-320 (delayed, not found, broken, insecure; NPL), at
+    300 + the icon number as in its Mac front end (`imgicons.r`,
+    `qdimg.c`); an embed gets the broken icon. Icons the browser doesn't
+    use (news, editor, security advisor) draw nothing but get 16x16, never
+    0x0: layout blocks on a 0x0 image until it has a size, which is how the
+    folder listing stopped after its first entry. Checked with
+    `testpages/broken.html`: missing images (no size, ALT, 40x30)
+    each show the broken icon and the page lays out to the end (before the
+    fix it also finished, with blank space). Folder listings unchanged.
+    Delayed (images off) and insecure (HTTPS) not yet seen.
+  - Placeholders: done. A failed image is drawn as Netscape draws it: the
+    icon, the ALT text beside it and a raised frame, where they fit (a
+    40x30 image is too small for the 32x32 icon, so it gets only the
+    frame). Layout drew these only with a compositor (`lo_ImageDelayed`);
+    `lo_DisplayIcon` (laylayer.c) now picks the placeholder or the bare
+    icon on both paths. The front end gained `GetTextFrame` (the stub left
+    the frame unset, so ALT text was skipped) and draws LO_BEVEL raised.
+    An image with WIDTH and HEIGHT that is already on screen when it fails
+    stayed blank until a repaint (confirmed by hiding and showing the
+    app); `lo_internal_image` now redraws it, using LO_ELE_DRAWN, which
+    the non-compositor display functions now set on images. Checked with
+    `testpages/broken.html` (four cases) and `m1.html` (images and the
+    animation unchanged).
 - Measure memory use and set the app's memory size. (AppleBridge's
   PROCLIST, with the start page loaded: 8,404,992-byte partition, 5,191,624
   bytes used.)
@@ -261,7 +278,7 @@ fresh machine is in `claude/test.md`.
     icons got a 0x0 size, layout blocked on the next one, and nothing came
     to unblock it (confirmed with a trace). `qdimg.c` now gives the gopher
     icons 16x16 and draws them with the system's generic folder and
-    document icons (`PlotIconID`). Other internal icons still get 0x0.
+    document icons (`PlotIconID`). No icon gets 0x0 now (see Images).
   - Lines in `<PRE>` could land almost a row too low when their newline
     came in the next chunk of the document. The newline gets a new text
     block, whose ascent was never set, and the flush placed the text by
