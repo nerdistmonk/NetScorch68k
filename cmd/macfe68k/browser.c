@@ -73,6 +73,7 @@ static MWContext *cx;
 static Rect page; /* page area at origin 0 */
 static short scroll_y;
 static int loading, quit;
+static int doc_started; /* the load in progress has reached layout */
 static long low_free = -1; /* lowest free heap seen, for the About box */
 static int go_first; /* session history index of the Go menu's first page */
 static void (*layout_new_doc)(MWContext *, URL_Struct *, int32 *, int32 *,
@@ -84,6 +85,8 @@ static int prog_unknown; /* connections of unknown length */
 
 static void *pa_alloc(unsigned int n) { return malloc(n); }
 static void pa_free(void *p) { free(p); }
+
+static void layout_chrome(void);
 
 static void page_state(void)
 {
@@ -125,6 +128,7 @@ static void draw_status(void)
 	MoveTo(r.left, r.top);
 	LineTo(r.right, r.top);
 	r.top++;
+	r.right -= BAR_W - 1; /* the grow box */
 	EraseRect(&r);
 	TextFont(kFontIDGeneva);
 	TextSize(9);
@@ -135,6 +139,20 @@ static void draw_status(void)
 	TextFont(font);
 	TextSize(size);
 	TextFace(face);
+	page_state();
+}
+
+/* The grow box, clipped so DrawGrowIcon's scroll bar outlines don't cross
+ * the toolbar and status strip. */
+static void draw_grow(void)
+{
+	Rect r = win->portRect;
+
+	chrome_state();
+	r.left = (short)(r.right - (BAR_W - 1));
+	r.top = (short)(r.bottom - (BAR_W - 1));
+	ClipRect(&r);
+	DrawGrowIcon(win);
 	page_state();
 }
 
@@ -612,6 +630,7 @@ static void fe_layout_new_doc(MWContext *c, URL_Struct *url, int32 *w,
 	/* Layout has saved the old page's form data in its entry; the new page
 	 * becomes the current one, or an existing entry if it came from
 	 * history. */
+	doc_started = 1;
 	SHIST_AddDocument(c, SHIST_CreateHistoryEntry(url, NULL));
 	if (url && url->address)
 		set_loc(url->address);
@@ -652,6 +671,7 @@ static void load_url(URL_Struct *url)
 	SetControlValue(vbar, 0);
 	page_state();
 	loading = 1;
+	doc_started = 0;
 	prog_total = prog_read = prog_start = 0;
 	prog_unknown = 0;
 	SetCursor(*GetCursor(watchCursor));
@@ -689,6 +709,72 @@ static void reload(void)
 	save_position();
 	url->position_tag = h->position_tag;
 	load_url(url);
+}
+
+/* Lays the current page out again from the cache for a new window width,
+ * keeping its scroll position and form contents. */
+static void resize_reload(void)
+{
+	History_entry *h = SHIST_GetCurrent(&cx->hist);
+	URL_Struct *url;
+
+	if (!h)
+		return;
+	save_position();
+	url = SHIST_CreateURLStructFromHistoryEntry(cx, h);
+	if (!url)
+		return;
+	url->force_reload = NET_RESIZE_RELOAD;
+	load_url(url);
+}
+
+/* Relays out the chrome after a size change and, if the width changed,
+ * the page too. */
+static void window_resized(short old_w)
+{
+	long max;
+
+	chrome_state();
+	InvalRect(&win->portRect);
+	layout_chrome();
+	update_bar();
+	max = GetControlMaximum(vbar);
+	if (scroll_y > max)
+		scroll_y = (short)max;
+	page_state();
+	/* Only the width changes the layout. A page still waiting for its
+	 * first data will be laid out at the new width anyway. */
+	if (win->portRect.right - win->portRect.left != old_w &&
+	    (!loading || doc_started))
+		resize_reload();
+}
+
+static void grow_window(Point where)
+{
+	Rect lim;
+	long size;
+	short old_w = (short)(win->portRect.right - win->portRect.left);
+
+	SetRect(&lim, 220, 120, qd.screenBits.bounds.right,
+		qd.screenBits.bounds.bottom);
+	size = GrowWindow(win, where, &lim);
+	if (!size)
+		return;
+	chrome_state();
+	SizeWindow(win, LoWord(size), HiWord(size), true);
+	window_resized(old_w);
+}
+
+static void zoom_window(Point where, short part)
+{
+	short old_w = (short)(win->portRect.right - win->portRect.left);
+
+	if (!TrackBox(win, where, part))
+		return;
+	chrome_state();
+	EraseRect(&win->portRect);
+	ZoomWindow(win, part, false);
+	window_resized(old_w);
 }
 
 /* Goes to session history entry n (1 is the first). */
@@ -1138,6 +1224,10 @@ static void do_event(EventRecord *ev)
 		} else if (part == inDrag) {
 			DragWindow(w, ev->where, &qd.screenBits.bounds);
 			page_state();
+		} else if (part == inGrow && w == win) {
+			grow_window(ev->where);
+		} else if ((part == inZoomIn || part == inZoomOut) && w == win) {
+			zoom_window(ev->where, part);
 		} else if (part == inGoAway) {
 			if (TrackGoAway(w, ev->where))
 				quit = 1;
@@ -1172,6 +1262,7 @@ static void do_event(EventRecord *ev)
 			DrawControls(win);
 			draw_toolbar();
 			draw_status();
+			draw_grow();
 			qdfe_refresh(cx);
 		}
 		EndUpdate(w);
@@ -1187,7 +1278,7 @@ static void do_event(EventRecord *ev)
 				TEActivate(loc);
 			else if (loc_active)
 				TEDeactivate(loc);
-			page_state();
+			draw_grow();
 		}
 		break;
 	default:
@@ -1212,31 +1303,43 @@ static void make_menus(void)
 	DrawMenuBar();
 }
 
+/* Places the page, scroll bar and Location field for the window's size. */
+static void layout_chrome(void)
+{
+	Rect r = win->portRect;
+
+	page = r;
+	page.top += TOOL_H;
+	page.right -= BAR_W - 1;
+	page.bottom -= STATUS_H;
+	chrome_state();
+	MoveControl(vbar, (short)(r.right - BAR_W + 1), (short)(page.top - 1));
+	SizeControl(vbar, BAR_W, (short)(page.bottom - page.top + 2));
+	SetRect(&loc_frame, (short)(4 + BTN_N * (BTN_W + 2) + 6), 4,
+		(short)(r.right - 6), 22);
+	r = loc_frame;
+	InsetRect(&r, 3, 2);
+	(**loc).viewRect = r;
+	(**loc).destRect = r;
+	TECalText(loc);
+	page_state();
+}
+
 static int make_window(void)
 {
 	Rect b, r;
 
 	SetRect(&b, 4, 42, 636, 476);
-	win = NewCWindow(NULL, &b, PSTR("\pNetScorch"), true, noGrowDocProc,
+	win = NewCWindow(NULL, &b, PSTR("\pNetScorch"), true, zoomDocProc,
 			 (WindowPtr)-1, true, 0);
 	if (!win)
 		return 0;
 	SetPort(win);
-	page = win->portRect;
-	page.top += TOOL_H;
-	page.right -= BAR_W - 1;
-	page.bottom -= STATUS_H;
-	r = win->portRect;
-	SetRect(&r, (short)(r.right - BAR_W + 1), (short)(page.top - 1),
-		(short)(r.right + 1), (short)(page.bottom + 1));
-	vbar = NewControl(win, &r, PSTR("\p"), true, 0, 0, 0, scrollBarProc, 0);
+	SetRect(&r, 0, 0, BAR_W, BAR_W);
+	vbar = NewControl(win, &r, PSTR("\p"), false, 0, 0, 0, scrollBarProc, 0);
 	if (!vbar)
 		return 0;
 	memset(btn_shown, -1, sizeof btn_shown);
-	SetRect(&loc_frame, (short)(4 + BTN_N * (BTN_W + 2) + 6), 4,
-		(short)(win->portRect.right - 6), 22);
-	r = loc_frame;
-	InsetRect(&r, 3, 2);
 	TextFont(kFontIDGeneva);
 	TextSize(10);
 	loc = TENew(&r, &r);
@@ -1246,6 +1349,8 @@ static int make_window(void)
 		return 0;
 	(**loc).crOnly = -1;
 	TEAutoView(true, loc);
+	layout_chrome();
+	ShowControl(vbar);
 	return 1;
 }
 
