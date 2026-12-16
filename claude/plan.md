@@ -175,6 +175,13 @@ fresh machine is in `claude/test.md`.
 - Disk cache.
 - Tables: cellspacing gaps show the page colour, not the table's.
 - Images: `BACKGROUND` images, broken-image and placeholder icons.
+  - Only the gopher icons have a size and a picture (`qdimg.c`). All other
+    internal icons (broken image, delayed image, insecure, news, mail and
+    so on) still get 0x0 from `_IMGCB_GetIconDimensions` and draw nothing.
+    A 0x0 icon is risky beyond looks: layout blocks on a 0x0 image until it
+    is given a size, which is how the folder listing stopped after its
+    first entry. A missing image without WIDTH and HEIGHT may stall the
+    page the same way; not yet tested.
 - Measure memory use and set the app's memory size. (AppleBridge's
   PROCLIST, with the start page loaded: 8,404,992-byte partition, 5,191,624
   bytes used.)
@@ -207,6 +214,35 @@ fresh machine is in `claude/test.md`.
 - Apple Events: handle at least the required ones (Open Application, Open
   Documents, Print Documents, Quit Application). Today a Quit Apple Event
   fails (AppleBridge's `QUIT:NetScorch` answers "Quit failed").
+  - `file:` URLs: done, needed for Open Documents. Netscape's own
+    `network/protocol/file/mkfile.c` and `mkfile.h`, which the restructure
+    had left out, are back unchanged. `fe68k.c` registers the protocol,
+    `xpfile68k.c` adds `FE_FileType`, and `start_engine` registers the
+    directory index converter. URLs look like `file:///untitled/plain.html`.
+    Verified in the emulator: local pages and a folder listing load.
+  - Folder listings stopped after the first entry: the `internal-gopher-*`
+    icons got a 0x0 size, layout blocked on the next one, and nothing came
+    to unblock it (confirmed with a trace). `qdimg.c` now gives the gopher
+    icons 16x16 and draws them with the system's generic folder and
+    document icons (`PlotIconID`). Other internal icons still get 0x0.
+  - Lines in `<PRE>` could land almost a row too low when their newline
+    came in the next chunk of the document. The newline gets a new text
+    block, whose ascent was never set, and the flush placed the text by
+    it (trace: ascent 0, measured 11). `lo_LayoutPreformattedText`
+    (`laytext.c`) now sets the block's ascent and descent before the
+    line-break flush, as the text-append path does. Verified with a test
+    server that sends the listing in its original pieces.
+  - Two `mkfile.c` bugs found by reading, fixed without a runtime repro
+    (hard to trigger): `net_IdxConvComplete` tested `path != '\0'` and
+    then read `path[-1]` for an empty path; it now checks the length and
+    still prints the heading. `NET_HTTPIndexFormatToHTMLConverter` went on
+    using the stream after freeing it when the parser failed to start; it
+    now returns NULL.
+  - Open: `text/plain` files have no converter, so a dropped `.txt` would
+    fail with MK_UNABLE_TO_CONVERT.
+  - Open: the heading and window title of a listing for a folder whose
+    name has a space are garbled: `file:///untitled/System%20Folder/`
+    shows "System" + one odd glyph + "lder". Not investigated yet.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
