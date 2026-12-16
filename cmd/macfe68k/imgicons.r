@@ -2,7 +2,7 @@
    qdimg.c: ID 300 + the icon number (il_icons.h), as in Netscape's Mac
    front end. They are Netscape's own 'cicn's from the June 1998 source
    (cmd/macfe/rsrc/navigator/ArtworkRat.rsrc), used under the Netscape
-   Public License 1.0. */
+   Public License 1.0. Copied with claude/tools/icons/derez.py. */
 
 data 'cicn' (317, "Image - Replacement") {
 	$"0000000080200000000000200020000000000000000000480000004800000000"
