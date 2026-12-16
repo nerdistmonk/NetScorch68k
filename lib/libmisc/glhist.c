@@ -48,7 +48,7 @@ extern int XP_HISTORY_SAVE;
 
 /*PRIVATE XP_HashList * global_history_list = 0;*/
 PRIVATE Bool          global_history_has_changed = FALSE;
-PRIVATE time_t gh_cur_date = 0;
+PRIVATE int32 gh_cur_date = 0;	/* int32: records hold 4-byte dates, time_t is 8 bytes on Retro68 */
 PRIVATE int32 global_history_timeout_interval = -1;
 
 /* Autocomplete stuff */
@@ -325,7 +325,7 @@ GH_CheckGlobalHistory(char * url)
 	DBT key;
     DBT data;
 	int status;
-	time_t entry_date;
+	int32 entry_date;
 
 	if(!url)
 	    return(-1);
@@ -532,7 +532,7 @@ GH_UpdateGlobalHistory(URL_Struct * URL_s)
 		!strncasecomp(URL_s->address, "view-source:", 12))
 	  return;
 
-	gh_cur_date = time(NULL);
+	gh_cur_date = (int32)time(NULL);
 
 	/*	BM_UpdateBookmarksTime(URL_s, gh_cur_date); */
 
@@ -644,7 +644,8 @@ GH_UpdateGlobalHistory(URL_Struct * URL_s)
             // first_accessed
             */
             
-            COPY_INT32( pData+sizeof(int32), (int8 *)dataComp.data + sizeof(int32) );
+            /* record to record: already in file byte order, so no swap */
+            XP_MEMCPY( pData+sizeof(int32), (int8 *)dataComp.data + sizeof(int32), sizeof(int32) );
             
             /*
             // iCount
@@ -662,7 +663,7 @@ GH_UpdateGlobalHistory(URL_Struct * URL_s)
             // first_accessed
             */
             
-            COPY_INT32( pData+sizeof(int32), dataComp.data );
+            XP_MEMCPY( pData+sizeof(int32), dataComp.data, sizeof(int32) );
 
             /*
             // iCount
@@ -761,13 +762,13 @@ GH_CollectGarbage(void)
 
 	DBT key, data;	
 	DBT *newkey;
-	time_t entry_date;
+	int32 entry_date;
 	int i, old_entry_count=0;
 	
 	if(!gh_database || global_history_timeout_interval < 1)
 		return;
 
-	gh_cur_date = time(NULL);
+	gh_cur_date = (int32)time(NULL);
 
 	if(0 != (*gh_database->seq)(gh_database, &key, &data, R_FIRST))
 		return;
@@ -896,7 +897,8 @@ NET_DisplayGlobalHistoryInfoAsHTML(MWContext *context,
    	NET_StreamClass * stream;
 	DBT key, data;
 	Bool long_form = FALSE;
-	time_t entry_date;
+	int32 entry_date;
+	time_t entry_time;
 	int status = MK_NO_DATA;
 	int32 count=0;
 	static char LINK_START[] = "<A href=\"";
@@ -1000,7 +1002,8 @@ PUT_PART(buffer);
 		if(status < 0)
   			goto END;
 
-		XP_SPRINTF(buffer, XP_GetString(XP_GLHIST_HTML_DATE), ctime(&entry_date));
+		entry_time = entry_date;
+		XP_SPRINTF(buffer, XP_GetString(XP_GLHIST_HTML_DATE), ctime(&entry_time));
 		PUT_PART(buffer);
 
       }
@@ -1091,7 +1094,7 @@ static int QSortCompDate( const void *elem1, const void *elem2 )
 {
     gh_HistList ** p1 = (gh_HistList **)elem1;
     gh_HistList ** p2 = (gh_HistList **)elem2;
-    return difftime( *(time_t *)(*p2)->pData, *(time_t *)(*p1)->pData ) >= 0 ? 1 : -1;
+    return difftime( *(int32 *)(*p2)->pData, *(int32 *)(*p1)->pData ) >= 0 ? 1 : -1;
 }
 static int QSortCompInt32( const void *elem1, const void *elem2 )
 {
@@ -1429,6 +1432,7 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
                          // Assuming we are comparing ONLY the date, set the time to 00:00:00 for both time values
                          */
                          
+                         int32 date0;
                          time_t time0, time1 = pFilter->pConditions[i].tests.iTest;
                          struct tm *pTM;
                          struct tm tm0;
@@ -1436,13 +1440,14 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
                                                
                          if( pFilter->pConditions[i].enCol == eGH_FirstDateSort )
                          {
-                            COPY_INT32( &time0, (int8 *)data.data + sizeof(int32) );                         
+                            COPY_INT32( &date0, (int8 *)data.data + sizeof(int32) );                         
                          }
                          else
                          {
-                            COPY_INT32( &time0, (int8 *)data.data );                         
+                            COPY_INT32( &date0, (int8 *)data.data );                         
                          }
                          
+                         time0 = date0;
                          pTM = localtime( &time0 );
                          XP_MEMSET( &tm0, 0, sizeof(struct tm) );
                          tm0.tm_mday = pTM->tm_mday;
@@ -1743,7 +1748,7 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
                       case eGH_FirstDateSort:           
                       case eGH_LastDateSort:                                 
                       {
-                         time_t time;
+                         int32 time;
                                                
                          COPY_INT32( &time, (int8 *)data.data );                         
                          
@@ -1889,7 +1894,7 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
               {
                  /* The entry/record is of the new format */
 
-                 time_t date;
+                 int32 date;
                  COPY_INT32( &date, data.data );
                  
                  pNode->pData = XP_ALLOC( sizeof(int32) );
@@ -1907,7 +1912,7 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
            {
               /* Note the last_accessed field is at the beginning of the data regardless of new/old format */
               
-              time_t date;
+              int32 date;
               COPY_INT32( &date, data.data );
               
               pNode->pData = XP_ALLOC( sizeof(int32) );
@@ -1996,7 +2001,7 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
              int32 iStartPos = i-1;
              int32 iBlockLen;             
              while( (i < (int32)hGHContext->uNumRecords) &&
-                    *(time_t *)pList[i]->pData == *(time_t *)pList[i-1]->pData )
+                    *(int32 *)pList[i]->pData == *(int32 *)pList[i-1]->pData )
              {
                 i++;
              }
@@ -2239,6 +2244,7 @@ GH_GetRecord( GHHANDLE pContext, uint32 uRow )
 {
    DBT key, data;
    static gh_HistEntry ghEntry;
+   int32 iFirst, iLast;	/* the record holds 4-byte dates; time_t is 8 bytes here */
    static char szTitle[1024];
    int32 iDefault = 1;
    
@@ -2266,9 +2272,11 @@ GH_GetRecord( GHHANDLE pContext, uint32 uRow )
       {
          /* The entry/record is of the new format */
 
-         COPY_INT32( &ghEntry.first_accessed, (int8 *)data.data + sizeof(int32) );
+         COPY_INT32( &iFirst, (int8 *)data.data + sizeof(int32) );
+         ghEntry.first_accessed = iFirst;
          
-         COPY_INT32( &ghEntry.last_accessed, data.data );
+         COPY_INT32( &iLast, data.data );
+         ghEntry.last_accessed = iLast;
          
          COPY_INT32( &ghEntry.iCount, (int8 *)data.data + 2*sizeof(int32) );         
          
@@ -2289,9 +2297,11 @@ GH_GetRecord( GHHANDLE pContext, uint32 uRow )
          }
          ghEntry.pszName = szTitle;
                   
-         COPY_INT32( &ghEntry.first_accessed, data.data );
+         COPY_INT32( &iFirst, data.data );
+         ghEntry.first_accessed = iFirst;
          
-         COPY_INT32( &ghEntry.last_accessed, data.data );         
+         COPY_INT32( &iLast, data.data );
+         ghEntry.last_accessed = iLast;
          
          COPY_INT32( &ghEntry.iCount, &iDefault );         
       }
@@ -2833,7 +2843,7 @@ PUBLIC int GH_GetMRUPage( char *pszURL, int iMaxLen )
     /*
     //  Note this function will not return a cell in a frame, instead it returns the mru frame set url.
     */
-    time_t           date1, date2 = 0;
+    int32            date1, date2 = 0;
 	DBT              key, data;
     
 	if( !gh_database || (global_history_timeout_interval < 1) )
