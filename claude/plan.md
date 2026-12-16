@@ -103,7 +103,9 @@ Open issues found along the way:
 - After a failed load, the Location field keeps the failed URL.
 - No Edit menu, so no clipboard in the Location field or forms.
 - A host name that starts with "." (".0.2.2") trips an NSPR assertion in
-  `macsockotpt.c:1414`.
+  `macsockotpt.c:1414` (`err == kOTNoError`), then says the connection
+  was refused rather than that the server can't be found. The app carries
+  on afterwards. Rechecked in the emulator after the docs split.
 - The app icon is still a placeholder; a new one has to be drawn (both
   1998 app icons are out, see `completed.md`).
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
