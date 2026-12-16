@@ -155,6 +155,18 @@ refused; real HTTPS sites on the test list load.
 - HTTP details today's servers expect: `Host` header, a sensible
   `User-Agent`, redirects, chunked transfer, no compression advertised.
 - Cookies, so logins work.
+- PNG images. Today they are stubbed: `if.c` recognises PNGs and hands
+  them to `il_png_*` stubs in `fe68k.c`, so each shows the broken-image
+  icon. The drop has Netscape's glue, `modules/libimg/src/ipng.c` (and
+  `png_png.c`, `ipng.h`), which the restructure left out; bring it back
+  unchanged, as with `mkfile.c`. Its decoder, `modules/libimg/png`, is
+  libpng 0.95 (a 1997 beta) with years of known holes, reachable by any
+  page, so don't use it: build a current libpng instead, which still has
+  the progressive reader (`png_process_data`) that `ipng.c` uses, and
+  adapt the glue to its API. The drop's `modules/zlib` is old too; use a
+  current zlib, which could later serve gzip downloads. Check the code
+  size and decode speed on the IIci, and that alpha is drawn the way
+  transparent GIFs are (`if.c` and `scale.c` have code for PNG alpha).
 - Form gaps: sideways scrolling in text fields, full editing in password
   fields, Tab between fields, Return to submit, `FILE` uploads, list
   drag-select, greyed-out disabled controls.
