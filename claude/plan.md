@@ -167,6 +167,19 @@ refused; real HTTPS sites on the test list load.
   current zlib, which could later serve gzip downloads. Check the code
   size and decode speed on the IIci, and that alpha is drawn the way
   transparent GIFs are (`if.c` and `scale.c` have code for PNG alpha).
+- WebP images, after PNG, if worth it. HTTP Archive's 2024 Web Almanac
+  (Media chapter) puts WebP at 12% of image requests (JPEG 32.4%, PNG
+  28.4%, GIF 16.8%, SVG 6.4%, AVIF about 1%), but its crawler is Chrome,
+  which asks for WebP; many sites send it only when asked, so a browser
+  that doesn't would see less. Don't add `image/webp` to `Accept`, so
+  sites keep sending JPEG or PNG where they can, and only decode the WebP
+  that comes anyway. It would be a new `iwebp.c` on the pattern of
+  `ipng.c`, over libwebp's incremental decoder (`WebPIDecoder`). Use a
+  current libwebp (CVE-2023-4863, a heap overflow exploited in browsers,
+  was in its lossless decoder). Measure first: lossy WebP is VP8 and
+  likely decodes two to three times slower than JPEG on the IIci, and the
+  decoder adds perhaps 150-250 KB of code. SVG (a vector renderer) is a
+  much bigger job and isn't planned.
 - Form gaps: sideways scrolling in text fields, full editing in password
   fields, Tab between fields, Return to submit, `FILE` uploads, list
   drag-select, greyed-out disabled controls.
