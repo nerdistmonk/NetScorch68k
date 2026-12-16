@@ -265,7 +265,7 @@ fresh machine is in `claude/test.md`.
     is now a plain `XP_MEMCPY`. Checked over two sessions: real dates,
     first-visited kept, count goes up.
 - Tables: cellspacing gaps show the page colour, not the table's.
-- Images: `BACKGROUND` images, broken-image and placeholder icons.
+- Images (done): `BACKGROUND` images, broken-image and placeholder icons.
   - Icons for images that can't be shown: done. They are Netscape's 1998
     'cicn's 317-320 (delayed, not found, broken, insecure; NPL), at
     300 + the icon number as in its Mac front end (`imgicons.r`,
@@ -290,6 +290,21 @@ fresh machine is in `claude/test.md`.
     the non-compositor display functions now set on images. Checked with
     `testpages/broken.html` (four cases) and `m1.html` (images and the
     animation unchanged).
+  - `BACKGROUND` images: done. Layout only drew backdrops in compositor
+    layers and dropped the URL otherwise. Now, with no compositor, the top
+    state keeps the BODY backdrop (`lo_set_doc_backdrop`, layimage.c) and
+    each cell keeps its own (`cell_bg_image`, loaded where the cell's
+    background layer would be made, freed with the cell). The front end
+    tiles the page's from the document origin wherever it paints the page
+    colour (`paint_page`, qdfe.c, via `LO_GetDocBackdrop`); `laydisp.c`
+    tiles a cell's from its corner after its BGCOLOR. Both draw only once
+    the image has fully loaded, then one coalesced redraw of the visible
+    page runs from a timeout (never inside the image library or layout);
+    an animated backdrop shows its first frame. CSS tile modes are honoured.
+    Checked with `testpages/bg.html` (body; scrolling keeps the tiles
+    aligned), `bgcell.html` (cell, GIF over BGCOLOR, inherited from table,
+    row overriding table) and `bgmiss.html` (404s: colours only, no
+    icons); `m1.html` unchanged.
 - Measure memory use and set the app's memory size. (AppleBridge's
   PROCLIST, with the start page loaded: 8,404,992-byte partition, 5,191,624
   bytes used.)
