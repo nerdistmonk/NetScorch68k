@@ -2305,6 +2305,16 @@ XP_TRACE(("LineBreak, flush text.\n"));
 			state->width = lo_correct_text_element_width(
 				&(state->text_info));
 
+			/*
+			 * The line buffer may hold text from an earlier block,
+			 * leaving this one unmeasured, for example when a
+			 * newline arrives on its own in the next chunk of the
+			 * document. Flushing uses the block's ascent to place
+			 * the text on the baseline.
+			 */
+			block->ascent = state->text_info.ascent;
+			block->descent = state->text_info.descent;
+
 			lo_FlushLineBuffer(context, state);
 
 			lineBufMeasured = TRUE;
