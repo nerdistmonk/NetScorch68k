@@ -110,7 +110,7 @@ fresh machine is in `claude/test.md`.
       buffer pool. A crash after such a spill leaves a file with no valid
       header, which `glhist.c` neither opens nor deletes.
     - The cache index opens only once the disk cache size is above 0, and
-      nothing closes it at quit yet. Part of the disk cache item.
+      nothing closes it at quit yet. Part of the disk cache item (done).
   - Allocator: done. Netscape's Mac allocator isn't in the drop, and
     Retro68's `malloc` is a bare `NewPtr`, which took about 36 s of a
     200 s browsing session on the IIci. `malloc68k.c` puts blocks of up to
@@ -200,7 +200,7 @@ fresh machine is in `claude/test.md`.
     and editor.js are left out: the app has neither, and the only compiled
     readers of their prefs are `#if 0`, under `MOZ_MAIL_NEWS`, or fall back
     to the same values (mkutils.c's citation style; quoted text just loses
-    an explicit black `FONT COLOR`). `browser.c` then makes the disk cache
+    an explicit black `FONT COLOR`). `browser.c` made the disk cache
     default 0 (all.js asks for 7.5 MB) until the disk cache item. Adds
     about 33 KB to the app.
   - Launch cost: `PREF_Init` takes 584 ticks (9.7 s) on the IIci (933
@@ -238,7 +238,32 @@ fresh machine is in `claude/test.md`.
   takes it and returns the reason (ECONNREFUSED). Connected sockets are
   unchanged. Checked in the emulator: the "connection refused" alert at
   launch and again later in the session, and normal pages still load.
-- Disk cache.
+- Disk cache (done).
+  - Netscape's own (`network/cache/mkcache.c`, Berkeley DB index) at
+    all.js's 7.5 MB, checked once per session (If-Modified-Since). As in
+    the Mac front end, the files ("cache" + ticks) and the index
+    ("CCache log") are in a "Cache ƒ" folder, here in the app's folder,
+    which `fe68k_MakeCacheFolder` creates at launch. At quit the app
+    deletes files the index doesn't list and closes the index
+    (`NET_CleanupCacheDirectory`, `NET_CleanupCache`), as the Mac front
+    end did before `NET_ShutdownNetLib`.
+  - Fixed: entries never matched in a later session. The index format
+    stores every number as 4 bytes, but GCC's `time_t` is 8 (CodeWarrior's
+    was 4); `COPY_INT32` copied the high half (0) and the field offsets
+    assumed `sizeof(time_t)`. Every entry read back as never accessed with
+    no Last-Modified, so it was fetched again with no If-Modified-Since.
+    Times are now stored as 4 bytes (`extcache.c`, `extcache.h`).
+  - Checked in the emulator over two sessions: the second sent
+    If-Modified-Since for the page and its images, got 304s and drew from
+    disk; no duplicate files.
+  - Fixed the same `time_t` bug in global history (`lib/libmisc/glhist.c`,
+    the "Global History" file): every visit date was saved as 0. Its
+    dates are now `int32` (with `time_t` temporaries for `ctime` and
+    `localtime`, and for `gh_HistEntry`'s fields). Also fixed Netscape's
+    own big-endian bug there: a revisit copied first-visited from the old
+    record with the byte-swapping `COPY_INT32`, reversing it; that copy
+    is now a plain `XP_MEMCPY`. Checked over two sessions: real dates,
+    first-visited kept, count goes up.
 - Tables: cellspacing gaps show the page colour, not the table's.
 - Images: `BACKGROUND` images, broken-image and placeholder icons.
   - Icons for images that can't be shown: done. They are Netscape's 1998
