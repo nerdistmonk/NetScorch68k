@@ -38,12 +38,14 @@
 #include "qdfe.h"
 #include "fetimer68k.h"
 #include "malloc68k.h"
+#include "xp_thrmo.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 
 #define HOME_URL "http://10.0.2.2:8000/"
 #define BAR_W 16
 #define LINE_H 16
+#define STATUS_H 15
 #define HIST_MAX 32
 #define PSTR(s) ((ConstStr255Param)(s))
 
@@ -63,6 +65,13 @@ static long low_free = -1; /* lowest free heap seen, for the About box */
 static char *history[HIST_MAX];
 static int hist_n;
 static int new_entry; /* the current load added history[hist_n - 1] */
+static int laid_out; /* the current load has replaced the page */
+static void (*layout_new_doc)(MWContext *, URL_Struct *, int32 *, int32 *,
+			      int32 *, int32 *);
+static int stopped; /* Command-. stopped the current load */
+static char status[256];
+static unsigned long prog_total, prog_read, prog_start;
+static int prog_unknown; /* connections of unknown length */
 
 static void *pa_alloc(unsigned int n) { return malloc(n); }
 static void pa_free(void *p) { free(p); }
@@ -84,11 +93,6 @@ static void chrome_state(void)
 	ClipRect(&win->portRect);
 }
 
-static short page_h(void)
-{
-	return (short)(page.bottom - page.top);
-}
-
 static void c2p(const char *s, Str255 p)
 {
 	size_t n = strlen(s);
@@ -97,6 +101,97 @@ static void c2p(const char *s, Str255 p)
 		n = 255;
 	p[0] = (unsigned char)n;
 	memcpy(p + 1, s, n);
+}
+
+/* The status strip below the page and scroll bar. */
+static void draw_status(void)
+{
+	Rect r = win->portRect;
+	short font = win->txFont, size = win->txSize, face = win->txFace;
+	Str255 p;
+
+	chrome_state();
+	r.top = (short)(r.bottom - STATUS_H);
+	MoveTo(r.left, r.top);
+	LineTo(r.right, r.top);
+	r.top++;
+	EraseRect(&r);
+	TextFont(kFontIDGeneva);
+	TextSize(9);
+	TextFace(0);
+	c2p(status, p);
+	MoveTo((short)(r.left + 4), (short)(r.bottom - 4));
+	DrawString(p);
+	TextFont(font);
+	TextSize(size);
+	TextFace(face);
+	page_state();
+}
+
+static void set_status(const char *msg)
+{
+	if (!msg)
+		msg = "";
+	if (!strncmp(status, msg, sizeof status - 1))
+		return;
+	strncpy(status, msg, sizeof status - 1);
+	draw_status();
+}
+
+static void fe_progress(MWContext *c, const char *msg)
+{
+	(void)c;
+	set_status(msg);
+}
+
+/* Byte counts for all of a load's connections, as macfe's CNSContext
+ * keeps them. */
+static void fe_graph_init(MWContext *c, URL_Struct *url, int32 len)
+{
+	(void)c;
+	(void)url;
+	if (!prog_start)
+		prog_start = TickCount() / 60;
+	if (len > 0)
+		prog_total += (unsigned long)len;
+	else
+		prog_unknown++;
+}
+
+static void fe_graph_destroy(MWContext *c, URL_Struct *url, int32 len,
+			     int32 read)
+{
+	(void)c;
+	(void)url;
+	(void)len;
+	(void)read;
+}
+
+static void fe_graph(MWContext *c, URL_Struct *url, int32 got, int32 since,
+		     int32 len)
+{
+	const char *msg;
+
+	(void)c;
+	(void)url;
+	prog_read += (unsigned long)since;
+	msg = XP_ProgressText(prog_unknown || got > len ? 0 : prog_total,
+			      prog_read, prog_start, TickCount() / 60);
+	if (msg)
+		set_status(msg);
+}
+
+static void fe_all_complete(MWContext *c)
+{
+	(void)c;
+	prog_total = prog_read = prog_start = 0;
+	prog_unknown = 0;
+	set_status(stopped ? "Transfer interrupted" : "Document: Done");
+}
+
+static short page_h(void)
+{
+	return (short)(page.bottom - page.top);
 }
 
 static void update_bar(void)
@@ -390,9 +485,18 @@ static void fe_set_doc_position(MWContext *c, int loc, int32 x, int32 y)
 	scroll_to(y);
 }
 
+static void fe_layout_new_doc(MWContext *c, URL_Struct *url, int32 *w,
+			      int32 *h, int32 *mw, int32 *mh)
+{
+	laid_out = 1;
+	layout_new_doc(c, url, w, h, mw, mh);
+}
+
+/* A load that fails, or is stopped, before it replaces the page leaves no
+ * history entry. */
 static void url_exit(URL_Struct *url, int status, MWContext *c)
 {
-	if (status < 0 && new_entry && hist_n) {
+	if (status < 0 && !laid_out && new_entry && hist_n) {
 		XP_FREE(history[--hist_n]);
 		new_entry = 0;
 	}
@@ -422,6 +526,8 @@ static void go(const char *addr, int add, LO_FormSubmitData *sub)
 	new_entry = 0;
 	if (loading)
 		NET_InterruptWindow(cx);
+	laid_out = 0;
+	stopped = 0;
 	qdfe_blur(cx);
 	url = NET_CreateURLStruct(addr, NET_DONT_RELOAD);
 	if (!url)
@@ -437,6 +543,8 @@ static void go(const char *addr, int add, LO_FormSubmitData *sub)
 	SetControlValue(vbar, 0);
 	page_state();
 	loading = 1;
+	prog_total = prog_read = prog_start = 0;
+	prog_unknown = 0;
 	SetCursor(*GetCursor(watchCursor));
 	NET_GetURL(url, FO_PRESENT, cx, url_exit);
 }
@@ -710,8 +818,14 @@ static void do_event(EventRecord *ev)
 	case autoKey:
 		c = (char)(ev->message & charCodeMask);
 		if (ev->modifiers & cmdKey) {
-			if (ev->what == keyDown)
+			if (c == '.') {
+				if (NET_AreThereActiveConnectionsForWindow(cx)) {
+					stopped = 1;
+					NET_InterruptWindow(cx);
+				}
+			} else if (ev->what == keyDown) {
 				do_menu(MenuKey(c));
+			}
 		} else {
 			qdfe_key(cx, c, ev->modifiers);
 		}
@@ -722,7 +836,7 @@ static void do_event(EventRecord *ev)
 		if (w == win) {
 			chrome_state();
 			DrawControls(win);
-			page_state();
+			draw_status();
 			qdfe_refresh(cx);
 		}
 		EndUpdate(w);
@@ -771,9 +885,10 @@ static int make_window(void)
 	SetPort(win);
 	page = win->portRect;
 	page.right -= BAR_W - 1;
+	page.bottom -= STATUS_H;
 	r = win->portRect;
 	SetRect(&r, (short)(r.right - BAR_W + 1), (short)(r.top - 1),
-		(short)(r.right + 1), (short)(r.bottom + 1));
+		(short)(r.right + 1), (short)(r.bottom - STATUS_H + 1));
 	vbar = NewControl(win, &r, PSTR("\p"), true, 0, 0, 0, scrollBarProc, 0);
 	return vbar != NULL;
 }
@@ -828,6 +943,13 @@ static int start_engine(void)
 	cx->funcs->Confirm = fe_confirm;
 	cx->funcs->SetDocTitle = fe_set_title;
 	cx->funcs->GetDocPosition = fe_get_doc_position;
+	layout_new_doc = cx->funcs->LayoutNewDocument;
+	cx->funcs->LayoutNewDocument = fe_layout_new_doc;
+	cx->funcs->Progress = fe_progress;
+	cx->funcs->GraphProgressInit = fe_graph_init;
+	cx->funcs->GraphProgressDestroy = fe_graph_destroy;
+	cx->funcs->GraphProgress = fe_graph;
+	cx->funcs->AllConnectionsComplete = fe_all_complete;
 	cx->funcs->SetDocPosition = fe_set_doc_position;
 	funcs.mem_allocate = pa_alloc;
 	funcs.mem_free = pa_free;
