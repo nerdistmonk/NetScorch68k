@@ -135,13 +135,30 @@ fresh machine is in `claude/test.md`.
   - A stopped load that has already replaced the page now keeps its
     history entry. Before, Back skipped it. A load that fails or stops
     before layout starts is still dropped.
-- Toolbar and address field: Back, Forward, Reload and Stop buttons, and an
-  editable field showing the page's URL (Return loads it). Netscape's own
-  Mac interface (`cmd/macfe`) can't be used: it is C++ on Metrowerks
-  PowerPlant, which isn't in the drop and wouldn't build with GCC. So this
-  is new Toolbox code in `browser.c`, like the rest of the window. Today
-  URLs are typed only in the Open Location dialog (Command-L). A
-  preferences window comes later.
+- Toolbar and address field (done). Netscape's own Mac interface
+  (`cmd/macfe`) can't be used: it is C++ on Metrowerks PowerPlant, which
+  isn't in the drop and wouldn't build with GCC. So this is new Toolbox
+  code in `browser.c`, like the rest of the window.
+  - A 26-pixel row above the page: Back, Forward, Reload and Stop as 22x22
+    picture buttons with no text, then the Location field. The 16x16 icons
+    (`toolbar.r`, ics#/ics4/ics8 130-133) are drawn after Communicator's
+    32x32 toolbar art, which has no small sizes. Disabled and pressed looks
+    are System 7's icon transforms; they read fine on the IIci's 1-bit
+    screen.
+  - Back is enabled with something to go back to, Reload with a page, Stop
+    while there are connections. Forward stays disabled until the Back and
+    Forward item: today Back drops the page it leaves.
+  - The field is a TextEdit record in Geneva 10. Each new document puts its
+    URL there; Return or Enter loads the text (http:// is added when there
+    is no scheme), as does Open Location. Clicking the page or a form field
+    moves the focus out of it, as does Return. A click that focuses the
+    field selects the whole URL; clicks once it has the focus place the
+    cursor. No Edit menu yet, so no clipboard.
+  - Fixed while testing: the status strip read the port rect before
+    switching to chrome coordinates, so with the page origin set it drew
+    over the page 26 pixels up.
+  - Open issue: a host name that starts with "." (".0.2.2") trips an
+    NSPR assertion in `macsockotpt.c:1414`; it is not toolbar-specific.
 - Resizable window with a grow box; reflow on resize.
 - Back and Forward; a history list in the Go menu.
 - Prefs: load the defaults, save the user's own (done).
