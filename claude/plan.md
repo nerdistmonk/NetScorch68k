@@ -122,7 +122,19 @@ fresh machine is in `claude/test.md`.
     Transport makes it an enum, not a macro). Nothing in the browser sets
     `TCP_NODELAY` (mkconect.c only sets Nonblocking, which never reaches
     Open Transport), so the option itself has no caller to test.
-- Status line with loading progress; Stop (Command-.).
+- Status line with loading progress; Stop (Command-.) (done).
+  - A 15-pixel strip under the page and scroll bar, in Geneva 9. It shows
+    netlib's `Progress` messages, then `XP_ProgressText` byte counts from
+    `GraphProgress`, totalled over all of a load's connections the way
+    macfe's `CNSContext` does it. `AllConnectionsComplete` shows
+    "Document: Done", or "Transfer interrupted" after Command-.
+    (macfe always says Done, which wrongly suggests the page is complete).
+  - Command-. calls `NET_InterruptWindow` while there are connections.
+    Tested with a server that trickles out 13K: progress updates, and Stop
+    breaks the connection.
+  - A stopped load that has already replaced the page now keeps its
+    history entry. Before, Back skipped it. A load that fails or stops
+    before layout starts is still dropped.
 - Toolbar and address field: Back, Forward, Reload and Stop buttons, and an
   editable field showing the page's URL (Return loads it). Netscape's own
   Mac interface (`cmd/macfe`) can't be used: it is C++ on Metrowerks
