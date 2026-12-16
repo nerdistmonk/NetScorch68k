@@ -1,0 +1,345 @@
+# NetScorch: finished work
+
+The notes on each finished plan item: what was wrong, how it was fixed and
+how it was checked. They are here so the same problems aren't found
+twice; `plan.md` keeps what is left. Items are in the order they were in
+the plan, and open issues found along the way are listed in `plan.md`.
+
+## Milestone 0: Foundation
+
+- The whole engine builds for the 68020 and runs on System 7.
+- HTTP over NSPR and Open Transport.
+- Page window with scrolling; File and Go menus; Back.
+- Text and styles, colours, rules, lists, tables and borders, all form
+  controls, links, GIF and JPEG images with transparency.
+- Netscape's alerts and confirm dialogs.
+- Failed internal checks show an alert and carry on.
+
+## Milestone 1: A browser you can use on plain HTTP
+
+- Tested with `testpages/m1.html`: body `BGCOLOR`, animated GIFs, images in
+  tables, form submit and looping animations now work (an animation loops
+  by re-reading the GIF from the memory cache, which the default prefs
+  size at 1 MB). Still open from that test:
+  - Table and cell `BGCOLOR` is only painted on a repaint (scroll,
+    uncover), not on the first draw.
+  - Return in a form's only text field doesn't submit it.
+- Platform layer, before anything writes files:
+  - File calls: done. `compat/fcntl.h` matches newlib; `posix68k.c`
+    replaces Retro68's stubbed `stat`, `unlink`, `rename`, `mkdir` and
+    `rmdir`, and `mkstemp` no longer relies on `O_EXCL`. Its `_open_r`
+    replaces Retro68's, which opened every file read-write (so locked
+    files and a second open of an open file failed), ignored `O_EXCL` and
+    never set errno.
+  - dbm's `open_temp`: closed, no change. It is unreachable in practice.
+    It runs only for an in-memory database (`dbopen` with no file name)
+    whose pages spill to disk. Nothing calls `hcreate` or `dbm_open`, and
+    the 9 `dbopen` callers (glhist.c, mkcache.c, mkextcac.c) pass a file
+    name. The one way in is glhist.c's three
+    `dbopen(WH_FileName("", xpGlobalHistory), ...)` calls, which don't
+    check for NULL; `WH_FileName` returns NULL only if the `strdup` of the
+    name runs out of memory. If it ever runs: it deletes its temp file
+    while open (Unix style), which Mac OS refuses, so `_hash...` files
+    would be left behind, and it passes `mkstemp` a static template that
+    the first call overwrites, so a second call would fail.
+  - History and cache index file names: fixed. `xp_FileName`
+    (`xpfile68k.c`) ignored the file type, so the name for
+    `xpGlobalHistory` and `xpCacheFAT` was `":"`, the app's folder, and
+    `_open_r` refused it with `EISDIR`; history never opened. They are now
+    "Global History" and "CCache log" (the Mac front end's names) in the
+    app's folder. The app syncs and closes the history database at quit
+    (`GH_SaveGlobalHistory`, `GH_FreeGlobalHistory`), since it doesn't call
+    `NET_ShutdownNetLib`. Checked in the emulator: the file is created,
+    reads back with dbm on the host, and is reopened and updated on the
+    next launch. Still open:
+    - Only images reached history: netlib records a URL in
+      `NET_CacheConverter`, which pages skipped. Pages now load with
+      `FO_CACHE_AND_PRESENT` (history list item), so they go through it.
+      Checked with `claude/tools/ghist.py`: pages are in the file, with
+      their titles.
+    - History is written only at quit, or when it outgrows its 64 KB
+      buffer pool. A crash after such a spill leaves a file with no valid
+      header, which `glhist.c` neither opens nor deletes.
+    - The cache index opens only once the disk cache size is above 0, and
+      nothing closes it at quit yet. Part of the disk cache item (done).
+  - Allocator: done. Netscape's Mac allocator isn't in the drop, and
+    Retro68's `malloc` is a bare `NewPtr`, which took about 36 s of a
+    200 s browsing session on the IIci. `malloc68k.c` puts blocks of up to
+    256 bytes in 2 KB pages (same session: about 1 s), and when the heap is
+    full it calls the cache flushers registered with Netscape's
+    `InstallMemoryCacheFlusher` (browser.c: image cache, then memory
+    cache) and retries.
+  - `TCP_NODELAY` check: done. `prmapopt.c` skips it for `XP_MAC` (Open
+    Transport makes it an enum, not a macro). Nothing in the browser sets
+    `TCP_NODELAY` (mkconect.c only sets Nonblocking, which never reaches
+    Open Transport), so the option itself has no caller to test.
+- Status line with loading progress; Stop (Command-.) (done).
+  - A 15-pixel strip under the page and scroll bar, in Geneva 9. It shows
+    netlib's `Progress` messages, then `XP_ProgressText` byte counts from
+    `GraphProgress`, totalled over all of a load's connections the way
+    macfe's `CNSContext` does it. `AllConnectionsComplete` shows
+    "Document: Done", or "Transfer interrupted" after Command-.
+    (macfe always says Done, which wrongly suggests the page is complete).
+  - Command-. calls `NET_InterruptWindow` while there are connections.
+    Tested with a server that trickles out 13K: progress updates, and Stop
+    breaks the connection.
+  - A stopped load that has already replaced the page now keeps its
+    history entry. Before, Back skipped it. A load that fails or stops
+    before layout starts never makes an entry.
+- Toolbar and address field (done). Netscape's own Mac interface
+  (`cmd/macfe`) can't be used: it is C++ on Metrowerks PowerPlant, which
+  isn't in the drop and wouldn't build with GCC. So this is new Toolbox
+  code in `browser.c`, like the rest of the window.
+  - A 26-pixel row above the page: Back, Forward, Reload and Stop as 22x22
+    picture buttons with no text, then the Location field. The 16x16 icons
+    (`toolbar.r`, ics#/ics4/ics8 130-133) are drawn after Communicator's
+    32x32 toolbar art, which has no small sizes. Disabled and pressed looks
+    are System 7's icon transforms; they read fine on the IIci's 1-bit
+    screen.
+  - Back and Forward are enabled when there is somewhere to go, Reload
+    with a page, Stop while there are connections.
+  - The field is a TextEdit record in Geneva 10. Each new document puts its
+    URL there; Return or Enter loads the text (http:// is added when there
+    is no scheme), as does Open Location. Clicking the page or a form field
+    moves the focus out of it, as does Return. A click that focuses the
+    field selects the whole URL; clicks once it has the focus place the
+    cursor. No Edit menu yet, so no clipboard.
+  - Fixed while testing: the status strip read the port rect before
+    switching to chrome coordinates, so with the page origin set it drew
+    over the page 26 pixels up.
+  - Open issue: a host name that starts with "." (".0.2.2") trips an
+    NSPR assertion in `macsockotpt.c:1414`; it is not toolbar-specific.
+- Resizable window with a grow box; reflow on resize (done).
+  - Reflow is Netscape's resize-reload: the page is reloaded from the cache
+    with `NET_RESIZE_RELOAD`, keeping the scroll position and form text.
+    The in-place relayout (`lib/layout/layrelay.c`) was not used: it is
+    from late 1997, nothing calls it, and it was likely never shipped.
+  - Only a width change reloads, once on mouse-up; a height change just
+    redraws. The minimum size is 220×120. The zoom box toggles between the
+    Window Manager's standard state (the screen) and the user's size, and
+    resizes the same way.
+  - Fixed in `lib/libparse/pa_parse.c`: a resize-reload holds the parser's
+    data until JavaScript's unload event is done. With JavaScript off the
+    callback came at once but never released the hold, so the page never
+    appeared. `pa_unload_complete` now releases it.
+- Back and Forward; a history list in the Go menu (done).
+  - Built on Netscape's session history (`lib/libmisc/shist.c`), which
+    was compiled but never set up. Each new document becomes an entry in
+    `FE_LayoutNewDocument`; following a link from the middle of the list
+    drops the Forward entries; Reload and failed loads leave it alone.
+  - Going back to a page restores where it was scrolled to (the element at
+    the top of the view is saved before leaving) and what was typed into
+    its form, as Navigator does.
+  - Form contents come back only when the page comes from the cache, so
+    pages now load through the memory cache (`FO_CACHE_AND_PRESENT`, 1 MB
+    by default) as in Netscape; before, only images did. Going back no
+    longer refetches the page.
+  - Go menu: Back (Command-[), Forward (Command-]), then the last 15 pages
+    by title, the current one checked.
+  - Fixed while testing: a restored position left the page above it blank
+    (layout holds back drawing until it gets there and leaves the repaint
+    to the compositor, which we don't have), and since the toolbar, clicks
+    in the page were 26 pixels off, so links and form fields missed when
+    the Location field didn't have the focus.
+  - Reload keeps the scroll position, as Navigator does.
+- Prefs: load the defaults, save the user's own (done).
+  - Defaults: `prefs68k.c` replaces macpref.cp's loader. Of the 7 scripts
+    the Mac browser-only build loaded, 5 (initpref, all, security,
+    configr, macprefsNav; from the drop, now in `modules/libpref/src`)
+    become 'TEXT' resources 3000-3018, made at build time by
+    `prefjs.cmake`, and are evaluated in macpref.cp's order. mailnews.js
+    and editor.js are left out: the app has neither, and the only compiled
+    readers of their prefs are `#if 0`, under `MOZ_MAIL_NEWS`, or fall back
+    to the same values (mkutils.c's citation style; quoted text just loses
+    an explicit black `FONT COLOR`). `browser.c` made the disk cache
+    default 0 (all.js asks for 7.5 MB) until the disk cache item. Adds
+    about 33 KB to the app.
+  - Launch cost: `PREF_Init` takes 584 ticks (9.7 s) on the IIci (933
+    with all 7). Per script, in ticks: initpref 22, all 199, security 77,
+    configr 72, macprefsNav 178 (mailnews was 196, editor 148); JS
+    start-up is the rest.
+  - Launch error -192 (resNotFound): fixed in the build. The Finder
+    refuses an app if any resource's data (or the map) starts at an odd
+    offset in the fork. Retro68's Rez doesn't pad resource data
+    (`Resources::writeFork` in `ResourceFiles/ResourceFork.cc`), so one
+    odd-length resource leaves every one after it odd. The odd lengths
+    come from the linker's `RELA` data, which changes with the code, and
+    the pref scripts. `rsrcpad.c`, built with the host's gcc, adds a zero
+    byte to each odd-length resource in `NetScorch.code.bin` after linking
+    (`RELA` lists end in zero terminators, so `relocate.c` ignores it), and
+    `prefjs.cmake` pads odd scripts with a newline, so Rez's packing stays
+    even and all its copies (.bin, .dsk, .APPL, .ad) agree. `rsrcpad
+    --check` then fails the build if anything in `NetScorch.bin` is odd.
+    (The first fix only made the map even; it launched until a build had
+    odd resources before an even map.) Verified on the IIci.
+  - Saving: `PREF_Init` reads, and `PREF_SavePrefFile` at quit writes,
+    `NetScorch Preferences` in the app's folder (Netscape's user prefs
+    format, `user_pref` lines). `javascript.enabled` false is always in it,
+    since `browser.c` sets it. Checked in the emulator: written at quit, and
+    a pref added to the file by hand survives a launch and quit.
+- Refused connections: fixed. With the start page's server down, the
+  app hung and took the system with it. Found with gdb: the main thread
+  was in `NET_FinishConnect`'s `PR_Poll(..., NO_TIMEOUT)`, spinning in
+  `_MD_poll`. `NET_PollSockets`'s earlier poll had already taken the
+  T_DISCONNECT: `GetState` (macsockotpt.c) consumed it with
+  `OTRcvDisconnect` and reported EXCEPT once, so the second poll found an
+  idle endpoint with nothing pending and never returned. Now, while the
+  endpoint is still connecting (T_OUTCON), `GetState` reports EXCEPT and
+  leaves the event pending, and `_MD_mac_get_nonblocking_connect_error`
+  takes it and returns the reason (ECONNREFUSED). Connected sockets are
+  unchanged. Checked in the emulator: the "connection refused" alert at
+  launch and again later in the session, and normal pages still load.
+- Disk cache (done).
+  - Netscape's own (`network/cache/mkcache.c`, Berkeley DB index) at
+    all.js's 7.5 MB, checked once per session (If-Modified-Since). As in
+    the Mac front end, the files ("cache" + ticks) and the index
+    ("CCache log") are in a "Cache ƒ" folder, here in the app's folder,
+    which `fe68k_MakeCacheFolder` creates at launch. At quit the app
+    deletes files the index doesn't list and closes the index
+    (`NET_CleanupCacheDirectory`, `NET_CleanupCache`), as the Mac front
+    end did before `NET_ShutdownNetLib`.
+  - Fixed: entries never matched in a later session. The index format
+    stores every number as 4 bytes, but GCC's `time_t` is 8 (CodeWarrior's
+    was 4); `COPY_INT32` copied the high half (0) and the field offsets
+    assumed `sizeof(time_t)`. Every entry read back as never accessed with
+    no Last-Modified, so it was fetched again with no If-Modified-Since.
+    Times are now stored as 4 bytes (`extcache.c`, `extcache.h`).
+  - Checked in the emulator over two sessions: the second sent
+    If-Modified-Since for the page and its images, got 304s and drew from
+    disk; no duplicate files.
+  - Fixed the same `time_t` bug in global history (`lib/libmisc/glhist.c`,
+    the "Global History" file): every visit date was saved as 0. Its
+    dates are now `int32` (with `time_t` temporaries for `ctime` and
+    `localtime`, and for `gh_HistEntry`'s fields). Also fixed Netscape's
+    own big-endian bug there: a revisit copied first-visited from the old
+    record with the byte-swapping `COPY_INT32`, reversing it; that copy
+    is now a plain `XP_MEMCPY`. Checked over two sessions: real dates,
+    first-visited kept, count goes up.
+- Images (done): `BACKGROUND` images, broken-image and placeholder icons.
+  - Icons for images that can't be shown: done. They are Netscape's 1998
+    'cicn's 317-320 (delayed, not found, broken, insecure; NPL), at
+    300 + the icon number as in its Mac front end (`imgicons.r`,
+    `qdimg.c`); an embed gets the broken icon. Icons the browser doesn't
+    use (news, editor, security advisor) draw nothing but get 16x16, never
+    0x0: layout blocks on a 0x0 image until it has a size, which is how the
+    folder listing stopped after its first entry. Checked with
+    `testpages/broken.html`: missing images (no size, ALT, 40x30)
+    each show the broken icon and the page lays out to the end (before the
+    fix it also finished, with blank space). Folder listings unchanged.
+    Delayed (images off) and insecure (HTTPS) not yet seen.
+  - Placeholders: done. A failed image is drawn as Netscape draws it: the
+    icon, the ALT text beside it and a raised frame, where they fit (a
+    40x30 image is too small for the 32x32 icon, so it gets only the
+    frame). Layout drew these only with a compositor (`lo_ImageDelayed`);
+    `lo_DisplayIcon` (laylayer.c) now picks the placeholder or the bare
+    icon on both paths. The front end gained `GetTextFrame` (the stub left
+    the frame unset, so ALT text was skipped) and draws LO_BEVEL raised.
+    An image with WIDTH and HEIGHT that is already on screen when it fails
+    stayed blank until a repaint (confirmed by hiding and showing the
+    app); `lo_internal_image` now redraws it, using LO_ELE_DRAWN, which
+    the non-compositor display functions now set on images. Checked with
+    `testpages/broken.html` (four cases) and `m1.html` (images and the
+    animation unchanged).
+  - `BACKGROUND` images: done. Layout only drew backdrops in compositor
+    layers and dropped the URL otherwise. Now, with no compositor, the top
+    state keeps the BODY backdrop (`lo_set_doc_backdrop`, layimage.c) and
+    each cell keeps its own (`cell_bg_image`, loaded where the cell's
+    background layer would be made, freed with the cell). The front end
+    tiles the page's from the document origin wherever it paints the page
+    colour (`paint_page`, qdfe.c, via `LO_GetDocBackdrop`); `laydisp.c`
+    tiles a cell's from its corner after its BGCOLOR. Both draw only once
+    the image has fully loaded, then one coalesced redraw of the visible
+    page runs from a timeout (never inside the image library or layout);
+    an animated backdrop shows its first frame. CSS tile modes are honoured.
+    Checked with `testpages/bg.html` (body; scrolling keeps the tiles
+    aligned), `bgcell.html` (cell, GIF over BGCOLOR, inherited from table,
+    row overriding table) and `bgmiss.html` (404s: colours only, no
+    icons); `m1.html` unchanged.
+- Share the CPU: background apps get no time while `PREF_Init` runs at
+  launch (about 10 s on the IIci) or while one of Netscape's alerts is up.
+  Found with AppleBridge, whose daemon missed its heartbeats from about
+  14 s after launch and stayed disconnected until the refused-connection
+  alert was dismissed.
+  - Alerts: done. With a NULL filter, Alert and ModalDialog ignore updates
+    for other windows. A damaged browser window kept returning its update
+    event, so no null events came and the Process Manager never switched
+    (confirmed in gdb: the window's update region was non-empty while the
+    alert was up). `modal_filter` in `browser.c` saves that damage, clears
+    it, and passes everything else to the standard filter. `modal_done`
+    invalidates the saved damage afterwards, so the page isn't drawn from
+    inside netlib. Verified with the ping probe: the daemon stayed connected
+    with the alert up for a minute, and Return/Esc still work.
+  - Launch: done. Almost all of the ~10 s is `PREF_Init` compiling and
+    running the pref scripts (325 + 220 ticks), each in one JS call; the
+    JS branch callback never fires there (the scripts have no loops).
+    `prefs68k.c` now evaluates each script in ~1 KB pieces, split at
+    top-level line ends, and `fe68k_Yield()` (`fetimer68k.c`: an empty-mask
+    `WaitNextEvent`, at most every 6 ticks) runs between pieces. The
+    longest piece takes 0.9 s. Verified with the ping probe: the daemon
+    stays connected through launch.
+- Apple Events: handle at least the required ones (Open Application, Open
+  Documents, Print Documents, Quit Application).
+  - Done: the SIZE resource is high-level-event aware and `browser.c`
+    handles Open Application (loads the home page, which no longer loads
+    unasked at startup), Open Documents (loads the first document as a
+    `file:` URL; there is one window) and Quit Application (the normal
+    quit path). Print Documents has no handler, as there is no printing,
+    so it answers errAEEventNotHandled. Each name in the path is escaped
+    with `NET_Escape`; a name containing `/` would still map to the wrong
+    path.
+  - Creator code `NSRC` (not in the Type/Creator Database 3.1 of 1997;
+    Netscape's `MOSS` would clash with a real Navigator). `bundle.r` has
+    the owner resource, a BNDL and FREFs for the app and `TEXT` files.
+    Rez can't set Finder flags, so `rsrcpad --bundle` sets the bundle bit;
+    Rez also leaves the 7-byte FREFs at odd offsets, so the finished app
+    is padded again.
+  - Verified in the emulator: AppleBridge `QUIT:NSRC` quits cleanly
+    (prefs and history written); `LAUNCH:` with a document opens it,
+    including `Test #1:a%b ™.html`; an `odoc` sent to the running app
+    switches pages; the Finder opens a `TEXT`/`NSRC` document by
+    launching NetScorch; dropping a text file on the app icon opens it.
+  - The drop only works with icons: without an ICN# for each FREF the
+    Finder doesn't record the `TEXT` FREF (tested: the drop moved the file
+    instead).
+  - Icons: the document icon is Netscape's 1998 HTML file icon (ID 129,
+    all six sizes and depths), used under the NPL, with the square
+    Netscape had blacked out (its "N" badge) erased. The app icon is
+    still a placeholder: both 1998 app icons are out. The lighthouse is
+    excluded by NPL section III, and the ship's wheel was Navigator's
+    emblem (the marks are now AOL's). A new app icon has to be drawn.
+  - AppleBridge's `LAUNCH:` with a document does nothing if the app is
+    already running (the Process Manager ignores launch parameters then);
+    use `mac_send_apple_event` to reach a running app.
+  - `file:` URLs: done, needed for Open Documents. Netscape's own
+    `network/protocol/file/mkfile.c` and `mkfile.h`, which the restructure
+    had left out, are back unchanged. `fe68k.c` registers the protocol,
+    `xpfile68k.c` adds `FE_FileType`, and `start_engine` registers the
+    directory index converter. URLs look like `file:///untitled/plain.html`.
+    Verified in the emulator: local pages and a folder listing load.
+  - Folder listings stopped after the first entry: the `internal-gopher-*`
+    icons got a 0x0 size, layout blocked on the next one, and nothing came
+    to unblock it (confirmed with a trace). `qdimg.c` now gives the gopher
+    icons 16x16 and draws them with the system's generic folder and
+    document icons (`PlotIconID`). No icon gets 0x0 now (see Images).
+  - Lines in `<PRE>` could land almost a row too low when their newline
+    came in the next chunk of the document. The newline gets a new text
+    block, whose ascent was never set, and the flush placed the text by
+    it (trace: ascent 0, measured 11). `lo_LayoutPreformattedText`
+    (`laytext.c`) now sets the block's ascent and descent before the
+    line-break flush, as the text-append path does. Verified with a test
+    server that sends the listing in its original pieces.
+  - Two `mkfile.c` bugs found by reading, fixed without a runtime repro
+    (hard to trigger): `net_IdxConvComplete` tested `path != '\0'` and
+    then read `path[-1]` for an empty path; it now checks the length and
+    still prints the heading. `NET_HTTPIndexFormatToHTMLConverter` went on
+    using the stream after freeing it when the parser failed to start; it
+    now returns NULL.
+  - Open: `text/plain` files have no converter, so a dropped `.txt` would
+    fail with MK_UNABLE_TO_CONVERT.
+  - Fixed: the heading and window title of a listing for a folder whose
+    name has a space were garbled ("System" + Apple logo + "lder").
+    NET_PrintDirectory (mkfsort.c) passed the URL to PR_snprintf as the
+    format string, so `%20` was eaten and `%Fo` later unescaped to 0xF0.
+    It now uses `"%s"`. A scan of every compiled source for other
+    non-literal printf formats found only constants, resource strings and
+    the intended LDAP URL templates in dirprefs.c.
