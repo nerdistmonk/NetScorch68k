@@ -137,30 +137,31 @@ typedef struct _net_CacheObject {
  * of the first 4 elements in the DBT data struct
  * Change these if you change the order of entry into
  * the DBT
+ * Times are stored as 4 bytes whatever the size of time_t.
  */
 #define LAST_MODIFIED_BYTE_POSITION   \
                 sizeof(int32)+sizeof(int32)
 #define LAST_ACCESSED_BYTE_POSITION   \
-                sizeof(int32)+sizeof(int32)+sizeof(time_t)
+                sizeof(int32)+sizeof(int32)+sizeof(int32)
 #define EXPIRES_BYTE_POSITION         \
-                sizeof(int32)+sizeof(int32)+sizeof(time_t)+sizeof(time_t)
+                sizeof(int32)+sizeof(int32)+sizeof(int32)+sizeof(int32)
 #define CONTENT_LENGTH_BYTE_POSITION  \
-                sizeof(int32)+sizeof(int32)+sizeof(time_t)+sizeof(time_t) \
-                +sizeof(time_t)
+                sizeof(int32)+sizeof(int32)+sizeof(int32)+sizeof(int32) \
+                +sizeof(int32)
 #define IS_NETSITE_BYTE_POSITION  \
-                sizeof(int32)+sizeof(int32)+sizeof(time_t)+sizeof(time_t) \
-                +sizeof(time_t)+sizeof(int32)
+                sizeof(int32)+sizeof(int32)+sizeof(int32)+sizeof(int32) \
+                +sizeof(int32)+sizeof(int32)
 
 #define LOCK_DATE_BYTE_POSITION  \
-                sizeof(int32)+sizeof(int32)+sizeof(time_t)+sizeof(time_t) \
-                +sizeof(time_t)+sizeof(int32)+sizeof(char)
+                sizeof(int32)+sizeof(int32)+sizeof(int32)+sizeof(int32) \
+                +sizeof(int32)+sizeof(int32)+sizeof(char)
 
 #define FILENAME_SIZE_BYTE_POSITION   \
-                sizeof(int32)+sizeof(int32)+sizeof(time_t)+sizeof(time_t) \
-                +sizeof(time_t)+sizeof(uint32)+sizeof(char)+sizeof(time_t)
+                sizeof(int32)+sizeof(int32)+sizeof(int32)+sizeof(int32) \
+                +sizeof(int32)+sizeof(uint32)+sizeof(char)+sizeof(int32)
 #define FILENAME_BYTE_POSITION        \
-                sizeof(int32)+sizeof(int32)+sizeof(time_t)+sizeof(time_t) \
-                +sizeof(time_t)+sizeof(uint32)+sizeof(char)+sizeof(time_t) \
+                sizeof(int32)+sizeof(int32)+sizeof(int32)+sizeof(int32) \
+                +sizeof(int32)+sizeof(uint32)+sizeof(char)+sizeof(int32) \
                 +sizeof(int32)
 
 /* generates a key for use in the cache database

@@ -267,10 +267,12 @@ total_size += old_obj->string ? PL_strlen(old_obj->string)+1 : 0
   cur_ptr = cur_ptr + sizeof(int32);							\
 }
 
+/* Times are stored as 4 bytes, like every number: time_t may be wider. */
 #define STUFF_TIMET(number) 									\
 { 																\
-  COPY_INT32((void *)cur_ptr, &old_obj->number);				\
-  cur_ptr = cur_ptr + sizeof(time_t);							\
+  int32 t32 = (int32)old_obj->number;							\
+  COPY_INT32((void *)cur_ptr, &t32);							\
+  cur_ptr = cur_ptr + sizeof(int32);							\
 }
 
 #define STUFF_BOOL(bool_val)	 									\
@@ -436,10 +438,12 @@ net_DBDataToCacheStruct(DBT * db_obj)
 
 #define RETRIEVE_TIMET(number)					\
 {												\
+    int32 t32;									\
     if(cur_ptr > max_ptr)                       \
         return(rv);                             \
-    COPY_INT32(&rv->number, cur_ptr);			\
-	cur_ptr += sizeof(time_t);					\
+    COPY_INT32(&t32, cur_ptr);					\
+    rv->number = (time_t)t32;					\
+	cur_ptr += sizeof(int32);					\
 }
 
 #define RETRIEVE_BOOL(bool)				\
@@ -737,10 +741,10 @@ net_GetAddressFromCacheKey(DBT *key)
 MODULE_PRIVATE time_t 
 net_GetTimeInCacheDBT(DBT *data, int byte_position)
 {
-	time_t date;
+	int32 date;
 	char *ptr = (char *)data->data;
 
-	if(data->size < byte_position+sizeof(time_t))
+	if(data->size < byte_position+sizeof(int32))
 		return(0);
 
 	if(!net_IsValidCacheDBT(data))
@@ -767,14 +771,15 @@ MODULE_PRIVATE void
 net_SetTimeInCacheDBT(DBT *data, int byte_position, time_t date)
 {
 	char *ptr = (char *)data->data;
+	int32 date32 = (int32)date;
 
-    if(data->size < byte_position+sizeof(time_t))
+    if(data->size < byte_position+sizeof(int32))
         return;
 
 	if(!net_IsValidCacheDBT(data))
 		return;
 
-    COPY_INT32(ptr+byte_position, &date);
+    COPY_INT32(ptr+byte_position, &date32);
 
     return;
 
@@ -837,7 +842,7 @@ net_GetInt32InCacheDBT(DBT *data, int byte_position)
 	if(!net_IsValidCacheDBT(data))
 		return(0);
 
-    if(data->size < byte_position+sizeof(time_t))
+    if(data->size < byte_position+sizeof(int32))
         return(0);
 
     COPY_INT32(&num, ptr+byte_position);

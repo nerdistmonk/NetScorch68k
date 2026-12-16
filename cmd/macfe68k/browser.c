@@ -39,6 +39,8 @@
 #include "libimg.h"
 #include "qdfe.h"
 #include "fetimer68k.h"
+#include "xpfile68k.h"
+#include "netcache.h"
 #include "malloc68k.h"
 #include "xp_thrmo.h"
 
@@ -1388,9 +1390,6 @@ static int start_engine(void)
 	/* Loads the defaults, then the user's prefs from the app's folder if
 	 * the file exists; PREF_SavePrefFile writes them back at quit. */
 	PREF_Init(":NetScorch Preferences");
-	/* No disk cache until its files have a folder and its index is
-	 * closed at quit; all.js asks for 7.5 MB. */
-	PREF_SetDefaultIntPref("browser.cache.disk_cache_size", 0);
 	/* With JavaScript off, ET_SendEvent runs form event closures (e.g.
 	 * Reset) at once. */
 	PREF_SetBoolPref("javascript.enabled", FALSE);
@@ -1418,6 +1417,8 @@ static int start_engine(void)
 	funcs.PA_ParsedTag = LO_ProcessTag;
 	if (!PA_ParserInit(&funcs))
 		return 0;
+	/* NET_InitNetLib opens the disk cache's index in this folder. */
+	fe68k_MakeCacheFolder();
 	NET_InitNetLib(8192, 4);
 	InstallMemoryCacheFlusher(flush_image);
 	InstallMemoryCacheFlusher(flush_document);
@@ -1499,6 +1500,10 @@ int main(void)
 	 * closed; NET_ShutdownNetLib would do this, but isn't called. */
 	GH_SaveGlobalHistory();
 	GH_FreeGlobalHistory();
+	/* As the Mac front end did at quit: delete cache files the index
+	 * doesn't know, then write out and close the index. */
+	NET_CleanupCacheDirectory("", "cache");
+	NET_CleanupCache("");
 	PREF_SavePrefFile();
 	CloseOpenTransport();
 	return 0;

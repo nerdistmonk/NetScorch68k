@@ -4,9 +4,10 @@
  *
  * Files for every type other than xpURL live in the application's folder:
  * the name is used as a relative path (a leading colon), with '/' turned
- * into ':'. xpGlobalHistory and xpCacheFAT have fixed names there instead.
- * xpURL names are URL paths ("Volume/folder/file") and become absolute Mac
- * paths. */
+ * into ':'. xpGlobalHistory has a fixed name there instead. The disk
+ * cache's files and its index ("CCache log") are in the folder CACHE_DIR
+ * there, as in the Mac front end. xpURL names are URL paths
+ * ("Volume/folder/file") and become absolute Mac paths. */
 
 #include <stdio.h>
 #include <string.h>
@@ -18,6 +19,18 @@
 #include "MacBinSupport.h"
 
 #define PATH_MAX_XP 1000
+/* "Cache ƒ" in MacRoman, the Mac front end's name (STR# 300). */
+#define CACHE_DIR ":Cache \xC4"
+
+void fe68k_MakeCacheFolder(void)
+{
+	Str63 name;
+	long id;
+
+	name[0] = (unsigned char)(sizeof CACHE_DIR - 1);
+	memcpy(name + 1, CACHE_DIR, sizeof CACHE_DIR - 1);
+	DirCreate(0, 0, name, &id);
+}
 
 static void url_to_native(const char *src, char *dst, int absolute)
 {
@@ -48,7 +61,17 @@ char *xp_FileName(const char *name, XP_FileType type, char *buf, char * /*unused
 		strcpy(buf, ":Global History");
 		return buf;
 	case xpCacheFAT:
-		strcpy(buf, ":CCache log");
+		strcpy(buf, CACHE_DIR ":CCache log");
+		return buf;
+	case xpCache:
+		/* "" is the folder itself, for XP_OpenDir. */
+		if (!name || strlen(name) > 63)
+			return NULL;
+		strcpy(buf, CACHE_DIR);
+		if (*name) {
+			strcat(buf, ":");
+			strcat(buf, name);
+		}
 		return buf;
 	default:
 		break;
