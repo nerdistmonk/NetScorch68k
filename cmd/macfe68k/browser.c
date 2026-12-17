@@ -705,7 +705,8 @@ static void go(const char *addr, LO_FormSubmitData *sub)
 	load(addr, sub, NET_DONT_RELOAD);
 }
 
-/* Reloads the current page, keeping where it was scrolled to. */
+/* Reloads the current page, keeping where it was scrolled to (and, when
+ * the page comes from the cache, its form contents, as Netscape did). */
 static void reload(void)
 {
 	History_entry *h = SHIST_GetCurrent(&cx->hist);
@@ -718,6 +719,11 @@ static void reload(void)
 		return;
 	save_position();
 	url->position_tag = h->position_tag;
+	/* Hand layout the entry's saved data so it reuses it, rather than
+	 * making new lists that would replace (and leak) the old ones. */
+	url->savedData.FormList = h->savedData.FormList;
+	url->savedData.EmbedList = h->savedData.EmbedList;
+	url->savedData.Grid = h->savedData.Grid;
 	load_url(url);
 }
 

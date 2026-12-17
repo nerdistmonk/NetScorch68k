@@ -513,3 +513,17 @@ the plan, and open issues found along the way are listed in `plan.md`.
   unchanged (bar line endings) to `lib/libi18n/unicode/`. Checked on the
   Quadra with `entity.html`: named entities and decimal references show
   correctly, in `<CODE>` too.
+- Reload leaks. Each reload lost 104 bytes on the start page, more on
+  pages with lists, coloured table rows or forms (about 1.9K a reload
+  was seen in the About box). Three causes, all from 1998:
+  - `lo_BeginCellSubDoc` (`laytable.c`) copied a `<TR BGCOLOR>` colour
+    into each cell, then copied it again and lost the first copy.
+  - `lo_ScrapeElement` (`layfree.c`) never freed the tag saved with each
+    `LO_LIST`; it now does, as for `LO_BLOCKQUOTE`.
+  - Our reload built a fresh URL, so layout made new form, embed and
+    grid lists and replaced the history entry's without freeing them.
+    Reload now hands layout the entry's lists to reuse. As in Netscape,
+    when the page comes from the cache (a 304) typed form text is kept.
+  - Checked on the Quadra with a malloc tracker: 20 reloads of the start
+    page left the block count and bytes unchanged; `form.html` kept
+    "abc" across a reload.

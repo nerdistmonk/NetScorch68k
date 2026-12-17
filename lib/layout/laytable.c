@@ -1051,16 +1051,6 @@ lo_BeginCellSubDoc(MWContext *context,
     subdoc->backdrop.url = NULL;
     subdoc->backdrop.tile_mode = LO_TILE_BOTH;
 
-	/*
-	 * May inherit a bg_color from your row.
-	 */
-	if (table_row->backdrop.bg_color != NULL)
-	{
-		subdoc->backdrop.bg_color = XP_NEW(LO_Color);
-		if (subdoc->backdrop.bg_color != NULL)
-			*subdoc->backdrop.bg_color = *table_row->backdrop.bg_color;
-	}
-
 	if (relayout == FALSE)
 	{
 		subdoc->backdrop.bg_color = NULL;
