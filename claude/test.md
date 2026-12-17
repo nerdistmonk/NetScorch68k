@@ -113,6 +113,8 @@ no warnings under `-Wall -Wextra`. To check it:
   transparent GIF, and links.
 - `long.html`: a long page, for scrolling.
 - `form.html`: every form control.
+- `submit.html`: Return in a text field, four forms with the expected
+  result beside each.
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
   images in a table, for milestone 1.
 - `cellspace.html`: table, row and cell colours and a table `BACKGROUND`

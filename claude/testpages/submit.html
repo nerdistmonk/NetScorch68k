@@ -1,0 +1,28 @@
+<html>
+<head><title>Return submits</title></head>
+<body>
+<p>Press Return in each field. The Location field shows what was sent.</p>
+<form action="long.html">
+1 <input type="hidden" name="f" value="1">
+<input type="text" name="a" size="6"> <input type="text" name="b" size="6">
+<input type="submit" name="go" value="Find"> <input type="submit" name="go" value="Other">
+(sends f=1, a, b, go=Find)
+</form>
+<form action="long.html">
+2 <input type="hidden" name="f" value="2">
+<input type="text" name="a" size="6"> <input type="text" name="b" size="6">
+(no button: nothing)
+</form>
+<form action="long.html">
+3 <input type="hidden" name="f" value="3">
+<input type="text" name="a" size="6"> <input type="checkbox" name="c" checked>
+(no button: sends f=3, a, c=on)
+</form>
+<form action="long.html">
+4 <input type="hidden" name="f" value="4">
+<input type="text" name="a" size="6">
+<input type="submit" value="Off" disabled> <input type="submit" value="On">
+(first button disabled: nothing)
+</form>
+</body>
+</html>

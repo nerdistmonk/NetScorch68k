@@ -14,10 +14,10 @@ short qdfe_depth(void);
 void qdfe_doc_size(int32 *w, int32 *h);
 
 /* Events for the port's window. Points are local (document) coordinates.
- * qdfe_click returns the form data when a Submit button was clicked; free
- * it with LO_FreeSubmitData. */
+ * qdfe_click and qdfe_key return the form data when a Submit button was
+ * clicked or Return submitted a form; free it with LO_FreeSubmitData. */
 LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods);
-void qdfe_key(MWContext *cx, char c, EventModifiers mods);
+LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods);
 /* Blink the caret; call often. */
 void qdfe_idle(MWContext *cx);
 /* Repaint the page area: the port rect within the clip region's bounds.

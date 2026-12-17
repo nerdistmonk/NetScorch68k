@@ -1169,6 +1169,17 @@ static void do_menu(long choice)
 	HiliteMenu(0);
 }
 
+static void submit(LO_FormSubmitData *sub)
+{
+	char *action;
+
+	PA_LOCK(action, char *, sub->action);
+	if (action)
+		go(action, sub);
+	PA_UNLOCK(sub->action);
+	LO_FreeSubmitData(sub);
+}
+
 static void content_click(EventRecord *ev)
 {
 	Point pt = ev->where;
@@ -1195,11 +1206,7 @@ static void content_click(EventRecord *ev)
 	GlobalToLocal(&pt);
 	sub = qdfe_click(cx, pt, ev->modifiers);
 	if (sub) {
-		PA_LOCK(link, char *, sub->action);
-		if (link)
-			go(link, sub);
-		PA_UNLOCK(sub->action);
-		LO_FreeSubmitData(sub);
+		submit(sub);
 		return;
 	}
 	link = qdfe_link_at(cx, pt);
@@ -1253,7 +1260,10 @@ static void do_event(EventRecord *ev)
 		} else if (loc_active) {
 			loc_key(c);
 		} else {
-			qdfe_key(cx, c, ev->modifiers);
+			LO_FormSubmitData *sub = qdfe_key(cx, c, ev->modifiers);
+
+			if (sub)
+				submit(sub);
 		}
 		break;
 	case updateEvt:

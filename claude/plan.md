@@ -77,7 +77,7 @@ refused connections; the disk cache and global history dates; images
 (broken-image icons and placeholders, `BACKGROUND` images); CPU sharing
 (alerts, launch and the first page load); Apple Events, the Finder bundle and
 document icon, `file:` URLs and folder listings; table backgrounds
-between cells.
+between cells; Return submits forms.
 
 Left:
 
@@ -87,9 +87,7 @@ Left:
 
 Open issues found along the way:
 
-- Table and cell `BGCOLOR` was only painted on a repaint (scroll, uncover),
-  not on the first draw; recheck now that cells draw their own background.
-- Return in a form's only text field doesn't submit it.
+- Image inputs (`<INPUT TYPE=IMAGE>`) can't be clicked to submit a form.
 - History is written only at quit, or when it outgrows its 64 KB buffer
   pool. A crash after such a spill leaves a file with no valid header,
   which `glhist.c` neither opens nor deletes.

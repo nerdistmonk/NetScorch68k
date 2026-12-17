@@ -374,3 +374,12 @@ the plan, and open issues found along the way are listed in `plan.md`.
     It now uses `"%s"`. A scan of every compiled source for other
     non-literal printf formats found only constants, resource strings and
     the intended LDAP URL templates in dirprefs.c.
+- Return in a form's text field: done, by WHATWG implicit submission
+  (HTML 2.0 and Netscape 4 submitted only a form with one text field).
+  `qdfe_key` used to drop Return and Enter in one-line fields; it now
+  returns the submit data, as `qdfe_click` does. With a Submit button,
+  Return acts as the first one (its name and value are sent), and does
+  nothing if that button is disabled. With none, it submits only if the
+  field is the form's only text or password field. Image inputs aren't in
+  layout's form element list, so they are never the default button.
+  Verified on the Quadra with `testpages/submit.html` (all four cases).

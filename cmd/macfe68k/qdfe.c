@@ -18,6 +18,7 @@
 #include "layout.h"
 #include "fe_proto.h"
 #include "proto.h"
+#include "libmocha.h"
 #include <string.h>
 #include <Quickdraw.h>
 #include <Fonts.h>
@@ -1793,7 +1794,42 @@ LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 	return NULL;
 }
 
-void qdfe_key(MWContext *cx, char c, EventModifiers mods)
+/* Return or Enter in a one-line field: WHATWG implicit submission. Image
+ * inputs aren't in the form's element list, so they are never the default
+ * button. */
+static LO_FormSubmitData *implicit_submit(MWContext *cx)
+{
+	lo_FormData *form;
+	LO_Element **ele;
+	LO_FormElementStruct *fe, *button = NULL;
+	int32 i, fields = 0;
+	int type;
+
+	if (!focus_fe)
+		return NULL;
+	form = LO_GetFormDataByID(cx, focus_fe->layer_id, focus_fe->form_id);
+	if (!form || !form->form_elements)
+		return NULL;
+	PA_LOCK(ele, LO_Element **, form->form_elements);
+	for (i = 0; i < form->form_ele_cnt; i++) {
+		fe = (LO_FormElementStruct *)ele[i];
+		if (!fe || !fe->element_data)
+			continue;
+		type = fe->element_data->type;
+		if (type == FORM_TYPE_SUBMIT && !button)
+			button = fe;
+		else if (type == FORM_TYPE_TEXT || type == FORM_TYPE_PASSWORD)
+			fields++;
+	}
+	PA_UNLOCK(form->form_elements);
+	/* The default button is the first Submit; a disabled one blocks it. */
+	if (button)
+		return button->element_data->ele_minimal.disabled ?
+			NULL : LO_SubmitForm(cx, button);
+	return fields == 1 ? LO_SubmitForm(cx, focus_fe) : NULL;
+}
+
+LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 {
 	PA_Block *text, n;
 	char *s, *d;
@@ -1802,19 +1838,21 @@ void qdfe_key(MWContext *cx, char c, EventModifiers mods)
 	int printable = (unsigned char)c >= 0x20 && c != 0x7F;
 
 	if (!focus_data || (mods & cmdKey))
-		return;
+		return NULL;
 	SetPort(qdfe_port);
-	if (!focus_multiline() && (c == '\r' || c == 0x03 || c == '\t'))
-		return;
+	if (!focus_multiline() && (c == '\r' || c == 0x03))
+		return implicit_submit(cx);
+	if (!focus_multiline() && c == '\t')
+		return NULL;
 	if (focus_te) {
 		used = (**focus_te).teLength -
 		       ((**focus_te).selEnd - (**focus_te).selStart);
 		if (printable && focus_data->type != FORM_TYPE_TEXTAREA &&
 		    focus_data->ele_text.max_size > 0 &&
 		    used >= focus_data->ele_text.max_size)
-			return;
+			return NULL;
 		TEKey(c, focus_te);
-		return;
+		return NULL;
 	}
 	/* Password: append and backspace only. */
 	text = focus_text();
@@ -1828,7 +1866,7 @@ void qdfe_key(MWContext *cx, char c, EventModifiers mods)
 		if (focus_data->ele_text.max_size > 0 &&
 		    (long)len >= focus_data->ele_text.max_size) {
 			unlock_str(*text);
-			return;
+			return NULL;
 		}
 		n = PA_ALLOC(len + 2);
 		if (n) {
@@ -1841,15 +1879,16 @@ void qdfe_key(MWContext *cx, char c, EventModifiers mods)
 		}
 		unlock_str(*text);
 		if (!n)
-			return;
+			return NULL;
 		if (*text)
 			PA_FREE(*text);
 		*text = n;
 	} else {
 		unlock_str(*text);
-		return;
+		return NULL;
 	}
 	redraw_focus(cx);
+	return NULL;
 }
 
 void qdfe_idle(MWContext *cx)
