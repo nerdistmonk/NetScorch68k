@@ -55,3 +55,8 @@ this on the host:
 ## Licence
 
 Netscape Public License 1.0; see `LICENSE` and `LEGAL`.
+
+## Notice
+
+This project is not associated with Netscape, AOL, or their parent companies.
+NetScorch is designed by R.Shaklfrd and programmed by Claude Opus.
