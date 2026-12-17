@@ -121,6 +121,11 @@ no warnings under `-Wall -Wextra`. To check it:
   After quitting, `MagicCookie` in the app's folder should list
   `nscookie hello` with expiry 1924991999 (give or take the clock
   difference with the server), and after the next launch requests send it.
+- `many.html`: 2,000 images, each a new URL (`test.gif?n=...`), so each
+  is its own request, cache entry and history entry. A stress test for
+  netlib, the image library and history (it grows the history file past
+  its 64 KB buffer pool). Takes about two minutes on the Quadra. See
+  plan.md for the faults it shows today.
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
   images in a table, for milestone 1.
 - `cellspace.html`: table, row and cell colours and a table `BACKGROUND`

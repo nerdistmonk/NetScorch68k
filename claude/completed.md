@@ -415,3 +415,13 @@ the plan, and open issues found along the way are listed in `plan.md`.
   lists the cookie with its 2030 expiry, the next launch sends it with
   every request, history and the cache index are still written at quit,
   and quitting during a load exits cleanly.
+- History after a crash: closed, no change. The open issue said a crash
+  after history spilled out of its 64 KB buffer pool would leave a file
+  with no valid header. It doesn't: `glhist.c` syncs the database every 30
+  stores (`SYNC_RATE`, as in 1998), which writes the header. Checked on the
+  Quadra: after loading 2,000 new image URLs (`many.html`), the file read while the app
+  was still running (what a crash leaves) had a valid header and 1,108
+  entries. Put back as the history file, it opened at the next launch,
+  visited links showed as visited, and it saved cleanly at quit. A crash
+  loses at most the last 29 visits; the header's key count then stays
+  that much low, which only affects when the table grows.

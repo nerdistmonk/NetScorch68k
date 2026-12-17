@@ -88,9 +88,14 @@ Left:
 Open issues found along the way:
 
 - Image inputs (`<INPUT TYPE=IMAGE>`) can't be clicked to submit a form.
-- History is written only at quit, or when it outgrows its 64 KB buffer
-  pool. A crash after such a spill leaves a file with no valid header,
-  which `glhist.c` neither opens nor deletes.
+- `many.html`, a page with 2,000 images (each a new URL), shows three
+  faults, all on the Quadra:
+  - Under the burst of connections, an NSPR assertion at
+    `macsockotpt.c:170` (`PR_ASSERT(0)`): an Open Transport error that
+    `MacintoshErrorToPRError` doesn't know. Some images come out broken.
+  - One connection then stays at "Waiting for reply" for minutes.
+  - Leaving the page trips `client_deleted` at `modules/libimg/src/ilclient.c`
+    line 1350.
 - A host name that starts with "." (".0.2.2") trips an NSPR assertion in
   `macsockotpt.c:1414` (`err == kOTNoError`), then says the connection
   was refused rather than that the server can't be found. The app carries
