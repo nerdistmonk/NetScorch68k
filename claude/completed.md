@@ -362,10 +362,16 @@ the plan, and open issues found along the way are listed in `plan.md`.
     instead).
   - Icons: the document icon is Netscape's 1998 HTML file icon (ID 129,
     all six sizes and depths), used under the NPL, with the square
-    Netscape had blacked out (its "N" badge) erased. The app icon is
-    still a placeholder: both 1998 app icons are out. The lighthouse is
-    excluded by NPL section III, and the ship's wheel was Navigator's
-    emblem (the marks are now AOL's). A new app icon has to be drawn.
+    Netscape had blacked out (its "N" badge) erased. Neither 1998 app
+    icon could be used: the lighthouse is excluded by NPL section III,
+    and the ship's wheel was Navigator's emblem (the marks are now
+    AOL's).
+  - App icon: a new one, a wooden telephone pole on fire (ID 128, all six
+    sizes and depths), drawn as text in `claude/tools/icons/appicon.py`,
+    which prints the resources for `bundle.r`. In black and white the wood
+    is outlined and the fire has a black edge. Seen in the Finder after
+    deleting the disk's `Desktop DB`/`Desktop DF` (the Finder kept the
+    old icon cached by creator code until they were rebuilt).
   - AppleBridge's `LAUNCH:` with a document does nothing if the app is
     already running (the Process Manager ignores launch parameters then);
     use `mac_send_apple_event` to reach a running app.

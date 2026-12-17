@@ -110,13 +110,14 @@ Open issues found along the way:
   - Rare in normal browsing so far, but it could crash anywhere.
   - Not seen since 57e91ca (16 MB partition): five `many.html` runs on
     the Quadra, each with 2,000 fresh URLs (10,000 requests), gave no
-    400, stall or crash. Still to check: whether the old 8 MB partition
-    brings it back (bug only hidden) or not.
+    400, stall or crash. A rerun on the old 8 MB partition didn't bring
+    it back either (1,870 requests, no 400) before memory ran out, so it
+    looks fixed by earlier work rather than hidden. Watch for it during
+    the exit test. (Below 12 MB the browser starves on this page; that
+    is below spec and not a bug.)
 - Leaving `many.html` trips `client_deleted` at
   `modules/libimg/src/ilclient.c` line 1350 (not rechecked since the
   socket fix).
-- The app icon is still a placeholder; a new one has to be drawn (both
-  1998 app icons are out, see `completed.md`).
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
