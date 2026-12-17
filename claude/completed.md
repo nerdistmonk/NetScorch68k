@@ -383,3 +383,23 @@ the plan, and open issues found along the way are listed in `plan.md`.
   field is the form's only text or password field. Image inputs aren't in
   layout's form element list, so they are never the default button.
   Verified on the Quadra with `testpages/submit.html` (all four cases).
+- Location field after a failed load: kept as in 1998. The 1998 Mac
+  front end (`CURLEditField.cp`) puts the URL in the field when a load
+  starts and again when a new page is laid out, and never puts the old one
+  back, so a failed load leaves its URL there to correct. The first click
+  selects the whole field, as here.
+- Edit menu: Undo, Cut, Copy, Paste, Clear and Select All, for the
+  Location field and the focused form field. Taken from the 1998 Navigator
+  Edit menu (MENU 301 in `Menus.cnst.rsrc`), without its Copy Link
+  Location, Find, Search and Preferences items. As `mforms.cp`, Cut, Copy
+  and Clear need a selection, Select All needs text, and a password field
+  can't be cut or copied; Paste appends to it, since it has no selection.
+  The clipboard is the Scrap Manager's, so text moves to and from other
+  applications (tested with SimpleText). Pasting into a one-line field drops
+  line breaks and stops at MAXLENGTH. A desk accessory gets the commands
+  through SystemEdit. Undo is one level, as PowerPlant's LUndoer, with its
+  wording ("Undo Typing", "Redo Paste", "Can't Undo"); typing in a run
+  undoes as one step, and a click, an arrow key or a menu command ends the
+  run. Unlike LUndoer, which kept the last action for the window, it is
+  dropped when the focus moves to another field or the page changes. Copy
+  leaves it alone.

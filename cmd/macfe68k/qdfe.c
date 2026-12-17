@@ -1223,6 +1223,7 @@ static void draw_list(const Rect *r, lo_FormElementSelectData *sel)
 static LO_FormElementData *focus_data;
 static LO_FormElementStruct *focus_fe;
 static TEHandle focus_te;
+static long focus_gen; /* bumped each time a field takes the focus */
 
 static void draw_focus(const Rect *r);
 
@@ -1516,6 +1517,7 @@ static void focus_field(MWContext *cx, LO_FormElementStruct *fe,
 	qdfe_blur(cx);
 	focus_data = d;
 	focus_fe = fe;
+	focus_gen++;
 	if (d->type != FORM_TYPE_PASSWORD) {
 		field_inner(r, &in);
 		dest = in;
@@ -1897,6 +1899,61 @@ void qdfe_idle(MWContext *cx)
 		SetPort(qdfe_port);
 		TEIdle(focus_te);
 	}
+}
+
+long qdfe_edit_field(TEHandle *te, int *multiline, long *max)
+{
+	if (!focus_data)
+		return 0;
+	*te = focus_te;
+	*multiline = focus_multiline();
+	*max = focus_multiline() ? 0 : focus_data->ele_text.max_size;
+	return focus_gen;
+}
+
+void qdfe_edit_redraw(MWContext *cx)
+{
+	redraw_focus(cx);
+}
+
+Handle qdfe_secret_get(void)
+{
+	PA_Block *text = focus_text();
+	char *s;
+	Handle h;
+	long n;
+
+	if (!text || focus_te)
+		return NULL;
+	s = lock_str(*text);
+	n = s ? (long)strlen(s) : 0;
+	h = NewHandle(n);
+	if (h && n)
+		memcpy(*h, s, (size_t)n);
+	unlock_str(*text);
+	return h;
+}
+
+void qdfe_secret_set(MWContext *cx, const char *s, long n)
+{
+	PA_Block *text = focus_text(), b;
+	char *d;
+
+	if (!text || focus_te)
+		return;
+	b = PA_ALLOC(n + 1);
+	if (!b)
+		return;
+	PA_LOCK(d, char *, b);
+	if (n)
+		memcpy(d, s, (size_t)n);
+	d[n] = '\0';
+	PA_UNLOCK(b);
+	if (*text)
+		PA_FREE(*text);
+	*text = b;
+	SetPort(qdfe_port);
+	redraw_focus(cx);
 }
 
 void qdfe_refresh(MWContext *cx)

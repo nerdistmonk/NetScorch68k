@@ -2,6 +2,7 @@
 #define QDFE_H
 
 #include <Events.h>
+#include <TextEdit.h>
 
 /* Create a context that draws into port (document coordinates; scroll with
  * SetOrigin). Returns NULL on failure. */
@@ -28,6 +29,18 @@ void qdfe_invalidate(void);
 /* Drop keyboard focus, saving the field's text. Call before the document
  * is discarded. */
 void qdfe_blur(MWContext *cx);
+/* Edit menu support. qdfe_edit_field describes the focused text field: its
+ * TextEdit record (NULL for a password field, which has no selection), whether
+ * it takes line breaks, and its MAXLENGTH (0 for none). It returns 0 when no
+ * field has the focus, otherwise a number that changes whenever the focus
+ * moves. Call with the page's port state. */
+long qdfe_edit_field(TEHandle *te, int *multiline, long *max);
+/* Redraw the focused field after its TextEdit text was replaced. */
+void qdfe_edit_redraw(MWContext *cx);
+/* A copy of the focused password field's text, or NULL. */
+Handle qdfe_secret_get(void);
+/* Replace the focused password field's text with n bytes of s. */
+void qdfe_secret_set(MWContext *cx, const char *s, long n);
 /* The absolute URL of the link at pt, or NULL; free it with XP_FREE. */
 char *qdfe_link_at(MWContext *cx, Point pt);
 

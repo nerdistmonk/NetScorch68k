@@ -25,6 +25,7 @@
 #include <AppleEvents.h>
 #include <Files.h>
 #include <Icons.h>
+#include <Scrap.h>
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
@@ -55,8 +56,9 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define GO_MENU_MAX 15 /* pages listed in the Go menu */
 #define PSTR(s) ((ConstStr255Param)(s))
 
-enum { MENU_APPLE = 128, MENU_FILE, MENU_GO };
+enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO };
 enum { FILE_OPEN = 1, FILE_QUIT = 3 };
+enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL };
 enum { GO_BACK = 1, GO_FORWARD, GO_FIRST_PAGE = 4 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130 };
 enum { OPEN_FIELD = 4 };
@@ -69,6 +71,7 @@ static WindowPtr win;
 static TEHandle loc; /* the Location field */
 static Rect loc_frame;
 static int loc_active;
+static long loc_gen = 1; /* bumped when the field gains focus or is set */
 static signed char btn_shown[BTN_N]; /* enabled state as drawn; -1 = never */
 static ControlHandle vbar;
 static MWContext *cx;
@@ -241,6 +244,7 @@ static void set_loc(const char *addr)
 	Rect r;
 
 	chrome_state();
+	loc_gen++;
 	TESetText(addr, (long)strlen(addr), loc);
 	(**loc).destRect = (**loc).viewRect;
 	TECalText(loc);
@@ -258,6 +262,7 @@ static void loc_focus(int on)
 	if (on) {
 		page_state();
 		qdfe_blur(cx);
+		loc_gen++;
 	}
 	chrome_state();
 	if (on)
@@ -1134,11 +1139,404 @@ static void update_go_menu(void)
 	}
 }
 
+/* The text field the Edit menu works on: the Location field when it is
+ * active, otherwise the page's focused form field. */
+typedef struct {
+	long id; /* 0: no field; changes whenever the focus moves */
+	TEHandle te; /* NULL for a password field */
+	int multiline;
+	long max; /* MAXLENGTH; 0 for none */
+	int chrome; /* the Location field */
+} edit_field;
+
+enum { UNDO_NONE, UNDO_TYPING, UNDO_CUT, UNDO_PASTE, UNDO_CLEAR };
+
+/* One level of Undo, as PowerPlant's LUndoer gave macfe: the field's text
+ * and selection before the last change. Undo and Redo swap it with the
+ * field's. It applies only while the same field keeps the focus. */
+static struct {
+	int kind;
+	int redo;
+	int typing; /* further typing extends this change */
+	long id;
+	Handle text;
+	short ss, se;
+} undo;
+
+#define TE_MAX 32000L
+
+static void get_field(edit_field *f)
+{
+	f->te = NULL;
+	f->multiline = 0;
+	f->max = 0;
+	f->chrome = 0;
+	if (loc_active) {
+		f->id = -loc_gen;
+		f->te = loc;
+		f->chrome = 1;
+		return;
+	}
+	page_state();
+	f->id = qdfe_edit_field(&f->te, &f->multiline, &f->max);
+}
+
+static void field_state(const edit_field *f)
+{
+	if (f->chrome)
+		chrome_state();
+	else
+		page_state();
+}
+
+/* A copy of the field's text, and its selection. */
+static Handle field_save(const edit_field *f, short *ss, short *se)
+{
+	Handle h;
+
+	if (!f->te) {
+		h = qdfe_secret_get();
+		*ss = *se = h ? (short)GetHandleSize(h) : 0;
+		return h;
+	}
+	h = (**f->te).hText;
+	if (HandToHand(&h) != noErr)
+		return NULL;
+	*ss = (**f->te).selStart;
+	*se = (**f->te).selEnd;
+	return h;
+}
+
+/* True if the field's text equals h's. */
+static int field_same(const edit_field *f, Handle h)
+{
+	Handle now;
+	long n = GetHandleSize(h);
+	int same;
+
+	if (f->te)
+		return (**f->te).teLength == n &&
+		       !memcmp(*(**f->te).hText, *h, (size_t)n);
+	now = qdfe_secret_get();
+	same = now && GetHandleSize(now) == n && !memcmp(*now, *h, (size_t)n);
+	if (now)
+		DisposeHandle(now);
+	return same;
+}
+
+static void field_restore(const edit_field *f, Handle h, short ss, short se)
+{
+	long n = GetHandleSize(h);
+	Rect r;
+
+	HLock(h);
+	if (!f->te) {
+		page_state();
+		qdfe_secret_set(cx, *h, n);
+		HUnlock(h);
+		return;
+	}
+	field_state(f);
+	TESetText(*h, n, f->te);
+	HUnlock(h);
+	(**f->te).destRect = (**f->te).viewRect;
+	TECalText(f->te);
+	TESetSelect(ss, se, f->te);
+	TESelView(f->te);
+	if (f->chrome) {
+		r = (**f->te).viewRect;
+		EraseRect(&r);
+		TEUpdate(&r, f->te);
+	} else {
+		qdfe_edit_redraw(cx);
+	}
+	page_state();
+}
+
+static void undo_drop(void)
+{
+	if (undo.text)
+		DisposeHandle(undo.text);
+	undo.text = NULL;
+	undo.kind = UNDO_NONE;
+	undo.typing = 0;
+}
+
+/* Takes h, the field's text before a change of the given kind. */
+static void undo_set(const edit_field *f, int kind, Handle h, short ss,
+		     short se)
+{
+	undo_drop();
+	undo.kind = kind;
+	undo.redo = 0;
+	undo.typing = kind == UNDO_TYPING;
+	undo.id = f->id;
+	undo.text = h;
+	undo.ss = ss;
+	undo.se = se;
+}
+
+static void undo_swap(const edit_field *f)
+{
+	Handle h;
+	short ss, se;
+
+	if (!undo.kind || undo.id != f->id)
+		return;
+	h = field_save(f, &ss, &se);
+	if (!h)
+		return;
+	field_restore(f, undo.text, undo.ss, undo.se);
+	DisposeHandle(undo.text);
+	undo.text = h;
+	undo.ss = ss;
+	undo.se = se;
+	undo.redo = !undo.redo;
+	undo.typing = 0;
+}
+
+/* After a key went to the field: h held its text and selection before. */
+static void undo_typed(const edit_field *before, Handle h, short ss, short se)
+{
+	edit_field f;
+
+	get_field(&f);
+	if (f.id != before->id || field_same(&f, h)) {
+		/* Moved the caret, or left the field (Return). */
+		DisposeHandle(h);
+		undo.typing = 0;
+		return;
+	}
+	if (undo.kind == UNDO_TYPING && undo.typing && undo.id == f.id) {
+		DisposeHandle(h);
+		return;
+	}
+	undo_set(&f, UNDO_TYPING, h, ss, se);
+}
+
+static void submit(LO_FormSubmitData *sub);
+
+/* A key for the Location field or the focused form field. */
+static void field_key(char c, EventModifiers mods)
+{
+	edit_field f;
+	Handle h = NULL;
+	short ss = 0, se = 0;
+	LO_FormSubmitData *sub;
+
+	get_field(&f);
+	if (f.id)
+		h = field_save(&f, &ss, &se);
+	if (loc_active) {
+		loc_key(c);
+	} else {
+		sub = qdfe_key(cx, c, mods);
+		if (sub)
+			submit(sub);
+	}
+	if (h)
+		undo_typed(&f, h, ss, se);
+}
+
+static void scrap_put(const edit_field *f)
+{
+	TEHandle te = f->te;
+
+	if (ZeroScrap() != noErr)
+		return;
+	HLock((**te).hText);
+	PutScrap((**te).selEnd - (**te).selStart, 'TEXT',
+		 *(**te).hText + (**te).selStart);
+	HUnlock((**te).hText);
+}
+
+/* The clipboard's text fitted to the field: at most room characters, and
+ * line breaks only where the field takes them. NULL if there's none. */
+static Handle scrap_text(const edit_field *f, long room)
+{
+	Handle h = NewHandle(0);
+	long off, n, i, j = 0;
+	char c, prev = 0;
+
+	if (!h)
+		return NULL;
+	n = GetScrap(h, 'TEXT', &off);
+	if (n <= 0) {
+		DisposeHandle(h);
+		return NULL;
+	}
+	for (i = 0; i < n && j < room; i++) {
+		c = (*h)[i];
+		if (c == '\n' && prev == '\r')
+			continue;
+		prev = c;
+		if (c == '\n')
+			c = '\r';
+		if (c == '\r' || c == '\t') {
+			if (!f->multiline)
+				continue;
+		} else if ((unsigned char)c < 0x20 || c == 0x7F) {
+			continue;
+		}
+		(*h)[j++] = c;
+	}
+	SetHandleSize(h, j);
+	if (!j) {
+		DisposeHandle(h);
+		return NULL;
+	}
+	return h;
+}
+
+static void edit_paste(const edit_field *f, Handle h, short ss, short se)
+{
+	Handle p, n;
+	long used = GetHandleSize(h) - (se - ss), room = TE_MAX - used;
+
+	if (f->max > 0 && f->max - used < room)
+		room = f->max - used;
+	p = room > 0 ? scrap_text(f, room) : NULL;
+	if (!p) {
+		DisposeHandle(h);
+		return;
+	}
+	if (f->te) {
+		field_state(f);
+		TEDelete(f->te);
+		HLock(p);
+		TEInsert(*p, GetHandleSize(p), f->te);
+		HUnlock(p);
+		TESelView(f->te);
+		page_state();
+	} else {
+		/* A password field has no selection: append. */
+		n = h;
+		if (HandToHand(&n) != noErr || HandAndHand(p, n) != noErr) {
+			if (n != h)
+				DisposeHandle(n);
+			DisposeHandle(p);
+			DisposeHandle(h);
+			return;
+		}
+		HLock(n);
+		page_state();
+		qdfe_secret_set(cx, *n, GetHandleSize(n));
+		DisposeHandle(n);
+	}
+	DisposeHandle(p);
+	undo_set(f, UNDO_PASTE, h, ss, se);
+}
+
+static void edit_command(short item)
+{
+	edit_field f;
+	Handle h;
+	short ss, se;
+
+	get_field(&f);
+	if (!f.id)
+		return;
+	if (item == EDIT_UNDO) {
+		undo_swap(&f);
+		return;
+	}
+	undo.typing = 0;
+	if (item == EDIT_PASTE) {
+		h = field_save(&f, &ss, &se);
+		if (h)
+			edit_paste(&f, h, ss, se);
+		return;
+	}
+	/* The rest need a selection, which a password field doesn't have. */
+	if (!f.te)
+		return;
+	if (item == EDIT_ALL) {
+		field_state(&f);
+		TESetSelect(0, TE_MAX, f.te);
+		page_state();
+		return;
+	}
+	if ((**f.te).selStart == (**f.te).selEnd)
+		return;
+	if (item == EDIT_COPY) {
+		scrap_put(&f);
+		return;
+	}
+	if (item != EDIT_CUT && item != EDIT_CLEAR)
+		return;
+	h = field_save(&f, &ss, &se);
+	if (!h)
+		return;
+	if (item == EDIT_CUT)
+		scrap_put(&f);
+	field_state(&f);
+	TEDelete(f.te);
+	TESelView(f.te);
+	page_state();
+	undo_set(&f, item == EDIT_CUT ? UNDO_CUT : UNDO_CLEAR, h, ss, se);
+}
+
+static void enable(MenuHandle m, short item, int on)
+{
+	if (on)
+		EnableItem(m, item);
+	else
+		DisableItem(m, item);
+}
+
+/* Undo's wording follows PowerPlant's (STR# 44 to 47). */
+static void update_edit_menu(void)
+{
+	static const char *const what[] = { "", "Typing", "Cut", "Paste",
+					    "Clear" };
+	MenuHandle m = GetMenuHandle(MENU_EDIT);
+	WindowPtr w = FrontWindow();
+	edit_field f;
+	char text[32];
+	Str255 p;
+	long off;
+	short i;
+	int sel;
+
+	if (w && ((WindowPeek)w)->windowKind < 0) {
+		/* A desk accessory's window: SystemEdit passes them on. */
+		SetMenuItemText(m, EDIT_UNDO, PSTR("\pUndo"));
+		for (i = EDIT_UNDO; i <= EDIT_CLEAR; i++)
+			EnableItem(m, i);
+		DisableItem(m, EDIT_ALL);
+		return;
+	}
+	get_field(&f);
+	if (undo.kind && undo.id != f.id)
+		undo_drop();
+	if (undo.kind)
+		sprintf(text, "%s %s", undo.redo ? "Redo" : "Undo",
+			what[undo.kind]);
+	else
+		strcpy(text, "Can't Undo");
+	c2p(text, p);
+	SetMenuItemText(m, EDIT_UNDO, p);
+	enable(m, EDIT_UNDO, undo.kind != UNDO_NONE);
+	sel = f.te && (**f.te).selStart < (**f.te).selEnd;
+	enable(m, EDIT_CUT, sel);
+	enable(m, EDIT_COPY, sel);
+	enable(m, EDIT_PASTE, f.id && GetScrap(NULL, 'TEXT', &off) > 0);
+	enable(m, EDIT_CLEAR, sel);
+	enable(m, EDIT_ALL, f.te && (**f.te).teLength > 0);
+}
+
+static void update_menus(void)
+{
+	update_edit_menu();
+	update_go_menu();
+}
+
 static void do_menu(long choice)
 {
 	short menu = (short)(choice >> 16), item = (short)choice;
 	Str255 name;
 
+	undo.typing = 0;
 	switch (menu) {
 	case MENU_APPLE:
 		if (item == 1) {
@@ -1154,6 +1552,10 @@ static void do_menu(long choice)
 			open_location();
 		else if (item == FILE_QUIT)
 			quit = 1;
+		break;
+	case MENU_EDIT:
+		if (!SystemEdit((short)(item - 1)))
+			edit_command(item);
 		break;
 	case MENU_GO:
 		if (item == GO_BACK)
@@ -1225,8 +1627,9 @@ static void do_event(EventRecord *ev)
 	switch (ev->what) {
 	case mouseDown:
 		part = FindWindow(ev->where, &w);
+		undo.typing = 0;
 		if (part == inMenuBar) {
-			update_go_menu();
+			update_menus();
 			do_menu(MenuSelect(ev->where));
 		} else if (part == inSysWindow) {
 			SystemClick(ev, w);
@@ -1254,16 +1657,11 @@ static void do_event(EventRecord *ev)
 			if (c == '.')
 				stop_load();
 			else if (ev->what == keyDown) {
-				update_go_menu();
+				update_menus();
 				do_menu(MenuKey(c));
 			}
-		} else if (loc_active) {
-			loc_key(c);
 		} else {
-			LO_FormSubmitData *sub = qdfe_key(cx, c, ev->modifiers);
-
-			if (sub)
-				submit(sub);
+			field_key(c, ev->modifiers);
 		}
 		break;
 	case updateEvt:
@@ -1308,6 +1706,10 @@ static void make_menus(void)
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_FILE, PSTR("\pFile"));
 	AppendMenu(m, PSTR("\pOpen Location\311/L;(-;Quit/Q"));
+	InsertMenu(m, 0);
+	m = NewMenu(MENU_EDIT, PSTR("\pEdit"));
+	AppendMenu(m, PSTR("\pUndo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;"
+			   "Select All/A"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_GO, PSTR("\pGo"));
 	AppendMenu(m, PSTR("\pBack/[;Forward/]"));

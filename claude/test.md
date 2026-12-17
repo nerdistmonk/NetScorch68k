@@ -115,6 +115,8 @@ no warnings under `-Wall -Wextra`. To check it:
 - `form.html`: every form control.
 - `submit.html`: Return in a text field, four forms with the expected
   result beside each.
+- `edit.html`: the Edit menu. A text field, a MAXLENGTH=5 field, a
+  password field and a textarea; Submit shows the values in the server log.
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
   images in a table, for milestone 1.
 - `cellspace.html`: table, row and cell colours and a table `BACKGROUND`

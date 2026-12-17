@@ -92,8 +92,6 @@ Open issues found along the way:
   pool. A crash after such a spill leaves a file with no valid header,
   which `glhist.c` neither opens nor deletes.
 - `NET_ShutdownNetLib` isn't called at quit, so cookies aren't saved.
-- After a failed load, the Location field keeps the failed URL.
-- No Edit menu, so no clipboard in the Location field or forms.
 - A host name that starts with "." (".0.2.2") trips an NSPR assertion in
   `macsockotpt.c:1414` (`err == kOTNoError`), then says the connection
   was refused rather than that the server can't be found. The app carries
