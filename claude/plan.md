@@ -96,6 +96,62 @@ Left:
   clear message instead.
 - Error dialogs say "Mozilla" (e.g. "Mozilla is unable to locate the
   server"); they should say NetScorch.
+- From the user's torture testing:
+  - There's no way to open a second window, so only one page can be
+    open at a time. Add File > New Window (Cmd-N). Next up. The engine
+    already handles several contexts; the work is moving the front end's
+    per-page globals (`browser.c`, `qdfe.c`) into a per-window structure.
+    Netscape's own front end (`cmd/macfe`, C++ PowerPlant, not ported)
+    shows what the engine expects when a context is made and freed.
+    Tabs could build on this later.
+  - F5 should reload the page.
+  - The up and down arrow keys should scroll the page a few lines per
+    press, like modern browsers, when the address field isn't being
+    edited.
+- **Full HTTP/1.1** (RFC 9110 semantics, RFC 9111 caching, RFC 9112
+  messages), required by the user before milestone 2. Done: `Host`,
+  kept-open connections, chunked bodies, 100 Continue, conditional
+  requests (304), ranges, 301, 302 and 307. Missing, each to be shown
+  failing against `modsrv` first:
+  - 303 (GET after a POST, used by logins) and 308 (keep the method;
+    common for permanent moves) are unknown to `mkhttp.c`.
+  - Other 1xx responses (e.g. 103 Early Hints, which carries headers)
+    must be skipped like 100; today only 100 is.
+  - Content codings: `gzip` and `deflate` through `cvunzip.c` on a
+    current zlib (see milestone 3; it moves here), then `gzip, deflate`
+    back in `Accept-Encoding`.
+  - Chunked trailers (headers after the last chunk) are read and
+    dropped safely.
+  - Caching: `Vary` (store or reuse a response only for the same request
+    headers), `no-cache` forcing revalidation, `s-maxage`/`private`
+    ignored correctly, `Age` counted in freshness. `max-age`,
+    `no-store` and `must-revalidate` are parsed (`mkutils.c`); check
+    they are honoured.
+  - A response with both `Transfer-Encoding` and `Content-Length` uses
+    the former; conflicting `Content-Length`s are an error; 204, 304 and
+    HEAD responses have no body even if headers suggest one.
+  - `Connection: close` and a server closing a kept-open connection
+    mid-reuse retry idempotent requests once.
+  - 401 with `WWW-Authenticate: Digest` (only Basic today, check), 407
+    for proxies, 429 and 503 `Retry-After` shown sensibly, 416.
+  - `Content-Disposition` filename (RFC 6266, including `filename*`) for
+    downloads.
+  - Not planned: pipelining (optional in the RFC, broken in practice),
+    HTTP/2 and HTTP/3.
+- **Full HTML 4.01** (the user's requirement): every element and
+  attribute in the W3C HTML 4.01 spec (Strict, Transitional and
+  Frameset), all 252 named character entities and hex references,
+  rendered as the spec describes. Required before milestone 2: the
+  user wants the rendering right before adding security on top. Work
+  from the local spec copy
+  (`/root/work/html/html4/html4-specs/www.w3.org`) and the test pages
+  in `/root/work/html/html` (`html401.html`, `html401-2.html`,
+  `html32.html`); first run them in the guest and list what fails.
+  Netscape 4's known gaps: `IFRAME`, `BUTTON`, `LABEL`,
+  `FIELDSET`/`LEGEND`, `OPTGROUP`, `COL`/`COLGROUP`, table `RULES`/
+  `FRAME`, `Q`, `ABBR`/`ACRONYM` titles, `INS`/`DEL`, most entities;
+  frames are untested in this front end. CSS is separate (Netscape 4's
+  CSS1 is partial).
 
 Fixed after the user tested the prototype release (real-network bugs the
 local Python server hid):
@@ -197,7 +253,8 @@ are sent over HTTPS only.
   undo (frogfind showed binary). Test with a server that keeps
   connections open and sends chunked, gzip-if-asked pages; Python's
   `http.server` answers HTTP/1.0-style and hid both bugs.
-- gzip pages (`Content-Encoding: gzip`), so pages download smaller over
+- gzip pages: moved to milestone 1 ("Full HTTP/1.1"). Notes kept here:
+  `Content-Encoding: gzip` pages download smaller over
   slow links. The 1998 decoder `network/cnvts/cvunzip.c` is in the drop
   but not built; bring it back on a current zlib (shared with PNG, below;
   not the drop's zlib 1.0.4, which has known holes), register it for
