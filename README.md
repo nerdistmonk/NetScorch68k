@@ -25,7 +25,9 @@ Not yet:
 - HTML5
 - PNG and WebP format
 
-Mail, news and Java are not part of this source.
+NetScorch is not intending to be 1:1 identical with NetScape Communicator, since the
+source code from 1998 does not include it's proprietary GUI, news, chat or security, a
+new GUI is being made slowly, but news/chat/email are not part of this project's goals.
 
 ## Layout
 
