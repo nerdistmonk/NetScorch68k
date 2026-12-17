@@ -29,6 +29,8 @@
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
+#include "mkgeturl.h"
+#include "mkstream.h"
 #include "nspr.h"
 #include "libi18n.h"
 #include "gui.h"
