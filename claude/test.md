@@ -129,6 +129,12 @@ no warnings under `-Wall -Wextra`. To check it:
 - `plain.txt`: plain text with HTML tags, an entity and an indented line;
   all should show literally in a fixed-width font. Also copy it to the
   disk and open it as a `file:` URL (the type comes from the extension).
+- `imgform.html`: a text field and an `<INPUT TYPE=IMAGE>` with a 4-pixel
+  border. Clicking the image submits `q=hello&go.x=N&go.y=N`, N being the
+  point inside the image, border not counted (see the server log).
+- `entity.html`: named entities, decimal and hex references, bare `&`,
+  and a raw Latin-1 byte. `utf8.html`: UTF-8 text with a META charset.
+  See plan.md (milestone 3) for what doesn't convert yet.
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
   images in a table, for milestone 1.
 - `cellspace.html`: table, row and cell colours and a table `BACKGROUND`

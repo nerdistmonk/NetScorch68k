@@ -78,8 +78,11 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
 	DEPENDS ${FE}/prefjs.cmake ${PREFSRC}/initpref.js ${PREFSRC}/init/all.js
 		${PREFSRC}/init/security.js
 		${PREFSRC}/init/configr.js ${PREFSRC}/mac/macprefsNav.js)
+# unicode.r includes libi18n's conversion tables and csid.h.
+list(APPEND REZ_INCLUDE_PATH ${S}/lib/libi18n/unicode/ufrmtbl
+	${S}/lib/libi18n/unicode/utotbl ${S}/include)
 add_application(NetScorch ${FE}/browser.c ${FE}/browser.r ${FE}/size.r
-	${FE}/bundle.r ${FE}/imgicons.r ${FE}/toolbar.r
+	${FE}/bundle.r ${FE}/imgicons.r ${FE}/toolbar.r ${FE}/unicode.r
 	${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
 	${FE}/linkstubs.c ${FE}/otglue.c CREATOR NSRC)
 # Every resource's data must start at an even offset in the fork, or the

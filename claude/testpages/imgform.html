@@ -1,0 +1,9 @@
+<html><head><title>Image input</title></head><body>
+<p>Click the image to submit. The server log should show
+<code>/imgform.html?q=hello&amp;go.x=N&amp;go.y=N</code>, with N the click
+point inside the image (the border not counted).</p>
+<form action="imgform.html" method="get">
+<input type="text" name="q" value="hello">
+<p><input type="image" name="go" src="test.gif" border="4"></p>
+</form>
+</body></html>

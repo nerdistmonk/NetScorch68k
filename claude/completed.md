@@ -460,3 +460,22 @@ the plan, and open issues found along the way are listed in `plan.md`.
   listing. Checked on the Quadra: launching with `a/b.html` opens it, the
   listing shows `a:b.html` and its link opens it, and `My Page.html`
   still works.
+- Image inputs submit. `<INPUT TYPE=IMAGE>` is laid out as an image
+  flagged `LO_ATTR_ISFORM`, and `qdfe_click` only handled form elements.
+  A click on one now saves the focused field and calls
+  `LO_SubmitImageForm` with the point inside the image, border not
+  counted, as `CHTMLView.cp` did. Checked on the Quadra with
+  `imgform.html`: a click 4 pixels into the image sent
+  `q=hello&go.x=4&go.y=4`.
+- Entities. Every `&amp;`, `&lt;`, `&copy;` and `&#233;` showed as `?`
+  (or a wrong character): the parser turns them into Unicode and
+  `INTL_UnicodeToStr` converts that to Mac Roman with the 'UFRM'
+  resource, which the app didn't have. `unicode.r` now builds in the
+  1998 'UFRM' and 'UTO ' tables (`ufrm.r`) for the single-byte Mac
+  charsets: Roman (and its Icelandic variant), Central European,
+  Cyrillic, Greek, Turkish, Symbol and Dingbats. The CJK tables, about
+  2 MB, are left out. 1998's Cyrillic 'UTO ' included the Dingbats table
+  by mistake; it uses the Cyrillic one now. The tables are copied
+  unchanged (bar line endings) to `lib/libi18n/unicode/`. Checked on the
+  Quadra with `entity.html`: named entities and decimal references show
+  correctly, in `<CODE>` too.

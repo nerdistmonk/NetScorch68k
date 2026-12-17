@@ -1740,6 +1740,17 @@ LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 		return NULL;
 	SetPort(qdfe_port);
 	ele = LO_XYToElement(cx, pt.h, pt.v, NULL);
+	/* <INPUT TYPE=IMAGE> is laid out as an image: submit with the click
+	 * point inside it, not counting the border (CHTMLView.cp). */
+	if (ele && ele->type == LO_IMAGE && ele->lo_image.image_attr &&
+	    (ele->lo_image.image_attr->attrmask & LO_ATTR_ISFORM)) {
+		LO_ImageStruct *im = &ele->lo_image;
+
+		qdfe_blur(cx);
+		return LO_SubmitImageForm(cx, im,
+			pt.h - (im->x + im->x_offset + im->border_width),
+			pt.v - (im->y + im->y_offset + im->border_width));
+	}
 	if (!ele || ele->type != LO_FORM_ELE ||
 	    !ele->lo_form.element_data ||
 	    !form_rect(&ele->lo_form, &b, &r) || !PtInRect(pt, &r)) {

@@ -91,7 +91,6 @@ Left:
 
 Open issues found along the way:
 
-- Image inputs (`<INPUT TYPE=IMAGE>`) can't be clicked to submit a form.
 - Heap corruption under `many.html` (2,000 images, each a new URL), on
   the Quadra. After several hundred requests, the HTTP request built by
   `net_build_http_request` (`mkhttp.c`) is already wrong before it
@@ -160,6 +159,11 @@ are sent over HTTPS only.
 
 - UTF-8 and Latin-1 pages convert to Mac Roman, with sensible fallbacks
   for characters Mac Roman lacks. Almost every site today is UTF-8.
+  Today (`entity.html`, `utf8.html`): a Latin-1 byte shows as its Mac
+  Roman twin (é as È), UTF-8 shows as several Mac Roman characters each,
+  `&#x..;` hex references aren't understood (HTML 4, after 1998), and
+  characters Mac Roman lacks (€) show as `?`. Entities and decimal
+  references already convert.
 - HTTP details today's servers expect: `Host` header, a sensible
   `User-Agent`, redirects, chunked transfer, no compression advertised.
 - Cookies, so logins work. Netlib already stores, saves and sends them,
