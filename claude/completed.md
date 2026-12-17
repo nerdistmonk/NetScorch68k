@@ -297,6 +297,9 @@ the plan, and open issues found along the way are listed in `plan.md`.
   8 MB. The HTML 3.2 spec, the heaviest page so far, used about 5.3 MB of
   the 8 MB partition; the rest is room for real sites and large images.
   It needs a Mac with 16 MB of RAM.
+  The "heap corruption" under `many.html` (requests overwritten, 400s,
+  stalls) was memory starvation on the 8 MB partition; it went away at
+  12 MB.
 - Share the CPU: background apps get no time while `PREF_Init` runs at
   launch (about 10 s on the IIci) or while one of Netscape's alerts is up.
   Found with AppleBridge, whose daemon missed its heartbeats from about

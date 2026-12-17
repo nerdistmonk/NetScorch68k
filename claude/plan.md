@@ -167,32 +167,6 @@ local Python server hid):
 
 Open issues found along the way:
 
-- Heap corruption under `many.html` (2,000 images, each a new URL), on
-  the Quadra. After several hundred requests, the HTTP request built by
-  `net_build_http_request` (`mkhttp.c`) is already wrong before it
-  reaches the socket. The first bytes of its buffer are overwritten
-  (e.g. `\r\n\xd4\xf0\0\0\0\x32...`), so the server gets requests
-  starting at "Accept:" and answers 400. The browser then stalls and
-  starves the guest; Cmd-. and Cmd-Q get it back after 10–20 minutes.
-  - The buffer is a 322-byte `NewPtr` block, freed after every send, so
-    each request reuses the same address. Once corruption starts, every
-    later request at that address is hit: something keeps writing
-    through a stale pointer to memory it no longer owns. It is not an
-    overflow of the request itself (the damage starts at byte 0).
-  - Seen with python `http.server` (headers and body in separate
-    segments) more than with a server that sends them in one, so the
-    response-reading path (line buffers) is a suspect.
-  - Next step: trace `NewPtr`/`DisposePtr` with callers to find the
-    block's earlier owner. One such traced run died after 46 requests
-    without writing its trace.
-  - Rare in normal browsing so far, but it could crash anywhere.
-  - Not seen since 57e91ca (16 MB partition): five `many.html` runs on
-    the Quadra, each with 2,000 fresh URLs (10,000 requests), gave no
-    400, stall or crash. A rerun on the old 8 MB partition didn't bring
-    it back either (1,870 requests, no 400) before memory ran out, so it
-    looks fixed by earlier work rather than hidden. Watch for it during
-    the exit test. (Below 12 MB the browser starves on this page; that
-    is below spec and not a bug.)
 - Leaving `many.html` trips `client_deleted` at
   `modules/libimg/src/ilclient.c` line 1350 (not rechecked since the
   socket fix).
