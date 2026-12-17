@@ -368,9 +368,9 @@ test list.
   all UDP to port 53, and the guest has no internet. What worked: run
   the emulator, test servers and AppleBridge in a private namespace
   (`unshare --net --mount`, loopback up, `/etc/resolv.conf` bind-mounted
-  to `nameserver 127.0.0.1`), with a fake DNS on 127.0.0.1:5353 and a
-  throwaway emulator build whose libslirp takes its DNS port from
-  `SLIRP_DNS_PORT` (`get_dns_addr_resolv_conf` in `slirp.c`; the change
+  to `nameserver 127.0.0.1`), with `claude/tools/fakedns.py` on
+  127.0.0.1:5353 and a throwaway emulator build whose libslirp takes
+  its DNS port from `SLIRP_DNS_PORT` (`get_dns_addr_resolv_conf` in `slirp.c`; the change
   wasn't kept). Run every command that talks to the bridge through
   `nsenter`. The guest stops asking a DNS server that has failed it, so
   test a new failure on a fresh boot.

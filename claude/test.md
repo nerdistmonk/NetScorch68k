@@ -194,6 +194,18 @@ Testing section) and find its clone through `$AB_DIR` (default
   the CPU goes. Not for timings: sampling slows the IIci about 3x.
 - `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
   an odd offset (the cause of the -192 launch failure).
+- `modsrv.py DIR [PORT]`: a modern HTTP/1.1 server (port 8001 by
+  default): kept-open connections, chunked HTML with each CR and LF sent
+  separately, `?gz` for gzip, `/redir` and `/redir302` redirects,
+  `/reset` and `/reset-late` RSTs (see the top of the file). Python's
+  `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,
+  so test HTTP/1.1 work against this one. The guest reaches it as
+  `http://10.0.2.2:8001/`.
+- `logsrv.py DIR`: `http.server` on port 8000 that also logs each
+  request's `Cookie` header. The directory argument is required.
+- `fakedns.py`: the fake DNS on 127.0.0.1:5353 for the DNS test rig in
+  the plan's Testing section; the names it answers specially are listed
+  at the top of the file.
 
 `claude/tools/icons` makes the app's icons and reads Netscape's artwork in
 the 1998 drop (`$NS1998`, default `/tmp/drop/Mac Mozilla Source/mozilla`).
@@ -207,6 +219,25 @@ Run them from that folder; each says how to use it at the top.
 - `sheet.py FILE large|small FIRST LAST out.png` and `cicn.py FILE ID...
   out.png`: draw a file's icons as PNGs, to browse for art to reuse.
 - `macrsrc.py`: what they share (resource forks, palettes, PNG writing).
+
+## Habits that save time
+
+- **Quadra 650 setting:** `/root/work/prefs-ab` (Q650 ROM, 64 MB, the
+  AppleBridge disk). `prefs-iici-ab` is the IIci one. Boot either from
+  `/root/work` with `DISPLAY=:99 basilisk68k --config prefs-ab`. The
+  prefs files live outside the repo; on a new machine make `prefs-ab`
+  from `prefs-iici-ab` with `rom /root/work/Q650.rom`, `ramsize
+  67108864`, `modelid 30`, `cpu 4`, and without the `cpulimit` and
+  `cpuspeed` lines. So the Quadra setting runs unthrottled: its timings
+  are not a real Quadra's.
+- **Shutting down:** send `SHUTDOWN` with `send_command.py` while the
+  AppleBridge host server is still running, wait for the emulator
+  process to exit, and only then stop the host server and the test
+  servers. Stopping the host first leaves no clean way to shut the
+  guest down.
+- **Typing after a dialog:** keys sent right after dismissing a dialog
+  (e.g. `mac_key(key='return')`) are often lost. Wait a few seconds
+  before `goto()`.
 
 ## Facts worth knowing
 
