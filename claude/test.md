@@ -227,9 +227,11 @@ Run them from that folder; each says how to use it at the top.
   `/root/work` with `DISPLAY=:99 basilisk68k --config prefs-ab`. The
   prefs files live outside the repo; on a new machine make `prefs-ab`
   from `prefs-iici-ab` with `rom /root/work/Q650.rom`, `ramsize
-  67108864`, `modelid 30`, `cpu 4`, and without the `cpulimit` and
-  `cpuspeed` lines. So the Quadra setting runs unthrottled: its timings
-  are not a real Quadra's.
+  67108864`, `modelid 30`, `cpu 4` and `cpuspeed 33`. Both settings
+  keep `cpulimit true`, so their timings are the real machines'; the
+  title bar shows the limit (e.g. "CPU limit: 68040 33 MHz"). Before
+  17 Dec 2026 `prefs-ab` had no limit, so older Quadra timings in these
+  notes ran faster than a real Quadra.
 - **Shutting down:** send `SHUTDOWN` with `send_command.py` while the
   AppleBridge host server is still running, wait for the emulator
   process to exit, and only then stop the host server and the test
