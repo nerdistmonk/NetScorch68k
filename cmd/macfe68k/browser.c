@@ -827,7 +827,9 @@ static void stop_load(void)
 }
 
 /* A file: URL for a file, e.g. file:///untitled/My%20Page.html: each name
- * from the file up to its volume, escaped (netlib unescapes the path). */
+ * from the file up to its volume, escaped (netlib unescapes the path). A
+ * '/' in a name becomes ':', which can't occur in a Mac name, as in
+ * CFileMgr::EncodeMacPath; url_to_native turns it back. */
 static char *fsspec_url(const FSSpec *fs)
 {
 	CInfoPBRec pb;
@@ -840,6 +842,9 @@ static char *fsspec_url(const FSSpec *fs)
 	for (;;) {
 		memcpy(cname, name + 1, name[0]);
 		cname[name[0]] = '\0';
+		for (t = cname; *t; t++)
+			if (*t == '/')
+				*t = ':';
 		esc = NET_Escape(cname, URL_PATH);
 		t = esc && url ? (char *)XP_ALLOC(strlen(esc) + strlen(url) + 2) : NULL;
 		if (t)
@@ -1812,6 +1817,9 @@ static int start_engine(void)
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
 	/* Loads the defaults, then the user's prefs from the app's folder if
 	 * the file exists; PREF_SavePrefFile writes them back at quit. */
+	/* The built-in file extension table (mktypes.h), before prefs are
+	 * read, as in CFrontApp::ProperStartup. */
+	NET_InitFileFormatTypes(NULL, NULL);
 	PREF_Init(":NetScorch Preferences");
 	/* With JavaScript off, ET_SendEvent runs form event closures (e.g.
 	 * Reset) at once. */
@@ -1852,6 +1860,9 @@ static int start_engine(void)
 					 INTL_ConvCharCode);
 	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_PRESENT,
 					 &parser_data, PA_BeginParseMDL);
+	/* Plain text is shown as HTML after a <PLAINTEXT> tag (cvmime.c). */
+	NET_RegisterContentTypeConverter(TEXT_PLAIN, FO_PRESENT, NULL,
+					 NET_PlainTextConverter);
 	/* Folder listings from file: URLs (mkfile.c) become HTML. */
 	NET_RegisterContentTypeConverter(APPLICATION_HTTP_INDEX, FO_PRESENT,
 					 NULL, NET_HTTPIndexFormatToHTMLConverter);

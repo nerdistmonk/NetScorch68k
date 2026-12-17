@@ -1,0 +1,5 @@
+Plain text test.
+<b>Tags stay literal</b> & so do entities: &amp;
+
+    Indented line, spacing kept.
+Last line.

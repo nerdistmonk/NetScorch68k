@@ -51,6 +51,10 @@ The original drop is not in the repo: ask the user to upload
 endings with `tr '\r' '\n'`. Restore an original file unchanged in its own
 commit before fixing it.
 
+The 1998 behaviour is a baseline, not a limit: the goal is a modern
+browser, so departing from it is fine when the change is a real
+improvement (say so in `completed.md`).
+
 ## Milestones
 
 Each milestone ends with its exit test passing in the emulator.
@@ -114,9 +118,6 @@ Open issues found along the way:
   1998 app icons are out, see `completed.md`).
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
 - An animated `BACKGROUND` image shows only its first frame.
-- `text/plain` files have no converter, so a dropped `.txt` fails with
-  MK_UNABLE_TO_CONVERT.
-- Open Documents: a file name containing `/` maps to the wrong path.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.

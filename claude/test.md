@@ -126,6 +126,9 @@ no warnings under `-Wall -Wextra`. To check it:
   netlib, the image library and history (it grows the history file past
   its 64 KB buffer pool). Takes about two minutes on the Quadra. See
   plan.md for the faults it shows today.
+- `plain.txt`: plain text with HTML tags, an entity and an indented line;
+  all should show literally in a fixed-width font. Also copy it to the
+  disk and open it as a `file:` URL (the type comes from the extension).
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
   images in a table, for milestone 1.
 - `cellspace.html`: table, row and cell colours and a table `BACKGROUND`

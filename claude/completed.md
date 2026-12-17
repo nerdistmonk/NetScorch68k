@@ -439,3 +439,24 @@ the plan, and open issues found along the way are listed in `plan.md`.
   `PR_ASSERT(0)` in `mkconect.c` when `PR_StringToNetAddr` fails is gone,
   so the name goes to DNS. Checked on the Quadra: the alert says the
   server can't be found.
+- Plain text. `text/plain` is registered for display with
+  `NET_PlainTextConverter` (`txview.c`), as in `cvmime.c`: it sends the
+  text to the HTML parser after a `<PLAINTEXT>` tag. `file:` URLs got no
+  type at all, because nothing loaded the built-in extension table;
+  `NET_InitFileFormatTypes(NULL, NULL)` now runs before prefs are read, as
+  in `CFrontApp::ProperStartup`. Local `.html` files had only worked
+  because the content was sniffed. Folder listings now show each file's
+  type ("Plain Text", "Hypertext Markup Language"). Checked on the Quadra
+  with `plain.txt` over HTTP and from the disk, a local `.html` file, and
+  both kinds of folder listing.
+- Open Documents with a `/` in a file name. `fsspec_url` turned each name
+  into a URL path piece as is, so `a/b.html` became `/untitled/a/b.html`
+  and wasn't found. As in `CFileMgr::EncodeMacPath`, a `/` in a name now
+  becomes `:` (which can't occur in a Mac name), escaped to `%3A`, and
+  `url_to_native` turns `:` back into `/` for `file:` paths.
+  `XP_PlatformFileToURL` and `ConvertMacPathToUnixPath` swap the same way.
+  Folder listings (`XP_ReadDir`) show such a name as `a:b.html`, so its
+  link works; 1998 left those names alone and the file dropped out of the
+  listing. Checked on the Quadra: launching with `a/b.html` opens it, the
+  listing shows `a:b.html` and its link opens it, and `My Page.html`
+  still works.

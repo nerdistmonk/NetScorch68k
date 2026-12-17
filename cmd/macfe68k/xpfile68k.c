@@ -46,6 +46,10 @@ static void url_to_native(const char *src, char *dst, int absolute)
 		} else if (*src == '/') {
 			*d++ = ':';
 			src++;
+		} else if (*src == ':' && absolute) {
+			/* A '/' in a Mac name is ':' in the URL (fsspec_url). */
+			*d++ = '/';
+			src++;
 		} else
 			*d++ = *src++;
 	}
@@ -111,6 +115,8 @@ char *XP_PlatformFileToURL(const char *native)
 	for (s = native; *s; s++) {
 		if (*s == ':')
 			*d++ = '/';
+		else if (*s == '/')
+			*d++ = ':';
 		else if (*s == ' ') {
 			*d++ = '%';
 			*d++ = '2';
@@ -232,6 +238,7 @@ XP_DirEntryStruct *XP_ReadDir(XP_Dir dir)
 {
 	CInfoPBRec pb;
 	Str255 name;
+	unsigned char i;
 
 	if (!dir)
 		return NULL;
@@ -242,7 +249,10 @@ XP_DirEntryStruct *XP_ReadDir(XP_Dir dir)
 	pb.hFileInfo.ioFDirIndex = ++dir->index;
 	if (PBGetCatInfoSync(&pb) != noErr)
 		return NULL;
-	memcpy(dir->dirent.d_name, name + 1, name[0]);
+	/* A '/' in a name is ':' in URLs (see url_to_native), so folder
+	 * listings link to the file rather than a path that isn't there. */
+	for (i = 0; i < name[0]; i++)
+		dir->dirent.d_name[i] = name[i + 1] == '/' ? ':' : (char)name[i + 1];
 	dir->dirent.d_name[name[0]] = '\0';
 	return &dir->dirent;
 }
@@ -270,9 +280,11 @@ OSErr ConvertMacPathToUnixPath(const char *macPath, char **unixPath)
 		return memFullErr;
 	p[0] = '/';
 	strcpy(p + 1, macPath);
-	for (s = p; *s; s++)
+	for (s = p + 1; *s; s++)
 		if (*s == ':')
 			*s = '/';
+		else if (*s == '/')
+			*s = ':';
 	*unixPath = p;
 	return noErr;
 }
