@@ -108,6 +108,10 @@ Open issues found along the way:
     block's earlier owner. One such traced run died after 46 requests
     without writing its trace.
   - Rare in normal browsing so far, but it could crash anywhere.
+  - Not seen since 57e91ca (16 MB partition): five `many.html` runs on
+    the Quadra, each with 2,000 fresh URLs (10,000 requests), gave no
+    400, stall or crash. Still to check: whether the old 8 MB partition
+    brings it back (bug only hidden) or not.
 - Leaving `many.html` trips `client_deleted` at
   `modules/libimg/src/ilclient.c` line 1350 (not rechecked since the
   socket fix).
