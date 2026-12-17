@@ -301,6 +301,7 @@ PRInt32 ReadWriteProc(PRFileDesc *fd, void *buf, PRUint32 bytes, IOOperation op)
 		** with this thread.
 		** Don't compute error code from async call. Bug in OS returns a garbage value.
 		*/
+	    me->md.waitRef = NULL;
 	    me->io_pending = PR_TRUE;
 	    me->io_fd = refNum;
 		me->md.osErrCode = noErr;

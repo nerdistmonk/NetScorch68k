@@ -425,3 +425,17 @@ the plan, and open issues found along the way are listed in `plan.md`.
   visited links showed as visited, and it saved cleanly at quit. A crash
   loses at most the last 29 visits; the header's key count then stays
   that much low, which only affects when the table grows.
+- Open Transport socket mix-up under many connections. Every endpoint's
+  notifier was given the same context, the PRThread, so an event on any
+  endpoint woke whatever that thread was waiting on. `CreateSocket` could
+  take another endpoint, and `OTBind`/`OTConnect` waits ended early with
+  `kOTOutStateErr`, which tripped `PR_ASSERT(0)` at `macsockotpt.c:170`.
+  Each provider now gets its own `NotifierContext` (endpoint plus
+  waiting thread), and the notifier wakes the thread only if it is
+  waiting on that endpoint (`md.waitRef`). Checked on the Quadra: four
+  `many.html` runs (2,000 images each) with no assertion.
+- A host name starting with "." (".0.2.2") no longer asserts.
+  `inet_addr` returns -1 on a bad address instead of asserting, and the
+  `PR_ASSERT(0)` in `mkconect.c` when `PR_StringToNetAddr` fails is gone,
+  so the name goes to DNS. Checked on the Quadra: the alert says the
+  server can't be found.

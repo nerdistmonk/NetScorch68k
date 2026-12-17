@@ -88,18 +88,28 @@ Left:
 Open issues found along the way:
 
 - Image inputs (`<INPUT TYPE=IMAGE>`) can't be clicked to submit a form.
-- `many.html`, a page with 2,000 images (each a new URL), shows three
-  faults, all on the Quadra:
-  - Under the burst of connections, an NSPR assertion at
-    `macsockotpt.c:170` (`PR_ASSERT(0)`): an Open Transport error that
-    `MacintoshErrorToPRError` doesn't know. Some images come out broken.
-  - One connection then stays at "Waiting for reply" for minutes.
-  - Leaving the page trips `client_deleted` at `modules/libimg/src/ilclient.c`
-    line 1350.
-- A host name that starts with "." (".0.2.2") trips an NSPR assertion in
-  `macsockotpt.c:1414` (`err == kOTNoError`), then says the connection
-  was refused rather than that the server can't be found. The app carries
-  on afterwards. Rechecked in the emulator after the docs split.
+- Heap corruption under `many.html` (2,000 images, each a new URL), on
+  the Quadra. After several hundred requests, the HTTP request built by
+  `net_build_http_request` (`mkhttp.c`) is already wrong before it
+  reaches the socket. The first bytes of its buffer are overwritten
+  (e.g. `\r\n\xd4\xf0\0\0\0\x32...`), so the server gets requests
+  starting at "Accept:" and answers 400. The browser then stalls and
+  starves the guest; Cmd-. and Cmd-Q get it back after 10–20 minutes.
+  - The buffer is a 322-byte `NewPtr` block, freed after every send, so
+    each request reuses the same address. Once corruption starts, every
+    later request at that address is hit: something keeps writing
+    through a stale pointer to memory it no longer owns. It is not an
+    overflow of the request itself (the damage starts at byte 0).
+  - Seen with python `http.server` (headers and body in separate
+    segments) more than with a server that sends them in one, so the
+    response-reading path (line buffers) is a suspect.
+  - Next step: trace `NewPtr`/`DisposePtr` with callers to find the
+    block's earlier owner. One such traced run died after 46 requests
+    without writing its trace.
+  - Rare in normal browsing so far, but it could crash anywhere.
+- Leaving `many.html` trips `client_deleted` at
+  `modules/libimg/src/ilclient.c` line 1350 (not rechecked since the
+  socket fix).
 - The app icon is still a placeholder; a new one has to be drawn (both
   1998 app icons are out, see `completed.md`).
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.

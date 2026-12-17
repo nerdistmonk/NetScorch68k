@@ -56,6 +56,7 @@ struct _MDThread {
 	PRLock		*asyncIOLock;
 	PRCondVar	*asyncIOCVar;
     void *cookie;
+    void *waitRef;		/* OT provider an async socket wait belongs to */
     PRBool notifyPending;
 };
 

@@ -51,6 +51,20 @@ typedef enum SndRcvOpCode {
 
 static InetSvcRef sSvcRef;
 
+// Every provider shares NotifierRoutine, and all of netlib's sockets are
+// driven by one thread.  OT doesn't tell the notifier which provider an event
+// came from, so each provider gets its own context; the notifier wakes the
+// thread only if it is waiting on that provider.  Otherwise an event on one
+// socket (say T_CONNECT) ends another socket's wait (say for T_OPENCOMPLETE).
+typedef struct NotifierContext {
+	struct NotifierContext *next;
+	void *provider;			// EndpointRef or sSvcRef; NULL until opened
+	PRThread *thread;
+} NotifierContext;
+
+static NotifierContext *sContexts;
+static NotifierContext sSvcContext;
+
 static pascal void  NotifierRoutine(void * contextPtr, OTEventCode code, 
 			OTResult result, void * cookie);
 
@@ -87,7 +101,11 @@ void _MD_InitNetAccess()
 	PR_ASSERT((sSvcRef != NULL) && (errOT == kOTNoError));
 
     /* Install notify function for DNR Address To String completion */
-	errOT = OTInstallNotifier(sSvcRef, NotifierRoutine, me);
+	sSvcContext.provider = sSvcRef;
+	sSvcContext.thread = me;
+	sSvcContext.next = sContexts;
+	sContexts = &sSvcContext;
+	errOT = OTInstallNotifier(sSvcRef, NotifierRoutine, &sSvcContext);
 	PR_ASSERT(errOT == kOTNoError);
 
     /* Put us into async mode */
@@ -174,17 +192,28 @@ static void macsock_map_error(OSStatus err)
 	}
 }
 
+static NotifierContext *FindContext(void *provider)
+{
+	NotifierContext *ctx;
+
+	for (ctx = sContexts; ctx != NULL; ctx = ctx->next)
+		if (ctx->provider == provider)
+			return ctx;
+	return NULL;
+}
+
 static void PrepareThreadForAsyncIO(PRThread *thread, EndpointRef endpoint, PRInt32 osfd)
 {
-	OSStatus err;
+	NotifierContext *ctx = FindContext(endpoint);
 
-    thread->io_pending = PR_TRUE;
-    thread->io_fd = osfd;
+	PR_ASSERT(ctx != NULL);
+	if (ctx != NULL)
+		ctx->thread = thread;
+
     thread->md.osErrCode = noErr;
-
-	OTRemoveNotifier(endpoint);
-	err = OTInstallNotifier(endpoint, NotifierRoutine, thread);
-	PR_ASSERT(err == kOTNoError);
+    thread->md.waitRef = endpoint;
+    thread->io_fd = osfd;
+    thread->io_pending = PR_TRUE;
 }
 
 // Notification routine
@@ -192,9 +221,18 @@ static void PrepareThreadForAsyncIO(PRThread *thread, EndpointRef endpoint, PRIn
 // A5 is OK. Cannot allocate memory here
 pascal void  NotifierRoutine(void * contextPtr, OTEventCode code, OTResult result, void * cookie)
 {
-	PRThread * thread = (PRThread *) contextPtr;
+	NotifierContext *ctx = (NotifierContext *) contextPtr;
+	PRThread * thread = ctx->thread;
+	void *waitRef = ctx->provider;
     _PRCPU *cpu = _PR_MD_CURRENT_CPU();	
 	
+	// CreateSocket waits on the context itself; the provider isn't known yet
+	if (code == T_OPENCOMPLETE) {
+		waitRef = ctx;
+		if (result == kOTNoError)
+			ctx->provider = cookie;
+	}
+
 	switch (code)
 	{
 // Async Completion Event
@@ -217,6 +255,8 @@ pascal void  NotifierRoutine(void * contextPtr, OTEventCode code, OTResult resul
 		case T_DNRSTRINGTOADDRCOMPLETE:
 // Option Management Request Complete Event
 		case T_OPTMGMTCOMPLETE:
+			if (!thread->io_pending || thread->md.waitRef != waitRef)
+				break;
 			thread->md.osErrCode = result;
 			thread->md.cookie = cookie;
 		    if (_PR_MD_GET_INTSOFF()) {
@@ -238,7 +278,7 @@ pascal void  NotifierRoutine(void * contextPtr, OTEventCode code, OTResult resul
 // T_DISCONNECT; if a thread is blocked on this endpoint (e.g. a refused
 // connect) wake it so it can fetch the reason with OTRcvDisconnect
 		case T_DISCONNECT:
-			if (!thread->io_pending)
+			if (!thread->io_pending || thread->md.waitRef != waitRef)
 				break;
 			thread->md.osErrCode = kOTLookErr;
 			thread->md.cookie = cookie;
@@ -261,21 +301,35 @@ pascal void  NotifierRoutine(void * contextPtr, OTEventCode code, OTResult resul
 
 static OSErr CreateSocket(int type, EndpointRef *endpoint)
 {
-	OSStatus err;
+	OSStatus err = kEPROTONOSUPPORTErr;
 	PRThread *me = _PR_MD_CURRENT_THREAD();
+	NotifierContext *ctx;
+
+	ctx = PR_NEW(NotifierContext);
+	if (ctx == NULL)
+		return kENOBUFSErr;
+	ctx->provider = NULL;
+	ctx->thread = me;
+
+	me->md.osErrCode = noErr;
+	me->md.waitRef = ctx;
+	me->io_fd = -1;
+	me->io_pending = PR_TRUE;
 
 	switch (type){
 		case SOCK_STREAM:
 			err = OTAsyncOpenEndpoint(OTCreateConfiguration(kTCPName), 0, NULL, 
-					NotifierRoutine, me);
+					NotifierRoutine, ctx);
 			break;
 		case SOCK_DGRAM:
 			err = OTAsyncOpenEndpoint(OTCreateConfiguration(kUDPName), 0, NULL,
-					NotifierRoutine, me);
+					NotifierRoutine, ctx);
 			break;
 	}
-	if (err != kOTNoError)
+	if (err != kOTNoError) {
+		me->io_pending = PR_FALSE;
 		goto ErrorExit;
+	}
 
 	WaitOnThisThread(me, PR_INTERVAL_NO_TIMEOUT);
 
@@ -283,12 +337,16 @@ static OSErr CreateSocket(int type, EndpointRef *endpoint)
 	if (err != kOTNoError)
 		goto ErrorExit;
 
-	*endpoint = me->md.cookie;
+	*endpoint = ctx->provider;
 	PR_ASSERT(*endpoint != NULL);
+
+	ctx->next = sContexts;
+	sContexts = ctx;
 
 	return kOTNoError;
 
 ErrorExit:
+	PR_DELETE(ctx);
 	return err;
 }
 
@@ -1246,6 +1304,19 @@ PRInt32 _MD_closesocket(PRInt32 osfd)
 	if (err != kOTNoError)
 		goto ErrorExit;
 
+	{
+		NotifierContext **link;
+
+		for (link = &sContexts; *link != NULL; link = &(*link)->next) {
+			if ((*link)->provider == endpoint) {
+				NotifierContext *ctx = *link;
+				*link = ctx->next;
+				PR_DELETE(ctx);
+				break;
+			}
+		}
+	}
+
 	return kOTNoError;
 
 ErrorExit:
@@ -1410,8 +1481,10 @@ PR_IMPLEMENT(unsigned long) inet_addr(const char *cp)
 	OSStatus err;
 	InetHost host;	
 
+	// BSD contract: INADDR_NONE on failure (PR_StringToNetAddr checks for -1)
 	err = OTInetStringToHost((char*) cp, &host);
-	PR_ASSERT(err == kOTNoError);
+	if (err != kOTNoError)
+		return (unsigned long) -1;
 	
 	return host;
 }

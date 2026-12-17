@@ -692,7 +692,6 @@ net_FindAddress (const char *host_ptr,
     if (is_numeric_ip) {
 		PRUint16 port = net_addr->inet.port;  /* save a copy */
 		if(PR_SUCCESS != PR_StringToNetAddr(host_port, net_addr)) {
-			PR_ASSERT(0);
 			PR_Free(host_port);
 			return(-1); /* fail */
 		}
