@@ -38,6 +38,7 @@
 #include "shist.h"
 #include "il_strm.h"
 #include "libimg.h"
+#include "cvchunk.h"
 #include "qdfe.h"
 #include "fetimer68k.h"
 #include "xpfile68k.h"
@@ -1884,6 +1885,9 @@ static int start_engine(void)
 	/* libimg asks for images through the cache (FO_CACHE_AND_INTERNAL_IMAGE). */
 	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_INTERNAL_IMAGE, NULL,
 					 NET_CacheConverter);
+	/* HTTP/1.1 servers send most pages chunked (also from cvmime.c). */
+	NET_RegisterUniversalEncodingConverter("chunked", NULL,
+					       NET_ChunkedDecoderStream);
 	return 1;
 }
 

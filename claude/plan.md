@@ -86,6 +86,28 @@ partition (12 MB minimum, 16 MB preferred).
 
 Left:
 
+- The home page is hardcoded to the test server (`HOME_URL`,
+  `http://10.0.2.2:8000/`, in `browser.c`), so the release opens on a
+  refused-connection error away from the emulator. Kept on purpose while
+  releases are only for torture testing (user's call); make it a pref
+  once the preferences GUI exists.
+- A redirect to `https://` is fetched over plain HTTP, with `https://`
+  still shown in the address field. Until milestone 2, refuse it with a
+  clear message instead.
+- Error dialogs say "Mozilla" (e.g. "Mozilla is unable to locate the
+  server"); they should say NetScorch.
+
+Fixed after the user tested the prototype release (real-network bugs the
+local Python server hid):
+
+- Chunked pages showed chunk sizes (`2bc`) and could hang; gzip pages
+  showed binary. See milestone 3, "HTTP details".
+- A name that doesn't exist (NXDOMAIN, e.g. frogfind.net) stopped on
+  "Assertion failure: 0, at nsprpub/pr/src/md/mac/macsockotpt.c:188"
+  before the "unable to locate" dialog. Open Transport reports it as
+  `kOTBadNameErr`, which `macsock_map_error` didn't list. It now maps it
+  to `PR_DIRECTORY_LOOKUP_ERROR`, the other likely OT errors to their
+  NSPR errors, and anything else to `PR_UNKNOWN_ERROR` without asserting.
 
 Open issues found along the way:
 
@@ -167,7 +189,21 @@ are sent over HTTPS only.
   characters Mac Roman lacks (€) show as `?`. Entities and decimal
   references already convert.
 - HTTP details today's servers expect: `Host` header, a sensible
-  `User-Agent`, redirects, chunked transfer, no compression advertised.
+  `User-Agent`, redirects. Done early, as they blocked milestone 1
+  testing: chunked transfer (the 1998 decoder in `cvchunk.c` was never
+  registered, so chunk sizes like `2bc` showed in pages; it also spun
+  forever when a CR and its LF arrived in separate reads), and
+  `Accept-Encoding: identity` in place of `gzip`, which no decoder could
+  undo (frogfind showed binary). Test with a server that keeps
+  connections open and sends chunked, gzip-if-asked pages; Python's
+  `http.server` answers HTTP/1.0-style and hid both bugs.
+- gzip pages (`Content-Encoding: gzip`), so pages download smaller over
+  slow links. The 1998 decoder `network/cnvts/cvunzip.c` is in the drop
+  but not built; bring it back on a current zlib (shared with PNG, below;
+  not the drop's zlib 1.0.4, which has known holes), register it for
+  `gzip` and `x-gzip`, then put `gzip` back in `Accept-Encoding`
+  (`mkhttp.c`, where it now says `identity`). Check that gzip on top of
+  chunked works, and measure decode speed and memory on the IIci.
 - Cookies, so logins work. Netlib already stores, saves and sends them,
   accepting all with no prompt (the 1998 default), but it follows the 1997
   rules, and today's sites send cookies it gets wrong (all in
@@ -271,6 +307,16 @@ test list.
   mostly text-heavy (e.g. Wikipedia's mobile pages), chosen to cover tables,
   forms, logins, images and JavaScript, plus bad-certificate test sites.
 - Every fix is confirmed in the emulator before and after.
+- **DNS answers** can't be tested directly here: the sandbox intercepts
+  all UDP to port 53, and the guest has no internet. What worked: run
+  the emulator, test servers and AppleBridge in a private namespace
+  (`unshare --net --mount`, loopback up, `/etc/resolv.conf` bind-mounted
+  to `nameserver 127.0.0.1`), with a fake DNS on 127.0.0.1:5353 and a
+  throwaway emulator build whose libslirp takes its DNS port from
+  `SLIRP_DNS_PORT` (`get_dns_addr_resolv_conf` in `slirp.c`; the change
+  wasn't kept). Run every command that talks to the bridge through
+  `nsenter`. The guest stops asking a DNS server that has failed it, so
+  test a new failure on a fresh boot.
 - **AppleBridge** (`LoetLuemmel/AppleBridge`, MIT; tried with 0.8d70): a
   daemon in the guest that takes commands from a host server over slirp.
   It reads files, lists folders and running apps, launches apps, takes

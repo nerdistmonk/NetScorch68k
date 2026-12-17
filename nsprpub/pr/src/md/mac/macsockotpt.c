@@ -178,14 +178,48 @@ static void macsock_map_error(OSStatus err)
 			break;
 		}
 	} else {
-	PR_ASSERT(IsXTIError(err));
+	/* Not every OT error is an XTI one (the resolver and memory errors
+	 * aren't), and a network can hand back any of them, so none may
+	 * assert: an unlisted one is just an unknown failure. */
 	switch (err) {
 		case kOTNoDataErr:
 		case kOTFlowErr:
 			PR_SetError(PR_WOULD_BLOCK_ERROR, err);
 			break;
+		case kOTBadNameErr:		/* DNS: no such host (NXDOMAIN) */
+			PR_SetError(PR_DIRECTORY_LOOKUP_ERROR, err);
+			break;
+		case kOTBadAddressErr:
+			PR_SetError(PR_BAD_ADDRESS_ERROR, err);
+			break;
+		case kOTNoAddressErr:
+			PR_SetError(PR_ADDRESS_NOT_AVAILABLE_ERROR, err);
+			break;
+		case kOTAddressBusyErr:
+			PR_SetError(PR_ADDRESS_IN_USE_ERROR, err);
+			break;
+		case kOTAccessErr:
+			PR_SetError(PR_NO_ACCESS_RIGHTS_ERROR, err);
+			break;
+		case kOTBadReferenceErr:
+			PR_SetError(PR_BAD_DESCRIPTOR_ERROR, err);
+			break;
+		case kOTOutStateErr:
+			PR_SetError(PR_INVALID_STATE_ERROR, err);
+			break;
+		case kOTLookErr:		/* a disconnect arrived mid-call */
+			PR_SetError(PR_CONNECT_RESET_ERROR, err);
+			break;
+		case kOTBufferOverflowErr:
+			PR_SetError(PR_BUFFER_OVERFLOW_ERROR, err);
+			break;
+		case kOTNotSupportedErr:
+			PR_SetError(PR_OPERATION_NOT_SUPPORTED_ERROR, err);
+			break;
+		case kOTCanceledErr:
+			PR_SetError(PR_PENDING_INTERRUPT_ERROR, err);
+			break;
 		default:
-			PR_ASSERT(0);
 			PR_SetError(PR_UNKNOWN_ERROR, err);
 			break;
 	    }

@@ -166,6 +166,12 @@ PRIVATE int net_ChunkedWrite (NET_StreamClass *stream, char* s, int32 l)
 				   	        obj->in_buf_size);
                 obj->cur_state = FIND_CHUNK_SIZE;
             }
+            else if(obj->in_buf_size < 2)
+            {
+                /* a CR whose LF is in the next read: wait for it rather
+                 * than loop here forever */
+                return 1;
+            }
             else
             {
                 if(obj->in_buf_size >= 2)
@@ -252,6 +258,8 @@ PRIVATE void net_ChunkedComplete (NET_StreamClass *stream)
 	DataObject *obj=stream->data_object;	
 	(*obj->next_stream->complete)(obj->next_stream);
 
+    PR_FREEIF(obj->in_buf);
+    PR_Free(obj->next_stream);
     PR_Free(obj);
     return;
 }
@@ -261,6 +269,9 @@ PRIVATE void net_ChunkedAbort (NET_StreamClass *stream, int status)
 	DataObject *obj=stream->data_object;	
 	(*obj->next_stream->abort)(obj->next_stream, status);
 
+    PR_FREEIF(obj->in_buf);
+    PR_Free(obj->next_stream);
+    PR_Free(obj);
     return;
 }
 
