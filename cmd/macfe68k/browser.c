@@ -1919,14 +1919,14 @@ int main(void)
 	if (loading)
 		NET_InterruptWindow(cx);
 	qdfe_blur(cx);
-	/* The history database is only written out when it is synced or
-	 * closed; NET_ShutdownNetLib would do this, but isn't called. */
+	/* The Mac front end's order at quit (CFrontApp::~CFrontApp): write
+	 * out and close history, delete cache files the index doesn't know,
+	 * then shut netlib down, which saves cookies and writes out and closes
+	 * the cache index. */
 	GH_SaveGlobalHistory();
 	GH_FreeGlobalHistory();
-	/* As the Mac front end did at quit: delete cache files the index
-	 * doesn't know, then write out and close the index. */
 	NET_CleanupCacheDirectory("", "cache");
-	NET_CleanupCache("");
+	NET_ShutdownNetLib();
 	PREF_SavePrefFile();
 	CloseOpenTransport();
 	return 0;

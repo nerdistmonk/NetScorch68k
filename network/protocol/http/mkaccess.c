@@ -2513,7 +2513,9 @@ NET_SaveCookies(char * filename)
 		    XP_FileWrite("FALSE", -1, fp);
 		XP_FileWrite("\t", 1, fp);
 
-		PR_snprintf(date_string, sizeof(date_string), "%lu", cookie_s->expires);
+		/* time_t is 64 bits in Retro68's newlib. */
+		PR_snprintf(date_string, sizeof(date_string), "%lu",
+			    (unsigned long)cookie_s->expires);
 		XP_FileWrite(date_string, -1, fp);
 		XP_FileWrite("\t", 1, fp);
 

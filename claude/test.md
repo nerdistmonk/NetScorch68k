@@ -117,6 +117,10 @@ no warnings under `-Wall -Wextra`. To check it:
   result beside each.
 - `edit.html`: the Edit menu. A text field, a MAXLENGTH=5 field, a
   password field and a textarea; Submit shows the values in the server log.
+- `cookie.html`: sets a cookie lasting until 2030 with a META Set-Cookie.
+  After quitting, `MagicCookie` in the app's folder should list
+  `nscookie hello` with expiry 1924991999 (give or take the clock
+  difference with the server), and after the next launch requests send it.
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
   images in a table, for milestone 1.
 - `cellspace.html`: table, row and cell colours and a table `BACKGROUND`

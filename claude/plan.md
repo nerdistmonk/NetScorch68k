@@ -91,7 +91,6 @@ Open issues found along the way:
 - History is written only at quit, or when it outgrows its 64 KB buffer
   pool. A crash after such a spill leaves a file with no valid header,
   which `glhist.c` neither opens nor deletes.
-- `NET_ShutdownNetLib` isn't called at quit, so cookies aren't saved.
 - A host name that starts with "." (".0.2.2") trips an NSPR assertion in
   `macsockotpt.c:1414` (`err == kOTNoError`), then says the connection
   was refused rather than that the server can't be found. The app carries
@@ -138,7 +137,8 @@ so we follow it.
 **Exit test:** as elinks68k's: a test CA with servers for a good
 certificate, a wrong name, an expired one and a self-signed one (an OT
 `Hosts` file maps the name to the host). The good one loads; the others are
-refused; real HTTPS sites on the test list load.
+refused; real HTTPS sites on the test list load. Cookies marked `secure`
+are sent over HTTPS only.
 
 ### 3. The modern web, readably
 
@@ -146,7 +146,24 @@ refused; real HTTPS sites on the test list load.
   for characters Mac Roman lacks. Almost every site today is UTF-8.
 - HTTP details today's servers expect: `Host` header, a sensible
   `User-Agent`, redirects, chunked transfer, no compression advertised.
-- Cookies, so logins work.
+- Cookies, so logins work. Netlib already stores, saves and sends them,
+  accepting all with no prompt (the 1998 default), but it follows the 1997
+  rules, and today's sites send cookies it gets wrong (all in
+  `mkaccess.c`, `net_IntSetCookieString`):
+  - `domain=example.com`, today's usual form, is refused: the domain must
+    contain two dots, so only `.example.com` passes. Follow RFC 6265
+    instead (a leading dot is optional), but still refuse a bare
+    top-level domain like `com` or `co.uk`.
+  - `Max-Age` is ignored, so a cookie that has only `Max-Age` ends with
+    the session, and `Max-Age=0` doesn't delete one.
+  - Limits: 20 cookies per server and 300 in all; when full, the oldest
+    is dropped. Sites today set more than 20 per domain, so a login
+    cookie can be pushed out. Raise the limits after measuring memory use
+    (Firefox allows 180 per host).
+  - A cookie over 4 KB is cut short and stored broken; refuse it instead.
+  - Attributes are found with a substring search, so `secure` anywhere
+    after the first `;`, even inside another attribute's value, marks
+    the cookie secure. Parse the attributes properly.
 - PNG images. Today they are stubbed: `if.c` recognises PNGs and hands
   them to `il_png_*` stubs in `fe68k.c`, so each shows the broken-image
   icon. The drop has Netscape's glue, `modules/libimg/src/ipng.c` (and
@@ -185,6 +202,8 @@ with correct punctuation.
 
 - Start the JavaScript runtime (mocha) and turn `javascript.enabled` on.
 - Scripts that fail must not crash or hang the browser; limit run time.
+- `document.cookie`. Netlib ignores `HttpOnly` today, so scripts would see
+  those cookies too; hide them from scripts.
 
 **Exit test:** the JavaScript pages on the test list work, and a page with a
 runaway script can be stopped.
@@ -297,6 +316,11 @@ test list.
   partition's 7.7 MB heap. Real sites will need more; measure them once the
   site test list exists.
 - **The site test list.** Deferred until milestone 2 (HTTPS) is done.
+- **Cookie controls.** There's no way to see, delete or refuse cookies.
+  Netlib has "refuse third-party" and "never accept" settings, but no
+  window to set them. The 1998 per-site allow and block lists and the
+  cookie viewer (`CookieManagement`) aren't built. Decide whether 1.0
+  needs any of these.
 
 ## How to work on it
 

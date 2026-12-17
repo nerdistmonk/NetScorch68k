@@ -403,3 +403,15 @@ the plan, and open issues found along the way are listed in `plan.md`.
   run. Unlike LUndoer, which kept the last action for the window, it is
   dropped when the focus moves to another field or the page changes. Copy
   leaves it alone.
+- Cookies are saved at quit. The app now quits in the Mac front end's
+  order (`CFrontApp::~CFrontApp` in `uapp.cp`): write out and close
+  history, `NET_CleanupCacheDirectory`, then `NET_ShutdownNetLib`, which
+  saves cookies and writes out and closes the cache index, then prefs.
+  `xpHTTPCookie` had the same `":"` name problem as history; it is now
+  "MagicCookie" in the app's folder, the 1998 name (STR# 300). Saving also
+  wrote every expiry as 0: `NET_SaveCookies` printed the 8-byte `time_t`
+  with `%lu`, which on the 68k reads the high word, so it is cast to
+  `unsigned long` now. Checked on the Quadra with `cookie.html`: the file
+  lists the cookie with its 2030 expiry, the next launch sends it with
+  every request, history and the cache index are still written at quit,
+  and quitting during a load exits cleanly.
