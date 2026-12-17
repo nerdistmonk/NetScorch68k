@@ -250,7 +250,10 @@ the plan, and open issues found along the way are listed in `plan.md`.
     tiles a cell's from its corner after its BGCOLOR. Both draw only once
     the image has fully loaded, then one coalesced redraw of the visible
     page runs from a timeout (never inside the image library or layout);
-    an animated backdrop shows its first frame. CSS tile modes are honoured.
+    an animated backdrop shows its first frame (a deliberate change from
+    1998, which repainted the whole page offscreen on every frame: without
+    a compositor each frame would redraw the visible page, flickering and
+    tying up a IIci). CSS tile modes are honoured.
     Checked with `testpages/bg.html` (body; scrolling keeps the tiles
     aligned), `bgcell.html` (cell, GIF over BGCOLOR, table background,
     row overriding table) and `bgmiss.html` (404s: colours only, no
@@ -269,6 +272,31 @@ the plan, and open issues found along the way are listed in `plan.md`.
   Checked with `testpages/cellspace.html` on the Quadra setting (first draw
   and after scrolling); `bg.html`, `bgcell.html`, `m1.html` and
   `index.html` otherwise unchanged.
+- Table memory leaks and a crash on leaving a page with a captioned table:
+  fixed. Found on the HTML 3.2 spec, which lost about 700 KB per visit
+  and crashed NetScorch (or froze the Mac) after a few visits.
+  - `cell_bg_image` (ours, for backdrops without a compositor) was set
+    only for table cells, so a caption cell's held arena garbage that
+    leaving the page "freed" (error 3). It is now cleared wherever a cell
+    is made (laycell.c, layblock.c, laycols.c).
+  - `lo_fill_cell_array` (laytable.c) still cut each row's cell chain, as
+    1998 did when `lo_EndTable` freed cell records through the cell
+    array; that free was moved to the table's recycling, which walks the
+    row lists, so every cell record but the first in each row (with its
+    re-parse tags) leaked. The cut is gone.
+  - `lo_FreeCaptionCell` freed the caption cell, which the line list also
+    frees, and first cleared its `next`. As it runs while the line list is
+    being recycled, everything after the caption (the rest of the table
+    and page: text, images) was never freed. It now only drops the cell's
+    pointers into the table record. Both are 1998 bugs.
+  Checked on the IIci setting: `tables.html` (the spec's two tables) six
+  times and the spec page three times with no crash; free memory back on
+  the start page now stays put (a few hundred bytes per visit, history).
+  The spec page's low point is about 2.4 MB free of 7.7 MB.
+- Memory partition: 12 MB minimum, 16 MB preferred (`size.r`), up from
+  8 MB. The HTML 3.2 spec, the heaviest page so far, used about 5.3 MB of
+  the 8 MB partition; the rest is room for real sites and large images.
+  It needs a Mac with 16 MB of RAM.
 - Share the CPU: background apps get no time while `PREF_Init` runs at
   launch (about 10 s on the IIci) or while one of Netscape's alerts is up.
   Found with AppleBridge, whose daemon missed its heartbeats from about

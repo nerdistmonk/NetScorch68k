@@ -1,7 +1,10 @@
 #include "Processes.r"
 
 /* The whole 2.6 MB program is loaded into the application heap, so the
-   default 1 MB partition is too small. */
+   default 1 MB partition is too small. The HTML 3.2 spec needs about
+   5.3 MB of an 8 MB partition; the minimum leaves room for real sites
+   and large images, and a Mac with 16 MB of RAM can run it. Preferred
+   size first, then the minimum. */
 resource 'SIZE' (-1) {
 	reserved,
 	ignoreSuspendResumeEvents,
@@ -19,6 +22,6 @@ resource 'SIZE' (-1) {
 	reserved,
 	reserved,
 	reserved,
-	8 * 1024 * 1024,
-	8 * 1024 * 1024
+	16 * 1024 * 1024,
+	12 * 1024 * 1024
 };

@@ -5940,8 +5940,13 @@ lo_fill_cell_array(lo_TableRec *table, lo_cell_data XP_HUGE *cell_array,
 			x += cell_ptr->colspan;
 
 			col_max = col_max->next;
+			/*
+			 * 1998 cut each row's cell chain here, from when lo_EndTable
+			 * freed the records through cell_array. They are now freed
+			 * through the row lists when the table is recycled, so the
+			 * cut leaked every cell but the first in each row.
+			 */
 			cell_ptr = cell_ptr->next;
-			cell_array[indx].cell->next = NULL;
 		}
 		row_ptr = row_ptr->next;
 		row_max = row_max->next;
@@ -8516,21 +8521,18 @@ static void lo_UpdateCaptionCellFromSubDoc( MWContext *context, lo_DocState *sta
 	lo_RenumberCell(state, cell_ele);
 }
 
-/* Only deletes the cell itself.  Assumes that stuff the cell points to will get deleted
-   elsewhere */
+/*
+ * The caption cell is on the document's line list, which scrapes and frees
+ * it. 1998 freed it here as well, clearing its next pointer first; as this
+ * runs while the line list is being recycled, that cut the list after the
+ * caption, so the rest of the table and of the page leaked. Only drop the
+ * pointers back into the table record being freed.
+ */
 static void lo_FreeCaptionCell( MWContext *context, lo_DocState *state, LO_CellStruct *cell_ele)
 {
-	cell_ele->next = NULL;
-	cell_ele->prev = NULL;
-	cell_ele->cell_list = NULL;
-	cell_ele->cell_list_end = NULL;
-	cell_ele->cell_float_list = NULL;
 	cell_ele->table_cell = NULL;
 	cell_ele->table_row = NULL;
 	cell_ele->table = NULL;
-
-	lo_FreeElement(context, (LO_Element *)cell_ele, TRUE);
-
 }
 #ifdef TEST_16BIT
 #undef XP_WIN16

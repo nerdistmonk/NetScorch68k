@@ -300,6 +300,7 @@ lo_init_block_cell(MWContext *context, lo_DocState *state, lo_Block *block)
 	cell->cell_float_list = NULL;
     cell->cell_inflow_layer = NULL;
     cell->cell_bg_layer = NULL;
+    cell->cell_bg_image = NULL;
 	cell->table_cell = NULL;
 	cell->table_row = NULL;
 	cell->table = NULL;
@@ -1836,6 +1837,7 @@ lo_create_layer_blockage(MWContext *context, lo_DocState *state)
 		top_state->layout_blocking_element->lo_cell.cell_list_end = NULL;
 		top_state->layout_blocking_element->lo_cell.cell_float_list = NULL;
 		top_state->layout_blocking_element->lo_cell.cell_bg_layer = NULL;
+		top_state->layout_blocking_element->lo_cell.cell_bg_image = NULL;
 		top_state->layout_blocking_element->lo_cell.backdrop.bg_color = NULL;
 	}
 

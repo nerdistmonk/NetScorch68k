@@ -44,7 +44,8 @@ You need the Retro68 m68k toolchain and CMake.
     make -C build
 
 This produces `build/NetScorch.bin`, a MacBinary application. It needs System 7.6
-or later with Open Transport and an 8 MB memory partition.
+or later with Open Transport and a 12 MB memory partition (16 MB
+preferred), so a Mac with at least 16 MB of RAM.
 
 ## Trying it
 

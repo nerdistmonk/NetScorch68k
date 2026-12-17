@@ -521,6 +521,7 @@ lo_CaptureLines(MWContext *context, lo_DocState *state, int32 col_width,
 	cell->cell_list = eptr;
 	cell->cell_list_end = last_eptr;
     cell->cell_bg_layer = NULL;
+    cell->cell_bg_image = NULL;
     cell->cell_inflow_layer = NULL;
 	cell->table_cell = NULL;
 	cell->table_row = NULL;

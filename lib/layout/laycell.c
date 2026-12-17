@@ -823,6 +823,7 @@ lo_SmallSquishSubDocToCell(MWContext *context, lo_DocState *state,
 	cell->isCaption = FALSE;
 
     cell->cell_bg_layer = NULL;
+    cell->cell_bg_image = NULL;
     cell->cell_inflow_layer = NULL;
 
 	lo_CreateCellFromSubDoc (context, state, subdoc, cell, ptr_dx, ptr_dy );

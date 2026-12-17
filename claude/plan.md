@@ -29,7 +29,7 @@ plugins.
   setting (there is no real machine).
 - Reference: a Quadra 650 (68040, 33 MHz).
 - Basilisk68k's speed limit matches both, so emulator timings count.
-- Memory budget: to be set once we measure it (milestone 1).
+- Memory: a 12 MB partition (16 MB preferred), so 16 MB of RAM.
 
 ## How it fits together
 
@@ -81,13 +81,11 @@ refused connections; the disk cache and global history dates; images
 (broken-image icons and placeholders, `BACKGROUND` images); CPU sharing
 (alerts, launch and the first page load); Apple Events, the Finder bundle and
 document icon, `file:` URLs and folder listings; table backgrounds
-between cells; Return submits forms.
+between cells; Return submits forms; table memory leaks; the memory
+partition (12 MB minimum, 16 MB preferred).
 
 Left:
 
-- Measure memory use and set the app's memory size. (AppleBridge's
-  PROCLIST, with the start page loaded: 8,404,992-byte partition, 5,191,624
-  bytes used.)
 
 Open issues found along the way:
 
@@ -116,7 +114,6 @@ Open issues found along the way:
 - The app icon is still a placeholder; a new one has to be drawn (both
   1998 app icons are out, see `completed.md`).
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
-- An animated `BACKGROUND` image shows only its first frame.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
@@ -330,11 +327,10 @@ test list.
 
 ## Open decisions
 
-- **The memory budget.** The About box shows free heap now and the lowest
-  since launch. First reading, on the IIci after the three local test
-  pages: about 2.6 MB used (mostly the program itself) of the 8 MB
-  partition's 7.7 MB heap. Real sites will need more; measure them once the
-  site test list exists.
+- **The memory budget.** Set at a 12 MB partition (16 MB preferred). The
+  About box shows free heap now and the lowest since launch; the HTML 3.2
+  spec needed about 5.3 MB. Re-check against real sites once the site test
+  list exists.
 - **The site test list.** Deferred until milestone 2 (HTTPS) is done.
 - **Cookie controls.** There's no way to see, delete or refuse cookies.
   Netlib has "refuse third-party" and "never accept" settings, but no
