@@ -2006,6 +2006,141 @@ lo_process_optgroup_tag(MWContext *context, lo_DocState *state,
 
 
 /*
+ * FIELDSET draws as a one-cell, full-width table with a groove
+ * border, built the way lo_SetStyleSheetBoxProperties builds a CSS
+ * box, so table relayout replays it like any tag that opens a cell.
+ * The LEGEND is a bold first line inside the box.
+ */
+static void
+lo_begin_fieldset(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	/* writable: lo_ValueOrPercent edits the string in place */
+	char border[] = "2";
+	char border_style[] = "groove";
+	char width[] = "100%";
+	char cellpad[] = "6";
+	char cellspace[] = "0";
+	char valign[] = "TOP";
+
+	if (state->in_paragraph != FALSE)
+	{
+		lo_CloseParagraph(context, &state, tag, 2);
+	}
+
+	lo_BeginTableAttributes(context, state,
+		NULL,			/* align */
+		border,
+		NULL, NULL, NULL, NULL,	/* per-side borders */
+		NULL,			/* border color */
+		border_style,
+		NULL, NULL,		/* vspace, hspace */
+		NULL, NULL,		/* bgcolor, background */
+		width,
+		NULL,			/* height */
+		cellpad,
+		NULL, NULL, NULL, NULL,	/* per-side padding */
+		cellspace,
+		NULL);			/* cols */
+	if (state->sub_state != NULL)
+	{
+		state = state->sub_state;
+	}
+	if (state->current_table == NULL)
+	{
+		return;
+	}
+	state->current_table->is_fieldset = TRUE;
+
+	lo_BeginTableRowAttributes(context, state, state->current_table,
+		NULL, NULL, valign, NULL);
+	if (state->sub_state != NULL)
+	{
+		state = state->sub_state;
+	}
+	if (state->current_table != NULL &&
+		state->current_table->row_ptr != NULL)
+	{
+		lo_BeginTableCellAttributes(context, state,
+			state->current_table,
+			NULL, NULL, NULL,	/* colspan, rowspan, nowrap */
+			NULL, NULL,		/* bgcolor, background */
+			LO_TILE_BOTH,
+			NULL, NULL,		/* valign, halign */
+			NULL, NULL,		/* width, height */
+			FALSE,			/* not a header */
+			FALSE);			/* no cell borders */
+	}
+}
+
+/*
+ * </FIELDSET> closes the innermost FIELDSET box, and any tables
+ * left open inside it; with no box open it is ignored.
+ */
+static void
+lo_end_fieldset(MWContext *context, lo_DocState *state)
+{
+	lo_TopState *top_state = state->top_state;
+	lo_DocState *sptr;
+	lo_TableRec *box;
+	intn guard;
+
+	box = NULL;
+	for (sptr = top_state->doc_state; sptr != NULL; sptr = sptr->sub_state)
+	{
+		if ((sptr->current_table != NULL)&&
+			(sptr->current_table->is_fieldset))
+		{
+			box = sptr->current_table;
+		}
+	}
+	if (box == NULL)
+	{
+		return;
+	}
+
+	/* Each pass closes the innermost table; stop once the box is gone. */
+	for (guard = 0; guard < 100; guard++)
+	{
+		Bool open;
+
+		state = lo_TopSubState(top_state);
+		lo_CloseTable(context, state);
+
+		open = FALSE;
+		for (sptr = top_state->doc_state; sptr != NULL;
+			sptr = sptr->sub_state)
+		{
+			if (sptr->current_table == box)
+			{
+				open = TRUE;
+			}
+		}
+		if (!open)
+		{
+			break;
+		}
+	}
+}
+
+/* Hard breaks: table relayout drops soft ones as word wraps. */
+static void
+lo_process_legend_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	if (tag->is_end == FALSE)
+	{
+		lo_SetLineBreakState(context, state, FALSE,
+			LO_LINEFEED_BREAK_HARD, 1, FALSE);
+	}
+	lo_ProcessFontTag(state, tag, LO_FONT_BOLD, 0);
+	if (tag->is_end != FALSE)
+	{
+		lo_SetLineBreakState(context, state, FALSE,
+			LO_LINEFEED_BREAK_HARD, 1, FALSE);
+	}
+}
+
+
+/*
  * THEAD, TBODY and TFOOT: a section boundary ends any open row (and
  * an unclosed cell), and rows inside TFOOT are flagged so lo_EndTable
  * can draw them last.
@@ -6742,6 +6877,20 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 
 		case P_OPTGROUP:
 			lo_process_optgroup_tag(context, state, tag);
+			break;
+
+		case P_FIELDSET:
+			if (state->hide_content)
+				break;
+			if (tag->is_end == FALSE)
+				lo_begin_fieldset(context, state, tag);
+			else
+				lo_end_fieldset(context, state);
+			break;
+
+		case P_LEGEND:
+			if (!state->hide_content)
+				lo_process_legend_tag(context, state, tag);
 			break;
 
 		/*

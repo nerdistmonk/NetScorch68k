@@ -5372,6 +5372,7 @@ lo_BeginTableAttributes(MWContext *context,
 	table->table_ele = table_ele;
 	table->current_subdoc = NULL;
 	table->in_tfoot = FALSE;
+	table->is_fieldset = FALSE;
 	table->col_widths = NULL;
 	table->col_count = 0;
 	table->group_width = NULL;

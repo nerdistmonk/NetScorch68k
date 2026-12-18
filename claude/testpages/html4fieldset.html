@@ -1,0 +1,22 @@
+<HTML><HEAD><TITLE>HTML4 FIELDSET</TITLE></HEAD>
+<BODY>
+<P>Before the first box.
+<FORM action="/submit4" method="get">
+<FIELDSET>
+  <LEGEND>Login</LEGEND>
+  Name: <INPUT name="n" size="12">
+  <FIELDSET><LEGEND>Nested</LEGEND>Inner box text.</FIELDSET>
+  After the nested box.
+</FIELDSET>
+</FORM>
+<P>Between boxes.
+<FIELDSET>No legend here, just text that is long enough to wrap onto a second line when the window is narrow.</FIELDSET>
+<TABLE BORDER=1 WIDTH="80%"><TR>
+<TD>Cell one</TD>
+<TD><FIELDSET><LEGEND>In a cell</LEGEND>Cell box text that wraps inside the cell box.</FIELDSET></TD>
+</TR></TABLE>
+<FIELDSET><LEGEND>Unclosed table</LEGEND>
+<TABLE BORDER=1><TR><TD>inner
+</FIELDSET>
+<P>After everything.
+</BODY></HTML>

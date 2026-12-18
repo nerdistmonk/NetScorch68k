@@ -349,6 +349,7 @@ typedef struct lo_TableRec_struct {
 	int32 group_span;
 	Bool group_open;
 	Bool group_has_cols;
+	Bool is_fieldset;		/* the box of an HTML 4 FIELDSET */
 } lo_TableRec;
 
 
