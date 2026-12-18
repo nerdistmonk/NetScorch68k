@@ -17,7 +17,7 @@
 
 # 
 open(PA_TAGS, "<pa_tags.h");
-open(HASH, "|/usr/local/bin/gperf -T -t -l -Npa_LookupTag -p -k1,\$,2,3 > gperf.out.$$");
+open(HASH, "|gperf -T -t -l -Npa_LookupTag -p -k1,\$,2,3,4 > gperf.out.$$");
 print HASH 'struct pa_TagTable { char *name; int id; };
 %%
 ';
@@ -25,7 +25,12 @@ print HASH 'struct pa_TagTable { char *name; int id; };
 open(RMAP, ">pa_hash.rmap");
 $nextval = 0;
 
+# Tags inside #ifdef (SHACK) stay out, as in the 1998 table.
+$depth = 0;
 while (<PA_TAGS>) {
+  if (/^#[ 	]*if/) { $depth++; next; }
+  if (/^#[ 	]*endif/) { $depth--; next; }
+  next if ($depth > 0);
   if (/^#[ 	]*define[ 	]([A-Z_][A-Z0-9_]+)[ 	]*(.*)/) {
     $var = $1;
     $val = $2;
@@ -62,9 +67,9 @@ unlink("gperf.out.$$");
 open(T, "<pa_hash.template");
 
 while (<T>) {
-  if (/^@begin/) {
+  if (/^\@begin/) {
     ($name, $start, $end) =
-      m#@begin[ 	]*([A-Za-z0-9_]+)[ 	]*/([^/]*)/[ 	]*/([^/]*)/#;
+      m#\@begin[ 	]*([A-Za-z0-9_]+)[ 	]*/([^/]*)/[ 	]*/([^/]*)/#;
     $line = <C> until (eof(C) || $line =~ /$start/);
     if ($line =~ /$start/) {
       $template{$name} .= $line;
@@ -73,14 +78,14 @@ while (<T>) {
 	$template{$name} .= $line;
       } until ($line =~ /$end/ || eof(C));
     }
-  } elsif (/^@include/) {
-    ($name) = /@include[ 	]*(.*)$/;
+  } elsif (/^\@include/) {
+    ($name) = /\@include[ 	]*(.*)$/;
     print $template{$name};
-  } elsif (/^@sub/) {
+  } elsif (/^\@sub/) {
     ($name, $old, $new) =
-      m#@sub[ 	]*([A-Za-z0-9_]*)[ 	]/([^/]*)/([^/]*)/#;
+      m#\@sub[ 	]*([A-Za-z0-9_]*)[ 	]/([^/]*)/([^/]*)/#;
     $template{$name} =~ s/$old/$new/g;
-  } elsif (/^@/) {
+  } elsif (/^\@/) {
     ;
   } else {
     print $_;

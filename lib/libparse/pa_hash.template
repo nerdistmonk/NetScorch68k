@@ -15,7 +15,7 @@
 @!
 @begin MACROS /#define/ /^$/
 @begin HASH_TABLE /static unsigned [a-z]+ (asso_values|hash_table)/ /};/
-@begin HASH_FUNC /register int hval = len;/ /return hval/
+@begin HASH_FUNC /register (unsigned )?int hval = len;/ /return hval/
 @sub HASH_FUNC /return hval \+/hval +=/
 @sub HASH_FUNC /str\[/MYLOWER(str[/
 @sub HASH_FUNC /]]/])]/
