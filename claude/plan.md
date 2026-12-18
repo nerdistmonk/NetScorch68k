@@ -106,10 +106,9 @@ Left:
   kept-open connections, chunked bodies, 1xx interim responses,
   conditional requests (304), ranges, redirects (301, 302, 303, 307,
   308), the `gzip` and `deflate` content codings, message framing,
-  chunked trailers and the caching rules. Missing, each to be
-  shown failing against `modsrv` first:
-  - `Connection: close` and a server closing a kept-open connection
-    mid-reuse retry idempotent requests once.
+  chunked trailers, the caching rules and connection reuse (closed or
+  reset connections, POSTs never resent). Missing, each to be shown
+  failing against `modsrv` first:
   - 401 with `WWW-Authenticate: Digest` (only Basic today, check), 407
     for proxies, 429 and 503 `Retry-After` shown sensibly, 416.
   - `Content-Disposition` filename (RFC 6266, including `filename*`) for

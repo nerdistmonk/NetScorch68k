@@ -225,7 +225,9 @@ Testing section) and find its clone through `$AB_DIR` (default
   faults (`&tecl`, `&cl2`, `/204`, a 304 with a length via `&lm`),
   chunked trailers (`&trailer`), caching headers (`&cc=`, `&age=`,
   `&vary=`, `&exp=`; `Cache-Control` comes before `Date`), redirects,
-  `/reset` and `/reset-late` RSTs (see the top of the file). Python's
+  `/reset` and `/reset-late` RSTs, a close after the page (`&fin`, or
+  `&close` with `Connection: close`), a count of POSTs received
+  (`/posts`) (see the top of the file). Python's
   `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,
   so test HTTP/1.1 work against this one. The guest reaches it as
   `http://10.0.2.2:8001/`.
@@ -278,6 +280,7 @@ read the new line in `expected.txt` before committing it. By hand:
   cache unasked, 304 revalidated), type, encoding, `Content-Length`, and
   the size and FNV-1a sum of the decoded body. Alerts print as `alert:`
   lines, as the browser would show them. `-o` saves each body.
+- **POST:** `-d DATA` POSTs DATA, form-encoded, to the next URL only.
 - **Load modes:** `-m` applies to the URLs after it, until the next `-m`:
   `dont` is a link or Back, `normal` Reload, `super` shift-Reload.
 - **History:** each load counts as a new session history entry, so a URL

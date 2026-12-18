@@ -18,8 +18,12 @@ Chunked bodies split a CR from its LF across writes on purpose.
   /file?...&cc=V  send Cache-Control: V (URL-decoded) before the Date header;
                   &age=N sends Age: N, &vary=F sends Vary: F, &exp=N sends
                   Expires N seconds from now (N may be negative)
+  /file?...&fin   send the page (with Connection: keep-alive), then close the
+                  connection, as an idle timeout would; &close says so with
+                  Connection: close
   /204            a 204 with Content-Length: 30 and no body
   /echo           a page showing the request's method and body
+  /posts          text/plain: how many POSTs the server has had so far
   /info100        a 100 Continue, then the page, in one write; also /info102,
                   /info103 (with a Link header); -split sends them 0.5 s apart
 POST is accepted anywhere; the body (Content-Length only) is logged.
@@ -31,6 +35,7 @@ import gzip, os, zlib, struct, socket, sys, threading, time, mimetypes
 
 ROOT = sys.argv[1]
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8001
+posts = 0
 
 
 def log(*a):
@@ -58,6 +63,7 @@ def encode(kind, data):
 
 
 def handle(conn, addr):
+    global posts
     f = conn.makefile("rb")
     n = 0
     try:
@@ -86,7 +92,16 @@ def handle(conn, addr):
                 if h.lower().startswith("content-length:"):
                     body_in = f.read(int(h.split(":", 1)[1]))
                     log("  body: %r" % body_in)
+            if parts[0] == "POST":
+                posts += 1
             path = parts[1].split("?")[0]
+            if path == "/posts":
+                body = b"%d\n" % posts
+                conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                             b"Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n"
+                             % len(body) + body)
+                log("  -> 200 posts %d" % posts)
+                continue
             if path == "/echo":
                 body = ("<html><head><title>Echo</title></head><body><p>Method: %s</p>"
                         "<p>Body: %s</p></body></html>"
@@ -175,13 +190,14 @@ def handle(conn, addr):
                                   "Content-Length: %d\r\n\r\n" % (pre, date, ceh, len(data))).encode())
                     log("  -> 304 with Content-Length %d" % len(data))
                     continue
+            conn_h = "Connection: close" if "close" in query else "Connection: keep-alive"
             if "tecl" in query:
                 ceh += "Content-Length: 10\r\n"
             if ctype == "text/html" and "cl" not in query:
                 conn.sendall(("HTTP/1.1 200 OK\r\n%sDate: %s\r\nServer: modsrv\r\n"
                               "Content-Type: text/html; charset=utf-8\r\n%s"
-                              "Transfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n"
-                              % (pre, date, ceh)).encode())
+                              "Transfer-Encoding: chunked\r\n%s\r\n\r\n"
+                              % (pre, date, ceh, conn_h)).encode())
                 for i in range(0, len(data), 700):
                     c = data[i:i + 700]
                     conn.sendall(b"%x\r\n" % len(c) + c + b"\r")
@@ -198,10 +214,14 @@ def handle(conn, addr):
             else:
                 conn.sendall(("HTTP/1.1 200 OK\r\n%sDate: %s\r\nServer: modsrv\r\n"
                               "Content-Type: %s\r\n%sContent-Length: %d\r\n%s"
-                              "Connection: keep-alive\r\n\r\n" % (pre, date, ctype, ceh, len(data),
-                              "Content-Length: %d\r\n" % (len(data) + 5) if "cl2" in query else "")).encode()
+                              "%s\r\n\r\n" % (pre, date, ctype, ceh, len(data),
+                              "Content-Length: %d\r\n" % (len(data) + 5) if "cl2" in query else "",
+                              conn_h)).encode()
                              + data)
                 log("  -> 200 length %s %d" % (ce or "identity", len(data)))
+            if "fin" in query or "close" in query:
+                log("  -> closed by server")
+                return
     except OSError as e:
         log("  conn error", e)
     finally:

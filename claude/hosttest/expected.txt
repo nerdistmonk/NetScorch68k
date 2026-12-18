@@ -55,6 +55,16 @@ url=http://%%/plain.txt status=1 http=0 type=text/plain enc=- len=111 bytes=111 
 url=http://%%/plain.txt status=1 http=304 type=text/plain enc=- len=111 bytes=111 sum=390d097b
 url=http://%%/plain.txt status=1 http=200 type=text/plain enc=- len=111 bytes=111 sum=390d097b
 url=http://%%/plain.txt status=1 http=0 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+url=http://@/plain.txt?fin status=1 http=200 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+url=http://@/plain.txt status=1 http=200 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+url=http://@/plain.txt?close status=1 http=200 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+url=http://@/plain.txt status=1 http=200 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+alert: A network error occurred while NetScorch was receiving data. (Network Error: Message -5961)  Try connecting again.
+url=http://@/reset status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=http://@/plain.txt status=1 http=200 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+alert: A network error occurred while NetScorch was receiving data. (Network Error: Message -5961)  Try connecting again.
+url=http://@/reset status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=http://@/posts status=1 http=200 type=text/plain enc=- len=2 bytes=2 sum=05eb07a2
 alert: Sorry, access to the port number given has been disabled for security reasons
 url=http://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: Warning: the following hosts are unknown:                      home.netscape.com                     home6.netscape.com                     internic.net  This means that some or all hosts will be unreachable.  Perhaps there is a problem with your name server? If your site must use a non-root name server, you will need to set the $SOCKS_NS environment variable to point at the appropriate name server.  It may (or may not) be necessary to set this variable, or the SOCKS host preference, to the IP address of the host in question rather than its name.  Consult your system administrator.

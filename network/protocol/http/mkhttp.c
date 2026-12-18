@@ -3519,7 +3519,12 @@ net_HTTPLoad (ActiveEntry * ce)
         /* If the url is secure and we are using a proxy server 
 	 	 * then never use a cached connection
 	 	 */
-		if(!cd->use_proxy_tunnel)
+		/* Nor for a POST: a kept-open connection the server has since
+		 * closed is retried (HTTP_ERROR_DONE), which would send the
+		 * POST twice. A new connection is never retried.
+		 */
+		if(!cd->use_proxy_tunnel
+		   && ce->URL_s->method != URL_POST_METHOD)
           {
 
             while((tmp_con = (HTTPConnection *)XP_ListNextObject(list_entry))

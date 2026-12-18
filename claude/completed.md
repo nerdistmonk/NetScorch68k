@@ -641,6 +641,16 @@ the plan, and open issues found along the way are listed in `plan.md`.
   record turned to `text/plain` and length 5. They are now read and
   dropped (RFC 9110 6.5), including one split across reads; checked in
   the host harness.
+- Connection reuse (RFC 9112 section 9). Closes after a page, with or
+  without `Connection: close`, already worked, as did retrying a GET
+  once when a reused connection was reset. But a POST was retried too:
+  shown in the host harness with `modsrv` (`-d a=1` to `/reset` on a
+  reused connection; `/posts` then said 2), so a form could be
+  submitted twice. Now a POST never takes a kept-open connection
+  (`mkhttp.c`, where cached connections are looked up); a new
+  connection isn't retried, so a reset shows the error and the POST
+  went once. Costs one connect per form submit. The harness gained
+  `-d` for POSTs; `modsrv` gained `&fin`, `&close` and `/posts`.
 - Caching rules (RFC 9111). Shown in the host harness by loading a
   `modsrv` page, another page, then the first again as a link:
   - `no-store` pages were kept and served from the cache.

@@ -86,6 +86,21 @@ http://%%/plain.txt
 dont
 http://%%/plain.txt
 
+# Connections: the server closes after a page (an idle timeout), or says
+# Connection: close; a reset on a reused connection (a GET is retried once,
+# then the error); a POST takes a new connection, so a reset doesn't send it
+# twice (/posts says 1)
+http://@/plain.txt?fin
+http://@/plain.txt
+http://@/plain.txt?close
+http://@/plain.txt
+http://@/reset
+http://@/plain.txt
+-d
+a=1
+http://@/reset
+http://@/posts
+
 # Errors: a blocked port, a host with no DNS entry
 http://127.0.0.1:9/
 http://no.such.host.invalid/

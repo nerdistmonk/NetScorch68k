@@ -1,12 +1,13 @@
 /* nethost: fetch URLs through NetScorch's netlib, natively on Linux.
  *
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
- *           [-m dont|normal|super] URL ...
+ *           [-m dont|normal|super] [-d DATA] URL ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
  * how the URLs after it are loaded: dont (a link or Back, the default),
- * normal (Reload) or super (shift-Reload). For each URL one line goes to
+ * normal (Reload) or super (shift-Reload). -d POSTs DATA (as
+ * application/x-www-form-urlencoded) to the next URL only. For each URL one line goes to
  * stdout:
  *
  *   url=... status=1 http=200 type=text/html enc=- len=13369 bytes=68882
@@ -188,7 +189,7 @@ extern char *FE_CacheDir;
 static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
-		"[-p NAME=VALUE] [-m dont|normal|super] URL ...\n");
+		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] URL ...\n");
 	exit(2);
 }
 
@@ -197,6 +198,7 @@ int main(int argc, char **argv)
 	MWContext *cx;
 	NET_ReloadMethod how = NET_DONT_RELOAD;
 	double timeout = 30, t0;
+	const char *post = NULL;
 	int i, failed = 0;
 
 	if (argc < 2)
@@ -266,6 +268,10 @@ int main(int argc, char **argv)
 				usage();
 			continue;
 		}
+		if (!strcmp(argv[i], "-d") && i + 1 < argc) {
+			post = argv[++i];
+			continue;
+		}
 		if (argv[i][0] == '-')
 			usage();
 		url = NET_CreateURLStruct(argv[i], how);
@@ -273,6 +279,18 @@ int main(int argc, char **argv)
 			printf("url=%s create failed\n", argv[i]);
 			failed = 1;
 			continue;
+		}
+		if (post) {
+			char hdr[96];
+
+			url->method = URL_POST_METHOD;
+			StrAllocCopy(url->post_data, post);
+			url->post_data_size = strlen(post);
+			/* As NET_SubmitFormToURL (mkutils.c) does. */
+			sprintf(hdr, "Content-type: application/x-www-form-urlencoded\r\n"
+				"Content-length: %d\r\n", (int)strlen(post));
+			StrAllocCopy(url->post_headers, hdr);
+			post = NULL;
 		}
 		done = 0;
 		last_bytes = 0;
