@@ -58,6 +58,7 @@ extern int MK_REDIRECT_ATTEMPT_NOT_ALLOWED;
 extern int MK_HTTP_TYPE_CONFLICT;
 extern int MK_OUT_OF_MEMORY;
 extern int MK_TCP_READ_ERROR;
+extern int MK_BAD_HTTP_LENGTH;
 extern int MK_TCP_WRITE_ERROR;
 extern int MK_CONNECTION_REFUSED;
 extern int MK_CONNECTION_TIMED_OUT;
@@ -185,6 +186,9 @@ typedef struct _HTTPConData {
     Bool     doing_redirect;   /* are we redirecting? */
     Bool     save_redirect_method;   /* don't change METHOD when redirecting */
     Bool     reparse;          /* line_buffer holds a response after a 1xx */
+    Bool     have_length;      /* a Content-Length was seen */
+    Bool     bad_length;       /* Content-Lengths that disagree */
+    int32    length_seen;      /* the first Content-Length value */
 	Bool     sent_authorization;     /* did we send auth with the request? */
     Bool     sent_proxy_auth;		 /* did we send proxy auth with the req? */
     Bool     authorization_required; /* did we get a 401 auth return code? */
@@ -1740,6 +1744,43 @@ net_http_send_post_data (ActiveEntry *ce)
  * 
  */
 
+/* NetScorch: is the body chunked? */
+PRIVATE XP_Bool
+net_is_chunked(ActiveEntry *ce)
+{
+	return ce->URL_s->transfer_encoding
+		&& PL_strcasestr(ce->URL_s->transfer_encoding, "chunked") != NULL;
+}
+
+/* NetScorch: notes a Content-Length value (which may be a list, such as
+ * "5, 5") and whether it disagrees with any seen before in this response.
+ */
+PRIVATE void
+net_check_content_length(HTTPConData *cd, const char *value)
+{
+	const char *p = value;
+
+	while(*p)
+	  {
+		char *end;
+		long n;
+
+		while(*p == ' ' || *p == '\t' || *p == ',')
+			p++;
+		if(*p < '0' || *p > '9')
+			break;
+		n = strtol(p, &end, 10);
+		if(!cd->have_length)
+		  {
+			cd->have_length = TRUE;
+			cd->length_seen = n;
+		  }
+		else if(n != cd->length_seen)
+			cd->bad_length = TRUE;
+		p = end;
+	  }
+}
+
 PRIVATE int 
 net_parse_http_mime_headers (ActiveEntry *ce)
 {
@@ -1863,6 +1904,18 @@ net_parse_http_mime_headers (ActiveEntry *ce)
 
 		CD_PAUSE_FOR_READ = FALSE;
 
+		/* NetScorch: Content-Lengths that disagree leave no way to know
+		 * where the body ends, so the response is refused and the
+		 * connection closed (RFC 9112 6.3). Chunked framing overrides
+		 * Content-Length, so it doesn't matter then.
+		 */
+		if(cd->bad_length && !net_is_chunked(ce))
+		  {
+			CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_BAD_HTTP_LENGTH);
+			CD_NEXT_STATE = HTTP_ERROR_DONE;
+			return(MK_BAD_HTTP_LENGTH);
+		  }
+
 HG07606
 		if(ce->URL_s->files_to_post
 				&& ce->URL_s->server_status/100 == 2)
@@ -1902,6 +1955,8 @@ HG07606
 	value = PL_strchr(line, ':');
 	if(value)
 		value++;
+	if(value && !PL_strncasecmp(line, "Content-Length:", 15))
+		net_check_content_length(cd, value);
 	NET_ParseMimeHeader(CE_FORMAT_OUT, CE_WINDOW_ID, CE_URL_S, line, value, TRUE);
 
     return(1);
@@ -2040,6 +2095,8 @@ parse:
 		*line_feed = '\0';
     
         num_fields = sscanf(CD_LINE_BUFFER, "%20s %d", server_version, &CE_URL_S->server_status);
+		cd->have_length = FALSE;
+		cd->bad_length = FALSE;
     
         TRACEMSG(("HTTP: Scanned %d fields from first_line: %s", num_fields, CD_LINE_BUFFER));
     
@@ -2469,6 +2526,17 @@ net_setup_http_stream(ActiveEntry * ce)
 		cd->original_content_length = ce->URL_s->high_range 
 									  - ce->URL_s->low_range 
 									  + 1;
+
+	/* NetScorch: a chunked body ends at its last chunk; a Content-Length
+	 * sent with it is ignored (RFC 9112 6.3), or the transfer would stop
+	 * early and leave the rest to spoil the next response.
+	 */
+	if(net_is_chunked(ce))
+	  {
+		if(!ce->URL_s->high_range)
+			CE_URL_S->content_length = 0;
+		cd->original_content_length = 0;
+	  }
 
 	if ((ce->URL_s->method == URL_HEAD_METHOD) && 
 		( CD_AUTH_REQUIRED == FALSE))

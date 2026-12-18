@@ -26,6 +26,23 @@ http://@/long.html?enc=trunc
 http://@/redir?http://@/long.html?cl
 http://@/redir307?http://@/long.html?enc=gzip&cl
 
+# Framing, each followed by a load on the same connection: chunked with
+# a stray Content-Length, two Content-Lengths that disagree (an error), a
+# 204 claiming a body, and a 304 with the page's full Content-Length
+http://@/long.html?tecl
+http://@/long.html?cl
+http://@/long.html?cl&cl2
+http://@/long.html?cl
+http://@/204
+http://@/long.html?cl
+http://@/long.html?cl&lm
+-m
+normal
+http://@/long.html?cl&lm
+-m
+dont
+http://@/long.html?cl
+
 # The cache (http.server sends Last-Modified): a load, a link (from the
 # cache, http=0), Reload (304), shift-Reload (200), then a link again
 http://%%/plain.txt

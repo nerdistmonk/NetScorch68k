@@ -921,6 +921,11 @@ MOZ_NAME_BRAND" can't open secure (https:) pages yet:\n\
 Try the page's http: address instead, or set up\n\
 a proxy server that handles HTTPS.")
 
+/* NetScorch: a response with Content-Length headers that disagree, so
+ * there's no telling where it ends (RFC 9112 6.3). */
+ResDef(MK_BAD_HTTP_LENGTH,    -474,
+"The server sent conflicting lengths for this page, so it can't be read safely.")
+
 END_STR(mcom_include_merrors_i_strings)
 
 /* WARNING: DO NOT TAKE ERROR CODE -666, it is used internally

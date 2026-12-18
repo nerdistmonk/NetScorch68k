@@ -105,7 +105,7 @@ Left:
   messages), required by the user before milestone 2. Done: `Host`,
   kept-open connections, chunked bodies, 1xx interim responses,
   conditional requests (304), ranges, redirects (301, 302, 303, 307,
-  308) and the `gzip` and `deflate` content codings. Missing, each to be
+  308), the `gzip` and `deflate` content codings and message framing. Missing, each to be
   shown failing against `modsrv` first:
   - Chunked trailers (headers after the last chunk) are read and
     dropped safely.
@@ -114,9 +114,6 @@ Left:
     ignored correctly, `Age` counted in freshness. `max-age`,
     `no-store` and `must-revalidate` are parsed (`mkutils.c`); check
     they are honoured.
-  - A response with both `Transfer-Encoding` and `Content-Length` uses
-    the former; conflicting `Content-Length`s are an error; 204, 304 and
-    HEAD responses have no body even if headers suggest one.
   - `Connection: close` and a server closing a kept-open connection
     mid-reuse retry idempotent requests once.
   - 401 with `WWW-Authenticate: Digest` (only Basic today, check), 407

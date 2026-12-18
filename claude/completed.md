@@ -618,6 +618,24 @@ the plan, and open issues found along the way are listed in `plan.md`.
   socket is read again. Checked on the Quadra: 100, 102 and 103, in one
   write and 0.5 s apart, show the page and finish, on one kept-open
   connection.
+- Message framing (RFC 9112 6.3). Both bugs shown first in the host
+  harness with `modsrv`'s `&tecl` and `&cl2`:
+  - A chunked page that also had a `Content-Length` stopped after that
+    many bytes, and the rest spoiled the next response on the kept-open
+    connection (the next load hung). A chunked body now ends only at its
+    last chunk; the `Content-Length` is ignored.
+  - With two `Content-Length`s that disagree (separate lines or a list
+    such as `10, 20`), the last one won, so the load waited for bytes
+    that never came and ate the next response. The page now fails with
+    "The server sent conflicting lengths for this page, so it can't be
+    read safely." (`MK_BAD_HTTP_LENGTH`, -474) and the connection is
+    closed. Repeats of one value (`5, 5`) are fine.
+  Already right, now in the harness: a 204 claiming a body, and a 304
+  with the page's full `Content-Length`; the next request on the
+  connection works after each. A HEAD response stops at its headers
+  (`HTTP_SETUP_STREAM`); nothing in NetScorch sends HEAD yet. Checked
+  on the Quadra: the chunked page loads whole, the alert shows, and the
+  next page loads.
 - gzip and deflate pages (`Content-Encoding`). Pages came out as binary
   if a server compressed them anyway, and `Accept-Encoding` said
   `identity`. It now says `gzip, deflate`:

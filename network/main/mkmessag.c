@@ -143,6 +143,7 @@ NET_ExplainErrorDetails (int code, ...)
 	case MK_MSG_SEARCH_FAILED:
 	case MK_MSG_FOLDER_BUSY:
 	case MK_BAD_GZIP_HEADER:
+	case MK_BAD_HTTP_LENGTH:
 		msg = PL_strdup(XP_GetString(code));
 		break;
 

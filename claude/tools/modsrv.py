@@ -8,6 +8,11 @@ Chunked bodies split a CR from its LF across writes on purpose.
                   in half); add &cl to send HTML with Content-Length, not chunked
   /redir?URL      301 to URL (default https://10.0.2.2:8001/)
   /redir302?URL   the same with 302; also /redir303, /redir307, /redir308
+  /file?...&tecl  chunked HTML that also has a (wrong) Content-Length: 10
+  /file?...&cl2   two different Content-Lengths (the second 5 more)
+  /file?...&lm    send Last-Modified; If-Modified-Since gets a 304 that has
+                  the full Content-Length but no body
+  /204            a 204 with Content-Length: 30 and no body
   /echo           a page showing the request's method and body
   /info100        a 100 Continue, then the page, in one write; also /info102,
                   /info103 (with a Link header); -split sends them 0.5 s apart
@@ -84,6 +89,10 @@ def handle(conn, addr):
                              % len(body) + body)
                 log("  -> 200 echo %s" % parts[0])
                 continue
+            if path == "/204":
+                conn.sendall(b"HTTP/1.1 204 No Content\r\nContent-Length: 30\r\n\r\n")
+                log("  -> 204")
+                continue
             if path.startswith("/reset"):
                 if "late" in path:
                     time.sleep(1)
@@ -139,6 +148,15 @@ def handle(conn, addr):
                 if q.startswith("enc="):
                     ce, data = encode(q[4:], data)
             ceh = "Content-Encoding: %s\r\n" % ce if ce else ""
+            if "lm" in query:
+                ceh += "Last-Modified: Mon, 01 Jun 1998 00:00:00 GMT\r\n"
+                if any(h.lower().startswith("if-modified-since:") for h in headers):
+                    conn.sendall(("HTTP/1.1 304 Not Modified\r\nDate: %s\r\n%s"
+                                  "Content-Length: %d\r\n\r\n" % (date, ceh, len(data))).encode())
+                    log("  -> 304 with Content-Length %d" % len(data))
+                    continue
+            if "tecl" in query:
+                ceh += "Content-Length: 10\r\n"
             if ctype == "text/html" and "cl" not in query:
                 conn.sendall(("HTTP/1.1 200 OK\r\nDate: %s\r\nServer: modsrv\r\n"
                               "Content-Type: text/html; charset=utf-8\r\n%s"
@@ -154,8 +172,9 @@ def handle(conn, addr):
                 log("  -> 200 chunked %s %d" % (ce or "identity", len(data)))
             else:
                 conn.sendall(("HTTP/1.1 200 OK\r\nDate: %s\r\nServer: modsrv\r\n"
-                              "Content-Type: %s\r\n%sContent-Length: %d\r\n"
-                              "Connection: keep-alive\r\n\r\n" % (date, ctype, ceh, len(data))).encode()
+                              "Content-Type: %s\r\n%sContent-Length: %d\r\n%s"
+                              "Connection: keep-alive\r\n\r\n" % (date, ctype, ceh, len(data),
+                              "Content-Length: %d\r\n" % (len(data) + 5) if "cl2" in query else "")).encode()
                              + data)
                 log("  -> 200 length %s %d" % (ce or "identity", len(data)))
     except OSError as e:
