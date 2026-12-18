@@ -641,6 +641,16 @@ the plan, and open issues found along the way are listed in `plan.md`.
   record turned to `text/plain` and length 5. They are now read and
   dropped (RFC 9110 6.5), including one split across reads; checked in
   the host harness.
+- Proxy login (407). Only Basic worked: a Digest-only proxy asked for a
+  password and then never sent it, and with several challenges offered
+  the header was cut at the first `;`, so Basic was always picked. Shown
+  in the host harness with `modsrv` as the proxy. Proxies now share the
+  401 code: every challenge is read, the best one used, Digest (all the
+  forms below) answered, a `stale` nonce retried without asking. The old
+  proxy header parser went with it; Fortezza proxy logins, which the
+  stubbed security library always failed, now say the scheme isn't
+  supported. The harness gained `-x HOST:PORT`; `modsrv` acts as a
+  proxy for absolute URLs (407 under `/auth/KIND/`).
 - HTTP login (401, RFC 9110 section 11; Digest RFC 7616). The Mac had no
   login dialog (netlib called a password-cache stub that always said
   cancel), so even Basic never asked; shown in the host harness with

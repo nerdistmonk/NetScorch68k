@@ -125,6 +125,23 @@ http://@/auth/md5/other.html
 -l
 -
 
+# Proxy logins (407), through modsrv as a proxy: Digest only (a new
+# realm on the same proxy asks to retry first), Basic and Digest offered
+# at once (SHA-256 is used), a stale nonce answered without asking again,
+# and a page beside it sent the login unasked
+-x
+@
+-l
+user:pass
+http://proxied.invalid/auth/md5/
+http://proxied.invalid/auth/both/
+http://proxied.invalid/auth/stale/
+http://proxied.invalid/auth/stale/x
+-l
+-
+-x
+-
+
 # Errors: a blocked port, a host with no DNS entry
 http://127.0.0.1:9/
 http://no.such.host.invalid/

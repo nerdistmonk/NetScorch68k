@@ -50,7 +50,8 @@ extern char * NET_BuildAuthString(MWContext * context, URL_Struct *URL_s,
 extern char *
 NET_BuildProxyAuthString(MWContext * context,
 			 URL_Struct * url_s,
-			 char * proxy_addr);
+			 char * proxy_addr,
+			 const char *request, size_t request_len);
 
 /*
  * Returns FALSE if the user wishes to cancel proxy authorization
@@ -59,6 +60,7 @@ NET_BuildProxyAuthString(MWContext * context,
  */
 PUBLIC PRBool
 NET_AskForProxyAuth(MWContext * context,
+		    URL_Struct * URL_s,
 		    char *   proxy_addr,
 		    char *   pauth_params,
 		    PRBool  already_sent_auth);

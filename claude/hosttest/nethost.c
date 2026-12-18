@@ -1,7 +1,8 @@
 /* nethost: fetch URLs through NetScorch's netlib, natively on Linux.
  *
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
- *           [-m dont|normal|super] [-d DATA] [-l USER:PASS] URL ...
+ *           [-m dont|normal|super] [-d DATA] [-l USER:PASS]
+ *           [-x HOST:PORT] URL ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
@@ -9,8 +10,9 @@
  * normal (Reload) or super (shift-Reload). -d POSTs DATA (as
  * application/x-www-form-urlencoded) to the next URL only. -l answers
  * login prompts for the URLs after it ("login: ..." lines; - cancels, the
- * default; three tries a URL at most). For each URL one line goes to
- * stdout:
+ * default; three tries a URL at most). -x sends the http URLs after it
+ * through the proxy at HOST:PORT (- for none, the default). For each URL
+ * one line goes to stdout:
  *
  *   url=... status=1 http=200 type=text/html enc=- len=13369 bytes=68882
  *       sum=5f43e952 secs=0.01
@@ -191,7 +193,8 @@ extern char *FE_CacheDir;
 static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
-		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] URL ...\n");
+		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] "
+		"[-x HOST:PORT] URL ...\n");
 	exit(2);
 }
 
@@ -201,6 +204,7 @@ int main(int argc, char **argv)
 	NET_ReloadMethod how = NET_DONT_RELOAD;
 	double timeout = 30, t0;
 	const char *post = NULL;
+	char proxy[300];
 	int i, failed = 0;
 
 	if (argc < 2)
@@ -273,6 +277,23 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[i], "-l") && i + 1 < argc) {
 			i++;
 			nethost_login = strcmp(argv[i], "-") ? argv[i] : NULL;
+			continue;
+		}
+		if (!strcmp(argv[i], "-x") && i + 1 < argc) {
+			char *colon = strrchr(argv[++i], ':');
+
+			if (!strcmp(argv[i], "-")) {
+				NET_SelectProxyStyle(PROXY_STYLE_NONE);
+				continue;
+			}
+			if (!colon)
+				usage();
+			*colon = 0;
+			snprintf(proxy, sizeof proxy, "\"%s\"", argv[i]);
+			*colon = ':';
+			nethost_set_pref("network.proxy.http", proxy);
+			nethost_set_pref("network.proxy.http_port", colon + 1);
+			NET_SelectProxyStyle(PROXY_STYLE_MANUAL);
 			continue;
 		}
 		if (!strcmp(argv[i], "-d") && i + 1 < argc) {

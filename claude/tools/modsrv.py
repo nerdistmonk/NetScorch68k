@@ -29,7 +29,9 @@ Chunked bodies split a CR from its LF across writes on purpose.
                   (Basic, then Digest MD5, then SHA-256, in one header; only
                   SHA-256 is accepted);
                   sess (SHA-256-sess); old (MD5, no qop, as RFC 2069);
-                  stale (MD5, and the first right answer is called stale)
+                  stale (MD5, and the first right answer is called stale).
+                  Asked for a full URL (GET http://host/auth/KIND/), modsrv
+                  acts as a proxy: 407 and Proxy-Authenticate instead.
   /posts          text/plain: how many POSTs the server has had so far
   /info100        a 100 Continue, then the page, in one write; also /info102,
                   /info103 (with a Link header); -split sends them 0.5 s apart
@@ -45,18 +47,18 @@ ROOT = sys.argv[1]
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8001
 posts = 0
 nonces = set()
-stale_sent = False
+stale_sent = set()            # header fields already sent stale=true
 USER, PASS = "user", "pass"
 
 
-def auth_check(path, method, headers):
-    """None if the request may see the page, else the 401's challenges."""
-    global stale_sent
+def auth_check(path, method, headers, field="authorization"):
+    """None if the request may see the page, else the 401's (or, for a
+    proxy, 407's) challenges. field is the header the answer comes in."""
     kind = (path.split("/") + [""])[2]
     realm = "modsrv " + kind
     auth = ""
     for h in headers:
-        if h.lower().startswith("authorization:"):
+        if h.lower().startswith(field + ":"):
             auth = h.split(":", 1)[1].strip()
     basic = 'Basic realm="%s"' % realm
     if kind == "basic":
@@ -86,8 +88,9 @@ def auth_check(path, method, headers):
                 want = H("%s:%s:%s" % (ha1, n, ha2))
             if p.get("response") == want and (p.get("qop") == "auth") == qop:
                 log("  digest ok: %s nc=%s" % (alg, p.get("nc")))
-                if kind == "stale" and not stale_sent:
-                    stale = stale_sent = True
+                if kind == "stale" and field not in stale_sent:
+                    stale_sent.add(field)
+                    stale = True
                 else:
                     return None
     nonce = os.urandom(8).hex()
@@ -157,8 +160,12 @@ def handle(conn, addr):
             if parts[0] == "POST":
                 posts += 1
             path = parts[1].split("?")[0]
+            proxy = path.startswith("http://")
+            if proxy:
+                path = "/" + path[7:].partition("/")[2]
             if path.startswith("/auth/"):
-                ch = auth_check(path, parts[0], headers)
+                ch = auth_check(path, parts[0], headers,
+                                "proxy-authorization" if proxy else "authorization")
                 if ch is None:
                     body = b"<html><head><title>In</title></head><body><p>Logged in.</p></body></html>"
                     conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
@@ -166,12 +173,14 @@ def handle(conn, addr):
                                  % len(body) + body)
                     log("  -> 200 logged in")
                 else:
-                    body = b"<html><head><title>401</title></head><body><p>Log in first.</p></body></html>"
-                    conn.sendall(("HTTP/1.1 401 Unauthorized\r\nContent-Type: text/html\r\n%s"
+                    st = "407 Proxy Authentication Required" if proxy else "401 Unauthorized"
+                    body = b"<html><head><title>%s</title></head><body><p>Log in first.</p></body></html>" % st[:3].encode()
+                    conn.sendall(("HTTP/1.1 %s\r\nContent-Type: text/html\r\n%s"
                                   "Content-Length: %d\r\n\r\n"
-                                  % ("".join("WWW-Authenticate: %s\r\n" % c for c in ch), len(body))
+                                  % (st, "".join("%s: %s\r\n" % ("Proxy-Authenticate" if proxy else "WWW-Authenticate", c)
+                                                 for c in ch), len(body))
                                   ).encode() + body)
-                    log("  -> 401 %s" % " / ".join(c.split(",")[0] for c in ch))
+                    log("  -> %s %s" % (st[:3], " / ".join(c.split(",")[0] for c in ch)))
                 continue
             if path == "/posts":
                 body = b"%d\n" % posts

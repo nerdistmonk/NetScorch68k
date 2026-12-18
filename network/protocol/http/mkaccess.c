@@ -511,7 +511,7 @@ net_digest_header(net_AuthStruct *a, const char *request, size_t request_len)
 	else
 		net_digest_join(sha, resp, ha1, a->d_nonce, ha2, NULL);
 
-	StrAllocCopy(hdr, "Authorization: Digest username=\"");
+	StrAllocCopy(hdr, "Digest username=\"");
 	if(a->d_userhash)
 	  {
 		net_digest_join(sha, uname, a->username, a->realm, NULL);
@@ -539,7 +539,6 @@ net_digest_header(net_AuthStruct *a, const char *request, size_t request_len)
 	  }
 	if(a->d_userhash)
 		StrAllocCat(hdr, ", userhash=true");
-	StrAllocCat(hdr, CRLF);
 	PR_Free(method);
 	return hdr;
 }
@@ -621,7 +620,13 @@ NET_BuildAuthString(MWContext * context, URL_Struct *URL_s,
 		if(auth_header)
 			PR_Free(auth_header);
 		if(auth_s->digest)
-			auth_header = net_digest_header(auth_s, request, request_len);
+		  {
+			char *value = net_digest_header(auth_s, request, request_len);
+
+			auth_header = value ? PR_smprintf("Authorization: %s"CRLF, value)
+								: NULL;
+			PR_FREEIF(value);
+		  }
 		else
 			auth_header = PR_smprintf("Authorization: Basic %s"CRLF, auth_s->auth_string);
 		return(auth_header);
@@ -3104,51 +3109,6 @@ NET_ReadCookies(char * filename)
 }
 
 
-/* --- New stuff: General auth utils (currently used only by proxy auth) --- */
-
-/*
- * Figure out the authentication scheme used; currently supported:
- *
- *		* Basic
- *		* SimpleMD5
- *
- */
-PRIVATE net_AuthType
-net_auth_type(char *name)
-{
-	if (name) {
-		while (*name && NET_IS_SPACE(*name))
-			name++;
-		if (!PL_strncasecmp(name, "basic", 5))
-			return AUTH_BASIC;
-#ifdef SIMPLE_MD5
-		else if (!PL_strncasecmp(name, "simplemd5", 9))
-			return AUTH_SIMPLEMD5;
-#endif
-		/*FORTEZZA checks*/
-		else if (!PL_strncasecmp(name, "fortezzaproxy", 13))
-			return AUTH_FORTEZZA;
-	}
-	return AUTH_INVALID;
-}
-
-
-/*
- * Figure out better of two {WWW,Proxy}-Authenticate headers;
- * SimpleMD5 is better than Basic.  Uses the order of AuthType
- * enum values.
- *
- */
-MODULE_PRIVATE PRBool
-net_IsBetterAuth(char *new_auth, char *old_auth)
-{
-	if (!old_auth || net_auth_type(new_auth) >= net_auth_type(old_auth))
-		return PR_TRUE;
-	else
-		return PR_FALSE;
-}
-
-
 /*
  * Turns binary data of given lenght into a newly-allocated HEX string.
  *
@@ -3170,105 +3130,6 @@ bin2hex(unsigned char *data, int len)
     }
     *p = '\0';
     return buf;
-}
-
-
-/*
- * Parse {WWW,Proxy}-Authenticate header parameters into a net_AuthStruct
- * structure.
- *
- */
-#define SKIP_WS(p) while((*(p)) && NET_IS_SPACE(*(p))) p++
-
-PRIVATE PRBool
-next_params(char **pp, char **name, char **value)
-{
-    char *q, *p = *pp;
-
-    SKIP_WS(p);
-    if (!p || !(*p) || !(q = strchr(p, '=')))
-		return FALSE;
-    *name = p;
-    *q++ = '\0';
-    if (*q == '"') {
-		*value = q + 1;
-		q = strchr(*value, '"');
-		if (q)
-		  *q++ = '\0';
-    }
-    else {
-		*value = q;
-		while (*q && !NET_IS_SPACE(*q)) q++;
-		if (*q)
-		  *q++ = '\0';
-    }
-
-    *pp = q;
-    return TRUE;
-}
-
-PRIVATE net_AuthStruct *
-net_parse_authenticate_line(char *auth, net_AuthStruct *ret)
-{
-    char *name, *value, *p = auth;
-
-	if (!auth || !*auth)
-		return NULL;
-
-	if (!ret)
-		ret = PR_NEWZAP(net_AuthStruct);
-
-	if(!ret)
-		return NULL;
-
-    SKIP_WS(p);
-	ret->auth_type = net_auth_type(p);
-    while (*p && !NET_IS_SPACE(*p)) p++;
-
-    while (next_params(&p, &name, &value)) {
-		if (!PL_strcasecmp(name, "realm"))
-		  {
-			  StrAllocCopy(ret->realm, value);
-		  }
-#ifdef SIMPLE_MD5
-		else if (!PL_strcasecmp(name, "domain"))
-		  {
-			  StrAllocCopy(ret->domain, value);
-		  }
-		else if (!PL_strcasecmp(name, "nonce"))
-		  {
-			  StrAllocCopy(ret->nonce, value);
-		  }
-		else if (!PL_strcasecmp(name, "opaque"))
-		  {
-			  StrAllocCopy(ret->opaque, value);
-		  }
-		else if (!PL_strcasecmp(name, "oldnonce"))
-		  {
-			  ret->oldNonce = (!PL_strcasecmp(value, "TRUE")) ? TRUE : FALSE;
-		  }
-#endif /* SIMPLE_MD5 */
-		/* Some FORTEZZA checks */
-		else if (!PL_strcasecmp(name, "challenge"))
-		  {
-			  StrAllocCopy(ret->challenge, value);
-		  }
-		else if (!PL_strcasecmp(name, "oldchallenge"))
-		  {
-			  ret->oldChallenge = (!PL_strcasecmp(value, "TRUE")) ? TRUE : FALSE;
-		  }
-		/* End FORTEZZA checks  */
-    }
-
-#ifdef SIMPLE_MD5
-	if (!ret->oldNonce)
-		ret->oldNonce_retries = 0;
-#endif /* SIMPLE_MD5 */
-	/*Another FORTEZZA addition*/
-	if (!ret->oldChallenge)
-		ret->oldChallenge_retries = 0;
-	/*End FPRTEZZA  addition   */
-    return ret;
 }
 
 
@@ -3452,10 +3313,16 @@ net_CheckForProxyAuth(char * proxy_addr)
 PUBLIC char *
 NET_BuildProxyAuthString(MWContext * context,
 						 URL_Struct * url_s,
-						 char * proxy_addr)
+						 char * proxy_addr,
+						 const char *request, size_t request_len)
 {
 	net_AuthStruct * auth_s = net_CheckForProxyAuth(proxy_addr);
 
+	if (auth_s && auth_s->digest) {
+		PR_FREEIF(auth_s->auth_string);
+		auth_s->auth_string = net_digest_header(auth_s, request, request_len);
+		return auth_s->auth_string;
+	}
 	return auth_s ? net_generate_auth_string(url_s, auth_s) : NULL;
 }
 
@@ -3471,146 +3338,119 @@ NET_BuildProxyAuthString(MWContext * context,
 
 PUBLIC PRBool
 NET_AskForProxyAuth(MWContext * context,
+					URL_Struct * URL_s,
 					char *   proxy_addr,
 					char *   pauth_params,
 					PRBool  already_sent_auth)
 {
+	net_Challenge chal;
 	net_AuthStruct * prev;
-	PRBool new_entry = FALSE;
+	PRBool new_entry, ok = FALSE;
 	char * username = NULL;
 	char * password = NULL;
 	char * buf;
-	int32  len=0;
+	int32  len;
 
 	TRACEMSG(("Entering NET_AskForProxyAuth"));
 
 	if (!proxy_addr || !*proxy_addr || !pauth_params || !*pauth_params)
 		return FALSE;
 
-	prev = net_CheckForProxyAuth(proxy_addr);
-    if (prev) {
-		new_entry = FALSE;
-		net_parse_authenticate_line(pauth_params, prev);
+	memset(&chal, 0, sizeof chal);
+	net_parse_challenges(pauth_params, &chal);
+	if (!chal.rank) {
+		FE_Alert(context, INVALID_AUTH_HEADER);
+		net_free_challenge(&chal);
+		return FALSE;
 	}
-	else {
-		new_entry = TRUE;
-		if (!(prev = net_parse_authenticate_line(pauth_params, NULL)))
-		  {
-			  FE_Alert(context, INVALID_AUTH_HEADER);
-			  return FALSE;
-		  }
+
+	prev = net_CheckForProxyAuth(proxy_addr);
+	new_entry = !prev;
+	if (new_entry) {
+		if (!(prev = PR_NEWZAP(net_AuthStruct))) {
+			net_free_challenge(&chal);
+			return FALSE;
+		}
 		StrAllocCopy(prev->proxy_addr, proxy_addr);
 	}
+	prev->auth_type = AUTH_BASIC;
+	StrAllocCopy(prev->realm, chal.realm && *chal.realm ? chal.realm :
+				 XP_GetString( XP_UNIDENTIFIED_PROXY_SERVER ) );
 
-	if (!prev->realm || !*prev->realm)
-		StrAllocCopy(prev->realm, XP_GetString( XP_UNIDENTIFIED_PROXY_SERVER ) );
-
-    if (!new_entry) {
-		if (!already_sent_auth)
-		  {
-			  /* somehow the mapping changed since the time we sent
-			   * the authorization.
-			   * This happens sometimes because of the parrallel
-			   * nature of the requests.
-			   * In this case we want to just retry the connection
-			   * since it will probably succeed now.
-			   */
-			  return TRUE;
-		  }
-#ifdef SIMPLE_MD5
-		else if (prev->oldNonce && prev->oldNonce_retries++ < 3)
-		  {
-			  /*
-			   * We already sent the authorization string and the
-			   * nonce was expired -- auto-retry.
-			   */
-			  if (!FE_Confirm(context, LOOPING_OLD_NONCES))
-				  return FALSE;
-		  }
-#endif /* SIMPLE_MD5 */
-		/* Do the good old FORTEZZA  stuff */
-		else if (prev->oldChallenge && (prev->oldChallenge_retries++ > 3)) 
-		  {
-			  /*
-			   * We already sent the authorization string and the
-			   * nonce was expired -- auto-retry.
-			   */
-			  if (!FE_Confirm(context, XP_GetString(XP_CONFIRM_PROXYAUTHOR_FAIL)))
-				  return FALSE;
-		  }
-		else if (prev->auth_type != AUTH_FORTEZZA)
-		  {
-			  /*
-			   * We already sent the authorization string and it failed.
-			   */
-			  if (!FE_Confirm(context, XP_GetString(XP_CONFIRM_PROXYAUTHOR_FAIL)))
-				  return FALSE;
-		  }
-	}
-
-    
-    if (prev->auth_type == AUTH_FORTEZZA) {
-		SECStatus rv;
-		rv = SECNAV_ComputeFortezzaProxyChallengeResponse(context,
-														  prev->challenge,
-														  &prev->signature,
-														  &prev->clientRan,
-														  &prev->certChain);
-		if ( rv != SECSuccess ) {
-			return(FALSE);
+	if (!new_entry) {
+		if (!already_sent_auth) {
+			/* somehow the mapping changed since the time we sent
+			 * the authorization.
+			 * This happens sometimes because of the parrallel
+			 * nature of the requests.
+			 * In this case we want to just retry the connection
+			 * since it will probably succeed now.
+			 */
+			ok = TRUE;
 		}
-    } else
-    {
-	username = prev->username;
-	password = prev->password;
+		else if (prev->digest && chal.rank >= 2 && chal.stale
+				 && prev->d_stale_url != (void *) URL_s) {
+			/* the password was right but the nonce had expired: answer
+			 * the new one without asking, once a load
+			 */
+			prev->d_stale_url = (void *) URL_s;
+			ok = TRUE;
+		}
+		else if (!FE_Confirm(context,
+							 XP_GetString(XP_CONFIRM_PROXYAUTHOR_FAIL))) {
+			/* We already sent the authorization string and it failed. */
+			net_auth_set_challenge(prev, &chal);
+			PR_FREEIF(prev->auth_string);
+			net_free_challenge(&chal);
+			return FALSE;
+		}
+	}
+	net_auth_set_challenge(prev, &chal);
+	PR_FREEIF(prev->auth_string);	/* Generate a new one */
+	net_free_challenge(&chal);
+	if (ok)
+		return TRUE;
 
+	username = prev->username;
 	len = PL_strlen(prev->realm) + PL_strlen(proxy_addr) + 50;
 	buf = (char*)PR_Malloc(len*sizeof(char));
-	
-	if(buf)
-	  {
+	if (buf) {
 		PR_snprintf(buf, len*sizeof(char), XP_GetString( XP_PROXY_AUTH_REQUIRED_FOR ), prev->realm, proxy_addr);
 
 		NET_Progress(context, XP_GetString( XP_CONNECT_PLEASE_ENTER_PASSWORD_FOR_PROXY ) );
-		len = FE_PromptUsernameAndPassword(context, buf, 
-									       &username, &password);
+		/* The front end fills in a new name without freeing the one it
+		 * was offered.
+		 */
+		ok = FE_PromptUsernameAndPassword(context, buf,
+										  &username, &password);
 		PR_Free(buf);
-	  }
-	else
-	  {
-		len = 0;
-	  }
+	}
 
-	if (!len)
-	  {
-		  TRACEMSG(("User canceled login!!!"));
-		  return FALSE;
-	  }
-	else if (!username || !password)
-	  {
-		  return FALSE;
-	  }
-
-	PR_FREEIF(prev->auth_string);
-	prev->auth_string = NULL;		/* Generate a new one */
-	PR_FREEIF(prev->username);
-	prev->username = username;
+	if (!ok || !username || !password) {
+		TRACEMSG(("User canceled login!!!"));
+		if (username != prev->username)
+			PR_FREEIF(username);
+		PR_FREEIF(password);
+		if (new_entry)
+			net_free_auth_struct(prev);
+		return FALSE;
+	}
+	if (username != prev->username) {
+		PR_FREEIF(prev->username);
+		prev->username = username;
+	}
 	PR_FREEIF(prev->password);
 	prev->password = password;
-    }
 
-	if (new_entry)
-	  {
-		  if (!net_proxy_auth_list)
-			{
-				net_proxy_auth_list = XP_ListNew();
-				if (!net_proxy_auth_list)
-				  {
-					  return TRUE;
-				  }
-			}
-		  XP_ListAddObjectToEnd(net_proxy_auth_list, prev);
-	  }
+	if (new_entry) {
+		if (!net_proxy_auth_list)
+			net_proxy_auth_list = XP_ListNew();
+		if (!net_proxy_auth_list) {
+			net_free_auth_struct(prev);
+			return FALSE;
+		}
+		XP_ListAddObjectToEnd(net_proxy_auth_list, prev);
+	}
 
 	return TRUE;
 }

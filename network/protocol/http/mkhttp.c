@@ -737,7 +737,8 @@ net_send_proxy_tunnel_request (ActiveEntry *ce)
 	 */
 	if (NULL != (auth=NET_BuildProxyAuthString(CE_WINDOW_ID,
 											   CE_URL_S,
-											   CD_PROXY_SERVER)))
+											   CD_PROXY_SERVER,
+											   command, PL_strlen(command))))
 	  {
 		  char *line = (char *)PR_Malloc(strlen(auth) + 30);
 		  if (line) {
@@ -1421,7 +1422,8 @@ net_build_http_request (URL_Struct * URL_s,
             if (proxyServer &&
 				NULL != (auth=NET_BuildProxyAuthString(window_id,
 													   URL_s,
-													   proxyServer)))
+													   proxyServer,
+													   *command, csize)))
               {
 				if (tempURL)
 					PR_Free(proxyServer);
@@ -2797,6 +2799,7 @@ net_setup_http_stream(ActiveEntry * ce)
 			proxyServer = CD_PROXY_SERVER;
 
 		if(NET_AskForProxyAuth(CE_WINDOW_ID,
+							   CE_URL_S,
 							   proxyServer,
 							   CE_URL_S->proxy_authenticate,
 							   CD_SENT_PROXY_AUTH))

@@ -27,13 +27,4 @@
 extern void
 NET_RemoveAllAuthorizations(void);
 
-/*
- * Figure out better of two {WWW,Proxy}-Authenticate headers;
- * SimpleMD5 is better than Basic.  Uses the order of AuthType
- * enum values.
- *
- */
-extern PRBool
-net_IsBetterAuth(char *new_auth, char *old_auth);
-
 #endif /* HTTPAUTH_H */

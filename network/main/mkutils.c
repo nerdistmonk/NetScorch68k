@@ -1465,14 +1465,12 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
         case 'P':
             if(!PL_strncasecmp(name,"PROXY-AUTHENTICATE:",19))
               {
-                char *auth = value;
-
 				found_one = TRUE;
 
-                strtok(value, ";"); /* terminate at ';' */
-
-                if (net_IsBetterAuth(auth, URL_s->proxy_authenticate))
-                  StrAllocCopy(URL_s->proxy_authenticate, auth);
+                /* all the challenges, as for WWW-Authenticate below */
+                if(URL_s->proxy_authenticate)
+                  StrAllocCat(URL_s->proxy_authenticate, ", ");
+                StrAllocCat(URL_s->proxy_authenticate, value);
               }
             else if(!PL_strncasecmp(name,"PROXY-CONNECTION:",17))
               {
