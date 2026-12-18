@@ -6675,6 +6675,14 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				break;
 			}
 
+			if (tag->is_end != FALSE &&
+				state->top_state->in_form != FALSE &&
+				state->text_divert == P_BUTTON)
+			{
+				lo_EndButtonTag(context, state);
+				state->line_buf_len = 0;
+				state->text_divert = P_UNKNOWN;
+			}
 			if (state->in_paragraph != FALSE)
 			{
 				lo_CloseParagraph(context, &state, tag, 2);
@@ -6694,12 +6702,6 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else if (state->top_state->in_form != FALSE)
 			{
-				if (state->text_divert == P_BUTTON)
-				{
-					lo_EndButtonTag(context, state);
-					state->line_buf_len = 0;
-					state->text_divert = P_UNKNOWN;
-				}
 				lo_EndForm(context, state);
 				lo_SetLineBreakState(context, state, FALSE,
 									 LO_LINEFEED_BREAK_HARD, 2, FALSE);
@@ -6718,10 +6720,6 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			if ((state->top_state->in_form != FALSE)&&
 				(tag->is_end == FALSE))
 			{
-				if (state->in_paragraph != FALSE)
-				{
-					lo_CloseParagraph(context, &state, tag, 2);
-				}
 				if(!state->hide_content)
 					lo_ProcessInputTag(context, state, tag);
 			}
@@ -6770,10 +6768,6 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			if (state->top_state->in_form != FALSE
 				&& !state->hide_content)
 			{
-			    if (state->in_paragraph != FALSE)
-			    {
-				lo_CloseParagraph(context, &state, tag, 2);
-			    }
 			    if (tag->is_end == FALSE)
 			    {
 				lo_FlushTextBlock(context, state);
@@ -6833,10 +6827,6 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
                                  (state->current_ele->lo_form.element_data->type
                                         == FORM_TYPE_SELECT_MULT)))
 			{
-			    if (state->in_paragraph != FALSE)
-			    {
-				lo_CloseParagraph(context, &state, tag, 2);
-			    }
 			    if (state->text_divert == P_OPTION)
 			    {
 				PA_Block buff;
@@ -6917,10 +6907,6 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				lo_FlushTextBlock(context, state);
 			    }
 
-			    if (state->in_paragraph != FALSE)
-			    {
-				lo_CloseParagraph(context, &state, tag, 2);
-			    }
 			    if ((tag->is_end == FALSE)&&
 				(state->current_ele == NULL))
 			    {
@@ -7014,10 +7000,6 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			    (tag->is_end == FALSE)&&
 				(!state->hide_content))
 			{
-				if (state->in_paragraph != FALSE)
-				{
-					lo_CloseParagraph(context, &state, tag, 2);
-				}
 				lo_ProcessKeygenTag(context, state, tag);
 			}
 			break;
