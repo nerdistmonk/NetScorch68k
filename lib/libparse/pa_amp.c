@@ -341,14 +341,27 @@ pa_NumericCharacterReference(unsigned char *in, uint32 inlen, uint32 *inread,
 	unsigned char	b;
 	uint32		i;
 	uint32	ncr;
+	uint32	start;
+	uint32	digit;
+	Bool	hex;
 
+	/* HTML 4 allows hexadecimal references, &#x20AC; */
+	hex = (inlen > 0) && ((in[0] == 'x') || (in[0] == 'X'));
+	start = hex ? 1 : 0;
 
-	for( i = 0; i < inlen; i++ ){
+	for( i = start; i < inlen; i++ ){
 		b = in[i];
-		if ((b < '0') || (b > '9'))  break;
+		if (((b < '0') || (b > '9')) &&
+		    (!hex || (((b < 'a') || (b > 'f')) && ((b < 'A') || (b > 'F')))))
+			break;
 	}
 
-	if( i == 0 ){
+	if( i == start ){
+		/* "&#x" at the end of the buffer may still get its digits */
+		if( hex && (i >= inlen) && (!force) ){
+			*inread = (inlen + 1);
+			return '?';
+		}
 		*inread = 0;
 		return '?';
 	}
@@ -360,8 +373,17 @@ pa_NumericCharacterReference(unsigned char *in, uint32 inlen, uint32 *inread,
 	inlen = i;
 
 	ncr = 0;
-	for (i = 0; i < inlen; i++){
-		ncr = 10 * ncr + ( in[i] - '0' );
+	for (i = start; i < inlen; i++){
+		b = in[i];
+		if ((b >= '0') && (b <= '9'))
+			digit = b - '0';
+		else if ((b >= 'a') && (b <= 'f'))
+			digit = b - 'a' + 10;
+		else
+			digit = b - 'A' + 10;
+		/* Saturate so long references stay illegal, not wrapped */
+		if (ncr <= 0xffff)
+			ncr = (hex ? 16 : 10) * ncr + digit;
 	}
 	*inread = i;
 
@@ -632,6 +654,12 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 					default:
 						r = "[tm]"; 	break;
 				}	
+				break;
+			/* Mac Roman's 0xBD is listed as OHM SIGN (U+2126),
+			 * which is canonically the same as capital omega. */
+			case 0x03A9:
+				if (win_csid == CS_MAC_ROMAN)
+					r = "\xbd";
 				break;
 		}
 #endif 
