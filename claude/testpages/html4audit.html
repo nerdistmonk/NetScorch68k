@@ -1,0 +1,43 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html><head><title>HTML 4.01 attribute audit</title></head>
+<body>
+<h3>1 Lists</h3>
+<ol type="a" start="3"><li>c<li>d<li value="10">j<li>k</ol>
+<ol type="I"><li>I<li type="i">ii<li>iii</ol>
+<ul type="square"><li>square</ul><ul type="circle"><li>circle</ul>
+<h3>2 BR CLEAR</h3>
+<img src="test.gif" align="left" width="40" height="40">left image<br clear="all">below image (expect: under it)
+<h3>3 HR</h3>
+<hr width="50%" size="6" align="left" noshade>
+<h3>4 Table alignment</h3>
+<table border="1" width="300">
+<caption align="bottom">caption below</caption>
+<colgroup><col align="right"><col></colgroup>
+<tbody valign="bottom">
+<tr height="40"><td>right?</td><td align="center">center</td></tr>
+<tr valign="top"><td nowrap>nowrap cell with a long line of text</td><td>top</td></tr>
+</tbody></table>
+<h3>5 dir=rtl</h3>
+<p dir="rtl">This paragraph is RTL (expect right aligned)</p>
+<h3>6 OBJECT</h3>
+<object data="test.gif" type="image/gif" width="40" height="40">FAIL: image object fallback</object>
+<object data="nothing.xyz" type="application/x-none">PASS: fallback text shown</object>
+<object classid="clsid:bogus"><object data="test.gif" type="image/gif">nested fallback image</object></object>
+<h3>7 Image map with A SHAPE</h3>
+<map name="m"><p><a href="/shape-a" shape="rect" coords="0,0,20,40">A-left</a>
+<a href="/shape-b" shape="rect" coords="20,0,40,40">A-right</a></p></map>
+<img src="test.gif" width="40" height="40" usemap="#m" border="1">
+<map name="n"><area nohref shape="rect" coords="0,0,20,40" alt="none"><area href="/area-r" shape="rect" coords="0,0,40,40" alt="r"></map>
+<img src="test.gif" width="40" height="40" usemap="#n" border="1">
+<h3>8 Forms</h3>
+<form action="/audit" method="get">
+<input type="file" name="f"> <input name="ro" value="readonly" readonly>
+<button type="reset"><b>Reset</b> button</button>
+<input type="image" src="test.gif" alt="go" name="img">
+<textarea name="ta" rows="2" cols="10" readonly>ro area</textarea>
+</form>
+<h3>9 TITLE / ABBR</h3>
+<p><abbr title="World Wide Web">WWW</abbr> <a href="/t" title="link title" accesskey="t" tabindex="1">titled link</a></p>
+<h3>10 PRE WIDTH</h3>
+<pre width="20">pre width 20</pre>
+</body></html>

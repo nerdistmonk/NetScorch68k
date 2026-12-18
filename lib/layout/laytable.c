@@ -135,6 +135,8 @@ static void
 
 
 static void lo_ResetWidthSpans( lo_TableRec *table );
+static void lo_cell_default_alignment(lo_TableRec *table,
+	lo_TableRow *table_row, int32 *halign, int32 *valign);
 
 static void lo_UpdateCaptionCellFromSubDoc( MWContext *context, lo_DocState *state, LO_SubDocStruct *subdoc, LO_CellStruct *cell_ele);
 static void lo_FreeCaptionCell( MWContext *context, lo_DocState *state, LO_CellStruct *cell_ele);
@@ -1004,12 +1006,12 @@ lo_BeginCellSubDoc(MWContext *context,
 
 	subdoc->FE_Data = NULL;
 
-	subdoc->vert_alignment = table_row->vert_alignment;
+	lo_cell_default_alignment(table, table_row, &subdoc->horiz_alignment,
+		&subdoc->vert_alignment);
 	if (subdoc->vert_alignment == LO_ALIGN_DEFAULT)
 	{
 		subdoc->vert_alignment = LO_ALIGN_CENTER;
 	}
-	subdoc->horiz_alignment = table_row->horiz_alignment;
 	if (subdoc->horiz_alignment == LO_ALIGN_DEFAULT)
 	{
 		if (is_a_header == FALSE)
@@ -3801,8 +3803,9 @@ lo_RelayoutCell(MWContext *context, lo_DocState *state,
  * the table has borders.  If FALSE, never draw cell borders
  */
 /*
- * COL and COLGROUP (HTML 4.01): only WIDTH is used.  It becomes the
- * width of each cell in that column that has no WIDTH of its own.
+ * COL and COLGROUP (HTML 4.01): WIDTH becomes the width of each cell in
+ * that column that has no WIDTH of its own. ALIGN and VALIGN are
+ * inherited by the column's cells (see lo_cell_default_alignment).
  * Relative widths ("2*") are left to the normal column sizing.
  */
 static void
@@ -3819,10 +3822,35 @@ lo_free_table_columns(lo_TableRec *table)
 	}
 	XP_FREEIF(table->col_group_start);
 	table->col_group_start = NULL;
+	XP_FREEIF(table->col_halign);
+	table->col_halign = NULL;
+	XP_FREEIF(table->col_valign);
+	table->col_valign = NULL;
 	table->col_count = 0;
 	XP_FREEIF(table->group_width);
 	table->group_width = NULL;
 	table->group_open = FALSE;
+}
+
+/* A column or section's ALIGN or VALIGN, or LO_ALIGN_DEFAULT. */
+static intn
+lo_align_attr(MWContext *context, PA_Tag *tag, int param, Bool vertical)
+{
+	PA_Block buff;
+	intn align = LO_ALIGN_DEFAULT;
+
+	buff = lo_FetchParamValue(context, tag, param);
+	if (buff != NULL)
+	{
+		char *str;
+
+		PA_LOCK(str, char *, buff);
+		align = vertical ? lo_EvalVAlignParam(str) :
+			lo_EvalCellAlignParam(str);
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
+	}
+	return align;
 }
 
 static int32
@@ -3869,10 +3897,12 @@ lo_column_width(MWContext *context, PA_Tag *tag)
 }
 
 static void
-lo_add_table_columns(lo_TableRec *table, int32 span, char *width)
+lo_add_table_columns(lo_TableRec *table, int32 span, char *width,
+	intn halign, intn valign)
 {
 	char **widths;
 	Bool *starts;
+	intn *aligns;
 	int32 i;
 
 	if (table->col_count + span > TABLE_MAX_COLSPAN)
@@ -3890,12 +3920,24 @@ lo_add_table_columns(lo_TableRec *table, int32 span, char *width)
 	if (starts == NULL)
 		return;
 	table->col_group_start = starts;
+	aligns = (intn *)XP_REALLOC(table->col_halign,
+		(table->col_count + span) * sizeof(intn));
+	if (aligns == NULL)
+		return;
+	table->col_halign = aligns;
+	aligns = (intn *)XP_REALLOC(table->col_valign,
+		(table->col_count + span) * sizeof(intn));
+	if (aligns == NULL)
+		return;
+	table->col_valign = aligns;
 	for (i = 0; i < span; i++)
 	{
 		widths[table->col_count + i] =
 			(width != NULL) ? XP_STRDUP(width) : NULL;
 		starts[table->col_count + i] =
 			(i == 0 && table->group_first_pending != FALSE);
+		table->col_halign[table->col_count + i] = halign;
+		table->col_valign[table->col_count + i] = valign;
 	}
 	table->group_first_pending = FALSE;
 	table->col_count += span;
@@ -3908,9 +3950,12 @@ lo_finish_colgroup(lo_TableRec *table)
 	if (table->group_open == FALSE)
 		return;
 	if (table->group_has_cols == FALSE)
-		lo_add_table_columns(table, table->group_span, table->group_width);
+		lo_add_table_columns(table, table->group_span, table->group_width,
+			table->group_halign, table->group_valign);
 	XP_FREEIF(table->group_width);
 	table->group_width = NULL;
+	table->group_halign = LO_ALIGN_DEFAULT;
+	table->group_valign = LO_ALIGN_DEFAULT;
 	table->group_open = FALSE;
 }
 
@@ -3932,18 +3977,29 @@ lo_ProcessTableColumnTag(MWContext *context, lo_TableRec *table,
 			table->group_first_pending = TRUE;
 			table->group_span = lo_column_span(context, tag);
 			table->group_width = lo_column_width(context, tag);
+			table->group_halign = lo_align_attr(context, tag,
+				PARAM_ALIGN, FALSE);
+			table->group_valign = lo_align_attr(context, tag,
+				PARAM_VALIGN, TRUE);
 		}
 	}
 	else if (tag->type == P_COL && tag->is_end == FALSE)
 	{
 		char *width = lo_column_width(context, tag);
+		intn halign = lo_align_attr(context, tag, PARAM_ALIGN, FALSE);
+		intn valign = lo_align_attr(context, tag, PARAM_VALIGN, TRUE);
 
 		if (width == NULL && table->group_open != FALSE &&
 		    table->group_width != NULL)
 		{
 			width = XP_STRDUP(table->group_width);
 		}
-		lo_add_table_columns(table, lo_column_span(context, tag), width);
+		if (halign == LO_ALIGN_DEFAULT && table->group_open != FALSE)
+			halign = table->group_halign;
+		if (valign == LO_ALIGN_DEFAULT && table->group_open != FALSE)
+			valign = table->group_valign;
+		lo_add_table_columns(table, lo_column_span(context, tag), width,
+			halign, valign);
 		XP_FREEIF(width);
 		if (table->group_open != FALSE)
 			table->group_has_cols = TRUE;
@@ -3955,14 +4011,11 @@ lo_ProcessTableColumnTag(MWContext *context, lo_TableRec *table,
  * plus the slots still covered by ROWSPANs from rows above, as
  * lo_EndTableCell will count them.
  */
-static char *
-lo_column_width_for_new_cell(lo_TableRec *table, lo_TableRow *table_row)
+static int32
+lo_column_for_new_cell(lo_TableRec *table, lo_TableRow *table_row)
 {
 	lo_table_span *span;
 	int32 col = table_row->cells;
-
-	if (table->col_widths == NULL)
-		return NULL;
 
 	span = (table->width_span_ptr == NULL) ? table->width_spans :
 		table->width_span_ptr->next;
@@ -3971,9 +4024,50 @@ lo_column_width_for_new_cell(lo_TableRec *table, lo_TableRow *table_row)
 		col++;
 		span = span->next;
 	}
+	return col;
+}
+
+static char *
+lo_column_width_for_new_cell(lo_TableRec *table, lo_TableRow *table_row)
+{
+	int32 col;
+
+	if (table->col_widths == NULL)
+		return NULL;
+	col = lo_column_for_new_cell(table, table_row);
 	if (col < table->col_count)
 		return table->col_widths[col];
 	return NULL;
+}
+
+/*
+ * A new cell's alignment when it has none of its own (HTML 4.01
+ * 11.3.2.1): ALIGN comes from its column, then its row, then its row
+ * group; VALIGN from its row, then its row group, then its column.
+ */
+static void
+lo_cell_default_alignment(lo_TableRec *table, lo_TableRow *table_row,
+	int32 *halign, int32 *valign)
+{
+	int32 col = lo_column_for_new_cell(table, table_row);
+	intn col_h = LO_ALIGN_DEFAULT, col_v = LO_ALIGN_DEFAULT;
+
+	if (col < table->col_count && table->col_halign != NULL &&
+	    table->col_valign != NULL)
+	{
+		col_h = table->col_halign[col];
+		col_v = table->col_valign[col];
+	}
+	*halign = col_h;
+	if (*halign == LO_ALIGN_DEFAULT)
+		*halign = table_row->horiz_alignment;
+	if (*halign == LO_ALIGN_DEFAULT)
+		*halign = table->section_halign;
+	*valign = table_row->vert_alignment;
+	if (*valign == LO_ALIGN_DEFAULT)
+		*valign = table->section_valign;
+	if (*valign == LO_ALIGN_DEFAULT)
+		*valign = col_v;
 }
 
 void
@@ -5397,6 +5491,12 @@ lo_BeginTableAttributes(MWContext *context,
 	table->group_span = 0;
 	table->group_open = FALSE;
 	table->group_has_cols = FALSE;
+	table->col_halign = NULL;
+	table->col_valign = NULL;
+	table->group_halign = LO_ALIGN_DEFAULT;
+	table->group_valign = LO_ALIGN_DEFAULT;
+	table->section_halign = LO_ALIGN_DEFAULT;
+	table->section_valign = LO_ALIGN_DEFAULT;
 	table->row_list = NULL;
 	table->row_ptr = NULL;
 	table->width = 0;

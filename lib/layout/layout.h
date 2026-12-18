@@ -355,6 +355,12 @@ typedef struct lo_TableRec_struct {
 	Bool group_pending;		/* next row starts a row group */
 	Bool *col_group_start;		/* per COL: first column of a COLGROUP */
 	Bool group_first_pending;	/* next COL added starts the COLGROUP */
+	intn *col_halign;		/* COL/COLGROUP ALIGN per column */
+	intn *col_valign;		/* COL/COLGROUP VALIGN per column */
+	intn group_halign;		/* the open COLGROUP's ALIGN */
+	intn group_valign;		/* the open COLGROUP's VALIGN */
+	intn section_halign;		/* the open THEAD/TBODY/TFOOT's ALIGN */
+	intn section_valign;		/* the open THEAD/TBODY/TFOOT's VALIGN */
 } lo_TableRec;
 
 #define LO_RULES_ALL	0

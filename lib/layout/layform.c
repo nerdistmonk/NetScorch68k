@@ -1038,15 +1038,8 @@ lo_form_input_text(MWContext *context, lo_DocState *state,
 	}
 #endif /* OLD_FILE_UPLOAD */
 
-	buff = lo_FetchParamValue(context, tag, PARAM_ENCODING);
-	if (buff != NULL)
-	{
-		PA_LOCK(str, char *, buff);
-		if(!XP_STRCASECMP(str, "MACBINARY"))
-			form_data->encoding = INPUT_TYPE_ENCODING_MACBIN;
-		PA_UNLOCK(buff);
-		PA_FREE(buff);
-	}
+	/* Netscape's ENCODING=MACBINARY is ignored: a file is sent as its
+	 * data fork, as every browser does today. */
 
 	form_data->max_size = -1;
 	buff = lo_FetchParamValue(context, tag, PARAM_MAXLENGTH);

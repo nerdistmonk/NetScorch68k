@@ -27,7 +27,11 @@
 #include <TextEdit.h>
 #include <MacWindows.h>
 #include <Controls.h>
+#include <Dialogs.h>
+#include <StandardFile.h>
 #include "qdfe.h"
+#include "download.h"
+#include "xpfile68k.h"
 
 
 extern MWContext *STUBFE_CreateMWContext(void);
@@ -976,7 +980,11 @@ static void qdfe_GetFormElementInfo(MWContext *cx, LO_FormElementStruct *fe)
 	fe->baseline = b.base;
 }
 
-static void draw_field(const Rect *r, PA_Block text, int password,
+/* How draw_field shows its text. A file field holds the chosen file's
+ * path and shows only its name. */
+enum { FIELD_PLAIN, FIELD_PASSWORD, FIELD_FILE };
+
+static void draw_field(const Rect *r, PA_Block text, int mode,
 		       int disabled)
 {
 	FontInfo fi;
@@ -991,12 +999,14 @@ static void draw_field(const Rect *r, PA_Block text, int password,
 	use_font(1);
 	GetFontInfo(&fi);
 	s = lock_str(text);
+	if (s && mode == FIELD_FILE && strrchr(s, '/'))
+		s = strrchr(s, '/') + 1;
 	if (s && *s) {
 		clip = push_clip(&in);
 		ink(disabled);
 		MoveTo(in.left, (short)(in.top + fi.ascent));
 		n = (short)strlen(s);
-		if (password)
+		if (mode == FIELD_PASSWORD)
 			for (i = 0; i < n; i++)
 				DrawChar('\245'); /* MacRoman bullet */
 		else
@@ -1355,13 +1365,27 @@ static int form_rect(LO_FormElementStruct *fe, ctl_box *b, Rect *r)
 	return 1;
 }
 
+/* A file input's field and Browse button, from its box r. */
+static void file_rects(LO_FormElementData *d, const Rect *r, Rect *field,
+		       Rect *button, ctl_box *bt)
+{
+	ctl_box b, f;
+
+	b = file_box((short)d->ele_text.size, &f, bt);
+	SetRect(field, r->left, (short)(r->top + b.base - f.base),
+		(short)(r->left + f.w), (short)(r->top + b.base - f.base + f.h));
+	SetRect(button, (short)(field->right + FILE_GAP),
+		(short)(r->top + b.base - bt->base),
+		(short)(field->right + FILE_GAP + bt->w),
+		(short)(r->top + b.base - bt->base + bt->h));
+}
+
 static void qdfe_DisplayFormElement(MWContext *cx, int loc,
 				    LO_FormElementStruct *fe)
 {
 	LO_FormElementData *d = fe->element_data;
-	ctl_box b, f, bt;
-	short x, y;
-	Rect r;
+	ctl_box b, bt;
+	Rect r, fr, br;
 
 	USE_VIEW(cx);
 	if (!V->port || !d)
@@ -1370,25 +1394,18 @@ static void qdfe_DisplayFormElement(MWContext *cx, int loc,
 	PenNormal();
 	if (!form_rect(fe, &b, &r))
 		return;
-	x = r.left;
-	y = r.top;
 	switch (d->type) {
 	case FORM_TYPE_TEXT:
 	case FORM_TYPE_PASSWORD:
 		draw_field(&r, d->ele_text.current_text,
-			   d->type == FORM_TYPE_PASSWORD, d->ele_text.disabled);
+			   d->type == FORM_TYPE_PASSWORD ? FIELD_PASSWORD :
+			   FIELD_PLAIN, d->ele_text.disabled);
 		break;
 	case FORM_TYPE_FILE:
-		b = file_box((short)d->ele_text.size, &f, &bt);
-		SetRect(&r, x, (short)(y + b.base - f.base), (short)(x + f.w),
-			(short)(y + b.base - f.base + f.h));
-		draw_field(&r, d->ele_text.current_text, 0,
+		file_rects(d, &r, &fr, &br, &bt);
+		draw_field(&fr, d->ele_text.current_text, FIELD_FILE,
 			   d->ele_text.disabled);
-		r.left = (short)(r.right + FILE_GAP);
-		r.right = (short)(r.left + bt.w);
-		r.top = (short)(y + b.base - bt.base);
-		r.bottom = (short)(r.top + bt.h);
-		draw_button(&r, browse_label, bt.base, d->ele_text.disabled);
+		draw_button(&br, browse_label, bt.base, d->ele_text.disabled);
 		break;
 	case FORM_TYPE_TEXTAREA:
 		draw_textarea(&r, &d->ele_textarea);
@@ -1948,6 +1965,63 @@ static LO_FormSubmitData *label_click(MWContext *cx, LO_FormElementStruct *fe)
 	return NULL;
 }
 
+/* Updates during the Open dialog, as in download.c's put_filter. */
+static pascal Boolean get_filter(DialogPtr dlg, EventRecord *ev, short *item,
+				 void *data)
+{
+	WindowPtr w;
+
+	(void)item;
+	(void)data;
+	if (ev->what == updateEvt && (w = (WindowPtr)ev->message) != dlg &&
+	    ((WindowPeek)w)->windowKind != dialogKind) {
+		if (!DL_Update(w))
+			fe_hold_update(w);
+		ev->what = nullEvent;
+	}
+	return false;
+}
+
+/* Browse...: the chosen file's path ("/Volume/folder/file") becomes the
+ * input's value, which netlib reads when the form is sent as
+ * multipart/form-data. */
+static void choose_file(MWContext *cx, LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+	StandardFileReply reply;
+	ModalFilterYDUPP filter;
+	Point where;
+	GrafPtr old;
+	PA_Block b;
+	char *path, *t;
+
+	GetPort(&old);
+	where.h = where.v = -1;
+	filter = NewModalFilterYDUPP(get_filter);
+	InitCursor();
+	CustomGetFile(NULL, -1, NULL, &reply, sfGetDialogID, where, NULL,
+		      filter, NULL, NULL, NULL);
+	DisposeModalFilterYDUPP(filter);
+	fe_modal_done();
+	SetPort(old);
+	if (!reply.sfGood)
+		return;
+	path = fe68k_SpecPath(&reply.sfFile, 0);
+	if (!path)
+		return;
+	b = PA_ALLOC(strlen(path) + 1);
+	if (b) {
+		PA_LOCK(t, char *, b);
+		strcpy(t, path);
+		PA_UNLOCK(b);
+		if (d->ele_text.current_text)
+			PA_FREE(d->ele_text.current_text);
+		d->ele_text.current_text = b;
+	}
+	XP_FREE(path);
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
 LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 {
 	LO_Element *ele;
@@ -2003,6 +2077,19 @@ LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 			break;
 		focus_field(cx, fe, &r, &pt, mods);
 		break;
+	case FORM_TYPE_FILE: {
+		Rect fr, br;
+		ctl_box bt;
+
+		if (d->ele_text.disabled)
+			break;
+		/* The field opens the dialog too, as in browsers; it can't
+		 * be typed in, so a page can't name a file itself. */
+		file_rects(d, &r, &fr, &br, &bt);
+		if (PtInRect(pt, &br) ? track(&br, 1, pt) : PtInRect(pt, &fr))
+			choose_file(cx, fe);
+		break;
+	}
 	case FORM_TYPE_SUBMIT:
 	case FORM_TYPE_RESET:
 	case FORM_TYPE_BUTTON:
@@ -2241,18 +2328,47 @@ char *qdfe_link_at(MWContext *cx, Point pt)
 	LO_Element *ele;
 	LO_AnchorData *a = NULL;
 	char *s, *copy = NULL;
+	int32 ix = 0, iy = 0;
+	int ismap = 0;
 
 	ele = LO_XYToElement(cx, pt.h, pt.v, NULL);
 	if (!ele)
 		return NULL;
 	if (ele->type == LO_TEXT)
 		a = ele->lo_text.anchor_href;
-	else if (ele->type == LO_IMAGE)
-		a = ele->lo_image.anchor_href;
+	else if (ele->type == LO_IMAGE) {
+		LO_ImageStruct *im = &ele->lo_image;
+
+		/* Point inside the image, not counting the border. */
+		ix = pt.h - (im->x + im->x_offset + im->border_width);
+		iy = pt.v - (im->y + im->y_offset + im->border_width);
+		if (im->image_attr && im->image_attr->usemap_name) {
+			/* A client-side map decides on its own: a point
+			 * outside every area (or in a NOHREF one) is no
+			 * link, whatever A the image is in. */
+			if (ix < 0 || iy < 0 || ix >= im->width ||
+			    iy >= im->height)
+				return NULL;
+			a = LO_MapXYToAreaAnchor(cx, im, ix, iy);
+		} else {
+			a = im->anchor_href;
+			ismap = im->image_attr &&
+				(im->image_attr->attrmask & LO_ATTR_ISMAP);
+		}
+	}
 	if (!a || !a->anchor)
 		return NULL;
 	PA_LOCK(s, char *, a->anchor);
-	if (s)
+	if (s && ismap) {
+		/* Server-side map: the click point goes in the query. */
+		if (ix < 0)
+			ix = 0;
+		if (iy < 0)
+			iy = 0;
+		copy = XP_ALLOC(XP_STRLEN(s) + 24);
+		if (copy)
+			sprintf(copy, "%s?%ld,%ld", s, (long)ix, (long)iy);
+	} else if (s)
 		copy = XP_STRDUP(s);
 	PA_UNLOCK(a->anchor);
 	return copy;

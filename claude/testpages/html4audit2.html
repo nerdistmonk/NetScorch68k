@@ -1,0 +1,18 @@
+<html><head><title>HTML4 audit 2</title></head><body>
+<table border=1 width=300>
+<colgroup align=center><col><col align=right></colgroup>
+<tr><td>ctr</td><td>right</td></tr>
+<tr align=left><td>ctr(col)</td><td align=left>left</td></tr>
+</table>
+<table border=1 width=300>
+<tbody align=right><tr><td>tbody right</td><td>tbody right</td></tr></tbody>
+</table>
+<div dir=rtl><p>div rtl para (right)</p><p dir=ltr>ltr inside (left)</p></div>
+<h4 dir=rtl>H4 rtl (right)</h4>
+<ul><li type=square>square<li>disc again</ul>
+<object data="test.gif" width=40 height=40>FAIL: untyped object</object>
+<a href="http://10.0.2.2:8001/ism"><img src="test.gif" ismap width=40 height=40 border=0></a>
+<form method=post enctype="multipart/form-data" action="http://10.0.2.2:8001/up">
+<input type=file name=f><input type=hidden name=h value=hv><input type=submit value=Up>
+</form>
+</body></html>

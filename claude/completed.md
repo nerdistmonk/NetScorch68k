@@ -894,3 +894,21 @@ the plan, and open issues found along the way are listed in `plan.md`.
     instead, and a click must be inside the text's own box (the hit
     test returns the nearest element on the line). Test page:
     `testpages/html4label.html`.
+  - Gaps found by an audit against the spec's element and attribute
+    indexes (`testpages/html4audit.html`, `html4audit2.html`):
+    - Client-side image maps work: a click on a USEMAP image follows
+      the first matching AREA (an AREA with NOHREF gives no link), and
+      `<A SHAPE COORDS>` inside MAP defines areas too. A link around an
+      ISMAP image gets `?x,y` (image coordinates, border excluded).
+    - `INPUT TYPE=FILE`: Browse… (or the field) opens the Open dialog;
+      the field shows the file name. A multipart/form-data form sends
+      the file's contents with its name; other encodings send only the
+      name. Netscape's ENCODING=MACBINARY is ignored.
+    - An image OBJECT (TYPE `image/*`, or DATA that fetches as an
+      image) is drawn as an image and its fallback content is skipped.
+    - Cells inherit ALIGN from their COL/COLGROUP, then row, then
+      THEAD/TBODY/TFOOT; VALIGN from row, then row group, then column
+      (HTML 4.01 11.3.2.1). The cell's own attribute wins.
+    - DIR on P, DIV and H1–H6 without ALIGN: rtl right-aligns, ltr
+      left-aligns; children inherit it. Text isn't reordered (no bidi).
+    - `<LI TYPE>` styles that item only, not the ones after it.

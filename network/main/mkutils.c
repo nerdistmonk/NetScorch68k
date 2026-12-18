@@ -2557,6 +2557,22 @@ NET_AddLOSubmitDataToURLStruct(LO_FormSubmitData * sub_data,
     PA_LOCK(encoding_array, uint8*, sub_data->encoding_array);
 	PA_LOCK(encoding, char*, sub_data->encoding);
 
+	/* A file's contents are only sent as multipart/form-data. Otherwise
+	 * send just its name, as browsers do, never its full path. */
+	if(!encoding || PL_strcasecmp(encoding, "multipart/form-data"))
+	  {
+		for(i=0; i < sub_data->value_cnt; i++)
+		  {
+			char *slash;
+
+			if(type_array[i] != FORM_TYPE_FILE || !value_array[i])
+				continue;
+			slash = PL_strrchr(value_array[i], '/');
+			if(slash)
+				memmove(value_array[i], slash + 1,
+						PL_strlen(slash + 1) + 1);
+		  }
+	  }
 	/* free any previous target
 	 */
 	FREEIF(url_struct->window_target);

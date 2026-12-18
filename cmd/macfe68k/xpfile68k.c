@@ -16,6 +16,8 @@
 #include <Errors.h>
 #include "xp.h"
 #include "xp_file.h"
+#include "net.h"
+#include "xpfile68k.h"
 #include "MacBinSupport.h"
 
 #define PATH_MAX_XP 1000
@@ -30,6 +32,45 @@ void fe68k_MakeCacheFolder(void)
 	name[0] = (unsigned char)(sizeof CACHE_DIR - 1);
 	memcpy(name + 1, CACHE_DIR, sizeof CACHE_DIR - 1);
 	DirCreate(0, 0, name, &id);
+}
+
+char *fe68k_SpecPath(const FSSpec *fs, int escape)
+{
+	CInfoPBRec pb;
+	Str63 name;
+	char cname[64], *path, *esc, *t;
+	long dir = fs->parID;
+
+	path = XP_STRDUP("");
+	memcpy(name, fs->name, (size_t)fs->name[0] + 1);
+	for (;;) {
+		memcpy(cname, name + 1, name[0]);
+		cname[name[0]] = '\0';
+		for (t = cname; *t; t++)
+			if (*t == '/')
+				*t = ':';
+		esc = escape ? NET_Escape(cname, URL_PATH) : XP_STRDUP(cname);
+		t = esc && path ? (char *)XP_ALLOC(strlen(esc) + strlen(path) + 2)
+				: NULL;
+		if (t)
+			sprintf(t, "/%s%s", esc, path);
+		XP_FREEIF(esc);
+		XP_FREEIF(path);
+		path = t;
+		if (!path || dir == fsRtParID)
+			break;
+		memset(&pb, 0, sizeof pb);
+		pb.dirInfo.ioNamePtr = name;
+		pb.dirInfo.ioVRefNum = fs->vRefNum;
+		pb.dirInfo.ioFDirIndex = -1;
+		pb.dirInfo.ioDrDirID = dir;
+		if (PBGetCatInfoSync(&pb) != noErr) {
+			XP_FREE(path);
+			return NULL;
+		}
+		dir = pb.dirInfo.ioDrParID;
+	}
+	return path;
 }
 
 static void url_to_native(const char *src, char *dst, int absolute)
@@ -87,7 +128,10 @@ char *xp_FileName(const char *name, XP_FileType type, char *buf, char * /*unused
 		return NULL;
 	if (strlen(name) > PATH_MAX_XP - 2)
 		return NULL;
-	url_to_native(name, buf, type == xpURL);
+	/* A file chosen for upload is an absolute path ("/Volume/dir/file",
+	 * see fe68k_SpecPath); post temp files are relative names. */
+	url_to_native(name, buf, type == xpURL ||
+		      (type == xpFileToPost && *name == '/'));
 	return buf;
 }
 

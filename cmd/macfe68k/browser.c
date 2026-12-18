@@ -1082,51 +1082,17 @@ static void stop_load(void)
 	}
 }
 
-/* A file: URL for a file, e.g. file:///untitled/My%20Page.html: each name
- * from the file up to its volume, escaped (netlib unescapes the path). A
- * '/' in a name becomes ':', which can't occur in a Mac name, as in
- * CFileMgr::EncodeMacPath; url_to_native turns it back. */
+/* A file: URL for a file, e.g. file:///untitled/My%20Page.html. */
 static char *fsspec_url(const FSSpec *fs)
 {
-	CInfoPBRec pb;
-	Str63 name;
-	char cname[64], *url, *esc, *t;
-	long dir = fs->parID;
+	char *path = fe68k_SpecPath(fs, 1), *t;
 
-	url = XP_STRDUP("");
-	memcpy(name, fs->name, (size_t)fs->name[0] + 1);
-	for (;;) {
-		memcpy(cname, name + 1, name[0]);
-		cname[name[0]] = '\0';
-		for (t = cname; *t; t++)
-			if (*t == '/')
-				*t = ':';
-		esc = NET_Escape(cname, URL_PATH);
-		t = esc && url ? (char *)XP_ALLOC(strlen(esc) + strlen(url) + 2) : NULL;
-		if (t)
-			sprintf(t, "/%s%s", esc, url);
-		XP_FREEIF(esc);
-		XP_FREEIF(url);
-		url = t;
-		if (!url || dir == fsRtParID)
-			break;
-		memset(&pb, 0, sizeof pb);
-		pb.dirInfo.ioNamePtr = name;
-		pb.dirInfo.ioVRefNum = fs->vRefNum;
-		pb.dirInfo.ioFDirIndex = -1;
-		pb.dirInfo.ioDrDirID = dir;
-		if (PBGetCatInfoSync(&pb) != noErr) {
-			XP_FREE(url);
-			return NULL;
-		}
-		dir = pb.dirInfo.ioDrParID;
-	}
-	if (!url)
+	if (!path)
 		return NULL;
-	t = (char *)XP_ALLOC(strlen(url) + 8);
+	t = (char *)XP_ALLOC(strlen(path) + 8);
 	if (t)
-		sprintf(t, "file://%s", url);
-	XP_FREE(url);
+		sprintf(t, "file://%s", path);
+	XP_FREE(path);
 	return t;
 }
 

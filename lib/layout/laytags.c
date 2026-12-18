@@ -473,6 +473,38 @@ lo_ProcessParagraphElement(MWContext *context,
     }
 }
 
+/*
+ * DIR on a block with no ALIGN of its own (HTML 4.01 8.2): rtl starts
+ * lines at the right, ltr at the left.  Returns FALSE if DIR is absent
+ * or not one of those.  Text is not reordered (no bidi algorithm).
+ */
+static Bool
+lo_dir_alignment(MWContext *context, PA_Tag *tag, int32 *alignment)
+{
+	PA_Block buff;
+	char *str;
+	Bool found = FALSE;
+
+	buff = lo_FetchParamValue(context, tag, PARAM_DIR);
+	if (buff != NULL)
+	{
+		PA_LOCK(str, char *, buff);
+		if (pa_TagEqual("rtl", str))
+		{
+			*alignment = LO_ALIGN_RIGHT;
+			found = TRUE;
+		}
+		else if (pa_TagEqual("ltr", str))
+		{
+			*alignment = LO_ALIGN_LEFT;
+			found = TRUE;
+		}
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
+	}
+	return found;
+}
+
 static void
 lo_OpenParagraph(MWContext *context, lo_DocState **state, PA_Tag *tag, intn blank_lines)
 {
@@ -507,6 +539,10 @@ lo_OpenParagraph(MWContext *context, lo_DocState **state, PA_Tag *tag, intn blan
 		  (int32)lo_EvalDivisionAlignParam(str);
 		PA_UNLOCK(buff);
 		PA_FREE(buff);
+	}
+	else if (lo_dir_alignment(context, tag, &paragraph->alignment))
+	{
+		paragraph->alignment_set = TRUE;
 	}
 
 	lo_SetLineBreakState(context, *state, FALSE,
@@ -592,6 +628,13 @@ lo_OpenHeader(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_FREE(buff);
 
 		lo_PushAlignment(state, tag->type, alignment);
+	}
+	else
+	{
+		int32 alignment;
+
+		if (lo_dir_alignment(context, tag, &alignment))
+			lo_PushAlignment(state, tag->type, alignment);
 	}
 }
 
@@ -2168,8 +2211,31 @@ lo_process_table_section_tag(MWContext *context, lo_DocState *state,
 		lo_EndTableRow(context, state, table);
 	}
 	table->in_tfoot = (tag->is_end == FALSE && tag->type == P_TFOOT);
+	table->section_halign = LO_ALIGN_DEFAULT;
+	table->section_valign = LO_ALIGN_DEFAULT;
 	if (tag->is_end == FALSE)
+	{
+		PA_Block buff;
+		char *str;
+
 		table->group_pending = TRUE;
+		buff = lo_FetchParamValue(context, tag, PARAM_ALIGN);
+		if (buff != NULL)
+		{
+			PA_LOCK(str, char *, buff);
+			table->section_halign = lo_EvalCellAlignParam(str);
+			PA_UNLOCK(buff);
+			PA_FREE(buff);
+		}
+		buff = lo_FetchParamValue(context, tag, PARAM_VALIGN);
+		if (buff != NULL)
+		{
+			PA_LOCK(str, char *, buff);
+			table->section_valign = lo_EvalVAlignParam(str);
+			PA_UNLOCK(buff);
+			PA_FREE(buff);
+		}
+	}
 }
 
 static void
@@ -5026,6 +5092,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			{
 				int type;
 				int bullet_type;
+				int list_type;
 				PA_Block buff;
 
 				/*
@@ -5099,6 +5166,12 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 					}
 					PA_UNLOCK(buff);
 				}
+				/*
+				 * An LI's TYPE styles that item only
+				 * (HTML 4.01 10.3); later items go back
+				 * to the list's own type.
+				 */
+				list_type = state->list_stack->bullet_type;
 				state->list_stack->bullet_type = type;
 
 				if (buff != NULL) 
@@ -5138,6 +5211,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				{
 					lo_PlaceBullet(context, state);
 				}
+				state->list_stack->bullet_type = list_type;
 			}
 			break;
 
@@ -5922,6 +5996,44 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 * are jumping to a named anchor inside this document.
 		 */
 		case P_ANCHOR:
+			/* HTML 4: an A with SHAPE/COORDS inside a MAP is
+			 * also one of the map's areas. */
+			if ((tag->is_end == FALSE)&&
+			    (state->top_state->current_map != NULL))
+			{
+				PA_Block coords, shape;
+				Bool is_area = FALSE;
+
+				coords = lo_FetchParamValue(context, tag,
+						PARAM_COORDS);
+				shape = lo_FetchParamValue(context, tag,
+						PARAM_SHAPE);
+				if (coords != NULL)
+				{
+					is_area = TRUE;
+				}
+				else if (shape != NULL)
+				{
+					char *s;
+
+					PA_LOCK(s, char *, shape);
+					is_area = pa_TagEqual(
+						S_AREA_SHAPE_DEFAULT, s);
+					PA_UNLOCK(shape);
+				}
+				if (coords != NULL)
+				{
+					PA_FREE(coords);
+				}
+				if (shape != NULL)
+				{
+					PA_FREE(shape);
+				}
+				if (is_area != FALSE)
+				{
+					lo_BeginMapArea(context, state, tag);
+				}
+			}
 			lo_process_anchor_tag(context, state, tag);
 			if (state->top_state->out_of_memory != FALSE)
 			{
@@ -7371,6 +7483,11 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 					  (int32)lo_EvalDivisionAlignParam(str);
 					PA_UNLOCK(buff);
 					PA_FREE(buff);
+				}
+				else
+				{
+					(void)lo_dir_alignment(context, tag,
+						&alignment);
 				}
 
 				is_multicol = FALSE;

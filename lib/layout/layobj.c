@@ -47,6 +47,61 @@ static void lo_itoa(uint32 n, char* s);
 static void lo_ReverseString(char* s);
 #endif	/* ANTHRAX */
 
+/* Image types imagelib decodes (see the FO_INTERNAL_IMAGE converters). */
+static Bool
+lo_IsObjectImageType(const char* type)
+{
+	if (type == NULL)
+		return FALSE;
+	return (XP_STRCASECMP(type, IMAGE_GIF) == 0 ||
+			XP_STRCASECMP(type, IMAGE_JPG) == 0 ||
+			XP_STRCASECMP(type, IMAGE_PJPG) == 0 ||
+			XP_STRCASECMP(type, IMAGE_XBM) == 0 ||
+			XP_STRCASECMP(type, IMAGE_XBM2) == 0 ||
+			XP_STRCASECMP(type, IMAGE_XBM3) == 0);
+}
+
+/*
+ * An OBJECT whose data is an image is shown as an image, like IMG: the
+ * OBJECT tag with SRC set to its DATA is laid out as an IMG tag, so
+ * WIDTH, HEIGHT, ALIGN, BORDER, HSPACE, VSPACE and USEMAP all apply. The
+ * object is then known, so its fallback content is skipped.
+ */
+static void
+lo_FormatObjectImage(MWContext* context, lo_DocState* state, PA_Tag* tag,
+					 LO_ObjectStruct* object, const char* data_url)
+{
+	PA_Tag img;
+	char* attrs;
+	char* data;
+	char quote;
+	int32 len;
+
+	object->lo_element.lo_plugin.type = LO_IMAGE;
+	if (tag == NULL || tag->data == NULL || data_url == NULL)
+		return;
+	quote = (XP_STRCHR(data_url, '"') != NULL) ? '\'' : '"';
+	PA_LOCK(attrs, char*, tag->data);
+	len = XP_STRLEN(data_url) + tag->data_len + 16;
+	img = *tag;
+	img.lo_data = NULL;
+	img.data = PA_ALLOC(len);
+	if (img.data == NULL)
+	{
+		PA_UNLOCK(tag->data);
+		state->top_state->out_of_memory = TRUE;
+		return;
+	}
+	PA_LOCK(data, char*, img.data);
+	/* The tag data is the attribute text, ending in '>'. */
+	sprintf(data, " SRC=%c%s%c %s", quote, data_url, quote, attrs);
+	img.data_len = XP_STRLEN(data);
+	PA_UNLOCK(img.data);
+	PA_UNLOCK(tag->data);
+	lo_FormatImage(context, state, &img);
+	PA_FREE(img.data);
+}
+
 void
 lo_FormatObject(MWContext* context, lo_DocState* state, PA_Tag* tag)
 {
@@ -236,6 +291,14 @@ lo_FormatObject(MWContext* context, lo_DocState* state, PA_Tag* tag)
 			else if (type != LO_EMBED)
 				type = LO_UNKNOWN;
 		}
+		else if (lo_IsObjectImageType(str))
+		{
+			/* It's an image */
+			if (type == LO_NONE)
+				type = LO_IMAGE;
+			else if (type != LO_IMAGE)
+				type = LO_UNKNOWN;
+		}
 
 		/*  
 			Adding a check for applets that handle mimetypes.
@@ -366,13 +429,14 @@ lo_FormatObject(MWContext* context, lo_DocState* state, PA_Tag* tag)
 		}
 	}
 #endif /* JAVA */
-#if 0
-	else if (type == LO_IMAGE)
+	else if (type == LO_IMAGE &&
+			 (buff = lo_FetchParamValue(context, tag, PARAM_DATA)) != NULL)
 	{
-		object->lo_element.lo_plugin.type = LO_IMAGE;
-		lo_FormatImageObject(context, state, tag, (LO_ImageStruct*) object);
+		PA_LOCK(str, char *, buff);
+		lo_FormatObjectImage(context, state, tag, object, str);
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
 	}
-#endif /* if 0 */
 	else
 	{
 		/*
@@ -1053,6 +1117,37 @@ lo_FetchObjectData(MWContext* context, lo_DocState* state,
  * and connect this stream up to its rightful owner.
  * NOTE: Plug-ins are the only object type supported here now.
  */
+/* A stream that drops the data: FO_CACHE_AND_OBJECT has already put the
+ * cache writer in front of it. */
+static int
+lo_obj_sink_write(NET_StreamClass* stream, const char* buf, int32 len)
+{
+	(void)stream;
+	(void)buf;
+	(void)len;
+	return 1;
+}
+
+static void
+lo_obj_sink_complete(NET_StreamClass* stream)
+{
+	(void)stream;
+}
+
+static void
+lo_obj_sink_abort(NET_StreamClass* stream, int status)
+{
+	(void)stream;
+	(void)status;
+}
+
+static unsigned int
+lo_obj_sink_ready(NET_StreamClass* stream)
+{
+	(void)stream;
+	return MAX_WRITE_READY;
+}
+
 NET_StreamClass*
 LO_NewObjectStream(FO_Present_Types format_out, void* type,
 				   URL_Struct* urls, MWContext* context)
@@ -1061,6 +1156,19 @@ LO_NewObjectStream(FO_Present_Types format_out, void* type,
 	lo_ObjectStack* top = (lo_ObjectStack*) urls->fe_data;
 	char* pluginName;
 	
+	if (top != NULL && top->object != NULL &&
+		lo_IsObjectImageType(urls->content_type))
+	{
+		/* The data is an image: lay it out as one, here at the
+		 * blocked OBJECT, and let the stream just fill the cache
+		 * for imagelib. */
+		lo_FormatObjectImage(top->context, top->state, top->clone_tag,
+							 top->object, urls->address);
+		lo_ClearObjectBlock(top->context, top->object);
+		return NET_NewStream("ObjectImage", lo_obj_sink_write,
+							 lo_obj_sink_complete, lo_obj_sink_abort,
+							 lo_obj_sink_ready, NULL, context);
+	}
 	if (top != NULL && top->object != NULL)
 	{	
 		if ((pluginName = NPL_FindPluginEnabledForType(urls->content_type)) != NULL)
@@ -1142,7 +1250,9 @@ lo_ObjectURLExit(URL_Struct* urls, int status, MWContext* context)
     		LO_ObjectStruct* object = stack->object;
     		if (object != NULL)
     		{
-				object->lo_element.lo_plugin.type = LO_UNKNOWN;
+				/* Not if it turned out to be an image. */
+				if (object->lo_element.lo_plugin.type != LO_IMAGE)
+					object->lo_element.lo_plugin.type = LO_UNKNOWN;
 				lo_ClearObjectBlock(context, object);
 			}
 		}
