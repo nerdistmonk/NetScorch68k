@@ -426,6 +426,7 @@ STUBFE_GetTextFrame (MWContext *context,
 {
 }
 
+#ifdef TRANSPARENT_APPLET
 /* these functions are to allow dealyed native window applet creation and transparent applet */
 static void 
 STUBFE_HandleClippingView (MWContext *pContext,
@@ -443,6 +444,7 @@ STUBFE_DrawJavaApp (MWContext *pContext,
 		    LO_JavaAppStruct *pJava)
 {
 }
+#endif
 
 static ContextFuncs _stubfe_funcs = {
 #define FE_DEFINE(func, returns, args) STUBFE##_##func,

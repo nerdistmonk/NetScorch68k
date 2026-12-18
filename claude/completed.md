@@ -836,3 +836,6 @@ the plan, and open issues found along the way are listed in `plan.md`.
   prototype and `stubfe_extra.c` took an `int` where the table's slot
   passes an `XP_Bool`; both now match the slot. Found with
   `warnscan.py`, which, with `fnhits.py`, came out of this work.
+  `stubctxt.c`'s `HandleClippingView`/`DrawJavaApp` stubs are now under
+  `TRANSPARENT_APPLET`, like their slots in `mk_cx_fn.h`, so `-Wall`
+  no longer reports them as unused.
