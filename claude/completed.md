@@ -832,3 +832,7 @@ the plan, and open issues found along the way are listed in `plan.md`.
     allows. Raw Latin-1 bytes still show as Mac Roman: our
     `FE_GetSingleByteTable` (`fe68k.c`) returns NULL, as the 1998 'xlat'
     tables aren't built in (milestone 3). `entity.html` renders as before.
+  `stubfe_extra.h` declared `STUBFE_DisplayAddRowOrColBorder` without a
+  prototype and `stubfe_extra.c` took an `int` where the table's slot
+  passes an `XP_Bool`; both now match the slot. Found with
+  `warnscan.py`, which, with `fnhits.py`, came out of this work.

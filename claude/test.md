@@ -137,6 +137,8 @@ no warnings under `-Wall -Wextra`. To check it:
 - `entity.html`: named entities, decimal and hex references, bare `&`,
   and a raw Latin-1 byte. `utf8.html`: UTF-8 text with a META charset.
   See plan.md (milestone 3) for what doesn't convert yet.
+  Load these from the plain server on 8000: `modsrv` labels every page
+  `charset=utf-8`, which changes how they convert.
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
   images in a table, for milestone 1.
 - `cellspace.html`: table, row and cell colours and a table `BACKGROUND`
@@ -161,6 +163,14 @@ no warnings under `-Wall -Wextra`. To check it:
   4. To turn those addresses into function names: find the code base by
      searching for bytes from a return address in `build/NetScorch.code.bin.gdb`,
      subtract the base, and run `m68k-apple-macos-addr2line -f -e build/NetScorch.code.bin.gdb`.
+     The code is in segments (`.code00001`, `.code00002`; see `readelf -S`),
+     each loaded at its own base. The stub returns at most 256 bytes per
+     read, so search the guest's RAM from the host instead: in
+     `/proc/<emulator pid>/maps`, the 64 MB mapping whose bytes at 0x800
+     match a gdb read of 0x800 is guest address 0. The low-memory globals
+     (`CurrentA5`, `ApplZone`) belong to whichever process was running
+     when gdb stopped the Mac, not necessarily NetScorch.
+     `fnhits.py` (below) does this search.
 - **"Assertion failure" alerts** come from a failed `XP_ASSERT` or
   `PR_ASSERT`. The app's `debugstr` (in `browser.c`) shows each message once
   and carries on. It no longer calls `DebugStr`, which with no debugger
@@ -216,6 +226,14 @@ Testing section) and find its clone through `$AB_DIR` (default
 - `sampler.py SECONDS INTERVAL [OUT]`: with the emulator started with
   `--gdb-port 1234`, sample the guest's PC and frame chain, to see where
   the CPU goes. Not for timings: sampling slows the IIci about 3x.
+- `fnhits.py LOG FUNC...`: with the emulator started with
+  `--gdb-port 1234`, break on the named functions' returns and log each
+  return value (d0) and caller. Start it at boot, launch NetScorch, then
+  `touch LOG.go`; `touch LOG.stop` detaches. Steps in the script's header.
+- `warnscan.py REGEX [FLAGS]`: recompile the Mac build's sources whose
+  repo path matches REGEX with their real compile line, without `-w` and
+  with FLAGS (e.g. `-Wreturn-type`, `-Wall -Wextra`), and print the
+  warnings. The Mac build hides them with `-w`. Run after `make -C build`.
 - `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
   an odd offset (the cause of the -192 launch failure).
 - `modsrv.py DIR [PORT]`: a modern HTTP/1.1 server (port 8001 by

@@ -5,6 +5,6 @@ void STUBFE_SaveEmbedWindow(void * /*context*/, void * /*app*/) {}
 void STUBFE_RestoreEmbedWindow(void * /*context*/, void * /*app*/) {}
 void STUBFE_DestroyEmbedWindow(void * /*context*/, void * /*app*/) {}
 void STUBFE_InvalidateEntireTableOrCell(void * /*context*/, void * /*element*/) {}
-void STUBFE_DisplayAddRowOrColBorder(void * /*context*/, void * /*r*/, int /*bErase*/) {}
+void STUBFE_DisplayAddRowOrColBorder(void * /*context*/, void * /*r*/, char /*bErase*/) {}
 void STUBFE_UpdateEnableStates(void * /*context*/) {}
 void STUBFE_GetDefaultBackgroundColor(void * /*context*/, void * /*color*/) {}
