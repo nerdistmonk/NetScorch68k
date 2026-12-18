@@ -585,6 +585,14 @@ static void qdfe_DisplayCell(MWContext *cx, int loc, LO_CellStruct *c)
 			style = table->table_ele->border_style;
 	}
 	w[0] = w[1] = w[2] = w[3] = (short)c->border_width;
+	if (c->border_hidden & LO_CELL_HIDE_TOP)
+		w[0] = 0;
+	if (c->border_hidden & LO_CELL_HIDE_LEFT)
+		w[1] = 0;
+	if (c->border_hidden & LO_CELL_HIDE_BOTTOM)
+		w[2] = 0;
+	if (c->border_hidden & LO_CELL_HIDE_RIGHT)
+		w[3] = 0;
 	SetPort(V->port);
 	SetRect(&r, (short)(c->x + c->x_offset), (short)(c->y + c->y_offset),
 		(short)(c->x + c->x_offset + c->width),

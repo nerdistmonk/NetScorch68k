@@ -292,6 +292,7 @@ typedef struct lo_TableRow_struct {
 	lo_TableCell *cell_list;
 	lo_TableCell *cell_ptr;
 	Bool in_tfoot;			/* row came from a TFOOT section */
+	Bool group_start;		/* first row of a THEAD/TBODY/TFOOT */
 	struct lo_TableRow_struct *next;
 } lo_TableRow;
 
@@ -350,7 +351,17 @@ typedef struct lo_TableRec_struct {
 	Bool group_open;
 	Bool group_has_cols;
 	Bool is_fieldset;		/* the box of an HTML 4 FIELDSET */
+	intn rules;			/* LO_RULES_*: which cell borders to draw */
+	Bool group_pending;		/* next row starts a row group */
+	Bool *col_group_start;		/* per COL: first column of a COLGROUP */
+	Bool group_first_pending;	/* next COL added starts the COLGROUP */
 } lo_TableRec;
+
+#define LO_RULES_ALL	0
+#define LO_RULES_NONE	1
+#define LO_RULES_ROWS	2
+#define LO_RULES_COLS	3
+#define LO_RULES_GROUPS	4
 
 
 /*

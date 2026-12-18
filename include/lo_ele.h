@@ -950,7 +950,14 @@ struct LO_CellStruct_struct {
     void *table_row;	/* An lo_TableRow *.  Parent row state struct */
     void *table;		/* An lo_TableRec *. Parent table state struct */
     Bool isCaption;		/* Needed for relayout without reload */
+    uint8 border_hidden;	/* LO_CELL_HIDE_* sides not drawn (table RULES) */
 };
+
+#define LO_CELL_HIDE_TOP	0x01
+#define LO_CELL_HIDE_LEFT	0x02
+#define LO_CELL_HIDE_BOTTOM	0x04
+#define LO_CELL_HIDE_RIGHT	0x08
+#define LO_CELL_HIDE_ALL	0x0F
 
 #ifdef OJI
 struct lo_NVList {

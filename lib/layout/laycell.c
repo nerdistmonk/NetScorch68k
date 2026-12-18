@@ -1032,6 +1032,7 @@ void lo_CreateCellFromSubDoc( MWContext *context, lo_DocState *state,
         subdoc->backdrop.url = NULL;
 
 	cell->border_width = subdoc->border_width;
+	cell->border_hidden = 0;
 	cell->border_vert_space = subdoc->border_vert_space;
 	cell->border_horiz_space = subdoc->border_horiz_space;
 

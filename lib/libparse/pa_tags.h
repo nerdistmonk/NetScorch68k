@@ -404,6 +404,8 @@
 #define PARAM_DIR		"dir"
 #define PARAM_SPAN		"span"
 #define PARAM_LABEL		"label"
+#define PARAM_FRAME		"frame"
+#define PARAM_RULES		"rules"
 
 /* Mocha event handler names */
 #define PARAM_ONLOAD		"onload"

@@ -3817,6 +3817,8 @@ lo_free_table_columns(lo_TableRec *table)
 		XP_FREE(table->col_widths);
 		table->col_widths = NULL;
 	}
+	XP_FREEIF(table->col_group_start);
+	table->col_group_start = NULL;
 	table->col_count = 0;
 	XP_FREEIF(table->group_width);
 	table->group_width = NULL;
@@ -3870,6 +3872,7 @@ static void
 lo_add_table_columns(lo_TableRec *table, int32 span, char *width)
 {
 	char **widths;
+	Bool *starts;
 	int32 i;
 
 	if (table->col_count + span > TABLE_MAX_COLSPAN)
@@ -3882,11 +3885,19 @@ lo_add_table_columns(lo_TableRec *table, int32 span, char *width)
 	if (widths == NULL)
 		return;
 	table->col_widths = widths;
+	starts = (Bool *)XP_REALLOC(table->col_group_start,
+		(table->col_count + span) * sizeof(Bool));
+	if (starts == NULL)
+		return;
+	table->col_group_start = starts;
 	for (i = 0; i < span; i++)
 	{
 		widths[table->col_count + i] =
 			(width != NULL) ? XP_STRDUP(width) : NULL;
+		starts[table->col_count + i] =
+			(i == 0 && table->group_first_pending != FALSE);
 	}
+	table->group_first_pending = FALSE;
 	table->col_count += span;
 }
 
@@ -3918,6 +3929,7 @@ lo_ProcessTableColumnTag(MWContext *context, lo_TableRec *table,
 		{
 			table->group_open = TRUE;
 			table->group_has_cols = FALSE;
+			table->group_first_pending = TRUE;
 			table->group_span = lo_column_span(context, tag);
 			table->group_width = lo_column_width(context, tag);
 		}
@@ -4722,6 +4734,8 @@ lo_BeginTableRowAttributes(MWContext *context,
 	*/
 	table_row->has_percent_width_cells = FALSE;
 	table_row->in_tfoot = table->in_tfoot;
+	table_row->group_start = table->group_pending;
+	table->group_pending = FALSE;
 	table_row->backdrop.bg_color = NULL;
     table_row->backdrop.url = NULL;
     table_row->backdrop.tile_mode = LO_TILE_BOTH;
@@ -5373,6 +5387,10 @@ lo_BeginTableAttributes(MWContext *context,
 	table->current_subdoc = NULL;
 	table->in_tfoot = FALSE;
 	table->is_fieldset = FALSE;
+	table->rules = LO_RULES_ALL;
+	table->group_pending = FALSE;
+	table->col_group_start = NULL;
+	table->group_first_pending = FALSE;
 	table->col_widths = NULL;
 	table->col_count = 0;
 	table->group_width = NULL;
@@ -5730,6 +5748,91 @@ lo_BeginTableAttributes(MWContext *context,
 /*
  * Preparse the tag attributes and call the real begin table
  */
+/*
+ * HTML 4.01 FRAME: the sides of the outer border that are drawn.
+ * Sides left out lose their width.
+ */
+static void
+lo_apply_table_frame(LO_TableStruct *table_ele, char *frame_attr)
+{
+	Bool top = TRUE, bottom = TRUE, left = TRUE, right = TRUE;
+
+	if (pa_TagEqual("void", frame_attr))
+		top = bottom = left = right = FALSE;
+	else if (pa_TagEqual("above", frame_attr))
+		bottom = left = right = FALSE;
+	else if (pa_TagEqual("below", frame_attr))
+		top = left = right = FALSE;
+	else if (pa_TagEqual("hsides", frame_attr))
+		left = right = FALSE;
+	else if (pa_TagEqual("lhs", frame_attr))
+		top = bottom = right = FALSE;
+	else if (pa_TagEqual("rhs", frame_attr))
+		top = bottom = left = FALSE;
+	else if (pa_TagEqual("vsides", frame_attr))
+		top = bottom = FALSE;
+
+	if (top == FALSE)
+		table_ele->border_top_width = 0;
+	if (bottom == FALSE)
+		table_ele->border_bottom_width = 0;
+	if (left == FALSE)
+		table_ele->border_left_width = 0;
+	if (right == FALSE)
+		table_ele->border_right_width = 0;
+}
+
+static intn
+lo_table_rules(char *rules_attr)
+{
+	if (pa_TagEqual("none", rules_attr))
+		return LO_RULES_NONE;
+	if (pa_TagEqual("rows", rules_attr))
+		return LO_RULES_ROWS;
+	if (pa_TagEqual("cols", rules_attr))
+		return LO_RULES_COLS;
+	if (pa_TagEqual("groups", rules_attr))
+		return LO_RULES_GROUPS;
+	return LO_RULES_ALL;
+}
+
+/*
+ * The cell sides RULES leaves undrawn. Group rules are drawn on the
+ * first row of each row group and the first column of each COLGROUP.
+ */
+static uint8
+lo_cell_hidden_sides(lo_TableRec *table, lo_TableRow *row, int32 x, int32 y)
+{
+	uint8 hidden = 0;
+
+	switch (table->rules)
+	{
+		case LO_RULES_NONE:
+			hidden = LO_CELL_HIDE_ALL;
+			break;
+		case LO_RULES_ROWS:
+			hidden = LO_CELL_HIDE_LEFT | LO_CELL_HIDE_RIGHT;
+			break;
+		case LO_RULES_COLS:
+			hidden = LO_CELL_HIDE_TOP | LO_CELL_HIDE_BOTTOM;
+			break;
+		case LO_RULES_GROUPS:
+			hidden = LO_CELL_HIDE_ALL;
+			if (y > 0 && row != NULL && row->group_start != FALSE)
+				hidden &= ~LO_CELL_HIDE_TOP;
+			if (x > 0 && x < table->col_count &&
+			    table->col_group_start != NULL &&
+			    table->col_group_start[x] != FALSE)
+			{
+				hidden &= ~LO_CELL_HIDE_LEFT;
+			}
+			break;
+		default:
+			break;
+	}
+	return hidden;
+}
+
 void
 lo_BeginTable(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -5737,6 +5840,9 @@ lo_BeginTable(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	/* style sheets variables */
 	StyleStruct *style_struct=NULL;
 	SS_Number *top_padding, *bottom_padding, *left_padding, *right_padding;
+	lo_TableRec *prior_table = state->current_table;
+	lo_TableRec *table;
+	Bool had_border;
 
     char *align_attr =    	(char*)lo_FetchParamValue(context, tag, PARAM_ALIGN);
     char *border_attr =   	(char*)lo_FetchParamValue(context, tag, PARAM_BORDER);
@@ -5759,7 +5865,17 @@ lo_BeginTable(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	char *rightpad_attr =   (char*)lo_FetchParamValue(context, tag, PARAM_RIGHTPAD);
 	char *cellspace_attr = 	(char*)lo_FetchParamValue(context, tag, PARAM_CELLSPACE);
 	char *cols_attr = 		(char*)lo_FetchParamValue(context, tag, PARAM_COLS);
+	char *frame_attr = 		(char*)lo_FetchParamValue(context, tag, PARAM_FRAME);
+	char *rules_attr = 		(char*)lo_FetchParamValue(context, tag, PARAM_RULES);
 
+	/* FRAME or RULES without a BORDER get a one-pixel border */
+	had_border = (border_attr != NULL && XP_ATOI(border_attr) > 0);
+	if ((frame_attr != NULL || rules_attr != NULL) && had_border == FALSE)
+	{
+		if (border_attr != NULL)
+			PA_FREE(border_attr);
+		border_attr = XP_STRDUP("1");
+	}
 	if(!border_style_attr)
 	{
 		border_style_attr = XP_STRDUP("outset"); 
@@ -5839,6 +5955,23 @@ lo_BeginTable(MWContext *context, lo_DocState *state, PA_Tag *tag)
 							cellspace_attr,
 							cols_attr);
 
+	table = state->current_table;
+	if (table != NULL && table != prior_table &&
+	    (frame_attr != NULL || rules_attr != NULL))
+	{
+		if (frame_attr != NULL)
+			lo_apply_table_frame(table->table_ele, frame_attr);
+		else if (had_border == FALSE)
+			lo_apply_table_frame(table->table_ele, "void");
+		if (rules_attr != NULL)
+			table->rules = lo_table_rules(rules_attr);
+		else if (had_border == FALSE)
+			table->rules = LO_RULES_NONE;
+	}
+	if(frame_attr)
+		PA_FREE(frame_attr);
+	if(rules_attr)
+		PA_FREE(rules_attr);
 	if(align_attr)
 		PA_FREE(align_attr);
 	if(border_attr)
@@ -7145,6 +7278,7 @@ lo_EndTable(MWContext *context, lo_DocState *state, lo_TableRec *table, Bool rel
 	lo_table_span *row_max;
 	lo_table_span *col_max;
 	lo_TableCell *cell_ptr;
+	lo_TableRow *rule_row;
 	int32 cell_pad;
 	int32 top_inner_pad;
 	int32 bottom_inner_pad;
@@ -7789,6 +7923,7 @@ fprintf(stderr, "lo_EndTable called\n");
 	}
 
 	row_max = table->height_spans;
+	rule_row = table->row_list;
 	for (y=0; y < table->rows; y++)
 	{
 		cell_x = state->x;
@@ -7807,6 +7942,8 @@ fprintf(stderr, "lo_EndTable called\n");
 				continue;
 			}
 			cell_struct = cell_ptr->cell;
+			cell_struct->border_hidden =
+				lo_cell_hidden_sides(table, rule_row, x, y);
 /*
 			cell_struct->x = cell_x;
 			cell_struct->y = cell_y;
@@ -7960,6 +8097,8 @@ fprintf(stderr, "lo_EndTable called\n");
 		}
 		cell_y = cell_y + row_max->dim + cell_pad;
 		row_max = row_max->next;
+		if (rule_row != NULL)
+			rule_row = rule_row->next;
 	}
 	cell_x = cell_x + table->table_ele->border_left_width;
 	cell_y = cell_y + table->table_ele->border_top_width;

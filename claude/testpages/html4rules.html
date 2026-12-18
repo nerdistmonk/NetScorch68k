@@ -1,0 +1,35 @@
+<HTML><HEAD><TITLE>TABLE FRAME and RULES</TITLE></HEAD>
+<BODY>
+<P>FRAME (BORDER=4): void, above, below, hsides, vsides, lhs, rhs, box</P>
+<TABLE CELLSPACING=8><TR>
+<TD><TABLE BORDER=4 FRAME=void><TR><TD>void</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=4 FRAME=above><TR><TD>above</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=4 FRAME=below><TR><TD>below</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=4 FRAME=hsides><TR><TD>hsides</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=4 FRAME=vsides><TR><TD>vsides</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=4 FRAME=lhs><TR><TD>lhs</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=4 FRAME=rhs><TR><TD>rhs</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=4 FRAME=box><TR><TD>box</TD></TR></TABLE></TD>
+</TR></TABLE>
+<P>RULES (BORDER=2): none, rows, cols, all</P>
+<TABLE CELLSPACING=8><TR>
+<TD><TABLE BORDER=2 RULES=none><TR><TD>a</TD><TD>b</TD></TR><TR><TD>c</TD><TD>d</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=2 RULES=rows><TR><TD>a</TD><TD>b</TD></TR><TR><TD>c</TD><TD>d</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=2 RULES=cols><TR><TD>a</TD><TD>b</TD></TR><TR><TD>c</TD><TD>d</TD></TR></TABLE></TD>
+<TD><TABLE BORDER=2 RULES=all><TR><TD>a</TD><TD>b</TD></TR><TR><TD>c</TD><TD>d</TD></TR></TABLE></TD>
+</TR></TABLE>
+<P>RULES=groups: a line under the head, above the foot, and between the column groups</P>
+<TABLE BORDER=2 RULES=groups CELLSPACING=0>
+<COLGROUP SPAN=1></COLGROUP><COLGROUP><COL><COL></COLGROUP>
+<THEAD><TR><TH>Name</TH><TH>Q1</TH><TH>Q2</TH></TR></THEAD>
+<TFOOT><TR><TD>Total</TD><TD>3</TD><TD>7</TD></TR></TFOOT>
+<TBODY><TR><TD>One</TD><TD>1</TD><TD>3</TD></TR>
+<TR><TD>Two</TD><TD>2</TD><TD>4</TD></TR></TBODY>
+</TABLE>
+<P><A NAME="noborder">No BORDER</A>: FRAME=box alone, then RULES=rows alone (rules only, no outer frame)</P>
+<TABLE CELLSPACING=8><TR>
+<TD><TABLE FRAME=box><TR><TD>a</TD><TD>b</TD></TR></TABLE></TD>
+<TD><TABLE RULES=rows><TR><TD>a</TD><TD>b</TD></TR><TR><TD>c</TD><TD>d</TD></TR></TABLE></TD>
+</TR></TABLE>
+<P>After everything.</P>
+</BODY></HTML>

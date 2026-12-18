@@ -2168,6 +2168,8 @@ lo_process_table_section_tag(MWContext *context, lo_DocState *state,
 		lo_EndTableRow(context, state, table);
 	}
 	table->in_tfoot = (tag->is_end == FALSE && tag->type == P_TFOOT);
+	if (tag->is_end == FALSE)
+		table->group_pending = TRUE;
 }
 
 static void
