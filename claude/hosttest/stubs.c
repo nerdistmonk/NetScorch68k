@@ -426,17 +426,27 @@ void NET_RegisterEnableUrlMatchCallback(void)
 {
 }
 
+/* Session history is only a count of loads: the memory cache asks for the
+ * current entry's index to serve a no-cache page only to its own page. */
+static History_entry hist_current;
+static int hist_count;
+
+void nethost_history_add(void)
+{
+	hist_count++;
+}
+
 History_entry *SHIST_GetCurrent(History *hist)
 {
 	(void)hist;
-	return NULL;
+	return hist_count ? &hist_current : NULL;
 }
 
 int SHIST_GetIndex(History *hist, History_entry *entry)
 {
 	(void)hist;
 	(void)entry;
-	return 0;
+	return hist_count;
 }
 
 void LO_RefreshAnchors(MWContext *context)

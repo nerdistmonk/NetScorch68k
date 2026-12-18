@@ -12,5 +12,8 @@ MWContext *nethost_new_context(void);
 /* Sleeps briefly when no socket is busy, as WaitNextEvent does. */
 void nethost_idle(void);
 void nethost_fire_timeouts(void);
+/* Counts a finished load as a new session history entry, so a later load
+ * is no longer the current page (as a link is in the browser). */
+void nethost_history_add(void);
 
 #endif

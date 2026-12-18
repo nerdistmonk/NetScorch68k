@@ -223,7 +223,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   separately, `?gz` for gzip, `?enc=` for any content coding (gzip,
   two gzip members, zlib, raw deflate, corrupt, truncated), framing
   faults (`&tecl`, `&cl2`, `/204`, a 304 with a length via `&lm`),
-  chunked trailers (`&trailer`), redirects,
+  chunked trailers (`&trailer`), caching headers (`&cc=`, `&age=`,
+  `&vary=`, `&exp=`; `Cache-Control` comes before `Date`), redirects,
   `/reset` and `/reset-late` RSTs (see the top of the file). Python's
   `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,
   so test HTTP/1.1 work against this one. The guest reaches it as
@@ -277,8 +278,12 @@ read the new line in `expected.txt` before committing it. By hand:
   cache unasked, 304 revalidated), type, encoding, `Content-Length`, and
   the size and FNV-1a sum of the decoded body. Alerts print as `alert:`
   lines, as the browser would show them. `-o` saves each body.
-- **Load modes:** `-m` applies to the URLs after it: `dont` is a link or
-  Back, `normal` Reload, `super` shift-Reload.
+- **Load modes:** `-m` applies to the URLs after it, until the next `-m`:
+  `dont` is a link or Back, `normal` Reload, `super` shift-Reload.
+- **History:** each load counts as a new session history entry, so a URL
+  loaded twice in a row is the current page the second time, and the
+  memory cache serves even a `no-cache` page to it, as for a redraw. Put
+  another page between to test caching as a link would.
 - **Preferences:** the defaults come from the same scripts the Mac build
   embeds (`modules/libpref/src`), with JavaScript off; `-p` overrides one
   (a JavaScript literal: `-p 'browser.cache.disk_cache_size=0'`).

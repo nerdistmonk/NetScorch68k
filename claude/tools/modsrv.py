@@ -15,6 +15,9 @@ Chunked bodies split a CR from its LF across writes on purpose.
   /file?...&cl2   two different Content-Lengths (the second 5 more)
   /file?...&lm    send Last-Modified; If-Modified-Since gets a 304 that has
                   the full Content-Length but no body
+  /file?...&cc=V  send Cache-Control: V (URL-decoded) before the Date header;
+                  &age=N sends Age: N, &vary=F sends Vary: F, &exp=N sends
+                  Expires N seconds from now (N may be negative)
   /204            a 204 with Content-Length: 30 and no body
   /echo           a page showing the request's method and body
   /info100        a 100 Continue, then the page, in one write; also /info102,
@@ -23,6 +26,7 @@ POST is accepted anywhere; the body (Content-Length only) is logged.
   /reset          close the connection with a RST at once
   /reset-late     the same after one second
 usage: modsrv.py DIR [PORT]   (PORT defaults to 8001)"""
+import urllib.parse
 import gzip, os, zlib, struct, socket, sys, threading, time, mimetypes
 
 ROOT = sys.argv[1]
@@ -151,20 +155,33 @@ def handle(conn, addr):
                 if q.startswith("enc="):
                     ce, data = encode(q[4:], data)
             ceh = "Content-Encoding: %s\r\n" % ce if ce else ""
+            pre = ""
+            for q in query:
+                k, _, v = q.partition("=")
+                v = urllib.parse.unquote(v)
+                if k == "cc":
+                    pre += "Cache-Control: %s\r\n" % v
+                elif k == "age":
+                    ceh += "Age: %s\r\n" % v
+                elif k == "vary":
+                    ceh += "Vary: %s\r\n" % v
+                elif k == "exp":
+                    ceh += "Expires: %s\r\n" % time.strftime(
+                        "%a, %d %b %Y %H:%M:%S GMT", time.gmtime(time.time() + int(v)))
             if "lm" in query:
                 ceh += "Last-Modified: Mon, 01 Jun 1998 00:00:00 GMT\r\n"
                 if any(h.lower().startswith("if-modified-since:") for h in headers):
-                    conn.sendall(("HTTP/1.1 304 Not Modified\r\nDate: %s\r\n%s"
-                                  "Content-Length: %d\r\n\r\n" % (date, ceh, len(data))).encode())
+                    conn.sendall(("HTTP/1.1 304 Not Modified\r\n%sDate: %s\r\n%s"
+                                  "Content-Length: %d\r\n\r\n" % (pre, date, ceh, len(data))).encode())
                     log("  -> 304 with Content-Length %d" % len(data))
                     continue
             if "tecl" in query:
                 ceh += "Content-Length: 10\r\n"
             if ctype == "text/html" and "cl" not in query:
-                conn.sendall(("HTTP/1.1 200 OK\r\nDate: %s\r\nServer: modsrv\r\n"
+                conn.sendall(("HTTP/1.1 200 OK\r\n%sDate: %s\r\nServer: modsrv\r\n"
                               "Content-Type: text/html; charset=utf-8\r\n%s"
                               "Transfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n"
-                              % (date, ceh)).encode())
+                              % (pre, date, ceh)).encode())
                 for i in range(0, len(data), 700):
                     c = data[i:i + 700]
                     conn.sendall(b"%x\r\n" % len(c) + c + b"\r")
@@ -179,9 +196,9 @@ def handle(conn, addr):
                     conn.sendall(b"0\r\n\r\n")
                 log("  -> 200 chunked %s %d" % (ce or "identity", len(data)))
             else:
-                conn.sendall(("HTTP/1.1 200 OK\r\nDate: %s\r\nServer: modsrv\r\n"
+                conn.sendall(("HTTP/1.1 200 OK\r\n%sDate: %s\r\nServer: modsrv\r\n"
                               "Content-Type: %s\r\n%sContent-Length: %d\r\n%s"
-                              "Connection: keep-alive\r\n\r\n" % (date, ctype, ceh, len(data),
+                              "Connection: keep-alive\r\n\r\n" % (pre, date, ctype, ceh, len(data),
                               "Content-Length: %d\r\n" % (len(data) + 5) if "cl2" in query else "")).encode()
                              + data)
                 log("  -> 200 length %s %d" % (ce or "identity", len(data)))

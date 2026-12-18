@@ -105,14 +105,9 @@ Left:
   messages), required by the user before milestone 2. Done: `Host`,
   kept-open connections, chunked bodies, 1xx interim responses,
   conditional requests (304), ranges, redirects (301, 302, 303, 307,
-  308), the `gzip` and `deflate` content codings, message framing and
-  chunked trailers. Missing, each to be
+  308), the `gzip` and `deflate` content codings, message framing,
+  chunked trailers and the caching rules. Missing, each to be
   shown failing against `modsrv` first:
-  - Caching: `Vary` (store or reuse a response only for the same request
-    headers), `no-cache` forcing revalidation, `s-maxage`/`private`
-    ignored correctly, `Age` counted in freshness. `max-age`,
-    `no-store` and `must-revalidate` are parsed (`mkutils.c`); check
-    they are honoured.
   - `Connection: close` and a server closing a kept-open connection
     mid-reuse retry idempotent requests once.
   - 401 with `WWW-Authenticate: Digest` (only Basic today, check), 407

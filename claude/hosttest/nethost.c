@@ -127,6 +127,7 @@ static void url_exit(URL_Struct *url, int status, MWContext *cx)
 	/* As browser.c's exit routine. */
 	if (status < 0 && url->error_msg)
 		nethost_alert(url->error_msg);
+	nethost_history_add();
 	printf("url=%s status=%d http=%d type=%s enc=%s len=%ld bytes=%ld "
 	       "sum=%08x", url->address, status, url->server_status,
 	       url->content_type ? url->content_type : "-",

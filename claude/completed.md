@@ -641,6 +641,29 @@ the plan, and open issues found along the way are listed in `plan.md`.
   record turned to `text/plain` and length 5. They are now read and
   dropped (RFC 9110 6.5), including one split across reads; checked in
   the host harness.
+- Caching rules (RFC 9111). Shown in the host harness by loading a
+  `modsrv` page, another page, then the first again as a link:
+  - `no-store` pages were kept and served from the cache.
+  - `max-age` was read only as the first `Cache-Control` directive
+    (`public, max-age=0` did nothing) and only if `Date` came before
+    it.
+  - `Age` added the current time to `expires`; on the Mac's 32-bit
+    `time_t` that overflowed, so any page with `Age` (as from most CDNs)
+    counted as stale and was revalidated every time.
+  - `Vary` was ignored, so `Vary: *` or `Vary: Cookie` pages were reused.
+  Now `mkhttp.c` notes every `Cache-Control` directive, `Age` and `Vary`,
+  and once the headers are in sets the expiry (`net_set_freshness`): the
+  lifetime (`max-age`, else `Expires` less `Date`) less the age (`Age`,
+  or how far `Date` lags the local clock), capped at a year. `no-store`
+  is treated like `no-cache` (kept only to redraw the current page; a
+  link fetches it again). A `Vary` on anything but the `Accept` headers
+  and `User-Agent`, which netlib always sends the same, isn't kept
+  either, since the cache holds one copy per URL. `private` and
+  `s-maxage` are for shared caches and are ignored; stale pages are
+  always revalidated, which covers `must-revalidate`. The harness now
+  counts each load as a session history entry, as the memory cache
+  needs. Checked on the Quadra: a `no-store` page is fetched again after
+  another page; a `max-age=3600` page with `Age: 5` isn't.
 - gzip and deflate pages (`Content-Encoding`). Pages came out as binary
   if a server compressed them anyway, and `Accept-Encoding` said
   `identity`. It now says `gzip, deflate`:

@@ -1139,23 +1139,9 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
                     next_arg = strtok(NULL, ";");
                   }
               }
-			else if(!PL_strncasecmp(name, "AGE:",4)) 
-			{
-				long age;
-
-                strtok(value, ";"); /* terminate at ';' */
-
-				age = atol(value);
-				/* Small deviation from the spec. Assumption being made-
-				   Req. time ~= Resp Time ~= now */
-				if (URL_s->server_date)
-				{
-					time_t now = time(NULL);
-					time_t correction = now - MAX(age, MAX(0, now- URL_s->server_date));
-					if (URL_s->expires)
-						URL_s->expires += correction;
-				}
-			}
+			/* NetScorch: Age and Cache-Control max-age are applied by
+			 * mkhttp.c (net_set_freshness) once all the headers are in.
+			 */
         case 'C':
 			if (!PL_strncasecmp(name,"CACHE-CONTROL:",14))
 			{
@@ -1178,15 +1164,6 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 				{
 					/* same as pragma=no-cache */
 					URL_s->dont_cache = TRUE;
-				}
-				else if (!PL_strncasecmp(control, "MAX-AGE=", 8))
-				{
-					/* Takes precedence over the Expires header. 
-					   Corrected Expires is Max-age + Server Date */
-					if (URL_s->server_date)
-					{
-						URL_s->expires = URL_s->server_date + atol(strtok(control+8,";")); 
-					}
 				}
 #if 0	/* Unimplemented */
 				else if (!PL_strncasecmp(control, "PUBLIC", 6))

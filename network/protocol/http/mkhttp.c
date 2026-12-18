@@ -189,6 +189,10 @@ typedef struct _HTTPConData {
     Bool     have_length;      /* a Content-Length was seen */
     Bool     bad_length;       /* Content-Lengths that disagree */
     int32    length_seen;      /* the first Content-Length value */
+    Bool     have_max_age;     /* Cache-Control: max-age was seen */
+    Bool     no_store;         /* no-store, no-cache, or a Vary we can't match */
+    int32    max_age;          /* its value in seconds */
+    int32    age_value;        /* the Age header, in seconds */
 	Bool     sent_authorization;     /* did we send auth with the request? */
     Bool     sent_proxy_auth;		 /* did we send proxy auth with the req? */
     Bool     authorization_required; /* did we get a 401 auth return code? */
@@ -1781,6 +1785,140 @@ net_check_content_length(HTTPConData *cd, const char *value)
 	  }
 }
 
+/* NetScorch: does the token at p (len bytes) equal name, ignoring case? */
+PRIVATE XP_Bool
+net_token_is(const char *p, int len, const char *name)
+{
+	return (int)PL_strlen(name) == len && !PL_strncasecmp(p, name, len);
+}
+
+/* NetScorch: notes the caching headers of a response (RFC 9111): every
+ * Cache-Control directive (the old parser in mkutils.c read only the
+ * first), Age, and Vary. net_set_freshness uses them once all the headers
+ * are in, so their order doesn't matter.
+ */
+PRIVATE void
+net_note_cache_header(HTTPConData *cd, const char *line, const char *value)
+{
+	const char *p = value;
+	XP_Bool cc = !PL_strncasecmp(line, "Cache-Control:", 14);
+	XP_Bool vary = !PL_strncasecmp(line, "Vary:", 5);
+
+	if(!PL_strncasecmp(line, "Age:", 4))
+	  {
+		long n = strtol(value, NULL, 10);
+
+		if(n > 0)
+			cd->age_value = (int32)MIN(n, 0x7fffffffL);
+		return;
+	  }
+	if(!cc && !vary)
+		return;
+
+	while(*p)
+	  {
+		const char *start;
+		int len;
+
+		while(*p == ' ' || *p == '\t' || *p == ',')
+			p++;
+		start = p;
+		while(*p && *p != ',' && *p != '=' && *p != ' ' && *p != '\t')
+			p++;
+		len = p - start;
+		if(cc)
+		  {
+			if(net_token_is(start, len, "no-store")
+			   || net_token_is(start, len, "no-cache"))
+				cd->no_store = TRUE;
+			else if(net_token_is(start, len, "max-age") && *p == '=')
+			  {
+				const char *n = p + 1;
+				long v;
+
+				if(*n == '"')
+					n++;
+				v = strtol(n, NULL, 10);
+				if(v < 0)
+					v = 0;
+				/* the first max-age wins; a later one is ignored */
+				if(!cd->have_max_age)
+				  {
+					cd->have_max_age = TRUE;
+					cd->max_age = (int32)MIN(v, 0x7fffffffL);
+				  }
+			  }
+		  }
+		else if(len
+				&& !net_token_is(start, len, "Accept")
+				&& !net_token_is(start, len, "Accept-Encoding")
+				&& !net_token_is(start, len, "Accept-Language")
+				&& !net_token_is(start, len, "Accept-Charset")
+				&& !net_token_is(start, len, "User-Agent"))
+		  {
+			/* netlib sends the same Accept and User-Agent headers with
+			 * every request, so a response varying only on those can be
+			 * reused; any other field (a Cookie, or *) might differ next
+			 * time, and the cache keeps one copy per URL, so it isn't kept.
+			 */
+			cd->no_store = TRUE;
+		  }
+		/* skip a directive's value, quoted or not */
+		if(*p == '=')
+		  {
+			p++;
+			if(*p == '"')
+			  {
+				p++;
+				while(*p && *p != '"')
+					p++;
+				if(*p)
+					p++;
+			  }
+		  }
+		while(*p && *p != ',')
+			p++;
+	  }
+}
+
+/* NetScorch: sets when the response goes stale (RFC 9111 4.2), in local
+ * time: its freshness lifetime (max-age, else Expires less Date) less its
+ * age (Age, or how far Date is behind the local clock). expires stays 0
+ * for none, as netlib expects, and 1 for already stale. Lifetimes are
+ * capped at a year so the sum can't overflow a 32-bit time_t.
+ */
+PRIVATE void
+net_set_freshness(ActiveEntry *ce)
+{
+	HTTPConData *cd = (HTTPConData *)ce->con_data;
+	URL_Struct *u = ce->URL_s;
+	time_t now = time(NULL);
+	long lifetime, age;
+	XP_Bool have_lifetime = TRUE;
+
+	if(cd->no_store)
+		u->dont_cache = TRUE;
+
+	if(cd->have_max_age)
+		lifetime = cd->max_age;
+	else if(u->expires && u->server_date)
+		lifetime = (long)(u->expires - u->server_date);
+	else if(u->expires)
+		lifetime = (long)(u->expires - now);
+	else
+		have_lifetime = FALSE;
+	if(!have_lifetime)
+		return;
+
+	age = cd->age_value;
+	if(u->server_date && now - u->server_date > age)
+		age = (long)(now - u->server_date);
+	lifetime -= age;
+	if(lifetime > 365L * 24 * 60 * 60)
+		lifetime = 365L * 24 * 60 * 60;
+	u->expires = lifetime > 0 ? now + lifetime : 1;
+}
+
 PRIVATE int 
 net_parse_http_mime_headers (ActiveEntry *ce)
 {
@@ -1915,6 +2053,7 @@ net_parse_http_mime_headers (ActiveEntry *ce)
 			CD_NEXT_STATE = HTTP_ERROR_DONE;
 			return(MK_BAD_HTTP_LENGTH);
 		  }
+		net_set_freshness(ce);
 
 HG07606
 		if(ce->URL_s->files_to_post
@@ -1957,6 +2096,8 @@ HG07606
 		value++;
 	if(value && !PL_strncasecmp(line, "Content-Length:", 15))
 		net_check_content_length(cd, value);
+	if(value)
+		net_note_cache_header(cd, line, value);
 	NET_ParseMimeHeader(CE_FORMAT_OUT, CE_WINDOW_ID, CE_URL_S, line, value, TRUE);
 
     return(1);
@@ -2097,6 +2238,9 @@ parse:
         num_fields = sscanf(CD_LINE_BUFFER, "%20s %d", server_version, &CE_URL_S->server_status);
 		cd->have_length = FALSE;
 		cd->bad_length = FALSE;
+		cd->have_max_age = FALSE;
+		cd->no_store = FALSE;
+		cd->age_value = 0;
     
         TRACEMSG(("HTTP: Scanned %d fields from first_line: %s", num_fields, CD_LINE_BUFFER));
     

@@ -45,6 +45,33 @@ http://@/long.html?cl&lm
 dont
 http://@/long.html?cl
 
+# Caching rules (modsrv puts Cache-Control before Date): each page, another
+# page, then the page again as a link: http=0 is from the cache, 304 a
+# revalidation, 200 a new copy. no-store and Vary: Cookie aren't kept;
+# max-age=0 (after another directive) and a used-up max-age go stale;
+# max-age=3600, an Expires with an Age, and Vary: Accept-Encoding stay fresh.
+http://@/long.html?cl&lm&cc=no-store
+http://@/plain.txt
+http://@/long.html?cl&lm&cc=no-store
+http://@/long.html?cl&lm&cc=public,%20max-age=0
+http://@/plain.txt
+http://@/long.html?cl&lm&cc=public,%20max-age=0
+http://@/long.html?cl&lm&cc=max-age=100&age=200
+http://@/plain.txt
+http://@/long.html?cl&lm&cc=max-age=100&age=200
+http://@/long.html?cl&lm&cc=max-age=3600
+http://@/plain.txt
+http://@/long.html?cl&lm&cc=max-age=3600
+http://@/long.html?cl&lm&exp=3600&age=5
+http://@/plain.txt
+http://@/long.html?cl&lm&exp=3600&age=5
+http://@/long.html?cl&lm&vary=Cookie
+http://@/plain.txt
+http://@/long.html?cl&lm&vary=Cookie
+http://@/long.html?cl&lm&vary=Accept-Encoding
+http://@/plain.txt
+http://@/long.html?cl&lm&vary=Accept-Encoding
+
 # The cache (http.server sends Last-Modified): a load, a link (from the
 # cache, http=0), Reload (304), shift-Reload (200), then a link again
 http://%%/plain.txt
