@@ -1671,6 +1671,20 @@ void lo_AppendFloatInLineList( lo_DocState *state, LO_Element *ele, LO_Element *
 	}
 }
 
+/*
+ * End the last line of a reflow. A line holding content gets a soft break
+ * so it is aligned like any other line (moving it straight to the line
+ * array left a cell's or document's last line unaligned). What remains,
+ * such as floats' dummy elements after the last break, is moved as is.
+ */
+static void lo_rl_FlushLastLine( MWContext *context, lo_DocState *state )
+{
+	if (state->line_list != NULL && state->linefeed_state == 0)
+		lo_rl_AddSoftBreakAndFlushLine( context, state );
+	if (state->line_list != NULL)
+		lo_AppendLineListToLineArray( context, state, NULL);
+}
+
 void lo_rl_ReflowCell( MWContext *context, lo_DocState *state, LO_CellStruct *cell )
 {
 	lo_RelayoutState *relay_state;
@@ -1694,8 +1708,7 @@ void lo_rl_ReflowCell( MWContext *context, lo_DocState *state, LO_CellStruct *ce
 	/* Dummy Floating elements on a new line at the end of a document were not getting put into
 	   the line_array.  This code should ensure that anything left on the line_list gets flushed
 	   to the line_array. */
-	if (state->line_list != NULL)
-		lo_AppendLineListToLineArray( context, state, NULL);
+	lo_rl_FlushLastLine( context, state );
 
 	/* Restore cell line list and float list */
 	lo_rl_CopyStateToCell( relay_state->doc_state, cell );
@@ -1728,8 +1741,7 @@ void lo_rl_ReflowDocState( MWContext *context, lo_DocState *state )
 	/* Dummy Floating elements on a new line at the end of a document were not getting put into
 	   the line_array.  This code should ensure that anything left on the line_list gets flushed
 	   to the line_array. */
-	if (state->line_list != NULL)
-		lo_AppendLineListToLineArray( context, state, NULL);
+	lo_rl_FlushLastLine( context, state );
 
 	/* Done with relayout.  Destroy relayout state. */
 	lo_rl_DestroyRelayoutState( relay_state );
