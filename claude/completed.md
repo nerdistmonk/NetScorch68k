@@ -641,6 +641,19 @@ the plan, and open issues found along the way are listed in `plan.md`.
   record turned to `text/plain` and length 5. They are now read and
   dropped (RFC 9110 6.5), including one split across reads; checked in
   the host harness.
+- Empty bodies and error statuses. Any response with `Content-Length: 0`
+  (200, 404, 503, any status) on a kept-open connection waited for the
+  30-second timeout and then said "Transfer interrupted!": netlib takes a
+  length of 0 to mean "unknown" and waited for a close. It now ends at
+  once (`mkhttp.c`). An error status (4xx/5xx) with no page, which left a
+  blank window, now brings an alert: "The server is busy (error 503)."
+  for 429 and 503, "The server reported error 404 and sent no page." for
+  the rest, plus "Try again in 2 minutes." when `Retry-After` was sent
+  (seconds or an HTTP-date, measured from the server's `Date`). Error
+  pages with a body are shown and not cached, as before; an empty error
+  body ended by a close gets the same alert instead of "Document
+  contains no data". An empty chunked error body still shows blank.
+  `modsrv` gained `/status/NNN` (`?retry=`, `&empty`, `&close`).
 - Proxy login (407). Only Basic worked: a Digest-only proxy asked for a
   password and then never sent it, and with several challenges offered
   the header was cut at the first `;`, so Basic was always picked. Shown

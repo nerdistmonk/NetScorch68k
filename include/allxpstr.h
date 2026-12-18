@@ -926,6 +926,18 @@ a proxy server that handles HTTPS.")
 ResDef(MK_BAD_HTTP_LENGTH,    -474,
 "The server sent conflicting lengths for this page, so it can't be read safely.")
 
+/* NetScorch: an error status (4xx/5xx) with an empty body, which would
+ * otherwise leave a blank page. MK_HTTP_RETRY is added when the server
+ * sent Retry-After; its %s is a time such as "2 minutes". */
+ResDef(MK_HTTP_EMPTY_ERROR,    -475,
+"The server reported error %d and sent no page.")
+
+ResDef(MK_HTTP_SERVER_BUSY,    -476,
+"The server is busy (error %d).")
+
+ResDef(MK_HTTP_RETRY,    -477,
+" Try again in %s.")
+
 END_STR(mcom_include_merrors_i_strings)
 
 /* WARNING: DO NOT TAKE ERROR CODE -666, it is used internally

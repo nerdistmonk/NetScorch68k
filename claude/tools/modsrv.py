@@ -32,6 +32,9 @@ Chunked bodies split a CR from its LF across writes on purpose.
                   stale (MD5, and the first right answer is called stale).
                   Asked for a full URL (GET http://host/auth/KIND/), modsrv
                   acts as a proxy: 407 and Proxy-Authenticate instead.
+  /status/NNN     a page with status NNN; ?retry=V sends Retry-After: V
+                  (%20 for spaces, so an HTTP-date works), &empty sends no
+                  body, &close ends the body by closing (no Content-Length)
   /posts          text/plain: how many POSTs the server has had so far
   /info100        a 100 Continue, then the page, in one write; also /info102,
                   /info103 (with a Link header); -split sends them 0.5 s apart
@@ -181,6 +184,22 @@ def handle(conn, addr):
                                                  for c in ch), len(body))
                                   ).encode() + body)
                     log("  -> %s %s" % (st[:3], " / ".join(c.split(",")[0] for c in ch)))
+                continue
+            if path.startswith("/status/"):
+                code = path[8:].strip("/")
+                q = parts[1].split("?", 1)[1].split("&") if "?" in parts[1] else []
+                body = b"" if "empty" in q else (
+                    b"<html><head><title>%s</title></head><body><p>Status %s.</p></body></html>"
+                    % (code.encode(), code.encode()))
+                retry = [x[6:].replace("%20", " ") for x in q if x.startswith("retry=")]
+                end = ("Connection: close\r\n" if "close" in q
+                       else "Content-Length: %d\r\n" % len(body))
+                conn.sendall(("HTTP/1.1 %s Status\r\nContent-Type: text/html\r\n%s%s\r\n"
+                              % (code, "Retry-After: %s\r\n" % retry[0] if retry else "",
+                                 end)).encode() + body)
+                log("  -> %s" % code)
+                if "close" in q:
+                    return
                 continue
             if path == "/posts":
                 body = b"%d\n" % posts

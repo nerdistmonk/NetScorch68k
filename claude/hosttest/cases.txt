@@ -142,6 +142,25 @@ http://proxied.invalid/auth/stale/x
 -x
 -
 
+# Statuses: 429 and 503 with Retry-After show the server's page; an empty
+# body (Content-Length: 0) ends at once, for any status, and the next
+# request on the connection still works. An error with no page gets an
+# alert, with Retry-After (seconds or a date) as a time; ended by a close
+# too. An empty 200 that ends by closing is still "no data".
+http://@/status/429?retry=5
+http://@/status/503?retry=120
+http://@/status/503?empty&retry=120
+http://@/status/200?empty
+http://@/status/404
+http://@/status/404?empty
+http://@/status/429?empty&retry=1
+http://@/status/503?empty&retry=90
+http://@/status/503?empty&retry=3600
+http://@/status/503?empty&retry=86401
+http://@/status/503?empty&retry=Wed,%2021%20Oct%202015%2007:28:00%20GMT
+http://@/status/500?empty&close
+http://@/status/200?empty&close
+
 # Errors: a blocked port, a host with no DNS entry
 http://127.0.0.1:9/
 http://no.such.host.invalid/

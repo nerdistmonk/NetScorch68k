@@ -99,6 +99,28 @@ confirm: Proxy authorization failed.  Retry? (yes)
 login: Proxy authentication required for modsrv stale at @: (user:pass)
 url=http://proxied.invalid/auth/stale/ status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
 url=http://proxied.invalid/auth/stale/x status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
+url=http://@/status/429?retry=5 status=1 http=429 type=text/html enc=- len=75 bytes=75 sum=0bd680f6
+url=http://@/status/503?retry=120 status=1 http=503 type=text/html enc=- len=75 bytes=75 sum=15be2e3e
+alert: The server is busy (error 503). Try again in 2 minutes.
+url=http://@/status/503?empty&retry=120 status=1 http=503 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+url=http://@/status/200?empty status=1 http=200 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+url=http://@/status/404 status=1 http=404 type=text/html enc=- len=75 bytes=75 sum=ab7275a2
+alert: The server reported error 404 and sent no page.
+url=http://@/status/404?empty status=1 http=404 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+alert: The server is busy (error 429). Try again in a moment.
+url=http://@/status/429?empty&retry=1 status=1 http=429 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+alert: The server is busy (error 503). Try again in 2 minutes.
+url=http://@/status/503?empty&retry=90 status=1 http=503 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+alert: The server is busy (error 503). Try again in an hour.
+url=http://@/status/503?empty&retry=3600 status=1 http=503 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+alert: The server is busy (error 503). Try again in 25 hours.
+url=http://@/status/503?empty&retry=86401 status=1 http=503 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+alert: The server is busy (error 503). Try again in a moment.
+url=http://@/status/503?empty&retry=Wed,%2021%20Oct%202015%2007:28:00%20GMT status=1 http=503 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+alert: The server reported error 500 and sent no page.
+url=http://@/status/500?empty&close status=1 http=500 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+alert: Document contains no data
+url=http://@/status/200?empty&close status=-251 http=200 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
 alert: Sorry, access to the port number given has been disabled for security reasons
 url=http://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: Warning: the following hosts are unknown:                      home.netscape.com                     home6.netscape.com                     internic.net  This means that some or all hosts will be unreachable.  Perhaps there is a problem with your name server? If your site must use a non-root name server, you will need to set the $SOCKS_NS environment variable to point at the appropriate name server.  It may (or may not) be necessary to set this variable, or the SOCKS host preference, to the IP address of the host in question rather than its name.  Consult your system administrator.

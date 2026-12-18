@@ -229,7 +229,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   `&close` with `Connection: close`), a count of POSTs received
   (`/posts`), logins as `user`/`pass` under `/auth/KIND/` (`basic`,
   `md5`, `sha256`, `sess`, `old` for RFC 2069, `both` for several
-  challenges, `stale`); asked for a full URL (`GET http://...`), it acts
+  challenges, `stale`), any status from `/status/NNN` (`?retry=` for
+  `Retry-After`, `&empty`, `&close`); asked for a full URL (`GET http://...`), it acts
   as a proxy, and those logins become 407s with `Proxy-Authenticate`
   (see the top of the file). Python's
   `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,

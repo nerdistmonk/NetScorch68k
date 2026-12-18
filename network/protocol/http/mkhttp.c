@@ -59,6 +59,9 @@ extern int MK_HTTP_TYPE_CONFLICT;
 extern int MK_OUT_OF_MEMORY;
 extern int MK_TCP_READ_ERROR;
 extern int MK_BAD_HTTP_LENGTH;
+extern int MK_HTTP_EMPTY_ERROR;
+extern int MK_HTTP_SERVER_BUSY;
+extern int MK_HTTP_RETRY;
 extern int MK_TCP_WRITE_ERROR;
 extern int MK_CONNECTION_REFUSED;
 extern int MK_CONNECTION_TIMED_OUT;
@@ -193,6 +196,8 @@ typedef struct _HTTPConData {
     Bool     no_store;         /* no-store, no-cache, or a Vary we can't match */
     int32    max_age;          /* its value in seconds */
     int32    age_value;        /* the Age header, in seconds */
+    long     retry_after;      /* Retry-After in seconds, or -1 */
+    time_t   retry_date;       /* Retry-After as an HTTP-date, or 0 */
 	Bool     sent_authorization;     /* did we send auth with the request? */
     Bool     sent_proxy_auth;		 /* did we send proxy auth with the req? */
     Bool     authorization_required; /* did we get a 401 auth return code? */
@@ -1794,6 +1799,88 @@ net_token_is(const char *p, int len, const char *name)
 	return (int)PL_strlen(name) == len && !PL_strncasecmp(p, name, len);
 }
 
+/* NetScorch: Retry-After is either a number of seconds or an HTTP-date
+ * (RFC 9110 10.2.3).
+ */
+PRIVATE void
+net_note_retry_after(HTTPConData *cd, char *value)
+{
+	while(*value == ' ' || *value == '\t')
+		value++;
+	if(XP_IS_DIGIT(*value))
+	  {
+		long n = strtol(value, NULL, 10);
+
+		cd->retry_after = MIN(n, 0x7fffffffL);
+	  }
+	else if(*value)
+	  {
+		cd->retry_date = NET_ParseDate(value);
+	  }
+}
+
+/* NetScorch: the message for an error status (4xx/5xx) that came with no
+ * page, so the user isn't left looking at a blank window; 429 and 503 say
+ * the server is busy, and Retry-After says when to try again. A date is
+ * measured from the server's Date header when there is one, so a wrong
+ * Mac clock doesn't matter. Returns NULL when the response isn't one of
+ * these. The caller frees the message.
+ */
+PRIVATE char *
+net_empty_error_message(ActiveEntry *ce)
+{
+	HTTPConData *cd = (HTTPConData *)ce->con_data;
+	int status = ce->URL_s->server_status;
+	long secs = cd->retry_after;
+	char *msg, *when = NULL;
+
+	if(status < 400 || status > 599 || CD_ACTING_AS_PROXY
+	   || CD_DISPLAYED_SOME_DATA || ce->URL_s->method == URL_HEAD_METHOD)
+		return NULL;
+
+	if(secs < 0 && cd->retry_date)
+	  {
+		time_t base = ce->URL_s->server_date ? ce->URL_s->server_date
+											 : time(NULL);
+
+		secs = cd->retry_date > base ? (long)(cd->retry_date - base) : 0;
+	  }
+
+	if(secs >= 0)
+	  {
+		if(secs < 2)
+			when = PL_strdup("a moment");
+		else if(secs < 60)
+			when = PR_smprintf("%ld seconds", secs);
+		else if(secs <= 60)
+			when = PL_strdup("a minute");
+		else if(secs < 3600)
+			when = PR_smprintf("%ld minutes", (secs + 59) / 60);
+		else if(secs <= 3600)
+			when = PL_strdup("an hour");
+		else if(secs < 48L * 3600)
+			when = PR_smprintf("%ld hours", (secs + 3599) / 3600);
+		else
+			when = PR_smprintf("%ld days", (secs + 86399) / 86400);
+	  }
+
+	msg = PR_smprintf(XP_GetString(status == 429 || status == 503
+								   ? MK_HTTP_SERVER_BUSY
+								   : MK_HTTP_EMPTY_ERROR), status);
+	if(msg && when)
+	  {
+		char *retry = PR_smprintf(XP_GetString(MK_HTTP_RETRY), when);
+
+		if(retry)
+		  {
+			StrAllocCat(msg, retry);
+			PR_Free(retry);
+		  }
+	  }
+	PR_FREEIF(when);
+	return msg;
+}
+
 /* NetScorch: notes the caching headers of a response (RFC 9111): every
  * Cache-Control directive (the old parser in mkutils.c read only the
  * first), Age, and Vary. net_set_freshness uses them once all the headers
@@ -2100,6 +2187,8 @@ HG07606
 		net_check_content_length(cd, value);
 	if(value)
 		net_note_cache_header(cd, line, value);
+	if(value && !PL_strncasecmp(line, "Retry-After:", 12))
+		net_note_retry_after(cd, value);
 	NET_ParseMimeHeader(CE_FORMAT_OUT, CE_WINDOW_ID, CE_URL_S, line, value, TRUE);
 
     return(1);
@@ -2243,6 +2332,8 @@ parse:
 		cd->have_max_age = FALSE;
 		cd->no_store = FALSE;
 		cd->age_value = 0;
+		cd->retry_after = -1;
+		cd->retry_date = 0;
     
         TRACEMSG(("HTTP: Scanned %d fields from first_line: %s", num_fields, CD_LINE_BUFFER));
     
@@ -3167,12 +3258,25 @@ HG94794
     CD_LINE_BUFFER_SIZE=0;
 
 	/* check to see if we have read the whole object,
-	 * and finish the transfer if so.
+	 * and finish the transfer if so. NetScorch: a content_length of 0
+	 * means "unknown", so Content-Length: 0 is checked for separately;
+	 * otherwise an empty body waits for a close that a kept-open
+	 * connection never sends.
 	 */
     if(CE_STATUS > -1
-	   && CD_ORIGINAL_CONTENT_LENGTH
-       && CE_BYTES_RECEIVED >= CD_ORIGINAL_CONTENT_LENGTH)
+	   && ((CD_ORIGINAL_CONTENT_LENGTH
+			&& CE_BYTES_RECEIVED >= CD_ORIGINAL_CONTENT_LENGTH)
+		   || (cd->have_length && cd->length_seen == 0
+			   && !net_is_chunked(ce) && !ce->URL_s->high_range)))
       {
+		char *msg = net_empty_error_message(ce);
+
+		if(msg)
+		  {
+			FE_Alert(CE_WINDOW_ID, msg);
+			PR_Free(msg);
+		  }
+
         /* normal end of transfer */
         CE_STATUS = MK_DATA_LOADED;
         CD_NEXT_STATE = HTTP_DONE;
@@ -3367,6 +3471,18 @@ net_pull_http_data(ActiveEntry * ce)
 
 		if(!CD_DISPLAYED_SOME_DATA)
 		  {
+			char *msg = net_empty_error_message(ce);
+
+			if(msg)
+			  {
+				/* NetScorch: an error status with no page */
+				FE_Alert(CE_WINDOW_ID, msg);
+				PR_Free(msg);
+				CE_STATUS = MK_DATA_LOADED;
+				CD_NEXT_STATE = HTTP_DONE;
+				CD_PAUSE_FOR_READ = FALSE;
+				return STATUS(CE_STATUS);
+			  }
 		 	CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_ZERO_LENGTH_FILE);
          	CD_NEXT_STATE = HTTP_ERROR_DONE;
 			CD_PAUSE_FOR_READ = FALSE;
