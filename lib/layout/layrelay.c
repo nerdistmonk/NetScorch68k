@@ -976,6 +976,8 @@ lo_rl_FitFormEle( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 
   lo_UpdateStateAfterFormElement(relay_state->context, relay_state->doc_state, form, baseline_inc);
 
+  /* Without a compositor, form elements have no layer. */
+  if (form->layer)
   CL_MoveLayer(form->layer,
 			   form->x + form->x_offset + form->border_horiz_space,
 			   form->y + form->y_offset + form->border_vert_space);
