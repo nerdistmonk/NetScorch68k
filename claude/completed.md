@@ -573,6 +573,27 @@ the plan, and open issues found along the way are listed in `plan.md`.
   Back and keeps typed form text on its own; 10 windows opened and
   closed, 4 of them while still loading, left free memory at 13065 K
   against 13066 K before.
+- Chunked pages, and gzip garbage, found when the user tried the
+  milestone 1 prototype on real sites (Python's `http.server` answers
+  HTTP/1.0-style and hid both; test with `modsrv`, which keeps
+  connections open and sends chunked, gzip-if-asked pages):
+  - Chunk sizes (`2bc`) showed in pages: the 1998 chunked decoder in
+    `cvchunk.c` was compiled but never registered. It is now; it also
+    spun forever when a CR and its LF arrived in separate reads, and
+    leaked, both fixed.
+  - frogfind showed binary: `Accept-Encoding` said `gzip`, which nothing
+    could decode. It said `identity` until gzip and deflate pages were
+    done (below).
+  The other HTTP details today's servers expect were already there or
+  done separately: the `Host` header, a `User-Agent` (Mozilla/5.0, see
+  "Error dialogs say NetScorch") and redirects (303 and 308 below).
+- A name that doesn't exist (NXDOMAIN, e.g. frogfind.net) stopped on
+  "Assertion failure: 0, at nsprpub/pr/src/md/mac/macsockotpt.c:188"
+  before the "unable to locate" dialog. Open Transport reports it as
+  `kOTBadNameErr`, which `macsock_map_error` didn't list. It now maps it
+  to `PR_DIRECTORY_LOOKUP_ERROR`, the other likely OT errors to their
+  NSPR errors, and anything else to `PR_UNKNOWN_ERROR` without
+  asserting. Tested with the DNS method in `plan.md` (Testing).
 - 303 and 308 redirects. `mkhttp.c` knew only 301, 302 and 307 and
   showed a 303 or 308's own body. 303 now redirects with GET, dropping
   any POST body, like 301 and 302; 308 keeps the method and body, like

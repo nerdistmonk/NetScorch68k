@@ -82,10 +82,17 @@ status line and Stop; the toolbar and address field; the resizable window;
 Back and Forward with a Go menu; prefs, and the -192 launch failure;
 refused connections; the disk cache and global history dates; images
 (broken-image icons and placeholders, `BACKGROUND` images); CPU sharing
-(alerts, launch and the first page load); Apple Events, the Finder bundle and
-document icon, `file:` URLs and folder listings; table backgrounds
+(alerts, launch and the first page load); Apple Events (including Get
+URL), the Finder bundle and document icon, `file:` URLs and folder
+listings; table backgrounds
 between cells; Return submits forms; table memory leaks; the memory
-partition (12 MB minimum, 16 MB preferred).
+partition (12 MB minimum, 16 MB preferred); the Edit menu; cookies saved
+at quit; the Open Transport notifier mix-up and the "."-host assertion;
+plain text; image inputs; entities; reload leaks; NetScorch in error
+dialogs; `https:` refused until milestone 2; F5 and the arrow keys;
+several windows; chunked pages and the NXDOMAIN assertion (found in the
+prototype release); 303 and 308 redirects; 1xx interim responses; gzip
+and deflate pages.
 
 Left:
 
@@ -133,24 +140,9 @@ Left:
   frames are untested in this front end. CSS is separate (Netscape 4's
   CSS1 is partial).
 
-Fixed after the user tested the prototype release (real-network bugs the
-local Python server hid):
-
-- Chunked pages showed chunk sizes (`2bc`) and could hang; gzip pages
-  showed binary. See milestone 3, "HTTP details".
-- A name that doesn't exist (NXDOMAIN, e.g. frogfind.net) stopped on
-  "Assertion failure: 0, at nsprpub/pr/src/md/mac/macsockotpt.c:188"
-  before the "unable to locate" dialog. Open Transport reports it as
-  `kOTBadNameErr`, which `macsock_map_error` didn't list. It now maps it
-  to `PR_DIRECTORY_LOOKUP_ERROR`, the other likely OT errors to their
-  NSPR errors, and anything else to `PR_UNKNOWN_ERROR` without asserting.
-
 Open issues found along the way:
 
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
-  Found by the host harness and confirmed on the Quadra (`big.html?
-  enc=corrupt&cl`). `claude/hosttest/expected.txt` records today's
-  behaviour (status 1) until it is fixed.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
@@ -198,20 +190,6 @@ are sent over HTTPS only.
   `&#x..;` hex references aren't understood (HTML 4, after 1998), and
   characters Mac Roman lacks (€) show as `?`. Entities and decimal
   references already convert.
-- HTTP details today's servers expect: `Host` header, a sensible
-  `User-Agent`, redirects. Done early, as they blocked milestone 1
-  testing: chunked transfer (the 1998 decoder in `cvchunk.c` was never
-  registered, so chunk sizes like `2bc` showed in pages; it also spun
-  forever when a CR and its LF arrived in separate reads), and
-  `Accept-Encoding: identity` in place of `gzip`, which no decoder could
-  undo (frogfind showed binary). Test with a server that keeps
-  connections open and sends chunked, gzip-if-asked pages; Python's
-  `http.server` answers HTTP/1.0-style and hid both bugs.
-- gzip and deflate pages: done in milestone 1 (see `completed.md`).
-  Decode speed on the IIci is measured: gzip costs nothing noticeable
-  (see `completed.md`). The 68 KB `big.html` takes about 288 s either
-  way, so layout, not the network or inflate, is what makes big pages
-  slow there.
 - Cookies, so logins work. Netlib already stores, saves and sends them,
   accepting all with no prompt (the 1998 default), but it follows the 1997
   rules, and today's sites send cookies it gets wrong (all in
@@ -257,7 +235,7 @@ are sent over HTTPS only.
   decoder adds perhaps 150-250 KB of code. SVG (a vector renderer) is a
   much bigger job and isn't planned.
 - Form gaps: sideways scrolling in text fields, full editing in password
-  fields, Tab between fields, Return to submit, `FILE` uploads, list
+  fields, Tab between fields, `FILE` uploads, list
   drag-select, greyed-out disabled controls.
 - Frames (`FRAMESET`).
 - Bookmarks menu.
