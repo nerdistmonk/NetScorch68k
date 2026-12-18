@@ -839,3 +839,39 @@ the plan, and open issues found along the way are listed in `plan.md`.
   `stubctxt.c`'s `HandleClippingView`/`DrawJavaApp` stubs are now under
   `TRANSPARENT_APPLET`, like their slots in `mk_cx_fn.h`, so `-Wall`
   no longer reports them as unused.
+- HTML 4.01 elements and attributes (part of the full HTML 4.01 item in
+  plan.md), checked in the guest with `html401.html` and the test pages
+  `html4table.html`, `html4forms.html`, `html4fieldset.html` and
+  `html4rules.html`:
+  - The tag hash is generated again: the 1998 `gentab.pl` and
+    `pa_hash.template` are restored (own commit) and fixed; key position
+    4 is needed since "colgroup" and "colormap" collide without it.
+  - `INS`, `DEL`, `DFN`, `Q` (nested quotes), `BDO` (reverses each text
+    run, not across tags), strike drawing; hex character references and
+    `&Omega;`.
+  - `THEAD`, `TBODY`, `TFOOT` (a TFOOT given first is drawn last);
+    `COL`/`COLGROUP` widths (relative `*` widths are left to normal
+    sizing).
+  - Table `FRAME` (sides of the outer border) and `RULES` (none, rows,
+    cols, all; groups draws lines between row groups and COLGROUPs).
+    Cells carry a hidden-sides mask (`border_hidden`) set in
+    `lo_EndTable`. FRAME or RULES without BORDER get a 1-pixel border;
+    RULES alone has no outer frame, as the spec says.
+  - `OPTGROUP` (indented, label greyed) and `OPTION LABEL`/`DISABLED`;
+    `BUTTON` (content as label, VALUE submitted, DISABLED greyed; an
+    unclosed BUTTON ends at `</FORM>`).
+  - `FIELDSET` is a groove-bordered box built from the same calls as
+    CSS boxes, so it survives relayout; `LEGEND` is a bold first line
+    inside it, not set into the border. `</FIELDSET>` closes tables left
+    open inside it.
+  - The OBJECT converters are registered (`macfe68k`), so OBJECT no
+    longer brings up an alert.
+  - Found along the way: a form field in a `WIDTH=100%` table hit the
+    NULL-layer assertion in `cl_layer.c` on relayout;
+    `lo_rl_FitFormEle` now moves the layer only when there is one.
+  - Form controls stay inline in a paragraph, as HTML 4.01 and current
+    browsers have it. The 1998 code ended an open `<P>` before every
+    INPUT, SELECT, OPTION, TEXTAREA and KEYGEN, so `<P>Name: <INPUT>`
+    put the field on its own line after a blank one. An unclosed BUTTON
+    is now ended at `</FORM>` before the paragraph closes, so it stays
+    on its line too.

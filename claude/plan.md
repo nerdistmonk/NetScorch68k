@@ -99,12 +99,12 @@ Left:
   from the local spec copy
   (`/root/work/html/html4/html4-specs/www.w3.org`) and the test pages
   in `/root/work/html/html` (`html401.html`, `html401-2.html`,
-  `html32.html`); first run them in the guest and list what fails.
-  Netscape 4's known gaps: `IFRAME`, `BUTTON`, `LABEL`,
-  `FIELDSET`/`LEGEND`, `OPTGROUP`, `COL`/`COLGROUP`, table `RULES`/
-  `FRAME`, `Q`, `ABBR`/`ACRONYM` titles, `INS`/`DEL`, most entities;
-  frames are untested in this front end. CSS is separate (Netscape 4's
-  CSS1 is partial).
+  `html32.html`). Done so far is in `completed.md`. Left: `LABEL` is
+  plain inline text (no focus on click); `&euro;`, `&alpha;`, `&rarr;`
+  and other characters Mac Roman lacks show as `?`; check
+  `html401-2.html` and `html32.html` end to end. `IFRAME` shows its
+  fallback content until frames exist (milestone 3). CSS is separate
+  (Netscape 4's CSS1 is partial).
 
 Open issues found along the way:
 
@@ -164,9 +164,15 @@ are sent over HTTPS only.
   for characters Mac Roman lacks. Almost every site today is UTF-8.
   Today (`entity.html`, `utf8.html`): a Latin-1 byte shows as its Mac
   Roman twin (é as È), UTF-8 shows as several Mac Roman characters each,
-  `&#x..;` hex references aren't understood (HTML 4, after 1998), and
-  characters Mac Roman lacks (€) show as `?`. Entities and decimal
-  references already convert.
+  and characters Mac Roman lacks (€) show as `?`. Entities and decimal
+  references (decimal and hex) already convert.
+  But when a page is known to be UTF-8 before it is parsed (an HTTP
+  `charset=utf-8`, or any reload of a page with a UTF-8 META), the
+  window charset is UTF-8: entities, numeric references and `Q`'s quote
+  marks are converted to UTF-8 bytes and drawn as Mac Roman (`&eacute;`
+  as `√©`). On a first load with a META, the window is still Mac Roman
+  when they convert, so they look right. Seen in the guest with a
+  UTF-8 META page loaded twice.
   For Latin-1 the 1998 path is in place but `FE_GetSingleByteTable`
   (`fe68k.c`) returns NULL: the 1998 'xlat' tables (`cmd/macfe/restext`)
   aren't built in.
@@ -217,7 +223,9 @@ are sent over HTTPS only.
 - Form gaps: sideways scrolling in text fields, full editing in password
   fields, Tab between fields, `FILE` uploads, list
   drag-select, greyed-out disabled controls.
-- Frames (`FRAMESET`).
+- Frames (`FRAMESET`) and `IFRAME`: the front end has no child
+  windows yet (`FE_MakeGridWindow` is a stub), so IFRAME shows its
+  fallback content.
 - Bookmarks menu.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
