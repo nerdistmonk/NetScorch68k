@@ -96,7 +96,14 @@ several windows; chunked pages and the NXDOMAIN assertion (found in the
 prototype release); 303 and 308 redirects; 1xx interim responses; gzip
 and deflate pages; downloads (a Save dialog with the file's name from
 `Content-Disposition` or the URL, a progress window with Cancel while
-browsing goes on, and the Finder type from the `mime.*` prefs).
+browsing goes on, and the Finder type from the `mime.*` prefs); full
+HTTP/1.1 (RFC 9110 semantics, RFC 9111 caching, RFC 9112 messages:
+`Host`, kept-open connections and their reuse, chunked bodies and
+trailers, 1xx, 304, ranges and resumed downloads, redirects, `gzip` and
+`deflate`, the caching rules, 401/407 logins with Basic and Digest, alerts
+for error statuses with no page, `Content-Disposition` names); front-end
+stubs that returned garbage. Not planned: HTTP pipelining (optional in
+the RFC, broken in practice), HTTP/2 and HTTP/3.
 
 Left:
 
@@ -109,20 +116,6 @@ Left:
   Helpers panel to edit the `mime.*` table (`macprefsNav.js`) that
   gives downloaded files their type and creator. Until then the table
   can only be changed in the prefs file.
-- **Full HTTP/1.1** (RFC 9110 semantics, RFC 9111 caching, RFC 9112
-  messages), required by the user before milestone 2. Done: `Host`,
-  kept-open connections, chunked bodies, 1xx interim responses,
-  conditional requests (304), ranges, redirects (301, 302, 303, 307,
-  308), the `gzip` and `deflate` content codings, message framing,
-  chunked trailers, the caching rules, connection reuse (closed or
-  reset connections, POSTs never resent) and logins to servers (401)
-  and proxies (407), Basic and Digest, with a login dialog, and an
-  alert for an error status with no page (`Retry-After` shown), and
-  resuming a stopped download (206, or the whole file again after a 416
-  or a 200), and `Content-Disposition` names for downloads (RFC 6266,
-  with `filename*`).
-  - Not planned: pipelining (optional in the RFC, broken in practice),
-    HTTP/2 and HTTP/3.
 - **Full HTML 4.01** (the user's requirement): every element and
   attribute in the W3C HTML 4.01 spec (Strict, Transitional and
   Frameset), all 252 named character entities and hex references,
@@ -141,6 +134,17 @@ Left:
 Open issues found along the way:
 
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
+- Apple Events now wait for the main loop (`load_later` in `browser.c`).
+  Get URL and Open Application were checked in the guest; Open Documents
+  (a file dropped on the app) was not.
+- The download disk-full alert has never been seen: no test fills the
+  disk.
+- The download Save dialog may open while NetScorch is in the background
+  (a Get URL from another app); not checked.
+- `pref_addChild` (`prefapi.c`, 1998), not yet confirmed at runtime: a
+  pref name of 512 characters or more leaves `buf` without its NUL, and
+  `XP_ASSERT(substring[buflen] > 0)` fails when the match is the last
+  name in the list, where the next character is the NUL.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
