@@ -291,6 +291,7 @@ typedef struct lo_TableRow_struct {
 	int32 horiz_alignment;
 	lo_TableCell *cell_list;
 	lo_TableCell *cell_ptr;
+	Bool in_tfoot;			/* row came from a TFOOT section */
 	struct lo_TableRow_struct *next;
 } lo_TableRow;
 
@@ -341,6 +342,13 @@ typedef struct lo_TableRec_struct {
 	lo_TableRow *row_list;
 	lo_TableRow *row_ptr;
 	int32 *fixed_col_widths;	
+	Bool in_tfoot;			/* rows being parsed are in a TFOOT */
+	char **col_widths;		/* COL/COLGROUP WIDTH per column, or NULL */
+	int32 col_count;
+	char *group_width;		/* the open COLGROUP's WIDTH */
+	int32 group_span;
+	Bool group_open;
+	Bool group_has_cols;
 } lo_TableRec;
 
 
@@ -751,6 +759,10 @@ struct lo_TopState_struct {
     PRPackedBool scrolling_doc;	/* Is this a special scrolling doc (hack) */
     PRPackedBool have_title;	/* set by first <TITLE> */
     PRPackedBool in_form;	/* true if in <FORM>...</FORM> */
+    PRPackedBool in_optgroup;	/* in an OPTGROUP of the open SELECT */
+    PRPackedBool optgroup_disabled; /* that OPTGROUP is DISABLED */
+    PA_Block optgroup_label;	/* its LABEL, until its first OPTION */
+    PA_Tag *button_tag;		/* open BUTTON, whose text is its label */
     uint8 body_attr;		/* What attributes were set by BODY */
     char *unknown_head_tag;	/* ignore content in this case if non-NULL */
     char *base_target;		/* Base target of urls in this document */
@@ -1047,6 +1059,8 @@ extern void lo_BeginTextareaTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndTextareaTag(MWContext *, lo_DocState *, PA_Block );
 extern void lo_BeginOptionTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndOptionTag(MWContext *, lo_DocState *, PA_Block );
+extern void lo_BeginButtonTag(MWContext *, lo_DocState *, PA_Tag *);
+extern void lo_EndButtonTag(MWContext *, lo_DocState *);
 extern void lo_BeginSelectTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndSelectTag(MWContext *, lo_DocState *);
 extern void lo_ProcessKeygenTag(MWContext *, lo_DocState *, PA_Tag *);
@@ -1115,6 +1129,7 @@ void lo_BeginTableRowAttributes(MWContext *context,
                             char *halign_attr);
 
 extern void lo_EndTableRow(MWContext *, lo_DocState *, lo_TableRec *);
+extern void lo_ProcessTableColumnTag(MWContext *, lo_TableRec *, PA_Tag *);
 extern void lo_BeginTableCell(MWContext *, lo_DocState *, lo_TableRec *,
 				PA_Tag *, Bool);
 extern void lo_BeginTableCellAttributes(MWContext *context,

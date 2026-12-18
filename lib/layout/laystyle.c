@@ -579,6 +579,28 @@ LO_ImplicitPop(MWContext *context, lo_DocState **state, PA_Tag *tag)
 								P_UNKNOWN);
 			return TRUE;
 
+		/* THEAD/TBODY/TFOOT end tags are optional; a new section
+		 * closes the open one and any row left open before it.
+		 */
+		case P_THEAD:
+		case P_TBODY:
+		case P_TFOOT:
+			if(tag->is_end)
+			{
+				LO_PopAllTagsAbove(context, state, tag->type,
+								P_TABLE, P_UNKNOWN, P_UNKNOWN);
+				return TRUE;
+			}
+			LO_PopAllTagsAbove(context, state, P_THEAD,
+							P_TABLE, P_UNKNOWN, P_UNKNOWN);
+			LO_PopAllTagsAbove(context, state, P_TBODY,
+							P_TABLE, P_UNKNOWN, P_UNKNOWN);
+			LO_PopAllTagsAbove(context, state, P_TFOOT,
+							P_TABLE, P_UNKNOWN, P_UNKNOWN);
+			LO_PopAllTagsAbove(context, state, P_TABLE_ROW,
+							P_TABLE, P_UNKNOWN, P_UNKNOWN);
+			return TRUE;
+
 		default:
 			return FALSE;
 	}

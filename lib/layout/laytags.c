@@ -81,6 +81,7 @@
 
 /* Added to encapsulate code that was previously in six different places in LO_LayoutTag()! */
 static void lo_ProcessFontTag( lo_DocState *state, PA_Tag *tag, int32 fontSpecifier, int32 attrSpecifier );
+static XP_Bool lo_in_rtl_override(lo_DocState *state);
 
 #ifdef OJI
 #define JAVA_PLUGIN_MIMETYPE "application/x-java-vm"
@@ -644,6 +645,7 @@ lo_process_text_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
 	char *tptr;
 	char *tptr2;
+	char *rev;
 
 	/*
 	 * This is normal text, formatted or preformatted.
@@ -704,6 +706,26 @@ XP_TRACE(("Toss out content in unknown HEAD (%s)\n", tptr));
 			}
 		}
 
+		rev = NULL;
+		if (lo_in_rtl_override(state))
+		{
+			/* reverse a copy; the tag is reused on relayout */
+			rev = XP_STRDUP(tptr);
+			if (rev != NULL)
+			{
+				int32 i = 0;
+				int32 j = (int32)XP_STRLEN(rev) - 1;
+
+				for (; i < j; i++, j--)
+				{
+					char ch = rev[i];
+
+					rev[i] = rev[j];
+					rev[j] = ch;
+				}
+				tptr = rev;
+			}
+		}
 		if (state->preformatted != PRE_TEXT_NO)
 		{
 			lo_PreformatedText(context, state, tptr);
@@ -712,6 +734,8 @@ XP_TRACE(("Toss out content in unknown HEAD (%s)\n", tptr));
 		{
 			lo_FormatText(context, state, tptr);
 		}
+		if (rev != NULL)
+			XP_FREE(rev);
 		PA_UNLOCK(tag->data);
 	}
 	/*
@@ -720,6 +744,7 @@ XP_TRACE(("Toss out content in unknown HEAD (%s)\n", tptr));
 	else if ((state->text_divert == P_TITLE)||
 		(state->text_divert == P_TEXTAREA)||
 		(state->text_divert == P_OPTION)||
+		(state->text_divert == P_BUTTON)||
 		(state->text_divert == P_CERTIFICATE)||
 		(state->text_divert == P_SCRIPT) ||
 		(state->text_divert == P_STYLE))
@@ -1893,6 +1918,122 @@ lo_process_table_cell_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 }
 
+
+/*
+ * True while the open element is a SELECT, where OPTION and OPTGROUP
+ * belong.
+ */
+static Bool
+lo_in_select(lo_DocState *state)
+{
+	return ((state->top_state->in_form != FALSE)&&
+		(state->current_ele != NULL)&&
+		(!state->hide_content)&&
+		(state->current_ele->type == LO_FORM_ELE)&&
+		((state->current_ele->lo_form.element_data->type
+			== FORM_TYPE_SELECT_ONE)||
+		 (state->current_ele->lo_form.element_data->type
+			== FORM_TYPE_SELECT_MULT)));
+}
+
+
+/*
+ * Ends the OPTION whose text is being collected, as the next OPTION
+ * would.
+ */
+static void
+lo_finish_option_text(MWContext *context, lo_DocState *state)
+{
+	PA_Block buff = NULL;
+	char *tptr;
+	char *tptr2;
+	int32 len;
+
+	if (state->text_divert != P_OPTION)
+		return;
+	if (state->line_buf_len != 0)
+	{
+		PA_LOCK(tptr2, char *, state->line_buf);
+		len = lo_CleanTextWhitespace(tptr2, state->line_buf_len);
+		buff = PA_ALLOC(len + 1);
+		if (buff != NULL)
+		{
+			PA_LOCK(tptr, char *, buff);
+			XP_BCOPY(tptr2, tptr, len);
+			tptr[len] = '\0';
+			PA_UNLOCK(buff);
+		}
+		PA_UNLOCK(state->line_buf);
+	}
+	lo_EndOptionTag(context, state, buff);
+	state->line_buf_len = 0;
+	state->text_divert = P_SELECT;
+}
+
+
+/*
+ * OPTGROUP: its LABEL heads the group's options in the pop-up or list,
+ * and its DISABLED disables them. Groups don't nest (HTML 4.01).
+ */
+static void
+lo_process_optgroup_tag(MWContext *context, lo_DocState *state,
+	PA_Tag *tag)
+{
+	lo_TopState *top_state = state->top_state;
+	PA_Block buff;
+
+	if (!lo_in_select(state))
+		return;
+	lo_finish_option_text(context, state);
+	if (top_state->optgroup_label != NULL)
+	{
+		PA_FREE(top_state->optgroup_label);
+		top_state->optgroup_label = NULL;
+	}
+	top_state->in_optgroup = (tag->is_end == FALSE);
+	top_state->optgroup_disabled = FALSE;
+	if (tag->is_end != FALSE)
+		return;
+	top_state->optgroup_label =
+		lo_FetchParamValue(context, tag, PARAM_LABEL);
+	buff = lo_FetchParamValue(context, tag, PARAM_DISABLED);
+	if (buff != NULL)
+	{
+		top_state->optgroup_disabled = TRUE;
+		PA_FREE(buff);
+	}
+}
+
+
+/*
+ * THEAD, TBODY and TFOOT: a section boundary ends any open row (and
+ * an unclosed cell), and rows inside TFOOT are flagged so lo_EndTable
+ * can draw them last.
+ */
+static void
+lo_process_table_section_tag(MWContext *context, lo_DocState *state,
+	PA_Tag *tag)
+{
+	lo_TableRec *table;
+
+	if ((state->current_table == NULL)&&
+		(state->is_a_subdoc == SUBDOC_CELL))
+	{
+		lo_EndTableCell(context, state, FALSE);
+		state = lo_TopSubState(lo_FetchTopState(XP_DOCID(context)));
+	}
+
+	table = state->current_table;
+	if (table == NULL)
+		return;
+
+	if ((table->row_ptr != NULL)&&
+		(table->row_ptr->row_done == FALSE))
+	{
+		lo_EndTableRow(context, state, table);
+	}
+	table->in_tfoot = (tag->is_end == FALSE && tag->type == P_TFOOT);
+}
 
 static void
 lo_process_table_row_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
@@ -3090,7 +3231,12 @@ lo_SetStyleSheetFontProperties(MWContext *context,
        && tag->type != P_TABLE
        && tag->type != P_TABLE_DATA
        && tag->type != P_TABLE_HEADER
-       && tag->type != P_TABLE_ROW)
+       && tag->type != P_TABLE_ROW
+       && tag->type != P_THEAD
+       && tag->type != P_TBODY
+       && tag->type != P_TFOOT
+       && tag->type != P_COLGROUP
+       && tag->type != P_COL)
     {
         property = STYLESTRUCT_GetString(style_struct, BG_COLOR_STYLE);
         if (property)
@@ -3513,7 +3659,12 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	if(!(tag->type == P_TABLE
          || tag->type == P_TABLE_DATA
          || tag->type == P_TABLE_HEADER
-         || tag->type == P_TABLE_ROW)  /* never create a table for these tags */
+         || tag->type == P_TABLE_ROW
+         || tag->type == P_THEAD
+         || tag->type == P_TBODY
+         || tag->type == P_TFOOT
+         || tag->type == P_COLGROUP
+         || tag->type == P_COL)  /* never create a table for these tags */
        && (align_value 
            || bgimage_value
 		   || (borderwidth_value && borderwidth_value->value > 0)
@@ -4107,6 +4258,7 @@ lo_IsEmptyTag(TagType type)
        || type == P_DESC_TITLE
        || type == P_NSDT
        || type == P_DESC_TEXT
+       || type == P_COL
        || type == P_BASE)
     {
         return TRUE;
@@ -4139,6 +4291,128 @@ static void lo_ProcessFontTag( lo_DocState *state, PA_Tag *tag, int32 fontSpecif
 
 		attr = lo_PopFont(state, tag->type);
 	}
+}
+
+static int32
+lo_font_stack_depth(lo_DocState *state, int32 tag_type)
+{
+	lo_FontStack *fptr;
+	int32 depth = 0;
+
+	for (fptr = state->font_stack; fptr != NULL; fptr = fptr->next)
+	{
+		if (fptr->tag_type == tag_type)
+			depth++;
+	}
+	return depth;
+}
+
+/*
+ * Lay out text that comes from markup rather than the document
+ * (the quote marks of <Q>), the way lo_process_text_tag would.
+ */
+static void
+lo_format_generated_text(MWContext *context, lo_DocState *state, char *text)
+{
+	if (state->hide_content ||
+	    (state->text_divert != P_UNKNOWN && state->text_divert != P_TEXT))
+	{
+		return;
+	}
+	if (state->cur_ele_type != LO_TEXT)
+	{
+		lo_FreshText(state);
+		state->cur_ele_type = LO_TEXT;
+	}
+	if (state->preformatted != PRE_TEXT_NO)
+		lo_PreformatedText(context, state, text);
+	else
+		lo_FormatText(context, state, text);
+}
+
+/*
+ * <Q> draws curly quotes around its content, double outside and
+ * single when nested, converted to the window charset.
+ */
+static void
+lo_process_q_tag(MWContext *context, lo_DocState *state, PA_Tag *tag,
+	int16 win_csid)
+{
+	int32 depth = lo_font_stack_depth(state, P_Q);
+	INTL_Unicode quote;
+	unsigned char buf[8];
+
+	if (tag->is_end != FALSE)
+	{
+		if (depth == 0)
+			return;
+		depth--;
+	}
+	if (depth % 2 == 0)
+		quote = (tag->is_end == FALSE) ? 0x201C : 0x201D;
+	else
+		quote = (tag->is_end == FALSE) ? 0x2018 : 0x2019;
+
+	buf[0] = '\0';
+	INTL_UnicodeToStr(win_csid, &quote, 1, buf, sizeof(buf));
+	if (buf[0] == '\0' || (buf[0] == '?' && buf[1] == '\0'))
+	{
+		buf[0] = (depth % 2 == 0) ? '"' : '\'';
+		buf[1] = '\0';
+	}
+
+	lo_format_generated_text(context, state, (char *)buf);
+	lo_ProcessFontTag(state, tag, 0, 0);
+}
+
+/*
+ * <BDO DIR=RTL> lays its text out reversed (single-byte charsets only).
+ * Each BDO pushes a font stack entry marking its extent; the innermost
+ * one's direction wins.
+ */
+#define LO_BDO_LTR_MARK	(-2)
+
+static void
+lo_process_bdo_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	if (tag->is_end == FALSE)
+	{
+		PA_Block buff;
+		int32 mark = LO_BDO_LTR_MARK;
+
+		buff = lo_FetchParamValue(context, tag, PARAM_DIR);
+		if (buff != NULL)
+		{
+			char *str;
+
+			PA_LOCK(str, char *, buff);
+			if (pa_TagEqual("rtl", str))
+				mark = P_BDO;
+			PA_UNLOCK(buff);
+			PA_FREE(buff);
+		}
+		lo_PushFont(state, (intn)mark, state->font_stack->text_attr);
+	}
+	else if (state->font_stack->tag_type == P_BDO ||
+		 state->font_stack->tag_type == LO_BDO_LTR_MARK)
+	{
+		lo_PopFont(state, (intn)state->font_stack->tag_type);
+	}
+}
+
+static XP_Bool
+lo_in_rtl_override(lo_DocState *state)
+{
+	lo_FontStack *fptr;
+
+	for (fptr = state->font_stack; fptr != NULL; fptr = fptr->next)
+	{
+		if (fptr->tag_type == P_BDO)
+			return TRUE;
+		if (fptr->tag_type == LO_BDO_LTR_MARK)
+			return FALSE;
+	}
+	return FALSE;
 }
 
 /*************************************
@@ -4372,6 +4646,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		case P_EMPHASIZED:
 		case P_VARIABLE:
 		case P_CITATION:
+		case P_DFN:
 			lo_ProcessFontTag( state, tag, LO_FONT_ITALIC, 0);
 			break;
 
@@ -4766,7 +5041,20 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 */
 		case P_STRIKEOUT:
 		case P_STRIKE:
+		case P_DEL:
 			lo_ProcessFontTag( state, tag, 0, LO_ATTR_STRIKEOUT);			
+			break;
+
+		case P_INS:
+			lo_ProcessFontTag( state, tag, 0, LO_ATTR_UNDERLINE);
+			break;
+
+		case P_Q:
+			lo_process_q_tag(context, state, tag, INTL_GetCSIWinCSID(c));
+			break;
+
+		case P_BDO:
+			lo_process_bdo_tag(context, state, tag);
 			break;
 
 		case P_SPELL:
@@ -6012,6 +6300,19 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				lo_process_table_row_tag(context, state, tag);
 			break;
 
+		case P_THEAD:
+		case P_TBODY:
+		case P_TFOOT:
+			if(!state->hide_content)
+				lo_process_table_section_tag(context, state, tag);
+			break;
+
+		case P_COLGROUP:
+		case P_COL:
+			if(!state->hide_content && state->current_table != NULL)
+				lo_ProcessTableColumnTag(context, state->current_table, tag);
+			break;
+
 		/*
 		 * The start of a table.  Since this can cause the 
 		 *   destruction of elements that others may be holding
@@ -6256,6 +6557,12 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else if (state->top_state->in_form != FALSE)
 			{
+				if (state->text_divert == P_BUTTON)
+				{
+					lo_EndButtonTag(context, state);
+					state->line_buf_len = 0;
+					state->text_divert = P_UNKNOWN;
+				}
 				lo_EndForm(context, state);
 				lo_SetLineBreakState(context, state, FALSE,
 									 LO_LINEFEED_BREAK_HARD, 2, FALSE);
@@ -6280,6 +6587,38 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				}
 				if(!state->hide_content)
 					lo_ProcessInputTag(context, state, tag);
+			}
+			break;
+
+		/*
+		 * HTML 4 BUTTON: its content is the label.
+		 */
+		case P_BUTTON:
+			if (state->top_state->in_form != FALSE
+				&& !state->hide_content)
+			{
+			    if (tag->is_end == FALSE)
+			    {
+				if (state->text_divert == P_BUTTON)
+				{
+				    lo_EndButtonTag(context, state);
+				}
+				else if (state->text_divert != P_UNKNOWN &&
+					state->text_divert != P_TEXT)
+				{
+				    break;
+				}
+				lo_FlushTextBlock(context, state);
+				state->line_buf_len = 0;
+				state->text_divert = P_BUTTON;
+				lo_BeginButtonTag(context, state, tag);
+			    }
+			    else if (state->text_divert == P_BUTTON)
+			    {
+				lo_EndButtonTag(context, state);
+				state->line_buf_len = 0;
+				state->text_divert = P_UNKNOWN;
+			    }
 			}
 			break;
 
@@ -6399,6 +6738,10 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			    lo_BeginOptionTag(context, state, tag);
 			    state->text_divert = tag->type;
 			}
+			break;
+
+		case P_OPTGROUP:
+			lo_process_optgroup_tag(context, state, tag);
 			break;
 
 		/*

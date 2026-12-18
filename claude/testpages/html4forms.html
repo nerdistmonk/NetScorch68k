@@ -1,0 +1,41 @@
+<HTML><HEAD><TITLE>HTML4 forms and entities</TITLE></HEAD>
+<BODY>
+<P>Hex: [&#x41;&#X42;&#x00043;] should read [ABC]. Omega &Omega; &#x3A9; &#937;.
+Bad: [&#xZZ;] [&#x;]</P>
+<FORM action="/submit4" method="get">
+<P>Pop-up:
+<SELECT name="os">
+  <OPTION value="none">No group</OPTION>
+  <OPTGROUP label="Classic Mac OS">
+    <OPTION value="7">System 7
+    <OPTION value="8" label="Mac OS 8 (label)">ignored content</OPTION>
+    <OPTION value="9" disabled>Mac OS 9 (disabled)</OPTION>
+  </OPTGROUP>
+  <OPTGROUP label="Locked group" disabled>
+    <OPTION value="x">In locked group</OPTION>
+  </OPTGROUP>
+  <OPTION value="after">After groups</OPTION>
+</SELECT>
+<P>First choosable default:
+<SELECT name="d">
+  <OPTION disabled>Disabled first</OPTION>
+  <OPTION>Second is default</OPTION>
+</SELECT>
+<P>List:
+<SELECT name="list" size="6" multiple>
+  <OPTGROUP label="Fruit">
+    <OPTION>Apple<OPTION>Pear
+  </OPTGROUP>
+  <OPTGROUP label="Veg">
+    <OPTION>Leek<OPTION disabled>Onion (disabled)<OPTION>Kale
+  </OPTGROUP>
+</SELECT>
+<P>Buttons: <BUTTON name="btn" value="go">  Rich <B>bold</B>
+  label  </BUTTON> after
+<BUTTON type="reset">Undo</BUTTON>
+<BUTTON type="button" disabled>Disabled</BUTTON>
+<BUTTON name="empty" value="v"></BUTTON>
+<P>Unclosed: <BUTTON name="u" value="1">Unclosed
+</FORM>
+<P>Text after the form still shows.
+</BODY></HTML>

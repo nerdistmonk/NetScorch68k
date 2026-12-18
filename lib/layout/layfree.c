@@ -125,6 +125,10 @@ lo_FreeFormElementData(LO_FormElementData *element_data)
 				{
 					PA_FREE(form_data->value);
 				}
+				if (form_data->button_value != NULL)
+				{
+					PA_FREE(form_data->button_value);
+				}
 			}
 			break;
 		case FORM_TYPE_RADIO:
@@ -191,6 +195,10 @@ lo_FreeFormElementData(LO_FormElementData *element_data)
 					if (options[i].value != NULL)
 					{
 					   PA_FREE(options[i].value);
+					}
+					if (options[i].group_label != NULL)
+					{
+					   PA_FREE(options[i].group_label);
 					}
 				    }
 				    PA_UNLOCK(form_data->options);
@@ -289,6 +297,11 @@ lo_CleanFormElementData(LO_FormElementData *element_data)
 					PA_FREE(form_data->value);
 					form_data->value = NULL;
 				}
+				if (form_data->button_value != NULL)
+				{
+					PA_FREE(form_data->button_value);
+					form_data->button_value = NULL;
+				}
 			}
 			break;
 		case FORM_TYPE_HIDDEN:
@@ -372,6 +385,10 @@ lo_CleanFormElementData(LO_FormElementData *element_data)
 					if (options[i].value != NULL)
 					{
 					   PA_FREE(options[i].value);
+					}
+					if (options[i].group_label != NULL)
+					{
+					   PA_FREE(options[i].group_label);
 					}
 				    }
 				    PA_UNLOCK(form_data->options);

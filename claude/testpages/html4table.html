@@ -1,0 +1,25 @@
+<HTML><HEAD><TITLE>HTML 4 table sections</TITLE></HEAD><BODY>
+<P>1. TFOOT first, no end tags, unclosed cells:</P>
+<TABLE BORDER=1>
+<THEAD><TR><TD>head
+<TFOOT><TR><TD>foot 1<TD>foot 2
+<TBODY><TR><TD>body 1<TD>body 2
+<TR><TD>body 3<TD>body 4
+</TABLE>
+<P>2. Rowspan inside TFOOT, COL span=2 width=120:</P>
+<TABLE BORDER=1>
+<COL SPAN=2 WIDTH=120><COL WIDTH=40>
+<TFOOT><TR><TD ROWSPAN=2>foot span<TD>f1<TD>x</TR><TR><TD>f2<TD>y</TR></TFOOT>
+<TBODY><TR><TD>b1<TD>b2<TD>z</TR></TBODY>
+</TABLE>
+<P>3. Nested table in TFOOT, COLGROUP with COLs (100, 200):</P>
+<TABLE BORDER=1>
+<COLGROUP WIDTH=100><COL><COL WIDTH=200></COLGROUP>
+<TFOOT><TR><TD><TABLE BORDER=1><TFOOT><TR><TD>inner foot</TFOOT><TR><TD>inner body</TABLE><TD>outer foot</TR></TFOOT>
+<TR><TD>outer body<TD>wide cell here</TR>
+</TABLE>
+<P>4. Q nesting 3 deep: <Q>one <Q>two <Q>three</Q></Q></Q>; stray </Q> close.
+BDO: <BDO DIR=rtl>abc <BDO DIR=ltr>def</BDO> ghi</BDO>.
+DFN: <DFN>term</DFN>. INS: <INS>ins</INS> DEL: <DEL>del</DEL>.</P>
+<P>end</P>
+</BODY></HTML>

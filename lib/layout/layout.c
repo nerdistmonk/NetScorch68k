@@ -6120,6 +6120,18 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 		state->top_state->unknown_head_tag = NULL;
 	}
 
+	/* A page that ended inside an OPTGROUP */
+	if (bWholeDoc && state->top_state->optgroup_label != NULL)
+	{
+		PA_FREE(state->top_state->optgroup_label);
+		state->top_state->optgroup_label = NULL;
+	}
+	if (bWholeDoc && state->top_state->button_tag != NULL)
+	{
+		PA_FreeTag(state->top_state->button_tag);
+		state->top_state->button_tag = NULL;
+	}
+
 	if(resize_reload)
 	{
 		/* LJM: Save the JSS state in the hist so that we can get it

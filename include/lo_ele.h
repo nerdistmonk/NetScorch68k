@@ -619,6 +619,9 @@ struct lo_FormElementOptionData_struct {
     PA_Block value;
     Bool def_selected;
     Bool selected;
+    PA_Block group_label;	/* OPTGROUP LABEL, on the group's first option */
+    Bool in_group;		/* inside an OPTGROUP */
+    Bool disabled;		/* OPTION or its OPTGROUP is DISABLED */
 };
 
 
@@ -683,6 +686,7 @@ struct lo_FormElementMinimalData_struct {
     PA_Block name;
     PA_Block value;
     Bool disabled;
+    PA_Block button_value;	/* BUTTON: submitted instead of the label */
 };
 
 

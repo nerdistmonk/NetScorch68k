@@ -3800,6 +3800,170 @@ lo_RelayoutCell(MWContext *context, lo_DocState *state,
  * if normal borders is TRUE draw cell borders if the rest of
  * the table has borders.  If FALSE, never draw cell borders
  */
+/*
+ * COL and COLGROUP (HTML 4.01): only WIDTH is used.  It becomes the
+ * width of each cell in that column that has no WIDTH of its own.
+ * Relative widths ("2*") are left to the normal column sizing.
+ */
+static void
+lo_free_table_columns(lo_TableRec *table)
+{
+	int32 i;
+
+	if (table->col_widths != NULL)
+	{
+		for (i = 0; i < table->col_count; i++)
+			XP_FREEIF(table->col_widths[i]);
+		XP_FREE(table->col_widths);
+		table->col_widths = NULL;
+	}
+	table->col_count = 0;
+	XP_FREEIF(table->group_width);
+	table->group_width = NULL;
+	table->group_open = FALSE;
+}
+
+static int32
+lo_column_span(MWContext *context, PA_Tag *tag)
+{
+	PA_Block buff;
+	int32 span = 1;
+
+	buff = lo_FetchParamValue(context, tag, PARAM_SPAN);
+	if (buff != NULL)
+	{
+		char *str;
+
+		PA_LOCK(str, char *, buff);
+		span = XP_ATOI(str);
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
+	}
+	if (span < 1)
+		span = 1;
+	if (span > TABLE_MAX_COLSPAN)
+		span = TABLE_MAX_COLSPAN;
+	return span;
+}
+
+static char *
+lo_column_width(MWContext *context, PA_Tag *tag)
+{
+	PA_Block buff;
+	char *width = NULL;
+
+	buff = lo_FetchParamValue(context, tag, PARAM_WIDTH);
+	if (buff != NULL)
+	{
+		char *str;
+
+		PA_LOCK(str, char *, buff);
+		if (XP_STRCHR(str, '*') == NULL)
+			width = XP_STRDUP(str);
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
+	}
+	return width;
+}
+
+static void
+lo_add_table_columns(lo_TableRec *table, int32 span, char *width)
+{
+	char **widths;
+	int32 i;
+
+	if (table->col_count + span > TABLE_MAX_COLSPAN)
+		span = TABLE_MAX_COLSPAN - table->col_count;
+	if (span <= 0)
+		return;
+
+	widths = (char **)XP_REALLOC(table->col_widths,
+		(table->col_count + span) * sizeof(char *));
+	if (widths == NULL)
+		return;
+	table->col_widths = widths;
+	for (i = 0; i < span; i++)
+	{
+		widths[table->col_count + i] =
+			(width != NULL) ? XP_STRDUP(width) : NULL;
+	}
+	table->col_count += span;
+}
+
+/* A COLGROUP without COL children covers SPAN columns itself. */
+static void
+lo_finish_colgroup(lo_TableRec *table)
+{
+	if (table->group_open == FALSE)
+		return;
+	if (table->group_has_cols == FALSE)
+		lo_add_table_columns(table, table->group_span, table->group_width);
+	XP_FREEIF(table->group_width);
+	table->group_width = NULL;
+	table->group_open = FALSE;
+}
+
+void
+lo_ProcessTableColumnTag(MWContext *context, lo_TableRec *table,
+	PA_Tag *tag)
+{
+	/* columns only come before the first row */
+	if (table->row_list != NULL)
+		return;
+
+	if (tag->type == P_COLGROUP)
+	{
+		lo_finish_colgroup(table);
+		if (tag->is_end == FALSE)
+		{
+			table->group_open = TRUE;
+			table->group_has_cols = FALSE;
+			table->group_span = lo_column_span(context, tag);
+			table->group_width = lo_column_width(context, tag);
+		}
+	}
+	else if (tag->type == P_COL && tag->is_end == FALSE)
+	{
+		char *width = lo_column_width(context, tag);
+
+		if (width == NULL && table->group_open != FALSE &&
+		    table->group_width != NULL)
+		{
+			width = XP_STRDUP(table->group_width);
+		}
+		lo_add_table_columns(table, lo_column_span(context, tag), width);
+		XP_FREEIF(width);
+		if (table->group_open != FALSE)
+			table->group_has_cols = TRUE;
+	}
+}
+
+/*
+ * The column a new cell in the current row starts in: cells so far
+ * plus the slots still covered by ROWSPANs from rows above, as
+ * lo_EndTableCell will count them.
+ */
+static char *
+lo_column_width_for_new_cell(lo_TableRec *table, lo_TableRow *table_row)
+{
+	lo_table_span *span;
+	int32 col = table_row->cells;
+
+	if (table->col_widths == NULL)
+		return NULL;
+
+	span = (table->width_span_ptr == NULL) ? table->width_spans :
+		table->width_span_ptr->next;
+	while (span != NULL && span->span > 0)
+	{
+		col++;
+		span = span->next;
+	}
+	if (col < table->col_count)
+		return table->col_widths[col];
+	return NULL;
+}
+
 void
 lo_BeginTableCellAttributes(MWContext *context, 
  							lo_DocState *state, 
@@ -3925,6 +4089,11 @@ lo_BeginTableCellAttributes(MWContext *context,
 		table_row->cell_ptr = table_cell;
 	}
 	*/
+
+	if (width_attr == NULL)
+	{
+		width_attr = lo_column_width_for_new_cell(table, table_row);
+	}
 
 	lo_BeginCellSubDoc(context, 
 						state, 
@@ -4539,6 +4708,8 @@ lo_BeginTableRowAttributes(MWContext *context,
  fprintf(stderr, "lo_BeginTableRow called\n");
 #endif /* LOCAL_DEBUG */
 
+	lo_finish_colgroup(table);
+
 	table_row = XP_NEW(lo_TableRow);
 	if (table_row == NULL)
 	{
@@ -4547,8 +4718,10 @@ lo_BeginTableRowAttributes(MWContext *context,
 
 	/* copied to lo_UpdateTableStateForBeginRow()
 	table_row->row_done = FALSE; 
+
 	*/
 	table_row->has_percent_width_cells = FALSE;
+	table_row->in_tfoot = table->in_tfoot;
 	table_row->backdrop.bg_color = NULL;
     table_row->backdrop.url = NULL;
     table_row->backdrop.tile_mode = LO_TILE_BOTH;
@@ -5198,6 +5371,13 @@ lo_BeginTableAttributes(MWContext *context,
 	table->caption = NULL;
 	table->table_ele = table_ele;
 	table->current_subdoc = NULL;
+	table->in_tfoot = FALSE;
+	table->col_widths = NULL;
+	table->col_count = 0;
+	table->group_width = NULL;
+	table->group_span = 0;
+	table->group_open = FALSE;
+	table->group_has_cols = FALSE;
 	table->row_list = NULL;
 	table->row_ptr = NULL;
 	table->width = 0;
@@ -6796,6 +6976,8 @@ void lo_free_table_record(MWContext *context, lo_DocState *state,
 	{
 		XP_FREE(table->fixed_col_widths);
 	}
+
+	lo_free_table_columns(table);
 	
 	/*
 	 * Reset back pointer in table layout element
@@ -6847,6 +7029,97 @@ lo_FreePartialTable(MWContext *context, lo_DocState *state, lo_TableRec *table)
 }
 
 
+
+/*
+ * TFOOT may come before TBODY in the source but is drawn after it.
+ * Stably move rows parsed inside TFOOT, and the height spans that
+ * parallel the row list, to the end.  Running it again (relayout)
+ * changes nothing.
+ */
+static void
+lo_move_tfoot_rows_last(lo_TableRec *table)
+{
+	lo_TableRow *row, *next_row;
+	lo_TableRow *body_head = NULL, *body_tail = NULL;
+	lo_TableRow *foot_head = NULL, *foot_tail = NULL;
+	lo_table_span *span, *next_span;
+	lo_table_span *bspan_head = NULL, *bspan_tail = NULL;
+	lo_table_span *fspan_head = NULL, *fspan_tail = NULL;
+	Bool any_foot = FALSE;
+	int32 count = 0;
+
+	for (row = table->row_list, span = table->height_spans;
+	     row != NULL && span != NULL;
+	     row = row->next, span = span->next)
+	{
+		count++;
+		if (row->in_tfoot != FALSE)
+			any_foot = TRUE;
+	}
+	/* only reorder when the two lists match one to one */
+	if (any_foot == FALSE || row != NULL || span != NULL ||
+	    count != table->rows)
+	{
+		return;
+	}
+
+	row = table->row_list;
+	span = table->height_spans;
+	while (row != NULL)
+	{
+		next_row = row->next;
+		next_span = span->next;
+		row->next = NULL;
+		span->next = NULL;
+		if (row->in_tfoot != FALSE)
+		{
+			if (foot_tail == NULL)
+			{
+				foot_head = row;
+				fspan_head = span;
+			}
+			else
+			{
+				foot_tail->next = row;
+				fspan_tail->next = span;
+			}
+			foot_tail = row;
+			fspan_tail = span;
+		}
+		else
+		{
+			if (body_tail == NULL)
+			{
+				body_head = row;
+				bspan_head = span;
+			}
+			else
+			{
+				body_tail->next = row;
+				bspan_tail->next = span;
+			}
+			body_tail = row;
+			bspan_tail = span;
+		}
+		row = next_row;
+		span = next_span;
+	}
+
+	if (body_tail != NULL)
+	{
+		body_tail->next = foot_head;
+		bspan_tail->next = fspan_head;
+		table->row_list = body_head;
+		table->height_spans = bspan_head;
+	}
+	else
+	{
+		table->row_list = foot_head;
+		table->height_spans = fspan_head;
+	}
+	table->row_ptr = foot_tail;
+	table->height_span_ptr = fspan_tail;
+}
 
 void
 lo_EndTable(MWContext *context, lo_DocState *state, lo_TableRec *table, Bool relayout)
@@ -6954,6 +7227,7 @@ fprintf(stderr, "lo_EndTable called\n");
 	memset(cell_array, 0, (cell_cnt * sizeof(lo_cell_data)));
 #endif
 
+	lo_move_tfoot_rows_last(table);
 	lo_fill_cell_array(table, cell_array, &blank_cell, cell_pad,
 		&relayout_pass);
 

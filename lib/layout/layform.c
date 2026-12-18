@@ -2105,7 +2105,8 @@ lo_BeginOptionTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	PA_LOCK(options, lo_FormElementOptionData *,
 		form_data->options);
 	optr = &(options[form_data->option_cnt - 1]);
-	optr->text_value = NULL;
+	/* HTML 4: a LABEL is shown instead of the content */
+	optr->text_value = lo_FetchParamValue(context, tag, PARAM_LABEL);
 	optr->selected = FALSE;
 
 	optr->value = lo_FetchParamValue(context, tag, PARAM_VALUE);
@@ -2115,6 +2116,17 @@ lo_BeginOptionTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	if (buff != NULL)
 	{
 		optr->def_selected = TRUE;
+		PA_FREE(buff);
+	}
+
+	optr->group_label = state->top_state->optgroup_label;
+	state->top_state->optgroup_label = NULL;
+	optr->in_group = state->top_state->in_optgroup;
+	optr->disabled = state->top_state->optgroup_disabled;
+	buff = lo_FetchParamValue(context, tag, PARAM_DISABLED);
+	if (buff != NULL)
+	{
+		optr->disabled = TRUE;
 		PA_FREE(buff);
 	}
 
@@ -2149,6 +2161,14 @@ lo_EndOptionTag(MWContext *context, lo_DocState *state, PA_Block buff)
 
 	PA_LOCK(options, lo_FormElementOptionData *, form_data->options);
 	optr = &(options[form_data->option_cnt - 1]);
+	if (optr->text_value != NULL)
+	{
+		/* It has a LABEL */
+		if (buff != NULL)
+			PA_FREE(buff);
+		PA_UNLOCK(form_data->options);
+		return;
+	}
 
 #ifdef NEED_ISO_BACK_TRANSLATE
 	PA_LOCK(tptr, char *, buff);
@@ -2197,6 +2217,15 @@ lo_EndSelectTag(MWContext *context, lo_DocState *state)
 	lo_FormElementSelectData *form_data;
 	lo_FormElementOptionData *options;
 
+	/* An OPTGROUP left open ends with its SELECT */
+	if (state->top_state->optgroup_label != NULL)
+	{
+		PA_FREE(state->top_state->optgroup_label);
+		state->top_state->optgroup_label = NULL;
+	}
+	state->top_state->in_optgroup = FALSE;
+	state->top_state->optgroup_disabled = FALSE;
+
 	form_element = (LO_FormElementStruct *)state->current_ele;
 	if (form_element != NULL)
 	{
@@ -2237,7 +2266,15 @@ lo_EndSelectTag(MWContext *context, lo_DocState *state)
 				}
 				if (sel_set == FALSE)
 				{
-					options[0].def_selected = TRUE;
+					/* the first option that can be chosen */
+					for (i=0; i < form_data->option_cnt; i++)
+					{
+						if (options[i].disabled == FALSE)
+							break;
+					}
+					if (i == form_data->option_cnt)
+						i = 0;
+					options[i].def_selected = TRUE;
 				}
 				PA_UNLOCK(form_data->options);
 			}
@@ -2493,6 +2530,166 @@ lo_ProcessInputTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 }
 
 
+/*
+ * HTML 4 BUTTON.  Its content is collected like OPTION text and,
+ * at </BUTTON>, becomes the label of a SUBMIT, RESET or BUTTON
+ * input built from the saved start tag; the VALUE attribute is
+ * still what gets submitted.
+ */
+void
+lo_BeginButtonTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	(void)context;
+
+	if (state->top_state->button_tag != NULL)
+	{
+		PA_FreeTag(state->top_state->button_tag);
+	}
+	state->top_state->button_tag = PA_CloneMDLTag(tag);
+	if (state->top_state->button_tag == NULL)
+	{
+		state->top_state->out_of_memory = TRUE;
+	}
+}
+
+/* Copy text into a new block with whitespace runs collapsed and trimmed. */
+static PA_Block
+lo_button_label(char *text, int32 len)
+{
+	PA_Block block;
+	char *out;
+	int32 i, n;
+	Bool space;
+
+	block = PA_ALLOC(len + 1);
+	if (block == NULL)
+	{
+		return(NULL);
+	}
+	PA_LOCK(out, char *, block);
+	n = 0;
+	space = FALSE;
+	for (i = 0; i < len; i++)
+	{
+		if (XP_IS_SPACE(text[i]))
+		{
+			space = (n != 0);
+			continue;
+		}
+		if (space)
+		{
+			out[n++] = ' ';
+			space = FALSE;
+		}
+		out[n++] = text[i];
+	}
+	out[n] = '\0';
+	PA_UNLOCK(block);
+	return(block);
+}
+
+void
+lo_EndButtonTag(MWContext *context, lo_DocState *state)
+{
+	PA_Tag *tag;
+	PA_Block buff;
+	PA_Block label;
+	char *str;
+	int32 type;
+	Bool disabled;
+	LO_FormElementStruct *form_element;
+	lo_FormElementMinimalData *form_data;
+
+	tag = state->top_state->button_tag;
+	state->top_state->button_tag = NULL;
+	if (tag == NULL)
+	{
+		return;
+	}
+
+	label = NULL;
+	if (state->line_buf_len != 0)
+	{
+		PA_LOCK(str, char *, state->line_buf);
+		label = lo_button_label(str, state->line_buf_len);
+		PA_UNLOCK(state->line_buf);
+		if (label == NULL)
+		{
+			state->top_state->out_of_memory = TRUE;
+			PA_FreeTag(tag);
+			return;
+		}
+	}
+
+	type = FORM_TYPE_SUBMIT;
+	buff = lo_FetchParamValue(context, tag, PARAM_TYPE);
+	if (buff != NULL)
+	{
+		PA_LOCK(str, char *, buff);
+		if (pa_TagEqual(S_FORM_TYPE_RESET, str))
+		{
+			type = FORM_TYPE_RESET;
+		}
+		else if (pa_TagEqual(S_FORM_TYPE_BUTTON, str))
+		{
+			type = FORM_TYPE_BUTTON;
+		}
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
+	}
+
+	disabled = FALSE;
+	buff = lo_FetchParamValue(context, tag, PARAM_DISABLED);
+	if (buff != NULL)
+	{
+		PA_FREE(buff);
+		disabled = TRUE;
+	}
+
+	form_element = lo_form_input_minimal(context, state, tag, type);
+	if (form_element == NULL)
+	{
+		if (label != NULL)
+		{
+			PA_FREE(label);
+		}
+		PA_FreeTag(tag);
+		return;
+	}
+	form_data = (lo_FormElementMinimalData *)form_element->element_data;
+
+	/*
+	 * lo_form_input_minimal put VALUE (or a default) in value;
+	 * the content is the label and VALUE is what is submitted.
+	 */
+	if (form_data->button_value != NULL)
+	{
+		PA_FREE(form_data->button_value);
+		form_data->button_value = NULL;
+	}
+	if (label != NULL && *(char *)label != '\0')
+	{
+		buff = lo_FetchParamValue(context, tag, PARAM_VALUE);
+		form_data->button_value = (buff != NULL) ? buff : lo_button_label("", 0);
+		if (form_data->value != NULL)
+		{
+			PA_FREE(form_data->value);
+		}
+		form_data->value = label;
+	}
+	else if (label != NULL)
+	{
+		PA_FREE(label);
+	}
+
+	form_data->disabled = disabled;
+	lo_add_form_element(context, state, form_element);
+#ifdef MOCHA
+	lo_ReflectFormElement(context, state, tag, form_element);
+#endif
+	PA_FreeTag(tag);
+}
+
 static PA_Block
 lo_dup_block(PA_Block block)
 {
@@ -2644,7 +2841,11 @@ lo_get_form_element_data(MWContext *context,
 			if (form_data->name != NULL)
 			{
 				name = lo_dup_block(form_data->name);
-				value = lo_dup_block(form_data->value);
+				if (form_data->button_value != NULL)
+					value = lo_dup_block(
+						form_data->button_value);
+				else
+					value = lo_dup_block(form_data->value);
 				type = (uint8)form_data->type;
 			}
 		    }
@@ -3935,6 +4136,12 @@ lo_copy_select_options(int32 option_cnt, PA_Block options)
 	 */
 	for (i=0; i < option_cnt; i++)
 	{
+		/* Losing a copy only loses the OPTGROUP heading */
+		if (option_data[i].group_label != NULL)
+		{
+			new_option_data[i].group_label = lo_dup_block(
+				option_data[i].group_label);
+		}
 		if (option_data[i].text_value != NULL)
 		{
 			new_option_data[i].text_value = lo_dup_block(
@@ -3959,6 +4166,10 @@ lo_copy_select_options(int32 option_cnt, PA_Block options)
 					if (new_option_data[i].value != NULL)
 					{
 						PA_FREE(new_option_data[i].value);
+					}
+					if (new_option_data[i].group_label != NULL)
+					{
+						PA_FREE(new_option_data[i].group_label);
 					}
 
 					i--;
@@ -4036,11 +4247,15 @@ lo_clone_form_element_data(LO_FormElementData *element_data)
 
 					new_form_data->name = lo_dup_block(form_data->name);
 					new_form_data->value = lo_dup_block(form_data->value);
+					new_form_data->button_value =
+						lo_dup_block(form_data->button_value);
 
 					if ((PA_ALLOC_FAILED(new_form_data->name,
 							form_data->name))||
 						(PA_ALLOC_FAILED(new_form_data->value,
-							form_data->value)))
+							form_data->value))||
+						(PA_ALLOC_FAILED(new_form_data->button_value,
+							form_data->button_value)))
 					{
 						lo_FreeFormElementData(new_element_data);
 						XP_DELETE(new_element_data);

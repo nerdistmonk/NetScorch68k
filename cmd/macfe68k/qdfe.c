@@ -221,6 +221,15 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 	set_color(&text->text_attr->fg, 1);
 	MoveTo(x, base);
 	DrawText(s, (short)start, (short)(end - start + 1));
+	/* QuickDraw has no strikeout style: rule through the middle of the
+	 * lowercase letters, about a third of the ascent up. */
+	if (text->text_attr->attrmask & LO_ATTR_STRIKEOUT) {
+		short y = (short)(base - (fi.ascent + 1) / 3);
+		short w = TextWidth(s, (short)start, (short)(end - start + 1));
+
+		MoveTo(x, y);
+		LineTo((short)(x + w - 1), y);
+	}
 	ForeColor(blackColor);
 }
 
@@ -720,6 +729,45 @@ static ctl_box button_box(short text_w)
 	return b;
 }
 
+/* OPTGROUP: options in a group are indented under its label, which is
+ * bold and takes a row (list) or a disabled item (pop-up) of its own
+ * before the group's first option. */
+static short group_indent(void)
+{
+	return (short)(2 * CharWidth(' '));
+}
+
+static int32 opt_rows(lo_FormElementOptionData *opt, int32 cnt)
+{
+	int32 k, n = cnt;
+
+	for (k = 0; k < cnt; k++)
+		if (opt[k].group_label)
+			n++;
+	return n;
+}
+
+/* The option at a row, setting *label if the row is its group's label. */
+static int32 row_option(lo_FormElementOptionData *opt, int32 cnt, int32 row,
+			int *label)
+{
+	int32 k, r = 0;
+
+	for (k = 0; k < cnt; k++) {
+		if (opt[k].group_label) {
+			if (r++ == row) {
+				*label = 1;
+				return k;
+			}
+		}
+		if (r++ == row) {
+			*label = 0;
+			return k;
+		}
+	}
+	return -1;
+}
+
 static short options_width(lo_FormElementSelectData *sel)
 {
 	lo_FormElementOptionData *opt;
@@ -731,8 +779,17 @@ static short options_width(lo_FormElementSelectData *sel)
 	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
 	for (i = 0; i < sel->option_cnt; i++) {
 		ow = str_width(opt[i].text_value);
+		if (opt[i].in_group)
+			ow = (short)(ow + group_indent());
 		if (ow > w)
 			w = ow;
+		if (opt[i].group_label) {
+			TextFace(bold);
+			ow = str_width(opt[i].group_label);
+			TextFace(0);
+			if (ow > w)
+				w = ow;
+		}
 	}
 	PA_UNLOCK(sel->options);
 	return w;
@@ -766,10 +823,15 @@ static short list_rows(lo_FormElementSelectData *sel)
 
 static int32 list_max_top(lo_FormElementSelectData *sel)
 {
-	if (!sel->options_valid || !sel->options ||
-	    sel->option_cnt <= list_rows(sel))
+	lo_FormElementOptionData *opt;
+	int32 n;
+
+	if (!sel->options_valid || !sel->options)
 		return 0;
-	return sel->option_cnt - list_rows(sel);
+	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	n = opt_rows(opt, sel->option_cnt);
+	PA_UNLOCK(sel->options);
+	return n <= list_rows(sel) ? 0 : n - list_rows(sel);
 }
 
 static int32 list_top(lo_FormElementSelectData *sel)
@@ -1202,8 +1264,9 @@ static void draw_list(const Rect *r, lo_FormElementSelectData *sel)
 	RgnHandle clip;
 	Rect in = *r, row;
 	char *s;
-	short line;
-	int32 k, top;
+	short line, x;
+	int32 k, top, n, rw;
+	int label;
 
 	fill_white(r);
 	FrameRect(r);
@@ -1220,23 +1283,39 @@ static void draw_list(const Rect *r, lo_FormElementSelectData *sel)
 	top = list_top(sel);
 	clip = push_clip(&in);
 	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
-	for (k = top; k < sel->option_cnt; k++) {
+	n = opt_rows(opt, sel->option_cnt);
+	for (rw = top; rw < n; rw++) {
 		row = in;
-		row.top = (short)(in.top + (k - top) * line);
+		row.top = (short)(in.top + (rw - top) * line);
 		row.bottom = (short)(row.top + line);
 		if (row.top >= in.bottom)
 			break;
+		k = row_option(opt, sel->option_cnt, rw, &label);
+		x = (short)(r->left + FIELD_INSET);
+		if (label) {
+			ink(sel->disabled);
+			TextFace(bold);
+			s = lock_str(opt[k].group_label);
+			if (s) {
+				MoveTo(x, (short)(row.top + fi.ascent));
+				DrawText(s, 0, (short)strlen(s));
+			}
+			unlock_str(opt[k].group_label);
+			TextFace(0);
+			continue;
+		}
+		if (opt[k].in_group)
+			x = (short)(x + group_indent());
 		if (opt[k].selected) {
 			ink(sel->disabled);
 			PaintRect(&row);
 			ForeColor(whiteColor);
 		} else {
-			ink(sel->disabled);
+			ink(sel->disabled || opt[k].disabled);
 		}
 		s = lock_str(opt[k].text_value);
 		if (s) {
-			MoveTo((short)(r->left + FIELD_INSET),
-			       (short)(row.top + fi.ascent));
+			MoveTo(x, (short)(row.top + fi.ascent));
 			DrawText(s, 0, (short)strlen(s));
 		}
 		unlock_str(opt[k].text_value);
@@ -1614,7 +1693,8 @@ static void popup_click(MWContext *cx, LO_FormElementStruct *fe,
 	Str255 item;
 	Point g;
 	long choice;
-	int32 k, cur = 0;
+	int32 k, cur = 0, pick = -1;
+	short n = 0, map[256];
 
 	if (!sel->options_valid || !sel->options || sel->option_cnt <= 0)
 		return;
@@ -1622,16 +1702,35 @@ static void popup_click(MWContext *cx, LO_FormElementStruct *fe,
 	if (!menu)
 		return;
 	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
-	for (k = 0; k < sel->option_cnt && k < 255; k++) {
+	for (k = 0; k < sel->option_cnt && n < 254; k++) {
 		/* AppendMenu parses metacharacters; set the text separately. */
+		if (opt[k].group_label) {
+			AppendMenu(menu, (ConstStr255Param)"\p ");
+			n++;
+			c2pstr_copy(lock_str(opt[k].group_label), item);
+			unlock_str(opt[k].group_label);
+			SetMenuItemText(menu, n, item);
+			SetItemStyle(menu, n, bold);
+			DisableItem(menu, n);
+			map[n] = -1;
+		}
 		AppendMenu(menu, (ConstStr255Param)"\p ");
+		n++;
 		c2pstr_copy(lock_str(opt[k].text_value), item);
 		unlock_str(opt[k].text_value);
-		SetMenuItemText(menu, (short)(k + 1), item);
+		if (opt[k].in_group && item[0] <= 253) {
+			memmove(item + 3, item + 1, item[0]);
+			item[1] = item[2] = ' ';
+			item[0] = (unsigned char)(item[0] + 2);
+		}
+		SetMenuItemText(menu, n, item);
+		if (opt[k].disabled)
+			DisableItem(menu, n);
+		map[n] = (short)k;
 		if (opt[k].selected) {
-			CheckItem(menu, (short)(k + 1), true);
+			CheckItem(menu, n, true);
 			if (!cur)
-				cur = k + 1;
+				cur = n;
 		}
 	}
 	InsertMenu(menu, hierMenu);
@@ -1641,9 +1740,11 @@ static void popup_click(MWContext *cx, LO_FormElementStruct *fe,
 	choice = PopUpMenuSelect(menu, g.v, g.h, (short)(cur ? cur : 1));
 	DeleteMenu(POPUP_MENU_ID);
 	DisposeMenu(menu);
-	if ((choice & 0xFFFF) > 0 && (choice & 0xFFFF) <= sel->option_cnt)
+	if ((choice & 0xFFFF) > 0 && (choice & 0xFFFF) <= n)
+		pick = map[choice & 0xFFFF];
+	if (pick >= 0)
 		for (k = 0; k < sel->option_cnt; k++)
-			opt[k].selected = (k == (choice & 0xFFFF) - 1);
+			opt[k].selected = (k == pick);
 	PA_UNLOCK(sel->options);
 	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
 }
@@ -1735,6 +1836,7 @@ static void list_click(MWContext *cx, LO_FormElementStruct *fe,
 	FontInfo fi;
 	short line;
 	int32 row, k;
+	int label;
 
 	if (!sel->options_valid || !sel->options)
 		return;
@@ -1749,9 +1851,13 @@ static void list_click(MWContext *cx, LO_FormElementStruct *fe,
 	if (pt.v < r->top + 2 || row >= list_rows(sel))
 		return;
 	row += list_top(sel);
-	if (row >= sel->option_cnt)
-		return;
 	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	k = row_option(opt, sel->option_cnt, row, &label);
+	if (k < 0 || label || opt[k].disabled) {
+		PA_UNLOCK(sel->options);
+		return;
+	}
+	row = k;
 	if (sel->multiple && (mods & (cmdKey | shiftKey)))
 		opt[row].selected = !opt[row].selected;
 	else

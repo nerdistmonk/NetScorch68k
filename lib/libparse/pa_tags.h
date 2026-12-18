@@ -127,6 +127,25 @@
 #define PT_NSDT     "nsdt"
 #define PT_INLINEINPUTTHICK "jean"
 #define PT_INLINEINPUTDOTTED "charles"
+/* HTML 4.01 elements the 1998 parser lacked. */
+#define PT_Q		"q"
+#define PT_INS		"ins"
+#define PT_DEL		"del"
+#define PT_ABBR		"abbr"
+#define PT_ACRONYM	"acronym"
+#define PT_DFN		"dfn"
+#define PT_BDO		"bdo"
+#define PT_BUTTON	"button"
+#define PT_LABEL	"label"
+#define PT_FIELDSET	"fieldset"
+#define PT_LEGEND	"legend"
+#define PT_OPTGROUP	"optgroup"
+#define PT_COL		"col"
+#define PT_COLGROUP	"colgroup"
+#define PT_THEAD	"thead"
+#define PT_TBODY	"tbody"
+#define PT_TFOOT	"tfoot"
+#define PT_IFRAME	"iframe"
 #ifdef SHACK
 #define PT_BUILTIN      "builtin"
 #endif
@@ -245,11 +264,29 @@
 #define P_INLINEINPUTTHICK  102
 #define P_INLINEINPUTDOTTED 103
 #define P_NOLAYER       104
+#define P_Q		105
+#define P_INS		106
+#define P_DEL		107
+#define P_ABBR		108
+#define P_ACRONYM	109
+#define P_DFN		110
+#define P_BDO		111
+#define P_BUTTON	112
+#define P_LABEL		113
+#define P_FIELDSET	114
+#define P_LEGEND	115
+#define P_OPTGROUP	116
+#define P_COL		117
+#define P_COLGROUP	118
+#define P_THEAD		119
+#define P_TBODY		120
+#define P_TFOOT		121
+#define P_IFRAME	122
 #ifdef SHACK
-#define P_BUILTIN	105
-#define P_MAX		106
+#define P_BUILTIN	123
+#define P_MAX		124
 #else
-#define P_MAX		105
+#define P_MAX		123
 #endif
 
 /*****************
@@ -364,6 +401,9 @@
 #define PARAM_LOCALDATA "localdata"
 #define PARAM_DISABLED		"disabled"
 #define PARAM_READONLY		"readonly"
+#define PARAM_DIR		"dir"
+#define PARAM_SPAN		"span"
+#define PARAM_LABEL		"label"
 
 /* Mocha event handler names */
 #define PARAM_ONLOAD		"onload"
