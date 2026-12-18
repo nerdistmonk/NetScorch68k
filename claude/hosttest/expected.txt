@@ -1,0 +1,29 @@
+url=http://@/big.html?cl status=1 http=200 type=text/html enc=- len=68882 bytes=68882 sum=5f43e952
+url=http://@/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=http://@/nope.html status=1 http=404 type=text/html enc=- len=35 bytes=35 sum=60a4860e
+url=file://$TP/long.html status=1 http=0 type=text/html enc=- len=2898 bytes=2898 sum=1bacba89
+url=http://@/big.html?enc=gzip&cl status=1 http=200 type=text/html enc=- len=13369 bytes=68882 sum=5f43e952
+url=http://@/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=http://@/big.html?enc=x-gzip&cl status=1 http=200 type=text/html enc=- len=13369 bytes=68882 sum=5f43e952
+url=http://@/big.html?enc=gzip2&cl status=1 http=200 type=text/html enc=- len=13909 bytes=68882 sum=5f43e952
+url=http://@/long.html?enc=gzip2 status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=http://@/big.html?enc=zlib&cl status=1 http=200 type=text/html enc=- len=13624 bytes=68882 sum=5f43e952
+url=http://@/big.html?enc=raw&cl status=1 http=200 type=text/html enc=- len=13618 bytes=68882 sum=5f43e952
+url=http://@/long.html?enc=raw status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=http://@/big.html?enc=corrupt&cl status=1 http=200 type=text/html enc=- len=13369 bytes=68847 sum=fadd6434
+alert: Corruption was detected in the compressed GZip file that was requested
+url=http://@/long.html?enc=corrupt status=-336 http=200 type=text/html enc=- len=0 bytes=267 sum=845e474e
+url=http://@/big.html?enc=trunc&cl status=1 http=200 type=text/html enc=- len=6684 bytes=32940 sum=87bcb289
+url=http://@/long.html?enc=trunc status=1 http=200 type=text/html enc=- len=0 bytes=121 sum=90c142de
+url=http://@/long.html?cl status=1 http=200 type=text/html enc=- len=2898 bytes=2898 sum=1bacba89
+url=http://@/long.html?enc=gzip&cl status=1 http=200 type=text/html enc=- len=260 bytes=2898 sum=1bacba89
+url=http://%%/plain.txt status=1 http=200 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+url=http://%%/plain.txt status=1 http=0 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+url=http://%%/plain.txt status=1 http=304 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+url=http://%%/plain.txt status=1 http=200 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+url=http://%%/plain.txt status=1 http=0 type=text/plain enc=- len=111 bytes=111 sum=390d097b
+alert: Sorry, access to the port number given has been disabled for security reasons
+url=http://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+alert: Warning: the following hosts are unknown:                      home.netscape.com                     home6.netscape.com                     internic.net  This means that some or all hosts will be unreachable.  Perhaps there is a problem with your name server? If your site must use a non-root name server, you will need to set the $SOCKS_NS environment variable to point at the appropriate name server.  It may (or may not) be necessary to set this variable, or the SOCKS host preference, to the IP address of the host in question rather than its name.  Consult your system administrator.
+alert: NetScorch is unable to locate the server:   no.such.host.invalid The server does not have a DNS entry.  Check the server name in the Location (URL) and try again.
+url=http://no.such.host.invalid/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5

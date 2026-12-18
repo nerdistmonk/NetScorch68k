@@ -29,7 +29,10 @@ plugins.
   setting (there is no real machine).
 - Reference: a Quadra 650 (68040, 33 MHz).
 - Basilisk68k's speed limit matches both, so emulator timings count.
-- Memory: a 12 MB partition (16 MB preferred), so 16 MB of RAM.
+- Memory: a 12 MB partition (16 MB preferred). System 7.6 with Open
+  Transport takes about 5.5 MB, so that means 20 MB of RAM (24 MB for
+  the preferred size); on 16 MB only 10.7 MB is free and NetScorch
+  won't open. Our IIci setting has 64 MB.
 
 ## How it fits together
 
@@ -145,6 +148,15 @@ local Python server hid):
 Open issues found along the way:
 
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
+- A damaged gzip page sent with `Content-Length` shows what decoded and
+  ends as Done, with no alert. Chunked, the same page alerts "Corruption
+  was detected…". When the last read reaches `Content-Length`,
+  `net_pull_http_data` (`mkhttp.c`) sets `MK_DATA_LOADED` over the error
+  `PUTBLOCK` returned. zlib finds most damage only at the CRC check on
+  that last block, and any converter error on it is lost the same way.
+  Found by the host harness and confirmed on the Quadra (`big.html?
+  enc=corrupt&cl`). `claude/hosttest/expected.txt` records today's
+  behaviour (status 1) until it is fixed.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
@@ -202,9 +214,10 @@ are sent over HTTPS only.
   connections open and sends chunked, gzip-if-asked pages; Python's
   `http.server` answers HTTP/1.0-style and hid both bugs.
 - gzip and deflate pages: done in milestone 1 (see `completed.md`).
-  Still to do: measure decode speed on the IIci; on the last try the
-  IIci setting's guest had no network (`OTOpenEndpoint failed!`, then
-  the Finder too short of memory to restart).
+  Decode speed on the IIci is measured: gzip costs nothing noticeable
+  (see `completed.md`). The 68 KB `big.html` takes about 288 s either
+  way, so layout, not the network or inflate, is what makes big pages
+  slow there.
 - Cookies, so logins work. Netlib already stores, saves and sends them,
   accepting all with no prompt (the 1998 default), but it follows the 1997
   rules, and today's sites send cookies it gets wrong (all in
@@ -340,19 +353,23 @@ test list.
     `MACSTATUS`, `LISTDIR:untitled:`, `READFILE:untitled:<file>`,
     `PROCLIST`, `LAUNCH:untitled:NetScorch`, `SHUTDOWN`). For a PNG
     screenshot, call `mcp.tools.mac_screenshot()` from the repo folder.
-  - The test loop (from the AppleBridge folder):
+  - The test loop (from the AppleBridge folder). For netlib work, run
+    `claude/hosttest/check.sh` first (see `claude/test.md`); it needs
+    no emulator.
     1. `send_command.py QUIT:NSRC`, then `SHUTDOWN`; wait until the
        emulator process has exited.
     2. Install with `claude/tools/install.sh` (it copies the app onto
        `system7-ab.img` and checks the image with `fsck.hfs`).
-    3. Boot with `DISPLAY=:99 basilisk68k --config prefs-iici-ab`. When
-       `LISTDIR:untitled:` answers, send `LAUNCH:untitled:NetScorch` and
-       wait about 45 s.
+    3. Boot with `DISPLAY=:99 basilisk68k --config prefs-ab-fast` (no CPU
+       limit; `prefs-ab` or `prefs-iici-ab` only for timings). Poll
+       `LISTDIR:untitled:` until it answers (about 2 s after boot), then
+       send `LAUNCH:untitled:NetScorch`.
     4. Drive it from Python with `claude/tools/ab.py`: `goto(url)` types a
-       URL into the address field, `reload()`, `click(x, y)`, `shot(png)`
-       and `readfile("untitled:<file>")`. A page is checked once per
-       session, so an edited test page needs `reload()`. The other tools
-       are listed in `claude/test.md`.
+       URL into the address field and returns at "Document: Done",
+       `reload()`, `click(x, y)`, `shot(png)` and
+       `readfile("untitled:<file>")`. Use `runpages.py` for a batch of
+       pages. A page is checked once per session, so an edited test page
+       needs `reload()`. The other tools are listed in `claude/test.md`.
   - If the daemon drops off, the server blames the network routing and
     suggests another address. Ignore that here: so far it has meant a
     guest app (NetScorch) was hogging the CPU.

@@ -1,0 +1,299 @@
+/* nethost: fetch URLs through NetScorch's netlib, natively on Linux.
+ *
+ *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
+ *           [-m dont|normal|super] URL ...
+ *
+ * The URLs are fetched one after another in one netlib session, so later
+ * ones can come from the memory cache, as Back does in the browser. -m sets
+ * how the URLs after it are loaded: dont (a link or Back, the default),
+ * normal (Reload) or super (shift-Reload). For each URL one line goes to
+ * stdout:
+ *
+ *   url=... status=1 http=200 type=text/html enc=- len=13369 bytes=68882
+ *       sum=5f43e952 secs=0.01
+ *
+ * status is what netlib's exit routine got (negative is an error, its code
+ * from merrors.h); http is the server's status, 0 if the page came from the
+ * cache without asking (304 if the cache copy was revalidated); type, enc
+ * and len are the URL_Struct's after the load; bytes and sum (FNV-1a) are
+ * of the body that reached FO_PRESENT, decoded. -o writes
+ * each body to PREFIX.N. Alerts netlib raises go to stdout as "alert: ..."
+ * lines (confirms are answered yes). The exit status is 0 if every URL
+ * loaded with status >= 0.
+ *
+ * The disk cache is in DIR (default nethost-cache in the current
+ * directory, made if missing), and persists between runs, as the Mac's
+ * "Cache" folder does. -p sets a preference (a JavaScript literal, as in
+ * all.js: -p 'browser.cache.disk_cache_size=0'). -t is the time allowed
+ * per URL (default 30 s).
+ *
+ * The converters are registered as in cmd/macfe68k/browser.c's
+ * start_engine, with the page converters (charset, parser) replaced by a
+ * sink that counts and saves the body.
+ */
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include "structs.h"
+#include "proto.h"
+#include "net.h"
+#include "mkgeturl.h"
+#include "mkstream.h"
+#include "cvchunk.h"
+#include "cvunzip.h"
+#include "nspr.h"
+#include "nethost.h"
+
+typedef struct {
+	FILE *fp;
+	int32 bytes;
+	uint32 sum;
+} Sink;
+
+static int done;
+static int32 last_bytes;
+static uint32 last_sum;
+static const char *out_prefix;
+static int url_index;
+
+static int sink_write(NET_StreamClass *stream, const char *s, int32 len)
+{
+	Sink *k = stream->data_object;
+	int32 i;
+
+	for (i = 0; i < len; i++) {
+		k->sum ^= (unsigned char)s[i];
+		k->sum *= 16777619u;
+	}
+	k->bytes += len;
+	if (k->fp && len > 0)
+		fwrite(s, 1, (size_t)len, k->fp);
+	return 0;
+}
+
+static unsigned int sink_ready(NET_StreamClass *stream)
+{
+	(void)stream;
+	return MAX_WRITE_READY;
+}
+
+static void sink_end(Sink *k)
+{
+	last_bytes = k->bytes;
+	last_sum = k->sum;
+	if (k->fp)
+		fclose(k->fp);
+	free(k);
+}
+
+static void sink_complete(NET_StreamClass *stream)
+{
+	sink_end(stream->data_object);
+}
+
+static void sink_abort(NET_StreamClass *stream, int status)
+{
+	(void)status;
+	sink_end(stream->data_object);
+}
+
+static NET_StreamClass *sink_converter(FO_Present_Types format_out,
+				       void *data_obj, URL_Struct *url,
+				       MWContext *cx)
+{
+	Sink *k = calloc(1, sizeof *k);
+	char path[1024];
+
+	(void)format_out;
+	(void)data_obj;
+	(void)url;
+	if (!k)
+		return NULL;
+	k->sum = 2166136261u;
+	if (out_prefix) {
+		snprintf(path, sizeof path, "%s.%d", out_prefix, url_index);
+		k->fp = fopen(path, "wb");
+	}
+	return NET_NewStream("nethost sink", sink_write, sink_complete,
+			     sink_abort, sink_ready, k, cx);
+}
+
+static void url_exit(URL_Struct *url, int status, MWContext *cx)
+{
+	(void)cx;
+	/* As browser.c's exit routine. */
+	if (status < 0 && url->error_msg)
+		nethost_alert(url->error_msg);
+	printf("url=%s status=%d http=%d type=%s enc=%s len=%ld bytes=%ld "
+	       "sum=%08x", url->address, status, url->server_status,
+	       url->content_type ? url->content_type : "-",
+	       url->content_encoding ? url->content_encoding : "-",
+	       (long)url->content_length, (long)last_bytes,
+	       (unsigned)last_sum);
+	if (status != MK_CHANGING_CONTEXT)
+		NET_FreeURLStruct(url);
+	done = status < 0 ? -1 : 1;
+}
+
+void nethost_alert(const char *msg)
+{
+	char *m = strdup(msg ? msg : "");
+	char *nl;
+
+	if (!m)
+		return;
+	while ((nl = strchr(m, '\n')))
+		*nl = ' ';
+	printf("alert: %s\n", m);
+	free(m);
+}
+
+static void register_converters(void)
+{
+	NET_RegisterContentTypeConverter(TEXT_HTML, FO_PRESENT, NULL,
+					 sink_converter);
+	NET_RegisterContentTypeConverter(TEXT_PLAIN, FO_PRESENT, NULL,
+					 sink_converter);
+	NET_RegisterContentTypeConverter("*", FO_PRESENT, NULL,
+					 sink_converter);
+	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_PRESENT, NULL,
+					 NET_CacheConverter);
+	NET_RegisterUniversalEncodingConverter("chunked", NULL,
+					       NET_ChunkedDecoderStream);
+	NET_RegisterContentDecoder(ENCODING_GZIP, ENCODING_GZIP,
+				   NET_UnZipConverter);
+	NET_RegisterContentDecoder(ENCODING_GZIP2, ENCODING_GZIP2,
+				   NET_UnZipConverter);
+	NET_RegisterContentDecoder(ENCODING_DEFLATE, ENCODING_DEFLATE,
+				   NET_UnZipConverter);
+	NET_RegisterContentDecoder(ENCODING_DEFLATE2, ENCODING_DEFLATE2,
+				   NET_UnZipConverter);
+}
+
+static double now(void)
+{
+	struct timeval tv;
+
+	gettimeofday(&tv, NULL);
+	return (double)tv.tv_sec + (double)tv.tv_usec / 1e6;
+}
+
+extern PRLogModuleInfo *NETLIB;
+extern char *FE_CacheDir;
+
+static void usage(void)
+{
+	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
+		"[-p NAME=VALUE] [-m dont|normal|super] URL ...\n");
+	exit(2);
+}
+
+int main(int argc, char **argv)
+{
+	MWContext *cx;
+	NET_ReloadMethod how = NET_DONT_RELOAD;
+	double timeout = 30, t0;
+	int i, failed = 0;
+
+	if (argc < 2)
+		usage();
+	/* As browser.c's start_engine, so requests match the Mac's. */
+	XP_AppName = "Netscape";
+	XP_AppCodeName = "Mozilla";
+	XP_AppVersion = "5.0 [en] (Macintosh; I; 68K)";
+	XP_AppLanguage = "EN";
+	XP_AppPlatform = "Mac68k";
+	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
+	/* NET_InitNetLib makes netlib's log module, but NET_InitFileFormatTypes
+	 * traces first; the Mac reads its level from address 0, harmlessly. */
+	NETLIB = PR_NewLogModule("NETLIB");
+	NET_InitFileFormatTypes(NULL, NULL);
+	nethost_prefs_init();
+	/* Preferences and the cache are set up as netlib starts, so these
+	 * options are taken first. */
+	FE_CacheDir = "nethost-cache";
+	for (i = 1; i + 1 < argc; i++) {
+		if (!strcmp(argv[i], "-c")) {
+			FE_CacheDir = argv[++i];
+		} else if (!strcmp(argv[i], "-p")) {
+			char *eq = strchr(argv[++i], '=');
+
+			if (!eq)
+				usage();
+			*eq = 0;
+			nethost_set_pref(argv[i], eq + 1);
+			*eq = '=';
+		}
+	}
+	/* xp_file.c joins cache file names onto an absolute directory. */
+	if ((mkdir(FE_CacheDir, 0777) && errno != EEXIST) ||
+	    !(FE_CacheDir = realpath(FE_CacheDir, NULL))) {
+		perror("nethost: cache directory");
+		return 2;
+	}
+	cx = nethost_new_context();
+	NET_InitNetLib(8192, 4);
+	register_converters();
+	for (i = 1; i < argc; i++) {
+		URL_Struct *url;
+
+		if (!strcmp(argv[i], "-o") && i + 1 < argc) {
+			out_prefix = argv[++i];
+			continue;
+		}
+		if ((!strcmp(argv[i], "-p") || !strcmp(argv[i], "-c")) &&
+		    i + 1 < argc) {
+			i++;
+			continue;
+		}
+		if (!strcmp(argv[i], "-t") && i + 1 < argc) {
+			timeout = atof(argv[++i]);
+			continue;
+		}
+		if (!strcmp(argv[i], "-m") && i + 1 < argc) {
+			i++;
+			if (!strcmp(argv[i], "dont"))
+				how = NET_DONT_RELOAD;
+			else if (!strcmp(argv[i], "normal"))
+				how = NET_NORMAL_RELOAD;
+			else if (!strcmp(argv[i], "super"))
+				how = NET_SUPER_RELOAD;
+			else
+				usage();
+			continue;
+		}
+		if (argv[i][0] == '-')
+			usage();
+		url = NET_CreateURLStruct(argv[i], how);
+		if (!url) {
+			printf("url=%s create failed\n", argv[i]);
+			failed = 1;
+			continue;
+		}
+		done = 0;
+		last_bytes = 0;
+		last_sum = 2166136261u;
+		t0 = now();
+		NET_GetURL(url, FO_CACHE_AND_PRESENT, cx, url_exit);
+		while (!done && now() - t0 < timeout) {
+			if (!NET_PollSockets())
+				nethost_idle();
+			nethost_fire_timeouts();
+		}
+		if (!done) {
+			NET_InterruptWindow(cx);
+			printf("url=%s TIMEOUT after %.0f s\n", argv[i], timeout);
+			failed = 1;
+		} else {
+			printf(" secs=%.2f\n", now() - t0);
+			if (done < 0)
+				failed = 1;
+		}
+		fflush(stdout);
+		url_index++;
+	}
+	return failed;
+}

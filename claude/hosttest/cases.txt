@@ -1,0 +1,45 @@
+# The loads check.sh runs, one nethost argument per line; @ is modsrv's
+# host:port, %% http.server's, $TP the test pages' directory. See
+# claude/tools/modsrv.py for ?enc= and &cl.
+
+# Plain pages: Content-Length, chunked, a 404, a file: URL
+http://@/big.html?cl
+http://@/long.html
+http://@/nope.html
+file://$TP/long.html
+
+# Content codings, with Content-Length and chunked
+http://@/big.html?enc=gzip&cl
+http://@/long.html?enc=gzip
+http://@/big.html?enc=x-gzip&cl
+http://@/big.html?enc=gzip2&cl
+http://@/long.html?enc=gzip2
+http://@/big.html?enc=zlib&cl
+http://@/big.html?enc=raw&cl
+http://@/long.html?enc=raw
+http://@/big.html?enc=corrupt&cl
+http://@/long.html?enc=corrupt
+http://@/big.html?enc=trunc&cl
+http://@/long.html?enc=trunc
+
+# Redirects
+http://@/redir?http://@/long.html?cl
+http://@/redir307?http://@/long.html?enc=gzip&cl
+
+# The cache (http.server sends Last-Modified): a load, a link (from the
+# cache, http=0), Reload (304), shift-Reload (200), then a link again
+http://%%/plain.txt
+http://%%/plain.txt
+-m
+normal
+http://%%/plain.txt
+-m
+super
+http://%%/plain.txt
+-m
+dont
+http://%%/plain.txt
+
+# Errors: a blocked port, a host with no DNS entry
+http://127.0.0.1:9/
+http://no.such.host.invalid/

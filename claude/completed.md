@@ -296,7 +296,7 @@ the plan, and open issues found along the way are listed in `plan.md`.
 - Memory partition: 12 MB minimum, 16 MB preferred (`size.r`), up from
   8 MB. The HTML 3.2 spec, the heaviest page so far, used about 5.3 MB of
   the 8 MB partition; the rest is room for real sites and large images.
-  It needs a Mac with 16 MB of RAM.
+  It needs a Mac with 20 MB of RAM (16 MB leaves 10.7 MB free).
   The "heap corruption" under `many.html` (requests overwritten, 400s,
   stalls) was memory starvation on the 8 MB partition; it went away at
   12 MB.
@@ -615,3 +615,8 @@ the plan, and open issues found along the way are listed in `plan.md`.
   line as gzip, two members and raw deflate; Back, Forward and Reload of
   gzip pages work from the cache; six loads left free memory at
   12892 K against 12209 K before.
+  Timed on the IIci setting (capped, 64 MB), `big.html` (68882 bytes,
+  13369 gzipped) with `Content-Length`, from `goto` to "Document: Done",
+  three runs each: plain 284.2, 289.5, 289.8 s (mean 287.8); gzip
+  289.3, 286.7, 290.9 s (mean 289.0). Inflating costs about 1 s; layout
+  takes nearly all the time.

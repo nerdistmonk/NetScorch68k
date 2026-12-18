@@ -27,7 +27,7 @@ added (`IICI.rom` is also a user upload):
 
 ```
 rom /path/IICI.rom
-ramsize 16777216
+ramsize 67108864
 modelid 5
 cpu 3
 cpulimit true
@@ -112,6 +112,8 @@ no warnings under `-Wall -Wextra`. To check it:
 - `index.html`: text styles, list, rule, table with colours, JPEG and
   transparent GIF, and links.
 - `long.html`: a long page, for scrolling.
+- `big.html`: 68 KB of text paragraphs (600 of them, "START" to "END of
+  big"). For timing big pages and content codings: about 13 KB gzipped.
 - `form.html`: every form control.
 - `submit.html`: Return in a text field, four forms with the expected
   result beside each.
@@ -178,7 +180,25 @@ Testing section) and find its clone through `$AB_DIR` (default
   on the disk image (default `system7-ab.img` next to the repo) and check
   the image with `fsck.hfs`.
 - `ab.py`: `cmd(verb)`, `readfile(path)`, `shot(png)`, `click(x, y)`,
-  `goto(url)` and `reload()`, for use from Python.
+  `type_text(text)`, `goto(url)`, `reload()` and `wait_done()`, for use
+  from Python.
+  - `goto` and `reload` return when the status bar says "Document: Done"
+    (`wait_done`: up to 6 s for the load to start, then until Done or
+    `timeout`, default 300 s), so there are no fixed sleeps. A load that
+    never visibly starts (an unchanged page from the cache) counts as
+    done after the 6 s. Passing `wait=SECS` sleeps instead, as before.
+  - Done is recognised by the hash of a 120x13 screenshot of the status
+    bar, kept in `done-refs.txt`. The hash depends on screen depth, so a
+    new setting (the IIci is 1-bit, the Quadra 8-bit) needs
+    `learn_done("note")` once while its status bar shows Done.
+  - Typing goes in chunks of 6 characters, 0.12 s apart.
+    AppleBridge's `mac_type` sends 12 at a time, and NetScorch loses
+    some of them.
+- `runpages.py [-o DIR] [-t TIMEOUT] [-p POLL] URL|@FILE ...`: load each URL
+  in turn (`@FILE` reads URLs from a file, one per line), waiting for
+  Done, and screenshot each to `DIR/NN.png`. It also writes `times.txt`
+  and `sheet.png`, a contact sheet three across, captioned with each URL
+  and its time. One look at the sheet checks a batch of pages.
 - `readfile.py <path>`: print a guest text file, e.g.
   `"untitled:NetScorch Preferences"`.
 - `ghist.py`: list Global History (last and first visit, count, URL,
@@ -221,18 +241,88 @@ Run them from that folder; each says how to use it at the top.
   out.png`: draw a file's icons as PNGs, to browse for art to reuse.
 - `macrsrc.py`: what they share (resource forks, palettes, PNG writing).
 
+## The host harness (nethost)
+
+`claude/hosttest` builds NetScorch's netlib natively for Linux (x86_64,
+gcc), as `nethost`, a command-line program that fetches URLs through it.
+It is built from the same `network/` sources, zlib, NSPR `ds`/`libc`, dbm
+and `lib/xp` files as the Mac build. Only what lies under netlib is
+replaced:
+- `prshim.c`: NSPR over POSIX sockets.
+- `stubs.c`: timers, preferences, the context.
+- `unused.c`: everything else.
+
+A netlib change can be checked in a second, before any Mac build.
+
+    claude/hosttest/check.sh        # build, run cases.txt, diff with expected.txt
+    claude/hosttest/check.sh -u     # accept this run as the new expected.txt
+
+`check.sh` starts its own `modsrv.py` (port 8011) and `http.server`
+(8012, for the cache cases), with a fresh cache, and prints `nethost: all
+N loads as expected` or a diff. Add a case to `cases.txt`, run `-u`, and
+read the new line in `expected.txt` before committing it. By hand:
+
+    cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
+    /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
+        [-t SECS] [-m dont|normal|super] URL ...
+
+- **Output:** one line per URL: netlib's exit status (negative is an
+  error from `merrors.h`), the server's status (0 means served from the
+  cache unasked, 304 revalidated), type, encoding, `Content-Length`, and
+  the size and FNV-1a sum of the decoded body. Alerts print as `alert:`
+  lines, as the browser would show them. `-o` saves each body.
+- **Load modes:** `-m` applies to the URLs after it: `dont` is a link or
+  Back, `normal` Reload, `super` shift-Reload.
+- **Preferences:** the defaults come from the same scripts the Mac build
+  embeds (`modules/libpref/src`), with JavaScript off; `-p` overrides one
+  (a JavaScript literal: `-p 'browser.cache.disk_cache_size=0'`).
+- **Debugging:** `NETHOST_LOG=1` prints netlib's trace. It is a normal
+  Linux program, so gdb, ASan and UBSan work on netlib directly.
+- **Build flags:** the harness's own files build with `-Wall -Wextra`,
+  warning-free. The 1998 code builds with `-w`, as on the Mac.
+
+What it can't show:
+- **Anything the Mac does:** Open Transport timing, Mac file names (the
+  cache uses `xp_file.c`'s Unix names), memory limits, drawing, the parser
+  and layout (pages go to a byte-counting sink), images, JavaScript.
+- **`XP_UNIX` code:** netlib's `XP_UNIX` code is built in. After the first
+  DNS failure it shows a "hosts are unknown" warning the Mac never does.
+- **Stubs that abort:** entry points in `unused.c` abort with their name.
+  If a new case hits one, the load needs something the harness doesn't
+  have.
+
+A behaviour found with it is still confirmed on the Mac before a fix.
+
 ## Habits that save time
 
-- **Quadra 650 setting:** `/root/work/prefs-ab` (Q650 ROM, 64 MB, the
-  AppleBridge disk). `prefs-iici-ab` is the IIci one. Boot either from
-  `/root/work` with `DISPLAY=:99 basilisk68k --config prefs-ab`. The
-  prefs files live outside the repo; on a new machine make `prefs-ab`
-  from `prefs-iici-ab` with `rom /root/work/Q650.rom`, `ramsize
-  67108864`, `modelid 30`, `cpu 4` and `cpuspeed 33`. Both settings
-  keep `cpulimit true`, so their timings are the real machines'; the
-  title bar shows the limit (e.g. "CPU limit: 68040 33 MHz"). Before
-  17 Dec 2026 `prefs-ab` had no limit, so older Quadra timings in these
-  notes ran faster than a real Quadra.
+- **Which test first:** anything netlib does (HTTP, the cache, content
+  codings, errors) is checked on Linux first with the host harness
+  (below), in about a second. The emulator is for what only the Mac
+  shows (drawing, the front end, Open Transport, memory) and for
+  timings.
+- **Settings:** three prefs files, all outside the repo in `/root/work`,
+  all with the AppleBridge disk and 64 MB.
+  - `prefs-ab-fast`: the Quadra 650 with no CPU limit. **Use it for
+    correctness tests.** AppleBridge answers about 2 s after boot, and
+    NetScorch launches in a few seconds.
+  - `prefs-ab`: the Quadra at its real speed (`cpulimit true`, `cpuspeed
+    33`), for Quadra timings.
+  - `prefs-iici-ab`: the IIci at its real speed, for timings on the
+    minimum machine and a last check on 1-bit screens. It needs the 64 MB
+    too: at 16 MB, NetScorch's 16 MB partition leaves the system too
+    little memory, and Open Transport fails (`OTOpenEndpoint failed!`).
+
+  Boot with `DISPLAY=:99 basilisk68k --config <file>` from `/root/work`.
+  On a new machine, make `prefs-ab` from `prefs-iici-ab` with `rom
+  /root/work/Q650.rom`, `ramsize 67108864`, `modelid 30`, `cpu 4` and
+  `cpuspeed 33`, and `prefs-ab-fast` from `prefs-ab` with `cpulimit
+  false`. The title bar shows a limit (e.g. "CPU limit: 68040 33 MHz").
+  Before 17 Dec 2026 `prefs-ab` had no limit, so older Quadra timings in
+  these notes ran faster than a real Quadra.
+- **Waiting:** poll for the state you want; never sleep a fixed time.
+  Wait for the bridge with `LISTDIR:untitled:` in a loop, and for pages
+  with `goto`/`wait_done`. Check many pages at once with `runpages.py`
+  and its contact sheet.
 - **Shutting down:** send `SHUTDOWN` with `send_command.py` while the
   AppleBridge host server is still running, wait for the emulator
   process to exit, and only then stop the host server and the test

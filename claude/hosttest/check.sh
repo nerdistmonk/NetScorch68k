@@ -1,0 +1,57 @@
+#!/bin/sh
+# Builds nethost, runs it over cases.txt against a private modsrv, and
+# compares what it prints (less the timings) with expected.txt.
+#   claude/hosttest/check.sh          check
+#   claude/hosttest/check.sh -u       rewrite expected.txt from this run
+# BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
+# on PORT (default 8011); Python's http.server, which sends Last-Modified
+# (modsrv doesn't, so netlib never uses the cache for its pages), on PORT+1.
+set -e
+H=$(cd "$(dirname "$0")" && pwd)
+S=$(cd "$H/../.." && pwd)
+BUILD=${BUILD:-/tmp/nethost-build}
+PORT=${PORT:-8011}
+T=$(mktemp -d)
+
+PORT2=$((PORT + 1))
+cmake -S "$H" -B "$BUILD" >/dev/null
+if ! make -C "$BUILD" --no-print-directory >"$T/build.log" 2>&1; then
+	cat "$T/build.log" >&2
+	rm -rf "$T"
+	exit 2
+fi
+# The build is warning-free; show any warning that turns up.
+grep -i -A3 "warning:" "$T/build.log" >&2 || true
+
+python3 "$S/claude/tools/modsrv.py" "$S/claude/testpages" "$PORT" 2>"$T/modsrv.log" &
+SRV=$!
+python3 -m http.server -b 127.0.0.1 -d "$S/claude/testpages" "$PORT2" 2>"$T/static.log" >&2 &
+SRV2=$!
+trap 'kill $SRV $SRV2 2>/dev/null; rm -rf "$T"' EXIT
+for p in $PORT $PORT2; do
+	i=0
+	until python3 -c "import socket; socket.create_connection(('127.0.0.1', $p), 1)" 2>/dev/null; do
+		i=$((i + 1))
+		[ $i -lt 50 ] || { echo "server on $p didn't start" >&2; exit 2; }
+		sleep 0.1
+	done
+done
+
+# cases.txt: one argument per line (URLs and nethost options); @ stands for
+# 127.0.0.1:PORT, %% for 127.0.0.1:PORT2 and $TP for the test pages' directory.
+sed -e '/^#/d' -e '/^$/d' -e "s|@|127.0.0.1:$PORT|g" -e "s|%%|127.0.0.1:$PORT2|g" -e "s|\$TP|$S/claude/testpages|g" \
+	"$H/cases.txt" >"$T/args"
+set +e
+(cd "$T" && tr '\n' '\0' <args | xargs -0 "$BUILD/nethost" -t 20) >"$T/out" 2>&1
+set -e
+sed -e 's/ secs=[0-9.]*$//' -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
+	"$T/out" >"$T/got"
+
+if [ "$1" = -u ]; then
+	cp "$T/got" "$H/expected.txt"
+	echo "expected.txt rewritten"
+elif diff -u "$H/expected.txt" "$T/got"; then
+	echo "nethost: all $(grep -c '^url=' "$T/got") loads as expected"
+else
+	exit 1
+fi

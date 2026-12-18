@@ -1,0 +1,16 @@
+/* The harness's own pieces shared between nethost.c and stubs.c. */
+#ifndef NETHOST_H
+#define NETHOST_H
+
+#include "structs.h"
+
+void nethost_alert(const char *msg);
+void nethost_prefs_init(void);
+/* value is a JavaScript literal: "string", true, false or a number. */
+void nethost_set_pref(const char *name, const char *value);
+MWContext *nethost_new_context(void);
+/* Sleeps briefly when no socket is busy, as WaitNextEvent does. */
+void nethost_idle(void);
+void nethost_fire_timeouts(void);
+
+#endif
