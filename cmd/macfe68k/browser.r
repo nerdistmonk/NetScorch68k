@@ -44,3 +44,21 @@ resource 'DITL' (130) {
 		{36, 23, 52, 417}, EditText { enabled, "" }
 	}
 };
+
+/* HTTP login: ^0 is the message, item 5 the name, item 7 the password. */
+resource 'DLOG' (131) {
+	{0, 0, 164, 440}, dBoxProc, visible, noGoAway, 0x0, 131, "",
+	alertPositionMainScreen
+};
+
+resource 'DITL' (131) {
+	{
+		{132, 350, 152, 420}, Button { enabled, "OK" };
+		{132, 266, 152, 336}, Button { enabled, "Cancel" };
+		{12, 20, 60, 420}, StaticText { disabled, "^0" };
+		{72, 20, 88, 100}, StaticText { disabled, "Name:" };
+		{72, 105, 88, 417}, EditText { enabled, "" };
+		{100, 20, 116, 100}, StaticText { disabled, "Password:" };
+		{100, 105, 116, 417}, EditText { enabled, "" }
+	}
+};

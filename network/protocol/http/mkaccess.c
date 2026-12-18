@@ -24,6 +24,8 @@
  * This file implements HTTP access authorization
  * and HTTP cookies
  */
+#include <stdarg.h>
+#include <time.h>
 #include "xp.h"
 #include "netutils.h"
 #include "mkselect.h"
@@ -31,6 +33,7 @@
 #include "mkgeturl.h"
 #include "mkparse.h"
 #include "mkaccess.h"
+#include "mkhash.h"
 #include "cookies.h"
 #include "httpauth.h"
 #include "prefapi.h"
@@ -150,6 +153,17 @@ typedef struct _net_AuthStruct {
 	char *			password;		/* Not too cryptic either */
 	char *			auth_string;	/* Storage for latest Authorization str */
 	char *			realm;			/* For all auth schemes */
+	/* Digest (RFC 7616); Basic if digest is FALSE */
+	PRBool			digest;
+	char *			d_nonce;
+	char *			d_opaque;
+	char *			d_alg;			/* as the server named it; NULL if it didn't */
+	PRBool			d_sha256;		/* SHA-256, else MD5 */
+	PRBool			d_sess;			/* the -sess variant */
+	PRBool			d_qop;			/* qop=auth (else RFC 2069 style) */
+	PRBool			d_userhash;
+	PRUint32		d_nc;			/* requests sent with d_nonce */
+	void *			d_stale_url;	/* the load last retried for stale=true */
 #ifdef SIMPLE_MD5
     char *			domain;			/* SimpleMD5 only */
     char *			nonce;			/* SimpleMD5 only */
@@ -165,6 +179,370 @@ typedef struct _net_AuthStruct {
     int                         oldChallenge_retries;
 } net_AuthStruct;
 
+
+
+/*----------------- Challenges and Digest (RFC 7616) ------------------ */
+
+/* The best challenge in a WWW-Authenticate value (all the headers' values
+ * joined with commas).
+ */
+typedef struct {
+	int		rank;	/* 0 unusable, 1 Basic, 2 Digest MD5, 3 Digest SHA-256 */
+	char *	realm;
+	char *	nonce;
+	char *	opaque;
+	char *	alg;
+	char *	qop;
+	PRBool	stale;
+	PRBool	userhash;
+} net_Challenge;
+
+PRIVATE void
+net_free_challenge(net_Challenge *c)
+{
+	PR_FREEIF(c->realm);
+	PR_FREEIF(c->nonce);
+	PR_FREEIF(c->opaque);
+	PR_FREEIF(c->alg);
+	PR_FREEIF(c->qop);
+	memset(c, 0, sizeof *c);
+}
+
+PRIVATE char *
+net_auth_token(const char **pp)
+{
+	const char *p = *pp, *start = p;
+
+	while(*p && !PL_strchr(" \t,=\"", *p))
+		p++;
+	*pp = p;
+	return PL_strndup(start, p - start);
+}
+
+/* A token or a quoted-string, unquoted. */
+PRIVATE char *
+net_auth_value(const char **pp)
+{
+	const char *p = *pp;
+	char *val, *out;
+
+	if(*p != '"')
+		return net_auth_token(pp);
+	val = out = (char *) PR_Malloc(PL_strlen(p) + 1);
+	if(!val)
+		return NULL;
+	for(p++; *p && *p != '"'; p++)
+	  {
+		if(*p == '\\' && p[1])
+			p++;
+		*out++ = *p;
+	  }
+	*out = '\0';
+	if(*p == '"')
+		p++;
+	*pp = p;
+	return val;
+}
+
+/* Whether list (a comma-separated qop value) has the token tok. */
+PRIVATE PRBool
+net_has_token(const char *list, const char *tok)
+{
+	size_t n = PL_strlen(tok);
+
+	while(list && *list)
+	  {
+		while(*list == ' ' || *list == '\t' || *list == ',')
+			list++;
+		if(!PL_strncasecmp(list, tok, n)
+		   && (!list[n] || PL_strchr(" \t,", list[n])))
+			return TRUE;
+		list = PL_strchr(list, ',');
+	  }
+	return FALSE;
+}
+
+PRIVATE void
+net_rank_challenge(net_Challenge *c, int scheme)
+{
+	c->rank = 0;
+	if(scheme == 1)
+		c->rank = 1;
+	else if(scheme == 2 && c->nonce && c->realm
+			&& (!c->qop || net_has_token(c->qop, "auth")))
+	  {
+		if(!c->alg || !PL_strcasecmp(c->alg, "MD5")
+		   || !PL_strcasecmp(c->alg, "MD5-sess"))
+			c->rank = 2;
+		else if(!PL_strcasecmp(c->alg, "SHA-256")
+				|| !PL_strcasecmp(c->alg, "SHA-256-sess"))
+			c->rank = 3;
+	  }
+}
+
+/* Picks the strongest challenge we can answer: Digest with SHA-256, then
+ * with MD5, then Basic; the first of equals. best->rank is 0 if none.
+ */
+PRIVATE void
+net_parse_challenges(const char *p, net_Challenge *best)
+{
+	net_Challenge cur;
+	int scheme = -1;	/* none yet; 0 one we can't answer */
+
+	memset(best, 0, sizeof *best);
+	memset(&cur, 0, sizeof cur);
+	for(;;)
+	  {
+		const char *q;
+		char *tok;
+
+		while(*p == ' ' || *p == '\t' || *p == ',')
+			p++;
+		if(*p == '"' || *p == '=')
+		  {
+			/* stray value (or a token68's padding) */
+			if(*p == '=')
+				p++;
+			else
+			  {
+				tok = net_auth_value(&p);
+				PR_FREEIF(tok);
+			  }
+			continue;
+		  }
+		if(!*p || !(tok = net_auth_token(&p)))
+			break;
+		for(q = p; *q == ' ' || *q == '\t'; q++)
+			;
+		if(*q == '=')
+		  {
+			char *val, **slot = NULL;
+
+			for(p = q + 1; *p == ' ' || *p == '\t'; p++)
+				;
+			val = net_auth_value(&p);
+			if(!PL_strcasecmp(tok, "realm"))
+				slot = &cur.realm;
+			else if(!PL_strcasecmp(tok, "nonce"))
+				slot = &cur.nonce;
+			else if(!PL_strcasecmp(tok, "opaque"))
+				slot = &cur.opaque;
+			else if(!PL_strcasecmp(tok, "algorithm"))
+				slot = &cur.alg;
+			else if(!PL_strcasecmp(tok, "qop"))
+				slot = &cur.qop;
+			else if(val && !PL_strcasecmp(tok, "stale"))
+				cur.stale = !PL_strcasecmp(val, "true");
+			else if(val && !PL_strcasecmp(tok, "userhash"))
+				cur.userhash = !PL_strcasecmp(val, "true");
+			if(slot && scheme >= 0)
+			  {
+				PR_FREEIF(*slot);
+				*slot = val;
+			  }
+			else
+				PR_FREEIF(val);
+		  }
+		else
+		  {
+			/* a new challenge begins */
+			if(scheme >= 0)
+			  {
+				net_rank_challenge(&cur, scheme);
+				if(cur.rank > best->rank)
+				  {
+					net_free_challenge(best);
+					*best = cur;
+					memset(&cur, 0, sizeof cur);
+				  }
+				net_free_challenge(&cur);
+			  }
+			if(!PL_strcasecmp(tok, "Basic"))
+				scheme = 1;
+			else if(!PL_strcasecmp(tok, "Digest"))
+				scheme = 2;
+			else
+				scheme = 0;
+			if(p == q && !*tok)
+				p++;	/* not a token; step over it */
+		  }
+		PR_Free(tok);
+	  }
+	if(scheme >= 0)
+	  {
+		net_rank_challenge(&cur, scheme);
+		if(cur.rank > best->rank)
+		  {
+			net_free_challenge(best);
+			*best = cur;
+			memset(&cur, 0, sizeof cur);
+		  }
+	  }
+	net_free_challenge(&cur);
+}
+
+PRIVATE void
+net_auth_set_challenge(net_AuthStruct *a, net_Challenge *c)
+{
+	size_t n;
+
+	a->digest = c->rank >= 2;
+	if(!a->digest)
+		return;
+	StrAllocCopy(a->d_nonce, c->nonce);
+	PR_FREEIF(a->d_opaque);
+	if(c->opaque)
+		a->d_opaque = PL_strdup(c->opaque);
+	PR_FREEIF(a->d_alg);
+	if(c->alg)
+		a->d_alg = PL_strdup(c->alg);
+	n = c->alg ? PL_strlen(c->alg) : 0;
+	a->d_sha256 = c->rank == 3;
+	a->d_sess = n > 5 && !PL_strcasecmp(c->alg + n - 5, "-sess");
+	a->d_qop = c->qop != NULL;
+	a->d_userhash = c->userhash;
+	a->d_nc = 0;
+}
+
+/* The hash of s in lower-case hex (64 digits for SHA-256, 32 for MD5). */
+PRIVATE void
+net_digest_hex(PRBool sha256, const char *s, char out[65])
+{
+	unsigned char h[NET_SHA256_LEN];
+	int i, n = sha256 ? NET_SHA256_LEN : NET_MD5_LEN;
+
+	if(sha256)
+		NET_SHA256((const unsigned char *) s, PL_strlen(s), h);
+	else
+		NET_MD5((const unsigned char *) s, PL_strlen(s), h);
+	for(i = 0; i < n; i++)
+		sprintf(out + 2 * i, "%02x", h[i]);
+}
+
+/* Hashes a:b:c... (NULL-terminated) into out. */
+PRIVATE void
+net_digest_join(PRBool sha256, char out[65], ...)
+{
+	va_list ap;
+	const char *part;
+	char *buf = NULL;
+
+	va_start(ap, out);
+	while((part = va_arg(ap, const char *)) != NULL)
+	  {
+		if(buf)
+			StrAllocCat(buf, ":");
+		else
+			StrAllocCopy(buf, "");
+		StrAllocCat(buf, part);
+	  }
+	va_end(ap);
+	net_digest_hex(sha256, buf ? buf : "", out);
+	PR_FREEIF(buf);
+}
+
+/* Appends value to *hdr, escaping " and \ as in a quoted-string. */
+PRIVATE void
+net_cat_escaped(char **hdr, const char *value)
+{
+	char one[2];
+
+	one[1] = '\0';
+	for(; *value; value++)
+	  {
+		if(*value == '"' || *value == '\\')
+			StrAllocCat(*hdr, "\\");
+		one[0] = *value;
+		StrAllocCat(*hdr, one);
+	  }
+}
+
+/* Adds , name="value" to *hdr. */
+PRIVATE void
+net_add_quoted(char **hdr, const char *name, const char *value)
+{
+	StrAllocCat(*hdr, ", ");
+	StrAllocCat(*hdr, name);
+	StrAllocCat(*hdr, "=\"");
+	net_cat_escaped(hdr, value);
+	StrAllocCat(*hdr, "\"");
+}
+
+/* The Authorization header for a request (request_len bytes so far; its
+ * request line starts with the method and the request-target).
+ */
+PRIVATE char *
+net_digest_header(net_AuthStruct *a, const char *request, size_t request_len)
+{
+	static PRUint32 counter;
+	char ha1[65], ha2[65], resp[65], cnonce[65], nc[9], uname[65];
+	char seed[64];
+	char *method, *uri, *sp, *hdr = NULL;
+	PRBool sha = a->d_sha256;
+	size_t n;
+
+	/* request is a block, not a string: copy its first line */
+	for(n = 0; request && n < request_len && request[n] != '\r'
+		&& request[n] != '\n'; n++)
+		;
+	method = n ? PL_strndup(request, n) : PL_strdup("GET /");
+	if(!method)
+		return NULL;
+	sp = PL_strchr(method, ' ');
+	uri = sp ? sp + 1 : "/";
+	if(sp)
+		*sp = '\0';
+	if((sp = PL_strpbrk(uri, " \r\n")) != NULL)
+		*sp = '\0';
+
+	sprintf(seed, "%lu:%lu:%lu", (unsigned long) time(NULL),
+			(unsigned long) ++counter, (unsigned long) clock());
+	net_digest_hex(FALSE, seed, cnonce);
+	cnonce[16] = '\0';
+	sprintf(nc, "%08lx", (unsigned long) ++a->d_nc);
+
+	net_digest_join(sha, ha1, a->username, a->realm, a->password, NULL);
+	if(a->d_sess)
+		net_digest_join(sha, ha1, ha1, a->d_nonce, cnonce, NULL);
+	net_digest_join(sha, ha2, method, uri, NULL);
+	if(a->d_qop)
+		net_digest_join(sha, resp, ha1, a->d_nonce, nc, cnonce, "auth", ha2,
+						NULL);
+	else
+		net_digest_join(sha, resp, ha1, a->d_nonce, ha2, NULL);
+
+	StrAllocCopy(hdr, "Authorization: Digest username=\"");
+	if(a->d_userhash)
+	  {
+		net_digest_join(sha, uname, a->username, a->realm, NULL);
+		StrAllocCat(hdr, uname);
+	  }
+	else
+		net_cat_escaped(&hdr, a->username);
+	StrAllocCat(hdr, "\"");
+	net_add_quoted(&hdr, "realm", a->realm);
+	net_add_quoted(&hdr, "nonce", a->d_nonce);
+	net_add_quoted(&hdr, "uri", uri);
+	net_add_quoted(&hdr, "response", resp);
+	if(a->d_alg)
+	  {
+		StrAllocCat(hdr, ", algorithm=");
+		StrAllocCat(hdr, a->d_alg);
+	  }
+	if(a->d_opaque)
+		net_add_quoted(&hdr, "opaque", a->d_opaque);
+	if(a->d_qop)
+	  {
+		StrAllocCat(hdr, ", qop=auth, nc=");
+		StrAllocCat(hdr, nc);
+		net_add_quoted(&hdr, "cnonce", cnonce);
+	  }
+	if(a->d_userhash)
+		StrAllocCat(hdr, ", userhash=true");
+	StrAllocCat(hdr, CRLF);
+	PR_Free(method);
+	return hdr;
+}
 
 
 /*----------------- Normal client-server authentication ------------------ */
@@ -224,7 +602,8 @@ NET_AuthorizationRequired(char * address)
  * returns NULL
  */
 PUBLIC char *
-NET_BuildAuthString(MWContext * context, URL_Struct *URL_s)
+NET_BuildAuthString(MWContext * context, URL_Struct *URL_s,
+					const char *request, size_t request_len)
 {
 	char * address = URL_s->address;
 	net_AuthStruct * auth_s = net_CheckForAuthorization(address, FALSE);
@@ -241,7 +620,10 @@ NET_BuildAuthString(MWContext * context, URL_Struct *URL_s)
 		
 		if(auth_header)
 			PR_Free(auth_header);
-		auth_header = PR_smprintf("Authorization: Basic %s"CRLF, auth_s->auth_string);
+		if(auth_s->digest)
+			auth_header = net_digest_header(auth_s, request, request_len);
+		else
+			auth_header = PR_smprintf("Authorization: Basic %s"CRLF, auth_s->auth_string);
 		return(auth_header);
 	  }
 }
@@ -278,6 +660,9 @@ net_free_auth_struct(net_AuthStruct *auth)
     PR_Free(auth->password);
     PR_Free(auth->auth_string);
     PR_Free(auth->realm);
+    PR_FREEIF(auth->d_nonce);
+    PR_FREEIF(auth->d_opaque);
+    PR_FREEIF(auth->d_alg);
     /*FORTEZZA related stuff   */
     PR_FREEIF(auth->challenge);
     PR_FREEIF(auth->certChain);
@@ -452,6 +837,7 @@ NET_AskForAuthString(MWContext *context,
 					 Bool   already_sent_auth)
 {
 	static PRBool first_time=TRUE;
+	static net_Challenge chal;	/* the one answered; netlib is one thread */
 	net_AuthStruct *prev_auth;
 	char *address=URL_s->address;
 	char *host=NET_ParseURL(address, GET_HOST_PART);
@@ -498,15 +884,17 @@ NET_AskForAuthString(MWContext *context,
 		return(NET_AUTH_FAILED_DISPLAY_DOCUMENT);		
 #endif	
 	  	}			 
-#define HTTP_BASIC_AUTH_TOKEN "BASIC"
-		else if(PL_strncasecmp(authenticate_header_value, 
-					 HTTP_BASIC_AUTH_TOKEN, 
-					 sizeof(HTTP_BASIC_AUTH_TOKEN) - 1))
+		net_free_challenge(&chal);
+		net_parse_challenges(authenticate_header_value, &chal);
+		if(!chal.rank)
 		{
-			/* unsupported auth type */
+			/* no Basic or Digest we can answer */
+			PR_FREEIF(host);
 			return(NET_AUTH_FAILED_DISPLAY_DOCUMENT);		
 		}
 	  }
+	else
+		net_free_challenge(&chal);
 
 	new_address = NET_ParseURL(address,	GET_PROTOCOL_PART | GET_HOST_PART | GET_PATH_PART);
 	if(!new_address) {
@@ -546,32 +934,8 @@ NET_AskForAuthString(MWContext *context,
 			*slash = '\0';
 	}
 
-	if(!authenticate)
-	  {
-		realm = "unknown";
-	  }
-	else
-	  {
-		realm = PL_strchr(authenticate, '"');
-	
-		if(realm)
-		  {
-			realm++;
-
-			/* terminate at next quote */
-			strtok(realm, "\"");
-
-#define MAX_REALM_SIZE 128
-			if(PL_strlen(realm) > MAX_REALM_SIZE)
-				realm[MAX_REALM_SIZE] = '\0';
-	
-      }
-		else
-	      {
-		    realm = "unknown";
-	 	  }
-		
-    }
+	/* Digest hashes the realm, so it is kept whole. */
+	realm = chal.realm ? chal.realm : "unknown";
 
 	/* no hostname/realm match search for exact match */
     prev_auth = net_CheckForAuthorization(new_address, FALSE);
@@ -585,6 +949,22 @@ NET_AskForAuthString(MWContext *context,
 		 * In this case we want to just retry the connection
 		 * since it will probably succede now.
 		 */
+		if(authenticate)
+			net_auth_set_challenge(prev_auth, &chal);
+		PR_FREEIF(host);
+		PR_FREEIF(new_address);
+		PR_FREEIF(username);
+		PR_FREEIF(password);
+		return(NET_RETRY_WITH_AUTH);
+      }
+    else if(prev_auth && prev_auth->digest && chal.rank >= 2 && chal.stale
+			&& prev_auth->d_stale_url != (void *) URL_s)
+      {
+		/* the password was right but the nonce had expired: answer the
+		 * new one without asking, once a load
+		 */
+		prev_auth->d_stale_url = (void *) URL_s;
+		net_auth_set_challenge(prev_auth, &chal);
 		PR_FREEIF(host);
 		PR_FREEIF(new_address);
 		PR_FREEIF(username);
@@ -680,6 +1060,8 @@ NET_AskForAuthString(MWContext *context,
 			TRACEMSG(("Truncated new auth path to be: %s", prev_auth->path));
 
 			net_store_http_password(prev_auth->path, prev_auth->realm, prev_auth->username, prev_auth->password);
+			if(authenticate)
+				net_auth_set_challenge(prev_auth, &chal);
 
 			PR_Free(host);
 			PR_Free(new_address);
@@ -721,7 +1103,6 @@ NET_AskForAuthString(MWContext *context,
 	if(!password || re_authorize)
 	  {
 		XP_Bool remember_password;
-	   	host = NET_ParseURL(address, GET_HOST_PART);
 
 		/* malloc memory here to prevent buffer overflow */
 		len = PL_strlen(XP_GetString(XP_ACCESS_ENTER_USERNAME));
@@ -731,6 +1112,8 @@ NET_AskForAuthString(MWContext *context,
 		
 		if(buf)
 		  {
+			char *old_username;
+
 			PR_snprintf( buf, len*sizeof(char), 
 						XP_GetString(XP_ACCESS_ENTER_USERNAME), 
 						realm, host);
@@ -738,17 +1121,26 @@ NET_AskForAuthString(MWContext *context,
 
 			NET_Progress(context, XP_GetString( XP_CONNECT_PLEASE_ENTER_PASSWORD_FOR_HOST) );
 			if (username && !(*username))
-				PR_Free(username);
+				PR_FREEIF(username);
 			PR_FREEIF(password);
+			old_username = username;
 #if defined(SingleSignon)
 			/* prefill prompt with previous username/passwords if any */
 			status = SI_PromptUsernameAndPassword
 			    (context, buf, &username, &password, URL_s->address);
 #else
-			status = PC_PromptUsernameAndPassword
-			    (context, buf, &username, &password,
-			    &remember_password, NET_IsURLSecure(URL_s->address));
+			/* The front end's own login dialog; there is no password
+			 * cache to remember it in.
+			 */
+			status = FE_PromptUsernameAndPassword
+			    (context, buf, &username, &password);
+			remember_password = FALSE;
 #endif
+			/* The front end fills in a new name without freeing the
+			 * one it was offered.
+			 */
+			if (status && username != old_username)
+				PR_FREEIF(old_username);
 	
 			PR_Free(buf);
 		  }
@@ -757,7 +1149,7 @@ NET_AskForAuthString(MWContext *context,
 			status = 0;
 		  }
 
-		PR_Free(host);
+		PR_FREEIF(host);
 
 		if(!status)
 		  {
@@ -785,6 +1177,7 @@ NET_AskForAuthString(MWContext *context,
 			net_store_http_password(URL_s->address, realm, username, password);
 		}
 	  }
+	PR_FREEIF(host);
 
 	StrAllocCopy(u_pass_string, username);
 	StrAllocCat(u_pass_string, ":");
@@ -814,6 +1207,8 @@ NET_AskForAuthString(MWContext *context,
 		prev_auth->username = username;
         PR_FREEIF(prev_auth->password);
         prev_auth->password = password;
+		prev_auth->d_stale_url = NULL;
+		net_auth_set_challenge(prev_auth, &chal);
 	  }
 	else
 	  {
@@ -840,6 +1235,7 @@ NET_AskForAuthString(MWContext *context,
 		StrAllocCopy(prev_auth->path, new_address);
 		prev_auth->realm = 0;
 		StrAllocCopy(prev_auth->realm, realm);
+		net_auth_set_challenge(prev_auth, &chal);
 
 		if(!net_auth_list)
 		  {

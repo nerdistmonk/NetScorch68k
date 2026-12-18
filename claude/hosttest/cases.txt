@@ -101,6 +101,30 @@ a=1
 http://@/reset
 http://@/posts
 
+# Logins (user:pass): cancelled (the 401 page), a wrong password with no
+# name (three tries, then cancelled), then Basic; Digest MD5, SHA-256, SHA-256-sess
+# and RFC 2069 style; Basic, MD5 and SHA-256 offered at once (SHA-256 is
+# used); a stale nonce answered without asking again; a page beside one
+# logged into, sent the login unasked
+-l
+-
+http://@/auth/basic/
+-l
+:wrong
+http://@/auth/md5/
+-l
+user:pass
+http://@/auth/basic/
+http://@/auth/md5/
+http://@/auth/sha256/
+http://@/auth/sess/
+http://@/auth/old/
+http://@/auth/both/
+http://@/auth/stale/
+http://@/auth/md5/other.html
+-l
+-
+
 # Errors: a blocked port, a host with no DNS entry
 http://127.0.0.1:9/
 http://no.such.host.invalid/

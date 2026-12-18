@@ -18,6 +18,7 @@
 #include "net.h"
 #include "fe_proto.h"
 #include "prefapi.h"
+#include "plstr.h"
 #include "glhist.h"
 #include "shist.h"
 #include "libi18n.h"
@@ -310,6 +311,32 @@ static XP_Bool cx_confirm(MWContext *cx, const char *msg)
 	return TRUE;
 }
 
+const char *nethost_login;
+static int logins;
+
+void nethost_login_reset(void)
+{
+	logins = 0;
+}
+
+/* Answers with nethost_login, at most three times a load, so a wrong
+ * password can't loop. */
+static XP_Bool cx_login(MWContext *cx, const char *msg, char **user,
+			char **pass)
+{
+	const char *colon = nethost_login ? strchr(nethost_login, ':') : NULL;
+
+	(void)cx;
+	if (!colon || ++logins > 3) {
+		printf("login: %s (cancel)\n", msg ? msg : "");
+		return FALSE;
+	}
+	printf("login: %s (%s)\n", msg ? msg : "", nethost_login);
+	*user = PL_strndup(nethost_login, colon - nethost_login);
+	*pass = PL_strdup(colon + 1);
+	return TRUE;
+}
+
 MWContext *nethost_new_context(void)
 {
 	MWContext *cx = STUBFE_CreateMWContext();
@@ -321,6 +348,7 @@ MWContext *nethost_new_context(void)
 	cx->type = MWContextBrowser;
 	cx->funcs->Alert = cx_alert;
 	cx->funcs->Confirm = cx_confirm;
+	cx->funcs->PromptUsernameAndPassword = cx_login;
 	return cx;
 }
 

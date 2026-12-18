@@ -23,6 +23,13 @@ Chunked bodies split a CR from its LF across writes on purpose.
                   Connection: close
   /204            a 204 with Content-Length: 30 and no body
   /echo           a page showing the request's method and body
+  /auth/KIND/...  a page behind a login (user "user", password "pass"),
+                  realm "modsrv KIND"; 401 until it's given. KIND: basic;
+                  md5 (Digest, qop=auth); sha256 (Digest SHA-256); both
+                  (Basic, then Digest MD5, then SHA-256, in one header; only
+                  SHA-256 is accepted);
+                  sess (SHA-256-sess); old (MD5, no qop, as RFC 2069);
+                  stale (MD5, and the first right answer is called stale)
   /posts          text/plain: how many POSTs the server has had so far
   /info100        a 100 Continue, then the page, in one write; also /info102,
                   /info103 (with a Link header); -split sends them 0.5 s apart
@@ -31,11 +38,66 @@ POST is accepted anywhere; the body (Content-Length only) is logged.
   /reset-late     the same after one second
 usage: modsrv.py DIR [PORT]   (PORT defaults to 8001)"""
 import urllib.parse
+import base64, hashlib, re
 import gzip, os, zlib, struct, socket, sys, threading, time, mimetypes
 
 ROOT = sys.argv[1]
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8001
 posts = 0
+nonces = set()
+stale_sent = False
+USER, PASS = "user", "pass"
+
+
+def auth_check(path, method, headers):
+    """None if the request may see the page, else the 401's challenges."""
+    global stale_sent
+    kind = (path.split("/") + [""])[2]
+    realm = "modsrv " + kind
+    auth = ""
+    for h in headers:
+        if h.lower().startswith("authorization:"):
+            auth = h.split(":", 1)[1].strip()
+    basic = 'Basic realm="%s"' % realm
+    if kind == "basic":
+        if auth[:6].lower() == "basic " and base64.b64decode(auth[6:]) == b"user:pass":
+            return None
+        return [basic]
+    algs = {"sha256": ["SHA-256"], "both": ["MD5", "SHA-256"], "sess": ["SHA-256-sess"]}.get(kind, ["MD5"])
+    qop = kind != "old"
+    stale = False
+    if auth[:7].lower() == "digest ":
+        p = dict((k.lower(), v1 or v2) for k, v1, v2 in
+                 re.findall(r'(\w+)=(?:"((?:[^"\\]|\\.)*)"|([^\s,]*))', auth[7:]))
+        alg = p.get("algorithm", "MD5")
+        h = {"MD5": hashlib.md5, "SHA-256": hashlib.sha256,
+             "SHA-256-sess": hashlib.sha256}.get(alg)
+        n = p.get("nonce")
+        ok = ["SHA-256"] if kind == "both" else algs
+        if h and alg in ok and n in nonces and p.get("username") == USER and p.get("realm") == realm:
+            H = lambda x: h(x.encode()).hexdigest()
+            ha1 = H("%s:%s:%s" % (USER, realm, PASS))
+            if alg.endswith("-sess"):
+                ha1 = H("%s:%s:%s" % (ha1, n, p.get("cnonce", "")))
+            ha2 = H("%s:%s" % (method, p.get("uri", "")))
+            if qop:
+                want = H("%s:%s:%s:%s:auth:%s" % (ha1, n, p.get("nc", ""), p.get("cnonce", ""), ha2))
+            else:
+                want = H("%s:%s:%s" % (ha1, n, ha2))
+            if p.get("response") == want and (p.get("qop") == "auth") == qop:
+                log("  digest ok: %s nc=%s" % (alg, p.get("nc")))
+                if kind == "stale" and not stale_sent:
+                    stale = stale_sent = True
+                else:
+                    return None
+    nonce = os.urandom(8).hex()
+    nonces.add(nonce)
+    ch = ['Digest realm="%s"%s, algorithm=%s, nonce="%s", opaque="x1"%s'
+          % (realm, ', qop="auth"' if qop else "", a, nonce, ", stale=true" if stale else "")
+          for a in algs]
+    if kind == "both":
+        return [", ".join([basic] + ch)]
+    return ch
 
 
 def log(*a):
@@ -95,6 +157,22 @@ def handle(conn, addr):
             if parts[0] == "POST":
                 posts += 1
             path = parts[1].split("?")[0]
+            if path.startswith("/auth/"):
+                ch = auth_check(path, parts[0], headers)
+                if ch is None:
+                    body = b"<html><head><title>In</title></head><body><p>Logged in.</p></body></html>"
+                    conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                                 b"Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n"
+                                 % len(body) + body)
+                    log("  -> 200 logged in")
+                else:
+                    body = b"<html><head><title>401</title></head><body><p>Log in first.</p></body></html>"
+                    conn.sendall(("HTTP/1.1 401 Unauthorized\r\nContent-Type: text/html\r\n%s"
+                                  "Content-Length: %d\r\n\r\n"
+                                  % ("".join("WWW-Authenticate: %s\r\n" % c for c in ch), len(body))
+                                  ).encode() + body)
+                    log("  -> 401 %s" % " / ".join(c.split(",")[0] for c in ch))
+                continue
             if path == "/posts":
                 body = b"%d\n" % posts
                 conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"

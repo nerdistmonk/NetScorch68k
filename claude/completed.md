@@ -641,6 +641,24 @@ the plan, and open issues found along the way are listed in `plan.md`.
   record turned to `text/plain` and length 5. They are now read and
   dropped (RFC 9110 6.5), including one split across reads; checked in
   the host harness.
+- HTTP login (401, RFC 9110 section 11; Digest RFC 7616). The Mac had no
+  login dialog (netlib called a password-cache stub that always said
+  cancel), so even Basic never asked; shown in the host harness with
+  `modsrv`'s `/auth/basic/`. Now:
+  - A modal dialog asks for name and password (shown as bullets) and
+    keeps them for the session only (`browser.c`, `fe_login`).
+  - Digest with MD5, SHA-256 and their `-sess` forms, `qop=auth` and the
+    older RFC 2069 form without qop, `userhash`, and a `stale` nonce
+    answered again without asking. MD5 and SHA-256 are new
+    (`mkhash.c`), checked against Python's `hashlib`.
+  - Several `WWW-Authenticate` headers, or several challenges in one,
+    were cut at the first `;`/`,`; they are now all read and the best
+    one used (SHA-256, then MD5, then Basic).
+  - Fixed while there (1998 bugs, found with ASan): a retry after an
+    empty name freed it twice, and the host name and an offered name
+    leaked.
+  The harness gained `-l USER:PASS`; `modsrv` gained `/auth/KIND/`.
+  Checked on the Quadra: the dialog shows, a Digest login loads.
 - Connection reuse (RFC 9112 section 9). Closes after a page, with or
   without `Connection: close`, already worked, as did retrying a GET
   once when a reused connection was reset. But a POST was retried too:

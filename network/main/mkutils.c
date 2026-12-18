@@ -1603,9 +1603,13 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
               {
 				found_one = TRUE;
 
-                strtok(value, ";"); /* terminate at ';' */
-
-                StrAllocCopy(URL_s->authenticate, value);
+                /* A server may offer several challenges, in one header
+                 * or several; keep them all (comma-joined) so the best
+                 * can be chosen (mkaccess.c).
+                 */
+                if(URL_s->authenticate)
+                  StrAllocCat(URL_s->authenticate, ", ");
+                StrAllocCat(URL_s->authenticate, value);
               }
             else if(!PL_strncasecmp(name, "WWW-PROTECTION-TEMPLATE:", 24))
               {

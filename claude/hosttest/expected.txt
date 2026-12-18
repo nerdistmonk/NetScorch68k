@@ -65,6 +65,31 @@ url=http://@/plain.txt status=1 http=200 type=text/plain enc=- len=111 bytes=111
 alert: A network error occurred while NetScorch was receiving data. (Network Error: Message -5961)  Try connecting again.
 url=http://@/reset status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=http://@/posts status=1 http=200 type=text/plain enc=- len=2 bytes=2 sum=05eb07a2
+login: Enter username for modsrv basic at @: (cancel)
+url=http://@/auth/basic/ status=1 http=401 type=text/html enc=- len=77 bytes=77 sum=4f213474
+login: Enter username for modsrv md5 at @: (:wrong)
+confirm: Authorization failed.  Retry? (yes)
+login: Enter username for modsrv md5 at @: (:wrong)
+confirm: Authorization failed.  Retry? (yes)
+login: Enter username for modsrv md5 at @: (:wrong)
+confirm: Authorization failed.  Retry? (yes)
+login: Enter username for modsrv md5 at @: (cancel)
+url=http://@/auth/md5/ status=1 http=401 type=text/html enc=- len=77 bytes=77 sum=4f213474
+login: Enter username for modsrv basic at @: (user:pass)
+url=http://@/auth/basic/ status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
+login: Enter username for modsrv md5 at @: (user:pass)
+url=http://@/auth/md5/ status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
+login: Enter username for modsrv sha256 at @: (user:pass)
+url=http://@/auth/sha256/ status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
+login: Enter username for modsrv sess at @: (user:pass)
+url=http://@/auth/sess/ status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
+login: Enter username for modsrv old at @: (user:pass)
+url=http://@/auth/old/ status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
+login: Enter username for modsrv both at @: (user:pass)
+url=http://@/auth/both/ status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
+login: Enter username for modsrv stale at @: (user:pass)
+url=http://@/auth/stale/ status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
+url=http://@/auth/md5/other.html status=1 http=200 type=text/html enc=- len=73 bytes=73 sum=78e6f30c
 alert: Sorry, access to the port number given has been disabled for security reasons
 url=http://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: Warning: the following hosts are unknown:                      home.netscape.com                     home6.netscape.com                     internic.net  This means that some or all hosts will be unreachable.  Perhaps there is a problem with your name server? If your site must use a non-root name server, you will need to set the $SOCKS_NS environment variable to point at the appropriate name server.  It may (or may not) be necessary to set this variable, or the SOCKS host preference, to the IP address of the host in question rather than its name.  Consult your system administrator.

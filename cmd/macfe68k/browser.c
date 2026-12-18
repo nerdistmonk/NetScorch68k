@@ -69,8 +69,10 @@ enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO };
 enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_QUIT = 5 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL };
 enum { GO_BACK = 1, GO_FORWARD, GO_FIRST_PAGE = 4 };
-enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130 };
+enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
+       DLOG_LOGIN = 131 };
 enum { OPEN_FIELD = 4 };
+enum { LOGIN_NAME = 5, LOGIN_PASS = 7 };
 
 /* Toolbar buttons; each has a 16x16 icon family, ID 130 + its index. */
 enum { BTN_BACK, BTN_FORWARD, BTN_RELOAD, BTN_STOP, BTN_N };
@@ -600,6 +602,119 @@ static XP_Bool fe_confirm(MWContext *c, const char *msg)
 	show_alert(ALERT_CONFIRM, msg, &item);
 	B = was;
 	return item == ok;
+}
+
+/* The password typed so far; its field shows a bullet for each character. */
+static char login_pass[256];
+static size_t login_pass_len;
+
+/* Keeps login_pass in step with keys typed into the password field and
+ * shows bullets in their place. Tab, Return, Enter and the arrows pass
+ * through; other control keys, forward delete among them, are dropped. */
+static pascal Boolean login_filter(DialogPtr d, EventRecord *ev, short *item)
+{
+	TEHandle te = ((DialogPeek)d)->textH;
+	unsigned char ch = (unsigned char)(ev->message & charCodeMask);
+	size_t s, e;
+
+	if ((ev->what != keyDown && ev->what != autoKey) ||
+	    (ev->modifiers & cmdKey) ||
+	    ((DialogPeek)d)->editField + 1 != LOGIN_PASS || !te ||
+	    ch == '\t' || ch == '\r' || ch == 3 || (ch >= 0x1C && ch <= 0x1F))
+		return modal_filter(d, ev, item);
+	s = (size_t)(*te)->selStart;
+	e = (size_t)(*te)->selEnd;
+	if (e > login_pass_len)
+		e = login_pass_len;
+	if (s > e)
+		s = e;
+	if (ch == '\b') {
+		if (s == e && s > 0)
+			s--;
+		memmove(login_pass + s, login_pass + e, login_pass_len - e);
+		login_pass_len -= e - s;
+	} else if (ch < 0x20 || ch == 0x7F ||
+		   login_pass_len - (e - s) >= sizeof login_pass - 1) {
+		ev->what = nullEvent;
+	} else {
+		memmove(login_pass + s + 1, login_pass + e, login_pass_len - e);
+		login_pass[s] = (char)ch;
+		login_pass_len -= e - s - 1;
+		ev->message = (ev->message & ~charCodeMask) | 0xA5;
+	}
+	return modal_filter(d, ev, item);
+}
+
+/* HTTP login: msg names the realm and host. *user, if set, is offered as
+ * the name; on OK both are replaced with new strings (the old name is left
+ * for netlib to free). Nothing is remembered between sessions. */
+static XP_Bool fe_login(MWContext *c, const char *msg, char **user,
+			char **pass)
+{
+	bwin *was = B;
+	DialogPtr d;
+	short item, type;
+	Handle name, h;
+	Rect r;
+	Str255 p;
+	char *u = NULL, *pw = NULL;
+	short i;
+
+	B = window_of(c);
+	InitCursor();
+	c2p(msg ? msg : "", p);
+	for (i = 1; i <= p[0]; i++)
+		if (p[i] == '\n')
+			p[i] = '\r';
+	ParamText(p, PSTR("\p"), PSTR("\p"), PSTR("\p"));
+	item = cancel;
+	d = GetNewDialog(DLOG_LOGIN, NULL, (WindowPtr)-1);
+	if (d) {
+		login_pass_len = 0;
+		GetDialogItem(d, LOGIN_NAME, &type, &name, &r);
+		c2p(*user ? *user : "", p);
+		SetDialogItemText(name, p);
+		SelectDialogItemText(d, p[0] ? LOGIN_PASS : LOGIN_NAME,
+				     0, 32767);
+		SetDialogDefaultItem(d, ok);
+		SetDialogCancelItem(d, cancel);
+		do
+			ModalDialog((ModalFilterUPP)login_filter, &item);
+		while (item != ok && item != cancel);
+		GetDialogItemText(name, p);
+		/* Blank the bullets too before the dialog's memory goes. */
+		GetDialogItem(d, LOGIN_PASS, &type, &h, &r);
+		SetDialogItemText(h, PSTR("\p"));
+		DisposeDialog(d);
+		modal_done();
+		if (item == ok) {
+			u = malloc((size_t)p[0] + 1);
+			pw = malloc(login_pass_len + 1);
+			if (u && pw) {
+				memcpy(u, p + 1, p[0]);
+				u[p[0]] = '\0';
+				memcpy(pw, login_pass, login_pass_len);
+				pw[login_pass_len] = '\0';
+			} else {
+				free(u);
+				free(pw);
+				u = pw = NULL;
+				item = cancel;
+			}
+		}
+		memset(login_pass, 0, sizeof login_pass);
+		login_pass_len = 0;
+	}
+	if (any_loading())
+		SetCursor(*GetCursor(watchCursor));
+	if (B)
+		page_state();
+	B = was;
+	if (item != ok)
+		return FALSE;
+	*user = u;
+	*pass = pw;
+	return TRUE;
 }
 
 /* Failed assertions end here: XP_ASSERT through XP_AssertFailed, PR_ASSERT
@@ -2053,6 +2168,7 @@ static bwin *new_window(void)
 	if (!layout_new_doc) {
 		f->Alert = fe_alert;
 		f->Confirm = fe_confirm;
+		f->PromptUsernameAndPassword = fe_login;
 		f->SetDocTitle = fe_set_title;
 		f->GetDocPosition = fe_get_doc_position;
 		layout_new_doc = f->LayoutNewDocument;

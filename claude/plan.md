@@ -106,11 +106,12 @@ Left:
   kept-open connections, chunked bodies, 1xx interim responses,
   conditional requests (304), ranges, redirects (301, 302, 303, 307,
   308), the `gzip` and `deflate` content codings, message framing,
-  chunked trailers, the caching rules and connection reuse (closed or
-  reset connections, POSTs never resent). Missing, each to be shown
-  failing against `modsrv` first:
-  - 401 with `WWW-Authenticate: Digest` (only Basic today, check), 407
-    for proxies, 429 and 503 `Retry-After` shown sensibly, 416.
+  chunked trailers, the caching rules, connection reuse (closed or
+  reset connections, POSTs never resent) and 401 logins (Basic and
+  Digest, with a login dialog). Missing, each to be shown failing
+  against `modsrv` first:
+  - 407 for proxies (still Basic only; Digest would need the request
+    line, as 401 has), 429 and 503 `Retry-After` shown sensibly, 416.
   - `Content-Disposition` filename (RFC 6266, including `filename*`) for
     downloads.
   - Not planned: pipelining (optional in the RFC, broken in practice),

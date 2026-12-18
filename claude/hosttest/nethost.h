@@ -15,5 +15,8 @@ void nethost_fire_timeouts(void);
 /* Counts a finished load as a new session history entry, so a later load
  * is no longer the current page (as a link is in the browser). */
 void nethost_history_add(void);
+/* The answer to login prompts ("user:pass"), NULL to cancel them. */
+extern const char *nethost_login;
+void nethost_login_reset(void);
 
 #endif

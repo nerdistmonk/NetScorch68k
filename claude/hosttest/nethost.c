@@ -1,13 +1,15 @@
 /* nethost: fetch URLs through NetScorch's netlib, natively on Linux.
  *
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
- *           [-m dont|normal|super] [-d DATA] URL ...
+ *           [-m dont|normal|super] [-d DATA] [-l USER:PASS] URL ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
  * how the URLs after it are loaded: dont (a link or Back, the default),
  * normal (Reload) or super (shift-Reload). -d POSTs DATA (as
- * application/x-www-form-urlencoded) to the next URL only. For each URL one line goes to
+ * application/x-www-form-urlencoded) to the next URL only. -l answers
+ * login prompts for the URLs after it ("login: ..." lines; - cancels, the
+ * default; three tries a URL at most). For each URL one line goes to
  * stdout:
  *
  *   url=... status=1 http=200 type=text/html enc=- len=13369 bytes=68882
@@ -189,7 +191,7 @@ extern char *FE_CacheDir;
 static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
-		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] URL ...\n");
+		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] URL ...\n");
 	exit(2);
 }
 
@@ -268,6 +270,11 @@ int main(int argc, char **argv)
 				usage();
 			continue;
 		}
+		if (!strcmp(argv[i], "-l") && i + 1 < argc) {
+			i++;
+			nethost_login = strcmp(argv[i], "-") ? argv[i] : NULL;
+			continue;
+		}
 		if (!strcmp(argv[i], "-d") && i + 1 < argc) {
 			post = argv[++i];
 			continue;
@@ -293,6 +300,7 @@ int main(int argc, char **argv)
 			post = NULL;
 		}
 		done = 0;
+		nethost_login_reset();
 		last_bytes = 0;
 		last_sum = 2166136261u;
 		t0 = now();

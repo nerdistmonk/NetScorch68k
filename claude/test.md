@@ -227,7 +227,9 @@ Testing section) and find its clone through `$AB_DIR` (default
   `&vary=`, `&exp=`; `Cache-Control` comes before `Date`), redirects,
   `/reset` and `/reset-late` RSTs, a close after the page (`&fin`, or
   `&close` with `Connection: close`), a count of POSTs received
-  (`/posts`) (see the top of the file). Python's
+  (`/posts`), logins as `user`/`pass` under `/auth/KIND/` (`basic`,
+  `md5`, `sha256`, `sess`, `old` for RFC 2069, `both` for several
+  challenges, `stale`) (see the top of the file). Python's
   `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,
   so test HTTP/1.1 work against this one. The guest reaches it as
   `http://10.0.2.2:8001/`.
@@ -273,7 +275,7 @@ read the new line in `expected.txt` before committing it. By hand:
 
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
-        [-t SECS] [-m dont|normal|super] URL ...
+        [-t SECS] [-m dont|normal|super] [-d DATA] [-l USER:PASS|-] URL ...
 
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
@@ -281,6 +283,9 @@ read the new line in `expected.txt` before committing it. By hand:
   the size and FNV-1a sum of the decoded body. Alerts print as `alert:`
   lines, as the browser would show them. `-o` saves each body.
 - **POST:** `-d DATA` POSTs DATA, form-encoded, to the next URL only.
+- **Logins:** `-l USER:PASS` answers login prompts, at most three per
+  load, for the URLs after it; `-l -` (the default) cancels them. Each
+  prompt prints as a `login:` line.
 - **Load modes:** `-m` applies to the URLs after it, until the next `-m`:
   `dont` is a link or Back, `normal` Reload, `super` shift-Reload.
 - **History:** each load counts as a new session history entry, so a URL

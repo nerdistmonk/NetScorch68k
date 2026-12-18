@@ -39,7 +39,10 @@ extern Bool NET_AskForAuthString(MWContext * context,
 /* returns a authorization string if one is required, otherwise
  * returns NULL
  */
-extern char * NET_BuildAuthString(MWContext * context, URL_Struct *URL_s);
+/* request is the request so far (request_len bytes, not a string):
+ * Digest signs its method and request-target. */
+extern char * NET_BuildAuthString(MWContext * context, URL_Struct *URL_s,
+								  const char *request, size_t request_len);
 
 /*
  * Builds the Proxy-authorization string

@@ -1444,7 +1444,7 @@ net_build_http_request (URL_Struct * URL_s,
              * return code later on to see if authorization will be
              * neccessary
              */
-            if (NULL!=(auth=NET_BuildAuthString(window_id, URL_s))) 
+            if (NULL!=(auth=NET_BuildAuthString(window_id, URL_s, *command, csize))) 
               {
 				*sent_authorization = TRUE;
             	BlockAllocCat(*command, csize, auth, PL_strlen(auth));
