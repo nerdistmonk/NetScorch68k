@@ -10,7 +10,8 @@ url=http://@/long.html?enc=gzip2 status=1 http=200 type=text/html enc=- len=0 by
 url=http://@/big.html?enc=zlib&cl status=1 http=200 type=text/html enc=- len=13624 bytes=68882 sum=5f43e952
 url=http://@/big.html?enc=raw&cl status=1 http=200 type=text/html enc=- len=13618 bytes=68882 sum=5f43e952
 url=http://@/long.html?enc=raw status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
-url=http://@/big.html?enc=corrupt&cl status=1 http=200 type=text/html enc=- len=13369 bytes=68847 sum=fadd6434
+alert: Corruption was detected in the compressed GZip file that was requested
+url=http://@/big.html?enc=corrupt&cl status=-336 http=200 type=text/html enc=- len=13369 bytes=68847 sum=fadd6434
 alert: Corruption was detected in the compressed GZip file that was requested
 url=http://@/long.html?enc=corrupt status=-336 http=200 type=text/html enc=- len=0 bytes=267 sum=845e474e
 url=http://@/big.html?enc=trunc&cl status=1 http=200 type=text/html enc=- len=6684 bytes=32940 sum=87bcb289

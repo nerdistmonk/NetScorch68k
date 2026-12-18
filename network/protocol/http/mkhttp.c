@@ -3130,7 +3130,11 @@ net_pull_http_data(ActiveEntry * ce)
         CE_STATUS = PUTBLOCK(NET_Socket_Buffer, CE_STATUS); /* ALEKS */
 		CD_DISPLAYED_SOME_DATA = TRUE;
 
-		if(CD_ORIGINAL_CONTENT_LENGTH 
+		/* NetScorch: keep a stream error (a damaged gzip page) when it
+		 * comes with the last block, instead of calling it loaded.
+		 */
+		if(CE_STATUS >= 0
+			&& CD_ORIGINAL_CONTENT_LENGTH 
 			&& CE_BYTES_RECEIVED >= CD_ORIGINAL_CONTENT_LENGTH)
 		  {
 			/* normal end of transfer */

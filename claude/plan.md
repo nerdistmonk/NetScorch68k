@@ -148,12 +148,6 @@ local Python server hid):
 Open issues found along the way:
 
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
-- A damaged gzip page sent with `Content-Length` shows what decoded and
-  ends as Done, with no alert. Chunked, the same page alerts "Corruption
-  was detected…". When the last read reaches `Content-Length`,
-  `net_pull_http_data` (`mkhttp.c`) sets `MK_DATA_LOADED` over the error
-  `PUTBLOCK` returned. zlib finds most damage only at the CRC check on
-  that last block, and any converter error on it is lost the same way.
   Found by the host harness and confirmed on the Quadra (`big.html?
   enc=corrupt&cl`). `claude/hosttest/expected.txt` records today's
   behaviour (status 1) until it is fixed.

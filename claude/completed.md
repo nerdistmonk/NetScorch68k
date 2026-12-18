@@ -602,8 +602,13 @@ the plan, and open issues found along the way are listed in `plan.md`.
     gzip members joined end to end, and junk after the last member.
   - Damaged data shows "Corruption was detected in the compressed GZip
     file that was requested" (`mkmessag.c` now uses that string, where
-    1998 showed "Communications exception (-336)"). Data cut short
-    shows what arrived and ends like a cut-off plain page.
+    1998 showed "Communications exception (-336)"). This holds with
+    `Content-Length` too: `net_pull_http_data` (`mkhttp.c`) used to set
+    `MK_DATA_LOADED` over an error from the last block, where zlib's
+    CRC check finds most damage, so the page ended as Done with no
+    alert; it now keeps the error. Checked with `check.sh` and on the
+    Quadra (one request, connection closed, next pages load). Data cut
+    short shows what arrived and ends like a cut-off plain page.
   - `NET_RegisterContentDecoder` (`mkstream.c`) registers the decoder
     for every output except the cache-only ones, so the cache stores
     the encoded bytes (their size matches `Content-Length`) and decodes
