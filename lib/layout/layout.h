@@ -524,6 +524,7 @@ typedef struct lo_MapAreaRec_struct {
 	int32 *coords;
 	int32 coord_cnt;
 	LO_AnchorData *anchor;
+	int16 title;		/* the AREA's own TITLE number, or 0 */
 	struct lo_MapAreaRec_struct *next;
 } lo_MapAreaRec;
 
@@ -536,6 +537,18 @@ typedef struct lo_Certificate_struct {
 #endif /* HTML_CERTIFICATE_SUPPORT */
 
 typedef struct lo_TopState_struct 	lo_TopState;
+
+/* Number of the TITLE that applies to new elements in state, or 0. */
+#define LO_OPEN_TITLE(state) ((state)->top_state->title_stack != NULL ? \
+	(state)->top_state->title_stack->num : 0)
+
+/* An open element while a TITLE applies: its type and the TITLE number
+ * its content gets (its own, or inherited; 0 for TITLE=""). */
+typedef struct lo_TitleRec_struct {
+    intn type;
+    int16 num;
+    struct lo_TitleRec_struct *next;
+} lo_TitleRec;
 
 /* Number of the LABEL open in state, or 0. */
 #define LO_OPEN_LABEL(state) ((state)->top_state->open_label != NULL ? \
@@ -806,6 +819,9 @@ struct lo_TopState_struct {
     PA_Tag *button_tag;		/* open BUTTON, whose text is its label */
     lo_LabelRec *label_list;	/* every LABEL in the document */
     lo_LabelRec *open_label;	/* the LABEL being laid out */
+    char **titles;		/* TITLE texts, numbered from 1 */
+    int16 title_count;
+    lo_TitleRec *title_stack;	/* innermost open element first */
     int16 label_count;
     lo_ControlId *control_ids;	/* controls that have an ID */
     uint8 body_attr;		/* What attributes were set by BODY */
@@ -1111,6 +1127,10 @@ extern void lo_EndLabel(lo_DocState *);
 extern void lo_LabelNoteControl(MWContext *, lo_DocState *, PA_Tag *,
 	LO_FormElementStruct *);
 extern void lo_FreeLabels(lo_TopState *);
+extern void lo_TitleTagStart(MWContext *, lo_DocState *, PA_Tag *);
+extern void lo_TitleTagEnd(lo_DocState *, PA_Tag *);
+extern int16 lo_TitleParam(MWContext *, lo_DocState *, PA_Tag *);
+extern void lo_FreeTitles(lo_TopState *top_state, Bool whole_doc);
 extern void lo_BeginSelectTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndSelectTag(MWContext *, lo_DocState *);
 extern void lo_ProcessKeygenTag(MWContext *, lo_DocState *, PA_Tag *);

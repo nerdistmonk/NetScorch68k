@@ -755,6 +755,7 @@ new_form_element(MWContext *context, lo_DocState *state, int32 type)
 
 	form_element->form_id = doc_lists->current_form_num;
 	form_element->layer_id = lo_CurrentLayerId(state);
+	form_element->title = LO_OPEN_TITLE(state);
 	form_element->element_data = NULL;
 	form_element->element_index = 0;
 #ifdef MOCHA

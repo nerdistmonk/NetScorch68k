@@ -912,3 +912,9 @@ the plan, and open issues found along the way are listed in `plan.md`.
     - DIR on P, DIV and H1–H6 without ALIGN: rtl right-aligns, ltr
       left-aligns; children inherit it. Text isn't reordered (no bidi).
     - `<LI TYPE>` styles that item only, not the ones after it.
+    - TITLE: the status bar shows the TITLE of the text, image or form
+      control under the pointer, inherited from enclosing elements
+      (`TITLE=""` cancels an ancestor's). An image map's AREA shows its
+      own TITLE, otherwise the image's. Optional end tags (P, LI, DT/DD,
+      TD/TR, OPTION) end a title's scope as the parser ends the element.
+      Test page: `html4title.html`.

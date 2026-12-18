@@ -152,6 +152,7 @@ LO_TextBlock * lo_NewTextBlock ( MWContext * context,
 	block->text_attr = NULL;
 	block->anchor_href = NULL;
 	block->label = 0;
+	block->title = 0;
 	block->ele_attrmask = 0;
 	block->format_mode = 0;
 	
@@ -211,6 +212,7 @@ LO_TextBlock * lo_NewTextBlock ( MWContext * context,
      */
 	block->anchor_href = state->current_anchor;
 	block->label = LO_OPEN_LABEL(state);
+	block->title = LO_OPEN_TITLE(state);
 	
 	if ( state->font_stack != NULL )
 		{
@@ -488,6 +490,7 @@ lo_new_text_element(MWContext *context,
 
 	text_ele->anchor_href = state->current_anchor;
 	text_ele->label = LO_OPEN_LABEL(state);
+	text_ele->title = LO_OPEN_TITLE(state);
 
 	if (state->font_stack == NULL)
 	{
@@ -1012,6 +1015,7 @@ lo_InsertWordBreak(MWContext *context, lo_DocState *state)
 	text_ele->text_len = 0;
 	text_ele->anchor_href = state->current_anchor;
 	text_ele->label = LO_OPEN_LABEL(state);
+	text_ele->title = LO_OPEN_TITLE(state);
 
 	if (state->font_stack == NULL)
 	{
@@ -1493,6 +1497,7 @@ XP_TRACE(("lo_BreakOldElement, flush text.\n"));
 			}
 			new_text_data->anchor_href = text_data->anchor_href;
 			new_text_data->label = text_data->label;
+			new_text_data->title = text_data->title;
 			new_text_data->text_attr = text_data->text_attr;
 			new_text_data->x = state->x;
 			new_text_data->y = state->y;
@@ -4117,6 +4122,7 @@ lo_PlaceBulletStr(MWContext *context, lo_DocState *state)
 
 	bullet_text->anchor_href = state->current_anchor;
 	bullet_text->label = 0;
+	bullet_text->title = LO_OPEN_TITLE(state);
 
 	bullet_text->ele_attrmask = 0;
 	if (state->breakable != FALSE)
@@ -4197,6 +4203,7 @@ lo_make_quote_text(MWContext *context, lo_DocState *state, int32 margin)
 
 	quote_text->anchor_href = state->current_anchor;
 	quote_text->label = 0;
+	quote_text->title = LO_OPEN_TITLE(state);
 
 	quote_text->ele_attrmask = 0;
 	if (state->breakable != FALSE)
@@ -5353,6 +5360,7 @@ lo_CurrentTextBlock ( MWContext * context, lo_DocState * state )
 		textBlock->text_attr = NULL;
 		textBlock->anchor_href = NULL;
 		textBlock->label = 0;
+		textBlock->title = 0;
 		textBlock->ele_attrmask = 0;
 		textBlock->format_mode = 0;
 		
@@ -5397,6 +5405,7 @@ lo_CurrentTextBlock ( MWContext * context, lo_DocState * state )
 		 * text state out of the layout state.  */
 		textBlock->anchor_href = state->current_anchor;
 		textBlock->label = LO_OPEN_LABEL(state);
+		textBlock->title = LO_OPEN_TITLE(state);
 		
 		if ( state->font_stack != NULL )
 			{
@@ -6435,6 +6444,7 @@ void lo_LayoutTextBlock ( MWContext * context, lo_DocState * state, Bool flushLa
 
 				text_data->anchor_href = block->anchor_href;
 				text_data->label = block->label;
+				text_data->title = block->title;
 				text_data->text_attr = block->text_attr;
 				text_data->ele_attrmask = block->ele_attrmask;
 				
@@ -7997,6 +8007,7 @@ void lo_BreakOldTextBlockElement(MWContext *context, lo_DocState *state)
 
 		new_text_data->anchor_href = block->anchor_href;
 		new_text_data->label = block->label;
+		new_text_data->title = block->title;
 		new_text_data->text_attr = block->text_attr;
 		new_text_data->ele_attrmask = block->ele_attrmask;
 		

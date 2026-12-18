@@ -52,5 +52,6 @@ Handle qdfe_secret_get(MWContext *cx);
 void qdfe_secret_set(MWContext *cx, const char *s, long n);
 /* The absolute URL of the link at pt, or NULL; free it with XP_FREE. */
 char *qdfe_link_at(MWContext *cx, Point pt);
+const char *qdfe_title_at(MWContext *cx, Point pt);
 
 #endif

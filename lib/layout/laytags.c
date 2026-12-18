@@ -4618,6 +4618,361 @@ lo_in_rtl_override(lo_DocState *state)
 	return FALSE;
 }
 
+/*
+ * TITLE (HTML 4.01 7.4.3): advisory text about an element and what it
+ * contains, which the front end shows when the pointer is over it.  Each
+ * distinct text is kept once in top_state->titles; text, images and form
+ * controls carry the number of the innermost TITLE that applies.  Open
+ * elements are tracked on top_state->title_stack, but only while some
+ * TITLE applies, so a page without TITLE costs one string search per
+ * tag.  Optional end tags are ended as the parser's own rules would end
+ * them: a new LI ends the open LI, a block ends an open P, and so on.
+ */
+static Bool
+lo_title_inline(intn type)
+{
+	switch (type)
+	{
+		case P_ANCHOR: case P_ABBR: case P_ACRONYM: case P_BOLD:
+		case P_BIG: case P_BDO: case P_CITATION: case P_CODE:
+		case P_DFN: case P_EMPHASIZED: case P_FONT: case P_ITALIC:
+		case P_KEYBOARD: case P_Q: case P_STRIKEOUT: case P_STRIKE:
+		case P_SAMPLE: case P_SMALL: case P_SPAN: case P_STRONG:
+		case P_SUB: case P_SUPER: case P_FIXED: case P_UNDERLINE:
+		case P_VARIABLE: case P_LABEL: case P_INS: case P_DEL:
+		case P_BLINK: case P_NOBREAK: case P_BUTTON: case P_SELECT:
+		case P_TEXTAREA: case P_OPTION: case P_OPTGROUP: case P_OBJECT:
+		case P_MAP:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
+/* Starts a block, which ends an open P. */
+static Bool
+lo_title_block(intn type)
+{
+	switch (type)
+	{
+		case P_PARAGRAPH: case P_DIVISION: case P_HEADER_1:
+		case P_HEADER_2: case P_HEADER_3: case P_HEADER_4:
+		case P_HEADER_5: case P_HEADER_6: case P_UNUM_LIST:
+		case P_NUM_LIST: case P_MENU: case P_DIRECTORY:
+		case P_DESC_LIST: case P_PREFORMAT: case P_LISTING_TEXT:
+		case P_PLAIN_TEXT: case P_BLOCKQUOTE: case P_TABLE: case P_FORM:
+		case P_HRULE: case P_ADDRESS: case P_CENTER: case P_FIELDSET:
+		case P_MULTICOLUMN:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
+static Bool
+lo_title_is(intn type, intn a, intn b, intn c, intn d)
+{
+	return (type == a || type == b || type == c || type == d);
+}
+
+/* An element with no content, so its TITLE is its own only. */
+static Bool
+lo_title_empty(intn type)
+{
+	if (lo_title_is(type, P_LIST_ITEM, P_DESC_TITLE, P_DESC_TEXT, P_NSDT) ||
+	    type == P_OPTION)
+	{
+		return FALSE;
+	}
+	return lo_IsEmptyTag((TagType)type);
+}
+
+/* For the tag closing (a start tag if !is_end): whether entry is one it
+ * ends, and whether entry stops the search. */
+static Bool
+lo_title_ends(intn entry, intn closing, Bool is_end)
+{
+	if (is_end)
+		return (entry == closing);
+	switch (closing)
+	{
+		case P_LIST_ITEM:
+			return (entry == P_LIST_ITEM);
+		case P_DESC_TITLE: case P_DESC_TEXT: case P_NSDT:
+			return lo_title_is(entry, P_DESC_TITLE, P_DESC_TEXT,
+				P_NSDT, P_NSDT);
+		case P_TABLE_DATA: case P_TABLE_HEADER:
+			return lo_title_is(entry, P_TABLE_DATA, P_TABLE_HEADER,
+				P_TABLE_HEADER, P_TABLE_HEADER);
+		case P_TABLE_ROW:
+			return (entry == P_TABLE_ROW);
+		case P_THEAD: case P_TBODY: case P_TFOOT:
+			return lo_title_is(entry, P_THEAD, P_TBODY, P_TFOOT, P_TFOOT);
+		case P_OPTION:
+			return (entry == P_OPTION);
+		case P_OPTGROUP:
+			return lo_title_is(entry, P_OPTION, P_OPTGROUP, P_OPTGROUP,
+				P_OPTGROUP);
+		default:
+			return (lo_title_block(closing) && entry == P_PARAGRAPH);
+	}
+}
+
+static Bool
+lo_title_stops(intn entry, intn closing, Bool is_end)
+{
+	if (!is_end)
+	{
+		switch (closing)
+		{
+			case P_LIST_ITEM:
+				return (lo_title_is(entry, P_UNUM_LIST, P_NUM_LIST,
+					P_MENU, P_DIRECTORY) || lo_title_is(entry,
+					P_TABLE, P_TABLE_DATA, P_TABLE_HEADER, P_TABLE));
+			case P_DESC_TITLE: case P_DESC_TEXT: case P_NSDT:
+				return lo_title_is(entry, P_DESC_LIST, P_TABLE,
+					P_TABLE_DATA, P_TABLE_HEADER);
+			case P_TABLE_DATA: case P_TABLE_HEADER:
+				return lo_title_is(entry, P_TABLE_ROW, P_TABLE,
+					P_TABLE, P_TABLE);
+			case P_TABLE_ROW:
+				return lo_title_is(entry, P_TABLE, P_THEAD, P_TBODY,
+					P_TFOOT);
+			case P_THEAD: case P_TBODY: case P_TFOOT:
+				return (entry == P_TABLE);
+			case P_OPTION: case P_OPTGROUP:
+				return (entry == P_SELECT);
+			default:
+				return !lo_title_inline(entry);
+		}
+	}
+	if (lo_title_inline(closing))
+		return !lo_title_inline(entry);
+	if (closing == P_TABLE)
+		return FALSE;
+	if (lo_title_is(closing, P_TABLE_ROW, P_TABLE_DATA, P_TABLE_HEADER,
+		P_CAPTION) || lo_title_is(closing, P_THEAD, P_TBODY, P_TFOOT,
+		P_TFOOT))
+	{
+		return (entry == P_TABLE);
+	}
+	return lo_title_is(entry, P_TABLE, P_TABLE_DATA, P_TABLE_HEADER,
+		P_CAPTION);
+}
+
+/* Pops through the innermost entry closing ends, if one comes before an
+ * entry that stops the search. */
+static void
+lo_title_close(lo_TopState *top_state, intn closing, Bool is_end)
+{
+	lo_TitleRec *rec;
+	lo_TitleRec *next;
+
+	for (rec = top_state->title_stack; rec != NULL; rec = rec->next)
+	{
+		if (lo_title_ends(rec->type, closing, is_end))
+			break;
+		if (lo_title_stops(rec->type, closing, is_end))
+			return;
+	}
+	if (rec == NULL)
+		return;
+	do
+	{
+		next = top_state->title_stack;
+		top_state->title_stack = next->next;
+		XP_DELETE(next);
+	} while (next != rec);
+}
+
+/* The number for TITLE text, adding it if it is new. */
+static int16
+lo_title_number(lo_TopState *top_state, char *text)
+{
+	char **titles;
+	char *copy;
+	char *p;
+	int16 i;
+
+	for (p = text; *p != '\0'; p++)
+	{
+		if (*p == '\r' || *p == '\n' || *p == '\t')
+			*p = ' ';
+	}
+	for (i = 0; i < top_state->title_count; i++)
+	{
+		if (XP_STRCMP(top_state->titles[i], text) == 0)
+			return (int16)(i + 1);
+	}
+	if (top_state->title_count >= 0x7FFF)
+		return 0;
+	copy = XP_STRDUP(text);
+	if (copy == NULL)
+	{
+		top_state->out_of_memory = TRUE;
+		return 0;
+	}
+	titles = (char **)XP_REALLOC(top_state->titles,
+		(top_state->title_count + 1) * sizeof(char *));
+	if (titles == NULL)
+	{
+		XP_FREE(copy);
+		top_state->out_of_memory = TRUE;
+		return 0;
+	}
+	top_state->titles = titles;
+	titles[top_state->title_count] = copy;
+	return ++top_state->title_count;
+}
+
+/* The tag's TITLE number: 0 for TITLE="", -1 if it has none. */
+static int16
+lo_title_fetch(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	PA_Block buff;
+	char *str;
+	Bool maybe;
+	int16 num = 0;
+
+	if (tag->data == NULL)
+		return -1;
+	PA_LOCK(str, char *, tag->data);
+	maybe = (XP_STRCASESTR(str, PARAM_TITLE) != NULL);
+	PA_UNLOCK(tag->data);
+	if (!maybe)
+		return -1;
+	buff = lo_FetchParamValue(context, tag, PARAM_TITLE);
+	if (buff == NULL)
+		return -1;
+	PA_LOCK(str, char *, buff);
+	if (*str != '\0')
+		num = lo_title_number(state->top_state, str);
+	PA_UNLOCK(buff);
+	PA_FREE(buff);
+	return num;
+}
+
+int16
+lo_TitleParam(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	int16 num = lo_title_fetch(context, state, tag);
+
+	return (num < 0) ? 0 : num;
+}
+
+/* Before a tag is laid out: end what it implicitly ends, and open its
+ * TITLE scope. */
+void
+lo_TitleTagStart(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	lo_TopState *top_state = state->top_state;
+	lo_TitleRec *rec;
+	int16 num;
+
+	if (tag->is_end || tag->type == P_TEXT || tag->type == P_UNKNOWN ||
+	    tag->type == P_TITLE || tag->type == P_SCRIPT ||
+	    tag->type == P_STYLE || tag->type == P_HTML ||
+	    tag->type == P_HEAD || tag->type == P_COLGROUP)
+	{
+		return;
+	}
+	if (top_state->title_stack != NULL)
+		lo_title_close(top_state, tag->type, FALSE);
+	num = lo_title_fetch(context, state, tag);
+	if (num < 0)
+	{
+		if (top_state->title_stack == NULL)
+			return;
+		num = top_state->title_stack->num;
+	}
+	rec = XP_NEW(lo_TitleRec);
+	if (rec == NULL)
+	{
+		top_state->out_of_memory = TRUE;
+		return;
+	}
+	rec->type = tag->type;
+	rec->num = num;
+	rec->next = top_state->title_stack;
+	top_state->title_stack = rec;
+}
+
+/* After a tag is laid out: an end tag, or an element with no content,
+ * closes its TITLE scope. */
+void
+lo_TitleTagEnd(lo_DocState *state, PA_Tag *tag)
+{
+	lo_TopState *top_state = state->top_state;
+	lo_TitleRec *rec = top_state->title_stack;
+
+	if (rec == NULL)
+		return;
+	if (!tag->is_end)
+	{
+		if (lo_title_empty(tag->type) && rec->type == tag->type)
+		{
+			top_state->title_stack = rec->next;
+			XP_DELETE(rec);
+		}
+		return;
+	}
+	lo_title_close(top_state, tag->type, TRUE);
+}
+
+/* Ends every open TITLE scope; the titles themselves go only with the
+ * whole document, since a relayout replays tags against the same table. */
+void
+lo_FreeTitles(lo_TopState *top_state, Bool whole_doc)
+{
+	lo_TitleRec *rec;
+	int16 i;
+
+	while (top_state->title_stack != NULL)
+	{
+		rec = top_state->title_stack;
+		top_state->title_stack = rec->next;
+		XP_DELETE(rec);
+	}
+	if (!whole_doc)
+		return;
+	for (i = 0; i < top_state->title_count; i++)
+		XP_FREE(top_state->titles[i]);
+	XP_FREEIF(top_state->titles);
+	top_state->titles = NULL;
+	top_state->title_count = 0;
+}
+
+/* The TITLE that applies to element, or NULL. */
+const char *
+LO_ElementTitle(MWContext *context, LO_Element *element)
+{
+	lo_TopState *top_state;
+	int16 num = 0;
+
+	if (element == NULL)
+		return NULL;
+	switch (element->type)
+	{
+		case LO_TEXT:
+			num = element->lo_text.title;
+			break;
+		case LO_IMAGE:
+			num = element->lo_image.title;
+			break;
+		case LO_FORM_ELE:
+			num = element->lo_form.title;
+			break;
+		default:
+			break;
+	}
+	if (num <= 0)
+		return NULL;
+	top_state = lo_FetchTopState(XP_DOCID(context));
+	if (top_state == NULL || num > top_state->title_count)
+		return NULL;
+	return top_state->titles[num - 1];
+}
+
 /*************************************
  * Function: lo_LayoutTag
  *
@@ -4753,6 +5108,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 	{
 		lo_SetStyleSheetProperties(context, style_struct, tag);
 	}
+
+	lo_TitleTagStart(context, state, tag);
 	
 	switch(tag->type)
 	  {
@@ -7770,6 +8127,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			style_struct = NULL;
 		}
 	}
+
+	lo_TitleTagEnd(state, tag);
 
     /* the last argument is TRUE if we started in the head 
      */

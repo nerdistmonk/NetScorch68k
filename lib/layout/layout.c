@@ -6135,6 +6135,7 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 	{
 		lo_FreeLabels(state->top_state);
 	}
+	lo_FreeTitles(state->top_state, bWholeDoc);
 
 	if(resize_reload)
 	{

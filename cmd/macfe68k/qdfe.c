@@ -2374,6 +2374,40 @@ char *qdfe_link_at(MWContext *cx, Point pt)
 	return copy;
 }
 
+/* The TITLE of what is under pt, or NULL.  The text belongs to layout
+ * and lasts only until the next call into it. */
+const char *qdfe_title_at(MWContext *cx, Point pt)
+{
+	LO_Element *ele;
+	LO_Any *any;
+	int32 left, top;
+	const char *t;
+
+	ele = LO_XYToElement(cx, pt.h, pt.v, NULL);
+	if (!ele)
+		return NULL;
+	/* LO_XYToElement gives the nearest element on the line, but a
+	 * title only applies over the element itself. */
+	any = &ele->lo_any;
+	left = any->x + any->x_offset;
+	top = any->y + any->y_offset;
+	if (pt.h < left || pt.v < top || pt.h >= left + any->width ||
+	    pt.v >= top + any->height)
+		return NULL;
+	if (ele->type == LO_IMAGE) {
+		LO_ImageStruct *im = &ele->lo_image;
+
+		if (im->image_attr && im->image_attr->usemap_name) {
+			t = LO_MapXYToAreaTitle(cx, im,
+				pt.h - (left + im->border_width),
+				pt.v - (top + im->border_width));
+			if (t)
+				return t;
+		}
+	}
+	return LO_ElementTitle(cx, ele);
+}
+
 static int init_images(MWContext *cx)
 {
 	IL_RGBBits rgb;

@@ -416,6 +416,7 @@ lo_BeginMapArea(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 
 	area->type = AREA_SHAPE_RECT;
+	area->title = lo_TitleParam(context, state, tag);
 	area->coords = NULL;
 	area->coord_cnt = 0;
 	area->anchor = NULL;
@@ -912,6 +913,44 @@ LO_MapXYToAreaAnchor(MWContext *context, LO_ImageStruct *image,
 
 	anchor = lo_MapXYToAnchorData(context, state, map, x, y);
 	return(anchor);
+}
+
+/*
+ * The TITLE of the USEMAP area at x,y in image, or NULL.
+ */
+const char *
+LO_MapXYToAreaTitle(MWContext *context, LO_ImageStruct *image,
+			int32 x, int32 y)
+{
+	lo_TopState *top_state;
+	lo_MapAreaRec *area;
+
+	(void)LO_MapXYToAreaAnchor(context, image, x, y);
+	if (image->image_attr == NULL ||
+	    image->image_attr->usemap_ptr == NULL)
+	{
+		return(NULL);
+	}
+	top_state = lo_FetchTopState(XP_DOCID(context));
+	if (top_state == NULL)
+	{
+		return(NULL);
+	}
+	area = ((lo_MapRec *)image->image_attr->usemap_ptr)->areas;
+	while (area != NULL)
+	{
+		if (lo_is_location_in_area(area, x, y) != FALSE)
+		{
+			break;
+		}
+		area = area->next;
+	}
+	if (area == NULL || area->title <= 0 ||
+	    area->title > top_state->title_count)
+	{
+		return(NULL);
+	}
+	return(top_state->titles[area->title - 1]);
 }
 
 /* #ifndef NO_TAB_NAVIGATION */

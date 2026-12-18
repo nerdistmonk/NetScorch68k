@@ -103,9 +103,8 @@ Left:
   milestone 3: characters Mac Roman lacks (`&euro;`, `&alpha;`,
   `&rarr;`) show as `?` until the character-set work, and `IFRAME`
   shows its fallback content until frames exist. Still open from the
-  attribute audit: TITLE (tooltips), TABINDEX and ACCESSKEY, which
-  need keyboard focus moving between controls and links (Tab does
-  nothing yet). CSS is separate
+  attribute audit: TABINDEX and ACCESSKEY, which need keyboard
+  focus moving between controls and links (Tab does nothing yet). CSS is separate
   (Netscape 4's CSS1 is partial).
 
 Open issues found along the way:

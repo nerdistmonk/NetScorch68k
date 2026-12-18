@@ -95,6 +95,7 @@ typedef struct bwin {
 	int doc_started; /* the load in progress has reached layout */
 	int stopped; /* Command-. stopped the current load */
 	char status[256];
+	char hover[256]; /* TITLE under the pointer; shown over status */
 	unsigned long prog_total, prog_read, prog_start;
 	int prog_unknown; /* connections of unknown length */
 	RgnHandle damage; /* updates held back by a modal dialog */
@@ -205,7 +206,7 @@ static void draw_status(void)
 	TextFont(kFontIDGeneva);
 	TextSize(9);
 	TextFace(0);
-	c2p(B->status, p);
+	c2p(B->hover[0] ? B->hover : B->status, p);
 	MoveTo((short)(r.left + 4), (short)(r.bottom - 4));
 	DrawString(p);
 	TextFont(font);
@@ -236,6 +237,48 @@ static void set_status(const char *msg)
 		return;
 	strncpy(B->status, msg, sizeof B->status - 1);
 	draw_status();
+}
+
+static void set_hover(const char *t)
+{
+	if (!t)
+		t = "";
+	if (!strncmp(B->hover, t, sizeof B->hover - 1))
+		return;
+	strncpy(B->hover, t, sizeof B->hover - 1);
+	draw_status();
+}
+
+/* Shows the TITLE of what the pointer is over in the front window's
+ * status strip.  Looked up when the pointer moves, and now and then
+ * while it rests, since the page can change under it. */
+static void track_hover(void)
+{
+	static Point last;
+	static bwin *last_win;
+	static unsigned long last_tick;
+	Point pt;
+	unsigned long now = TickCount();
+	const char *t = NULL;
+
+	chrome_state();
+	GetMouse(&pt);
+	if (B == last_win && pt.h == last.h && pt.v == last.v &&
+	    now - last_tick < 30) {
+		page_state();
+		return;
+	}
+	last = pt;
+	last_win = B;
+	last_tick = now;
+	if (pt.h >= B->page.left && pt.h < B->page.right &&
+	    pt.v >= B->page.top && pt.v < B->page.bottom) {
+		page_state();
+		GetMouse(&pt);
+		t = qdfe_title_at(B->cx, pt);
+	}
+	set_hover(t);
+	page_state();
 }
 
 static int btn_enabled(int i)
@@ -2393,9 +2436,13 @@ int main(void)
 			B = b;
 			update_bar();
 			update_buttons();
+			if (b->hover[0] && (b != front_window() ||
+					    FrontWindow() != b->win))
+				set_hover(NULL);
 		}
 		B = front_window();
 		if (B && FrontWindow() == B->win) {
+			track_hover();
 			if (B->loc_active) {
 				chrome_state();
 				TEIdle(B->loc);

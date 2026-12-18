@@ -407,6 +407,7 @@
 #define PARAM_FRAME		"frame"
 #define PARAM_RULES		"rules"
 #define PARAM_FOR		"for"
+#define PARAM_TITLE		"title"
 
 /* Mocha event handler names */
 #define PARAM_ONLOAD		"onload"

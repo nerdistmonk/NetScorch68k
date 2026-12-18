@@ -1,0 +1,13 @@
+<html><head><title>TITLE attribute</title></head><body>
+<p title="para-one">P1 has a title; <span title="span-inner">SPAN inner</span> back to P1;
+<b>bold inherits P1</b>; <em title="">EM cancels</em>.
+<p>P2 has none (implicit close of P1)
+<p><a href="#x" title="link-title">titled link</a> and <img src="test.gif" width="40" height="40" title="img-title">
+<form><input type="text" size="8" title="input-title" value="field"></form>
+<ul title="list-title"><li title="li-one">item one<li>item two (list-title)</ul>
+<table border="1"><tr title="row-title"><td title="cell-a">cell A</td><td>cell B (row-title)</td></tr>
+<caption title="cap-title">caption</caption></table>
+<map name="m"><area shape="rect" coords="0,0,20,40" href="/l" title="area-left"><area shape="rect" coords="20,0,40,40" href="/r"></map>
+<img src="test.gif" width="40" height="40" usemap="#m" title="map-img" border="0"> (left half: area-left, right: map-img)
+<p>no title here &amp; <span title="a &amp; b">entity title</span>
+</body></html>
