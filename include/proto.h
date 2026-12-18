@@ -188,6 +188,8 @@ extern void LO_ResetForm(MWContext *context,
 	LO_FormElementStruct *form_element);
 extern LO_FormElementStruct *
 LO_FormRadioSet(MWContext *context, LO_FormElementStruct *form_element);
+extern LO_FormElementStruct *LO_LabelControl(MWContext *context,
+	LO_Element *element);
 extern void LO_SaveFormData(MWContext *context);
 extern void LO_CloneFormData(SHIST_SavedData *, MWContext *context,
 	URL_Struct *url_struct);

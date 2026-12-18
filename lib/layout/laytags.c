@@ -6702,6 +6702,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else if (state->top_state->in_form != FALSE)
 			{
+				lo_EndLabel(state);
 				lo_EndForm(context, state);
 				lo_SetLineBreakState(context, state, FALSE,
 									 LO_LINEFEED_BREAK_HARD, 2, FALSE);
@@ -6869,6 +6870,13 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 
 		case P_OPTGROUP:
 			lo_process_optgroup_tag(context, state, tag);
+			break;
+
+		case P_LABEL:
+			if (tag->is_end == FALSE)
+				lo_BeginLabel(context, state, tag);
+			else
+				lo_EndLabel(state);
 			break;
 
 		case P_FIELDSET:

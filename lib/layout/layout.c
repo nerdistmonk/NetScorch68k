@@ -6131,6 +6131,10 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 		PA_FreeTag(state->top_state->button_tag);
 		state->top_state->button_tag = NULL;
 	}
+	if (bWholeDoc)
+	{
+		lo_FreeLabels(state->top_state);
+	}
 
 	if(resize_reload)
 	{

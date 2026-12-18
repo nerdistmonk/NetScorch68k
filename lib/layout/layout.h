@@ -531,6 +531,29 @@ typedef struct lo_Certificate_struct {
 
 typedef struct lo_TopState_struct 	lo_TopState;
 
+/* Number of the LABEL open in state, or 0. */
+#define LO_OPEN_LABEL(state) ((state)->top_state->open_label != NULL ? \
+	(state)->top_state->open_label->num : 0)
+
+/* A LABEL and the control it labels, by its saved form data index (stable
+ * across relayout, unlike the element). Text and images inside the label
+ * carry its number in their label field, which reflow keeps. */
+typedef struct lo_LabelRec_struct {
+    char *for_id;		/* FOR, or NULL: the first control inside */
+    int32 control;		/* element_index of the control, or -1 */
+    int32 control_layer;	/* the control's layer_id */
+    int16 num;			/* numbered from 1 */
+    struct lo_LabelRec_struct *next;
+} lo_LabelRec;
+
+/* A control with an ID, for labels whose FOR comes after it. */
+typedef struct lo_ControlId_struct {
+    char *id;
+    int32 control;
+    int32 control_layer;
+    struct lo_ControlId_struct *next;
+} lo_ControlId;
+
 
 #ifdef TEST_16BIT
 #define XP_WIN16
@@ -775,6 +798,10 @@ struct lo_TopState_struct {
     PRPackedBool optgroup_disabled; /* that OPTGROUP is DISABLED */
     PA_Block optgroup_label;	/* its LABEL, until its first OPTION */
     PA_Tag *button_tag;		/* open BUTTON, whose text is its label */
+    lo_LabelRec *label_list;	/* every LABEL in the document */
+    lo_LabelRec *open_label;	/* the LABEL being laid out */
+    int16 label_count;
+    lo_ControlId *control_ids;	/* controls that have an ID */
     uint8 body_attr;		/* What attributes were set by BODY */
     char *unknown_head_tag;	/* ignore content in this case if non-NULL */
     char *base_target;		/* Base target of urls in this document */
@@ -1073,6 +1100,11 @@ extern void lo_BeginOptionTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndOptionTag(MWContext *, lo_DocState *, PA_Block );
 extern void lo_BeginButtonTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndButtonTag(MWContext *, lo_DocState *);
+extern void lo_BeginLabel(MWContext *, lo_DocState *, PA_Tag *);
+extern void lo_EndLabel(lo_DocState *);
+extern void lo_LabelNoteControl(MWContext *, lo_DocState *, PA_Tag *,
+	LO_FormElementStruct *);
+extern void lo_FreeLabels(lo_TopState *);
 extern void lo_BeginSelectTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndSelectTag(MWContext *, lo_DocState *);
 extern void lo_ProcessKeygenTag(MWContext *, lo_DocState *, PA_Tag *);

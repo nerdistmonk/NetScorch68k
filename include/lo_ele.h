@@ -349,6 +349,7 @@ typedef struct LO_TextBlock_struct {
     LO_AnchorData *	anchor_href;
     uint16			ele_attrmask; /* breakable, secure, selected, etc. */
     uint16			format_mode;
+    int16			label;	/* LABEL number, or 0 */
     	
     LO_TextStruct *	startTextElement;
     LO_TextStruct *	endTextElement;
@@ -420,6 +421,7 @@ struct LO_TextStruct_struct {
     int16 sel_start;
     int16 sel_end;
     intn bullet_type;		/* set to MQUOTE in lo_make_quote_text, and other things in lo_PlaceBulletStr. */
+    int16 label;		/* LABEL it is inside (numbered from 1), or 0 */
 };
 
 
@@ -513,6 +515,7 @@ struct LO_ImageStruct_struct {
     intn seq_num;
     PRPackedBool pending_mocha_event;
     LO_ImageStruct *next_image; /* next image in list for this document */
+    int16 label;		/* LABEL it is inside (numbered from 1), or 0 */
 };
 
 /* Tiling mode for implementing CSS's background-repeat property */

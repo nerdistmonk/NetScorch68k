@@ -2205,6 +2205,7 @@ lo_BeginSelectTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			form_data->saved_tag = PA_CloneMDLTag(tag);
 	}
 
+	lo_LabelNoteControl(context, state, tag, form_element);
 	state->current_ele = (LO_Element *)form_element;
 	state->cur_ele_type = LO_FORM_ELE;
 }
@@ -2356,6 +2357,7 @@ lo_BeginTextareaTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 
 	attr = lo_PopFont(state, tag->type);
 
+	lo_LabelNoteControl(context, state, tag, form_element);
 	state->current_ele = (LO_Element *)form_element;
         state->cur_ele_type = LO_FORM_ELE;
 }
@@ -2522,6 +2524,7 @@ lo_ProcessInputTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		  }
 
 		lo_add_form_element(context, state, form_element);
+		lo_LabelNoteControl(context, state, tag, form_element);
 	}
 
 #ifdef MOCHA
@@ -2684,10 +2687,247 @@ lo_EndButtonTag(MWContext *context, lo_DocState *state)
 
 	form_data->disabled = disabled;
 	lo_add_form_element(context, state, form_element);
+	lo_LabelNoteControl(context, state, tag, form_element);
 #ifdef MOCHA
 	lo_ReflectFormElement(context, state, tag, form_element);
 #endif
 	PA_FreeTag(tag);
+}
+
+
+/*
+ * HTML 4 LABEL. Clicking a label acts on its control: the one named by
+ * FOR (an ID), or else the first control inside it. Labels can't nest, so
+ * a LABEL closes any open one; so do </FORM> and the end of the document.
+ */
+static char *
+lo_label_param(MWContext *context, PA_Tag *tag, char *param)
+{
+	PA_Block buff;
+	char *str;
+	char *copy;
+
+	buff = lo_FetchParamValue(context, tag, param);
+	if (buff == NULL)
+	{
+		return(NULL);
+	}
+	PA_LOCK(str, char *, buff);
+	copy = (*str != '\0') ? XP_STRDUP(str) : NULL;
+	PA_UNLOCK(buff);
+	PA_FREE(buff);
+	return(copy);
+}
+
+void
+lo_BeginLabel(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	lo_TopState *top_state;
+	lo_LabelRec *label;
+	lo_ControlId *cid;
+
+	top_state = state->top_state;
+	lo_EndLabel(state);
+	label = XP_NEW_ZAP(lo_LabelRec);
+	if (label == NULL)
+	{
+		top_state->out_of_memory = TRUE;
+		return;
+	}
+	label->for_id = lo_label_param(context, tag, PARAM_FOR);
+	label->control = -1;
+	if (label->for_id != NULL)
+	{
+		for (cid = top_state->control_ids; cid != NULL; cid = cid->next)
+		{
+			if (XP_STRCMP(cid->id, label->for_id) == 0)
+			{
+				label->control = cid->control;
+				label->control_layer = cid->control_layer;
+				break;
+			}
+		}
+	}
+	label->num = ++top_state->label_count;
+	label->next = top_state->label_list;
+	top_state->label_list = label;
+	top_state->open_label = label;
+}
+
+void
+lo_EndLabel(lo_DocState *state)
+{
+	lo_TopState *top_state;
+
+	top_state = state->top_state;
+	top_state->open_label = NULL;
+}
+
+/*
+ * A labelable control was made: give it to the open label if that has
+ * no FOR and no control yet, and to every label whose FOR is its ID.
+ */
+void
+lo_LabelNoteControl(MWContext *context, lo_DocState *state, PA_Tag *tag,
+	LO_FormElementStruct *form_element)
+{
+	lo_TopState *top_state;
+	lo_LabelRec *label;
+	lo_ControlId *cid;
+	char *id;
+
+	if (form_element == NULL || tag == NULL)
+	{
+		return;
+	}
+	top_state = state->top_state;
+	label = top_state->open_label;
+	if (label != NULL && label->for_id == NULL && label->control < 0)
+	{
+		label->control = form_element->element_index;
+		label->control_layer = form_element->layer_id;
+	}
+
+	id = lo_label_param(context, tag, PARAM_ID);
+	if (id == NULL)
+	{
+		return;
+	}
+	/* The first control with an ID wins, as getElementById does. */
+	for (cid = top_state->control_ids; cid != NULL; cid = cid->next)
+	{
+		if (XP_STRCMP(cid->id, id) == 0)
+		{
+			XP_FREE(id);
+			return;
+		}
+	}
+	for (label = top_state->label_list; label != NULL; label = label->next)
+	{
+		if (label->for_id != NULL && label->control < 0 &&
+			XP_STRCMP(label->for_id, id) == 0)
+		{
+			label->control = form_element->element_index;
+			label->control_layer = form_element->layer_id;
+		}
+	}
+	cid = XP_NEW_ZAP(lo_ControlId);
+	if (cid == NULL)
+	{
+		XP_FREE(id);
+		top_state->out_of_memory = TRUE;
+		return;
+	}
+	cid->id = id;
+	cid->control = form_element->element_index;
+	cid->control_layer = form_element->layer_id;
+	cid->next = top_state->control_ids;
+	top_state->control_ids = cid;
+}
+
+void
+lo_FreeLabels(lo_TopState *top_state)
+{
+	lo_LabelRec *label;
+	lo_ControlId *cid;
+
+	while (top_state->label_list != NULL)
+	{
+		label = top_state->label_list;
+		top_state->label_list = label->next;
+		XP_FREEIF(label->for_id);
+		XP_DELETE(label);
+	}
+	top_state->open_label = NULL;
+	top_state->label_count = 0;
+	while (top_state->control_ids != NULL)
+	{
+		cid = top_state->control_ids;
+		top_state->control_ids = cid->next;
+		XP_FREE(cid->id);
+		XP_DELETE(cid);
+	}
+}
+
+/*
+ * The control a click on element acts on, if element is inside a LABEL
+ * that has one; NULL otherwise.
+ */
+LO_FormElementStruct *
+LO_LabelControl(MWContext *context, LO_Element *element)
+{
+	lo_TopState *top_state;
+	lo_LabelRec *label;
+	lo_DocLists *doc_lists;
+	lo_FormData *form;
+	LO_Element **ele_list;
+	LO_FormElementStruct *found;
+	int16 num;
+	intn i;
+
+	if (element == NULL)
+	{
+		return(NULL);
+	}
+	top_state = lo_FetchTopState(XP_DOCID(context));
+	if (top_state == NULL || top_state->doc_state == NULL)
+	{
+		return(NULL);
+	}
+	if (element->type == LO_TEXT)
+	{
+		num = element->lo_text.label;
+	}
+	else if (element->type == LO_IMAGE)
+	{
+		num = element->lo_image.label;
+	}
+	else
+	{
+		return(NULL);
+	}
+	if (num == 0)
+	{
+		return(NULL);
+	}
+	for (label = top_state->label_list; label != NULL; label = label->next)
+	{
+		if (label->num == num)
+		{
+			break;
+		}
+	}
+	if (label == NULL || label->control < 0)
+	{
+		return(NULL);
+	}
+	doc_lists = lo_GetDocListsById(top_state->doc_state,
+		label->control_layer);
+	if (doc_lists == NULL)
+	{
+		return(NULL);
+	}
+	found = NULL;
+	for (form = doc_lists->form_list; form != NULL && found == NULL;
+		form = form->next)
+	{
+		if (form->form_elements == NULL)
+		{
+			continue;
+		}
+		PA_LOCK(ele_list, LO_Element **, form->form_elements);
+		for (i = 0; i < form->form_ele_cnt; i++)
+		{
+			if (ele_list[i] != NULL &&
+				ele_list[i]->lo_form.element_index == label->control)
+			{
+				found = (LO_FormElementStruct *)ele_list[i];
+				break;
+			}
+		}
+		PA_UNLOCK(form->form_elements);
+	}
+	return(found);
 }
 
 static PA_Block

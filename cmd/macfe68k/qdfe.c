@@ -1623,15 +1623,18 @@ void qdfe_blur(MWContext *cx)
 		qdfe_DisplayFormElement(cx, FE_VIEW, fe);
 }
 
+/* Give fe the focus. pt is the click in it, or NULL (a LABEL click) to
+ * leave the caret at the end, or where it was if fe already has the
+ * focus. */
 static void focus_field(MWContext *cx, LO_FormElementStruct *fe,
-			const Rect *r, Point pt, EventModifiers mods)
+			const Rect *r, const Point *pt, EventModifiers mods)
 {
 	LO_FormElementData *d = fe->element_data;
 	Rect in, dest;
 
 	if (d == V->focus_data) {
-		if (V->focus_te)
-			TEClick(pt, (mods & shiftKey) != 0, V->focus_te);
+		if (V->focus_te && pt)
+			TEClick(*pt, (mods & shiftKey) != 0, V->focus_te);
 		return;
 	}
 	qdfe_blur(cx);
@@ -1656,8 +1659,8 @@ static void focus_field(MWContext *cx, LO_FormElementStruct *fe,
 		TEActivate(V->focus_te);
 	}
 	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
-	if (V->focus_te)
-		TEClick(pt, false, V->focus_te);
+	if (V->focus_te && pt)
+		TEClick(*pt, false, V->focus_te);
 }
 
 /* Follow the mouse until release; buttons show inverted while the mouse is
@@ -1875,6 +1878,76 @@ static void list_click(MWContext *cx, LO_FormElementStruct *fe,
 	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
 }
 
+/* Box of a text or image element in document coordinates. */
+static int ele_rect(LO_Element *ele, Rect *r)
+{
+	LO_Any *a = &ele->lo_any;
+	long w = a->width, h = a->height;
+
+	if (ele->type == LO_IMAGE) {
+		w += 2 * ele->lo_image.border_width;
+		h += 2 * ele->lo_image.border_width;
+	} else if (ele->type != LO_TEXT) {
+		return 0;
+	}
+	SetRect(r, (short)(a->x + a->x_offset), (short)(a->y + a->y_offset),
+		(short)(a->x + a->x_offset + w), (short)(a->y + a->y_offset + h));
+	return 1;
+}
+
+/* A click on a LABEL acts on its control as a click on the control would,
+ * without the press-and-release tracking. */
+static LO_FormSubmitData *label_click(MWContext *cx, LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+	ctl_box b;
+	Rect r;
+
+	if (!d || !form_rect(fe, &b, &r)) {
+		qdfe_blur(cx);
+		return NULL;
+	}
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+		if (d->ele_text.disabled || d->ele_text.read_only)
+			break;
+		focus_field(cx, fe, &r, NULL, 0);
+		return NULL;
+	case FORM_TYPE_TEXTAREA:
+		if (d->ele_textarea.disabled || d->ele_textarea.read_only)
+			break;
+		focus_field(cx, fe, &r, NULL, 0);
+		return NULL;
+	case FORM_TYPE_SUBMIT:
+		qdfe_blur(cx);
+		return d->ele_minimal.disabled ? NULL : LO_SubmitForm(cx, fe);
+	case FORM_TYPE_RESET:
+		qdfe_blur(cx);
+		if (!d->ele_minimal.disabled)
+			LO_ResetForm(cx, fe);
+		return NULL;
+	case FORM_TYPE_CHECKBOX:
+		qdfe_blur(cx);
+		if (d->ele_toggle.disabled)
+			break;
+		d->ele_toggle.toggled = !d->ele_toggle.toggled;
+		qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+		return NULL;
+	case FORM_TYPE_RADIO:
+		qdfe_blur(cx);
+		if (d->ele_toggle.disabled)
+			break;
+		LO_FormRadioSet(cx, fe);
+		qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+		return NULL;
+	default:
+		break;
+	}
+	qdfe_blur(cx);
+	return NULL;
+}
+
 LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 {
 	LO_Element *ele;
@@ -1899,6 +1972,17 @@ LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 			pt.h - (im->x + im->x_offset + im->border_width),
 			pt.v - (im->y + im->y_offset + im->border_width));
 	}
+	/* A link inside a label is followed, not passed to the control. The
+	 * hit test gives the nearest element on the line, so the click must
+	 * be inside the label's own box. */
+	if (ele && ele->type != LO_FORM_ELE &&
+	    !(ele->type == LO_TEXT && ele->lo_text.anchor_href) &&
+	    !(ele->type == LO_IMAGE && ele->lo_image.anchor_href) &&
+	    ele_rect(ele, &r) && PtInRect(pt, &r)) {
+		fe = LO_LabelControl(cx, ele);
+		if (fe)
+			return label_click(cx, fe);
+	}
 	if (!ele || ele->type != LO_FORM_ELE ||
 	    !ele->lo_form.element_data ||
 	    !form_rect(&ele->lo_form, &b, &r) || !PtInRect(pt, &r)) {
@@ -1912,12 +1996,12 @@ LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 	case FORM_TYPE_PASSWORD:
 		if (d->ele_text.disabled || d->ele_text.read_only)
 			break;
-		focus_field(cx, fe, &r, pt, mods);
+		focus_field(cx, fe, &r, &pt, mods);
 		break;
 	case FORM_TYPE_TEXTAREA:
 		if (d->ele_textarea.disabled || d->ele_textarea.read_only)
 			break;
-		focus_field(cx, fe, &r, pt, mods);
+		focus_field(cx, fe, &r, &pt, mods);
 		break;
 	case FORM_TYPE_SUBMIT:
 	case FORM_TYPE_RESET:

@@ -1,0 +1,19 @@
+<HTML><HEAD><TITLE>LABEL</TITLE></HEAD><BODY>
+<H3>LABEL</H3>
+<FORM ACTION="/label-submit" METHOD=GET>
+<P><LABEL>Implicit check <INPUT TYPE=checkbox NAME=a VALUE=1></LABEL>
+<P><LABEL FOR="b">FOR before</LABEL> then <INPUT TYPE=checkbox NAME=b ID="b" VALUE=1>
+<P><INPUT TYPE=checkbox NAME=c ID="c" VALUE=1> <LABEL FOR="c">FOR after</LABEL>
+<P><LABEL><INPUT TYPE=radio NAME=r VALUE=x> Radio X</LABEL>
+   <LABEL><INPUT TYPE=radio NAME=r VALUE=y CHECKED> Radio Y</LABEL>
+<P><LABEL FOR="t">Text label</LABEL> <INPUT NAME=t ID="t" VALUE="abc">
+<P><LABEL>Disabled <INPUT TYPE=checkbox NAME=d VALUE=1 DISABLED></LABEL>
+<P><LABEL>Has <A HREF="/linkinlabel">link</A> <INPUT TYPE=checkbox NAME=l VALUE=1></LABEL>
+<P>Outside <LABEL>inside <INPUT TYPE=checkbox NAME=m VALUE=1></LABEL> after
+<TABLE BORDER=1><TR><TD><LABEL FOR="e">Cell label</LABEL></TD>
+<TD><INPUT TYPE=checkbox NAME=e ID="e" VALUE=1></TD></TR></TABLE>
+<P><LABEL>Unclosed <INPUT TYPE=checkbox NAME=u VALUE=1>
+<P><LABEL FOR="s">Submit label</LABEL> <INPUT TYPE=submit ID="s" VALUE="Go">
+</FORM>
+<P>Plain text after form.
+</BODY></HTML>
