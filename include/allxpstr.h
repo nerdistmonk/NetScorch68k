@@ -913,6 +913,14 @@ ResDef(MK_MSG_MAIL_DIRECTORY_CHANGED,    -472,
 will take effect the next time\n\
 you restart Communicator.")
 
+/* NetScorch: no SSL until milestone 2, so an https: page (typed or
+ * redirected to) is refused unless a proxy fetches it. */
+ResDef(MK_NO_SECURE_HTTP,    -473,
+MOZ_NAME_BRAND" can't open secure (https:) pages yet:\n\
+  %.200s\n\n\
+Try the page's http: address instead, or set up\n\
+a proxy server that handles HTTPS.")
+
 END_STR(mcom_include_merrors_i_strings)
 
 /* WARNING: DO NOT TAKE ERROR CODE -666, it is used internally

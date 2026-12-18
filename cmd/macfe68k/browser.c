@@ -53,6 +53,8 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define HOME_URL "http://10.0.2.2:8000/"
 #define BAR_W 16
 #define LINE_H 16
+#define ARROW_STEP (3 * LINE_H) /* an up or down arrow key scrolls this far */
+#define KEY_F5 0x60 /* virtual key code on Apple's extended keyboards */
 #define STATUS_H 15
 #define TOOL_H 26 /* toolbar: 22-pixel buttons, then a dividing line */
 #define BTN_W 22
@@ -1632,11 +1634,22 @@ static void content_click(EventRecord *ev)
 	}
 }
 
+/* Whether the address field or a text field on the page has the focus. */
+static int focused_field(void)
+{
+	edit_field f;
+
+	get_field(&f);
+	chrome_state();
+	return f.id != 0;
+}
+
 static void do_event(EventRecord *ev)
 {
 	WindowPtr w;
 	short part;
 	char c;
+	short key;
 
 	switch (ev->what) {
 	case mouseDown:
@@ -1667,6 +1680,7 @@ static void do_event(EventRecord *ev)
 	case keyDown:
 	case autoKey:
 		c = (char)(ev->message & charCodeMask);
+		key = (short)((ev->message & keyCodeMask) >> 8);
 		if (ev->modifiers & cmdKey) {
 			if (c == '.')
 				stop_load();
@@ -1674,6 +1688,11 @@ static void do_event(EventRecord *ev)
 				update_menus();
 				do_menu(MenuKey(c));
 			}
+		} else if (key == KEY_F5) {
+			if (ev->what == keyDown)
+				reload();
+		} else if ((c == 0x1E || c == 0x1F) && !focused_field()) {
+			scroll_to(scroll_y + (c == 0x1E ? -ARROW_STEP : ARROW_STEP));
 		} else {
 			field_key(c, ev->modifiers);
 		}

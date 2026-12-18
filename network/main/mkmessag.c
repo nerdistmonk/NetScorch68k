@@ -171,6 +171,7 @@ NET_ExplainErrorDetails (int code, ...)
 		break;
 
 	case MK_MALFORMED_URL_ERROR:
+	case MK_NO_SECURE_HTTP:
 	case MK_COULD_NOT_PUT_FILE:
 	case MK_UNABLE_TO_LOCATE_FILE:
 	case MK_NNTP_AUTH_FAILED:

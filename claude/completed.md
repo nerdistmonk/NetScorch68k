@@ -530,3 +530,24 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Checked on the Quadra with a malloc tracker: 20 reloads of the start
     page left the block count and bytes unchanged; `form.html` kept
     "abc" across a reload.
+- Error dialogs say NetScorch, not Mozilla. `allxpstr.h` takes the
+  product names from `xp_brand.h` when `FEATURE_CUSTOM_BRAND` is defined,
+  a switch 1998 left for branded builds; `cmd/macfe68k/xp_brand.h` names
+  NetScorch and CMake defines the switch. The User-Agent and JavaScript's
+  `navigator` still say Mozilla and Netscape, for sites that check them.
+- `https:` is refused until milestone 2, typed or redirected to: netlib
+  sent it in the clear to port 443. Without a proxy, `mkgeturl.c` now
+  fails the load with "NetScorch can't open secure (https:) pages yet"
+  (`MK_NO_SECURE_HTTP`, a new message in `allxpstr.h`); through a proxy
+  it is still fetched. Checked on the Quadra with `modsrv`'s `/redir`:
+  the 301 to `https://` shows the message and nothing else reaches the
+  server; a typed `https:` address does the same.
+- F5 reloads the page (key-down only, so holding it doesn't repeat). The
+  up and down arrow keys scroll the page 48 pixels (three lines) per
+  press, and repeat, when neither the address field nor a text field on
+  the page has the focus; otherwise they go to the field. Checked on the
+  Quadra with `long.html`.
+- Leaving `many.html` no longer trips `client_deleted`
+  (`ilclient.c` line 1350); likely fixed by the socket fix. Checked on the
+  Quadra (33 MHz limit): Back after the page said Done, with no assertion.
+  The page takes over 20 minutes there and starves AppleBridge meanwhile.

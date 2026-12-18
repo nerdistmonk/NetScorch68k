@@ -91,11 +91,6 @@ Left:
   refused-connection error away from the emulator. Kept on purpose while
   releases are only for torture testing (user's call); make it a pref
   once the preferences GUI exists.
-- A redirect to `https://` is fetched over plain HTTP, with `https://`
-  still shown in the address field. Until milestone 2, refuse it with a
-  clear message instead.
-- Error dialogs say "Mozilla" (e.g. "Mozilla is unable to locate the
-  server"); they should say NetScorch.
 - From the user's torture testing:
   - There's no way to open a second window, so only one page can be
     open at a time. Add File > New Window (Cmd-N). Next up. The engine
@@ -104,10 +99,6 @@ Left:
     Netscape's own front end (`cmd/macfe`, C++ PowerPlant, not ported)
     shows what the engine expects when a context is made and freed.
     Tabs could build on this later.
-  - F5 should reload the page.
-  - The up and down arrow keys should scroll the page a few lines per
-    press, like modern browsers, when the address field isn't being
-    edited.
 - **Full HTTP/1.1** (RFC 9110 semantics, RFC 9111 caching, RFC 9112
   messages), required by the user before milestone 2. Done: `Host`,
   kept-open connections, chunked bodies, 100 Continue, conditional
@@ -167,9 +158,6 @@ local Python server hid):
 
 Open issues found along the way:
 
-- Leaving `many.html` trips `client_deleted` at
-  `modules/libimg/src/ilclient.c` line 1350 (not rechecked since the
-  socket fix).
 - Delayed (images off) and insecure (HTTPS) image icons not yet seen.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites

@@ -135,6 +135,7 @@
 extern int MK_CONNECTION_REFUSED;
 extern int MK_CONNECTION_TIMED_OUT;
 extern int MK_MALFORMED_URL_ERROR;
+extern int MK_NO_SECURE_HTTP;
 extern int MK_OUT_OF_MEMORY;
 extern int MK_RELATIVE_TIMEBOMB_MESSAGE;
 extern int MK_RELATIVE_TIMEBOMB_WARNING_MESSAGE;
@@ -2789,9 +2790,18 @@ redo_load_switch:   /* come here on file/ftp retry */
 				this_entry->proxy_addr = proxy_address;
 			}
 			
-		  this_entry->proto_impl = net_get_protocol_impl(this_entry->protocol);
-
-		  if(this_entry->proto_impl)
+		  /* NetScorch has no SSL yet: without a proxy, https: would be
+		   * sent in the clear to port 443. Refuse it. */
+		  if(this_entry->protocol == SECURE_HTTP_TYPE_URL)
+		  {
+				URL_s->error_msg =
+					NET_ExplainErrorDetails(MK_NO_SECURE_HTTP,
+											this_entry->URL_s->address);
+				status = MK_NO_SECURE_HTTP;
+				this_entry->status = MK_NO_SECURE_HTTP;
+		  }
+		  else if((this_entry->proto_impl =
+				   net_get_protocol_impl(this_entry->protocol)) != NULL)
 		  {
 			status = (*this_entry->proto_impl->init)(this_entry);
 		  }
