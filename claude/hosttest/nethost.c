@@ -2,7 +2,7 @@
  *
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
  *           [-m dont|normal|super] [-d DATA] [-l USER:PASS]
- *           [-x HOST:PORT] [-s BYTES] URL ...
+ *           [-x HOST:PORT] [-s BYTES] [-i] URL ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
@@ -13,6 +13,8 @@
  * default; three tries a URL at most). -x sends the http URLs after it
  * through the proxy at HOST:PORT (- for none, the default). -s stops the
  * next URL only, as the Stop button does, once BYTES of its body are in.
+ * -i loads the next URL only as an image in a page is loaded
+ * (FO_CACHE_AND_INTERNAL_IMAGE), rather than as a document.
  * For each URL
  * one line goes to stdout:
  *
@@ -23,7 +25,7 @@
  * from merrors.h); http is the server's status, 0 if the page came from the
  * cache without asking (304 if the cache copy was revalidated); type, enc
  * and len are the URL_Struct's after the load; bytes and sum (FNV-1a) are
- * of the body that reached FO_PRESENT, decoded. -o writes
+ * of the body that reached FO_PRESENT or FO_SAVE_AS, decoded. -o writes
  * each body to PREFIX.N. Alerts netlib raises go to stdout as "alert: ..."
  * lines (confirms are answered yes). The exit status is 0 if every URL
  * loaded with status >= 0.
@@ -36,7 +38,13 @@
  *
  * The converters are registered as in cmd/macfe68k/browser.c's
  * start_engine, with the page converters (charset, parser) replaced by a
- * sink that counts and saves the body.
+ * sink that counts and saves the body. A document saved to disk (one the
+ * browser can't show, or a Content-Disposition attachment) first prints
+ *
+ *   save: name="report.pdf" fit="report.pdf" type=???? creator=????
+ *
+ * the name the Save dialog would offer (UTF-8), that name cut to the
+ * Mac's 31 bytes, and the Finder type and creator (cmd/macfe68k/dlname.c).
  */
 #include <errno.h>
 #include <stdio.h>
@@ -53,6 +61,7 @@
 #include "cvunzip.h"
 #include "nspr.h"
 #include "nethost.h"
+#include "dlname.h"
 
 typedef struct {
 	FILE *fp;
@@ -130,6 +139,40 @@ static NET_StreamClass *sink_converter(FO_Present_Types format_out,
 			     sink_abort, sink_ready, k, cx);
 }
 
+static void ostype_str(uint32 t, char *out)
+{
+	int i;
+
+	for (i = 0; i < 4; i++) {
+		unsigned char c = (unsigned char)(t >> (24 - 8 * i));
+
+		out[i] = c >= 0x20 && c < 0x7F ? (char)c : '?';
+	}
+	out[4] = '\0';
+}
+
+/* FO_SAVE_AS, the Mac's download converter: prints what the Save dialog
+ * would offer, then takes the body as the page sink does. */
+static NET_StreamClass *save_converter(FO_Present_Types format_out,
+				       void *data_obj, URL_Struct *url,
+				       MWContext *cx)
+{
+	char *name = DL_SuggestName(url);
+	uint32 type, creator;
+	char ts[5], cs[5];
+
+	if (name) {
+		DL_FileTypes(url, name, &type, &creator);
+		ostype_str(type, ts);
+		ostype_str(creator, cs);
+		printf("save: name=\"%s\"", name);
+		DL_FitName(name, 31, TRUE);
+		printf(" fit=\"%s\" type=%s creator=%s\n", name, ts, cs);
+		free(name);
+	}
+	return sink_converter(format_out, data_obj, url, cx);
+}
+
 static void url_exit(URL_Struct *url, int status, MWContext *cx)
 {
 	(void)cx;
@@ -143,6 +186,8 @@ static void url_exit(URL_Struct *url, int status, MWContext *cx)
 	       url->content_encoding ? url->content_encoding : "-",
 	       (long)url->content_length, (long)last_bytes,
 	       (unsigned)last_sum);
+	if (url->content_name)
+		printf(" name=\"%s\"", url->content_name);
 	if (status != MK_CHANGING_CONTEXT)
 		NET_FreeURLStruct(url);
 	done = status < 0 ? -1 : 1;
@@ -167,9 +212,15 @@ static void register_converters(void)
 					 sink_converter);
 	NET_RegisterContentTypeConverter(TEXT_PLAIN, FO_PRESENT, NULL,
 					 sink_converter);
-	NET_RegisterContentTypeConverter("*", FO_PRESENT, NULL,
+	NET_RegisterContentTypeConverter(APPLICATION_HTTP_INDEX, FO_PRESENT,
+					 NULL, sink_converter);
+	NET_RegisterContentTypeConverter("*", FO_SAVE_AS, NULL,
+					 save_converter);
+	NET_RegisterContentTypeConverter("*", FO_INTERNAL_IMAGE, NULL,
 					 sink_converter);
 	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_PRESENT, NULL,
+					 NET_CacheConverter);
+	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_INTERNAL_IMAGE, NULL,
 					 NET_CacheConverter);
 	NET_RegisterUniversalEncodingConverter("chunked", NULL,
 					       NET_ChunkedDecoderStream);
@@ -198,7 +249,7 @@ static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
 		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] "
-		"[-x HOST:PORT] URL ...\n");
+		"[-x HOST:PORT] [-s BYTES] [-i] URL ...\n");
 	exit(2);
 }
 
@@ -208,6 +259,7 @@ int main(int argc, char **argv)
 	NET_ReloadMethod how = NET_DONT_RELOAD;
 	double timeout = 30, t0;
 	const char *post = NULL;
+	int image = 0;
 	char proxy[300];
 	int i, failed = 0;
 
@@ -308,6 +360,10 @@ int main(int argc, char **argv)
 			post = argv[++i];
 			continue;
 		}
+		if (!strcmp(argv[i], "-i")) {
+			image = 1;
+			continue;
+		}
 		if (argv[i][0] == '-')
 			usage();
 		url = NET_CreateURLStruct(argv[i], how);
@@ -333,7 +389,9 @@ int main(int argc, char **argv)
 		last_bytes = 0;
 		last_sum = 2166136261u;
 		t0 = now();
-		NET_GetURL(url, FO_CACHE_AND_PRESENT, cx, url_exit);
+		NET_GetURL(url, image ? FO_CACHE_AND_INTERNAL_IMAGE
+				   : FO_CACHE_AND_PRESENT, cx, url_exit);
+		image = 0;
 		while (!done && now() - t0 < timeout) {
 			if (!NET_PollSockets())
 				nethost_idle();

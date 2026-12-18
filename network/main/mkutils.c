@@ -519,6 +519,11 @@ NET_RemoveQuotes(char * string)
 	if(*rv == '"' || *rv == '\'') 
 		rv++;
 
+	/* NetScorch: an empty value (e.g. "filename=") read, and could clear,
+	 * the byte before the string. */
+	if(!*rv)
+		return(rv);
+
 	end = &rv[PL_strlen(rv)-1];
 
 	if(*end == '"' || *end == '\'')
@@ -1076,6 +1081,225 @@ NET_ParseContentTypeHeader(MWContext *context, char *value, URL_Struct *URL_s, P
  * and FALSE if it didn't
  */
 
+/* NetScorch: Content-Disposition as RFC 6266 has it. The 1998 code split
+ * the value at every ';' (so a quoted name holding one was cut short),
+ * ignored filename* (RFC 8187) and spaces around '=', and kept backslash
+ * escapes. content_name is left in UTF-8 whichever form the name came in;
+ * a plain filename that isn't valid UTF-8 is taken as ISO-8859-1. Folder
+ * parts are left for the front end to strip. A type other than "inline"
+ * means the file is to be saved (RFC 6266 4.2). */
+PRIVATE XP_Bool
+net_cd_is_utf8(const unsigned char *s)
+{
+	while (*s)
+	  {
+		int extra = *s < 0x80 ? 0 : (*s & 0xE0) == 0xC0 ? 1
+			: (*s & 0xF0) == 0xE0 ? 2 : (*s & 0xF8) == 0xF0 ? 3 : -1;
+
+		if (extra < 0 || (extra == 1 && *s < 0xC2))
+			return FALSE;
+		for (s++; extra > 0; extra--, s++)
+			if ((*s & 0xC0) != 0x80)
+				return FALSE;
+	  }
+	return TRUE;
+}
+
+/* A copy of the ISO-8859-1 string s in UTF-8. */
+PRIVATE char *
+net_cd_latin1_to_utf8(const unsigned char *s, size_t len)
+{
+	char *rv = (char *)PR_Malloc(len * 2 + 1);
+	char *o = rv;
+
+	if (!rv)
+		return NULL;
+	for (; len > 0; len--, s++)
+		if (*s < 0x80)
+			*o++ = (char)*s;
+		else
+		  {
+			*o++ = (char)(0xC0 | (*s >> 6));
+			*o++ = (char)(0x80 | (*s & 0x3F));
+		  }
+	*o = '\0';
+	return rv;
+}
+
+PRIVATE int
+net_cd_hex(char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	return -1;
+}
+
+/* filename*: charset'language'percent-encoded. NULL unless it is well
+ * formed, in UTF-8 or ISO-8859-1 (the two RFC 8187 requires), and has no
+ * NUL. */
+PRIVATE char *
+net_cd_decode_ext(const char *v)
+{
+	const char *q1 = PL_strchr(v, '\'');
+	const char *q2 = q1 ? PL_strchr(q1 + 1, '\'') : NULL;
+	XP_Bool utf8;
+	unsigned char *buf, *o;
+	const char *p;
+	char *rv;
+
+	if (!q2)
+		return NULL;
+	if (q1 - v == 5 && !PL_strncasecmp(v, "UTF-8", 5))
+		utf8 = TRUE;
+	else if (q1 - v == 10 && !PL_strncasecmp(v, "ISO-8859-1", 10))
+		utf8 = FALSE;
+	else
+		return NULL;
+	buf = (unsigned char *)PR_Malloc(PL_strlen(q2 + 1) + 1);
+	if (!buf)
+		return NULL;
+	for (o = buf, p = q2 + 1; *p; p++)
+	  {
+		if (*p == '%')
+		  {
+			int hi = net_cd_hex(p[1]);
+			int lo = hi < 0 ? -1 : net_cd_hex(p[2]);
+
+			if (lo < 0 || (hi | lo) == 0)
+			  {
+				PR_Free(buf);
+				return NULL;
+			  }
+			*o++ = (unsigned char)(hi << 4 | lo);
+			p += 2;
+		  }
+		else
+			*o++ = (unsigned char)*p;
+	  }
+	*o = '\0';
+	if (utf8)
+	  {
+		if (net_cd_is_utf8(buf))
+			return (char *)buf;
+		PR_Free(buf);
+		return NULL;
+	  }
+	rv = net_cd_latin1_to_utf8(buf, (size_t)(o - buf));
+	PR_Free(buf);
+	return rv;
+}
+
+PRIVATE void
+net_ParseContentDisposition(URL_Struct *URL_s, const char *value)
+{
+	const char *p = value;
+	char *plain = NULL, *ext = NULL;
+	size_t n;
+
+#define CD_SKIP_WS(p) while (*(p) == ' ' || *(p) == '\t') (p)++
+
+	CD_SKIP_WS(p);
+	n = strcspn(p, "; \t=");
+	if (p[n] == '=')
+		n = 0; /* no type, only parameters, as some servers send */
+	URL_s->content_is_attachment = n > 0
+		&& !(n == 6 && !PL_strncasecmp(p, "inline", 6));
+	p += n;
+
+	for (;;)
+	  {
+		const char *name;
+		size_t name_len;
+		char *val;
+
+		CD_SKIP_WS(p);
+		if (*p == ';')
+		  {
+			p++;
+			continue;
+		  }
+		if (!*p)
+			break;
+		name = p;
+		name_len = strcspn(p, "; \t=");
+		p += name_len;
+		CD_SKIP_WS(p);
+		if (*p != '=')
+		  {
+			p += strcspn(p, ";");
+			continue;
+		  }
+		p++;
+		CD_SKIP_WS(p);
+		if (*p == '"')
+		  {
+			char *o;
+
+			val = (char *)PR_Malloc(PL_strlen(p) + 1);
+			if (!val)
+				break;
+			for (o = val, p++; *p && *p != '"'; p++)
+			  {
+				if (*p == '\\' && p[1])
+					p++;
+				*o++ = *p;
+			  }
+			*o = '\0';
+			if (*p == '"')
+				p++;
+		  }
+		else
+		  {
+			n = strcspn(p, "; \t");
+			val = (char *)PR_Malloc(n + 1);
+			if (!val)
+				break;
+			XP_MEMCPY(val, p, n);
+			val[n] = '\0';
+			p += n;
+		  }
+		p += strcspn(p, ";");
+
+		if (name_len == 8 && !PL_strncasecmp(name, "filename", 8) && !plain)
+			plain = val;
+		else if (name_len == 9 && !PL_strncasecmp(name, "filename*", 9) && !ext)
+		  {
+			ext = net_cd_decode_ext(val);
+			PR_Free(val);
+		  }
+		else
+			PR_Free(val);
+	  }
+#undef CD_SKIP_WS
+
+	if (plain && !net_cd_is_utf8((unsigned char *)plain))
+	  {
+		char *u = net_cd_latin1_to_utf8((unsigned char *)plain,
+										PL_strlen(plain));
+
+		PR_Free(plain);
+		plain = u;
+	  }
+	PR_FREEIF(URL_s->content_name);
+	URL_s->content_name = NULL;
+	if (ext && *ext)
+	  {
+		URL_s->content_name = ext;
+		ext = NULL;
+	  }
+	else if (plain && *plain)
+	  {
+		URL_s->content_name = plain;
+		plain = NULL;
+	  }
+	PR_FREEIF(ext);
+	PR_FREEIF(plain);
+}
+
 PUBLIC Bool
 NET_ParseMimeHeader(FO_Present_Types outputFormat,
 					MWContext  *context, 
@@ -1203,24 +1427,8 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 			}
 			else if(!PL_strncasecmp(name,"CONTENT-DISPOSITION:",20))
 			  {
-			    char *next_arg;
-
                 found_one = TRUE;
-
-                next_arg = strtok(value, ";");
-
-				while(next_arg)
-				  {  
-                    next_arg = XP_StripLine(next_arg);
-				
-                    if(!PL_strncasecmp(next_arg,"filename=", 9))
-					  {
-						StrAllocCopy(URL_s->content_name,
-                                     NET_RemoveQuotes(next_arg+9));
-					  }
-                    next_arg = strtok(NULL, ";");
-                  }
-	
+				net_ParseContentDisposition(URL_s, value);
 			  }
             else if(!PL_strncasecmp(name,"CONTENT-TYPE:",13))
               {

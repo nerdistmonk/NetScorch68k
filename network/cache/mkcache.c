@@ -1579,6 +1579,11 @@ net_CacheConverter (FO_Present_Types format_out,
 	URL_s->content_type = org_content_type;
 	org_content_type = 0;
 
+	/* NetScorch: a file being saved to disk isn't cached, on disk or in
+	 * memory; it would only push pages out. */
+	if(next_stream && URL_s->saving_to_disk)
+		return(next_stream);
+
     /* do we want to cache this object?
      */
     if(URL_s->server_can_do_restart) URL_s->must_cache = TRUE;

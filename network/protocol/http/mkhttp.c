@@ -2081,6 +2081,8 @@ net_parse_http_mime_headers (ActiveEntry *ce)
             CE_URL_S->content_encoding = NULL;
             PR_FREEIF(CE_URL_S->content_name);
             CE_URL_S->content_name = NULL;
+            CE_URL_S->content_is_attachment = FALSE;
+            CE_URL_S->saving_to_disk = FALSE;
             CD_NEXT_STATE = HTTP_DONE;
 			CD_PAUSE_FOR_READ = FALSE;
             return(MK_USE_COPY_FROM_CACHE);
@@ -2431,6 +2433,8 @@ parse:
 		CE_URL_S->content_encoding = NULL;
 		PR_FREEIF(CE_URL_S->content_name);
 		CE_URL_S->content_name = NULL;
+		CE_URL_S->content_is_attachment = FALSE;
+		CE_URL_S->saving_to_disk = FALSE;
 
 		if(!CE_URL_S->preset_content_type)
 		  {
@@ -2484,6 +2488,8 @@ parse:
 			CE_URL_S->content_encoding = NULL;
 			PR_FREEIF(CE_URL_S->content_name);
 			CE_URL_S->content_name = NULL;
+			CE_URL_S->content_is_attachment = FALSE;
+			CE_URL_S->saving_to_disk = FALSE;
 		  }
 
         switch (CE_URL_S->server_status / 100) 
@@ -2848,6 +2854,8 @@ net_setup_http_stream(ActiveEntry * ce)
 			CE_URL_S->content_encoding = NULL;
 			PR_FREEIF(CE_URL_S->content_name);
 			CE_URL_S->content_name = NULL;
+			CE_URL_S->content_is_attachment = FALSE;
+			CE_URL_S->saving_to_disk = FALSE;
 			CD_NEXT_STATE = HTTP_DONE;
 			CD_PAUSE_FOR_READ = FALSE;
         	return(MK_USE_COPY_FROM_CACHE);  

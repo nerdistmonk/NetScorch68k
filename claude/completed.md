@@ -663,6 +663,50 @@ the plan, and open issues found along the way are listed in `plan.md`.
   X front ends did.
 - Host harness only: the Unix `xp_TempName` (`lib/xp/xp_file.c`) wrote
   past a global buffer (found by ASan); the Mac uses its own version.
+- Downloads. Anything the browser can't show, or a `Content-Disposition`
+  attachment, used to end with "unable to convert"; it is now saved to
+  disk, following the 1998 Mac front end (`msv2dsk.cp`).
+  - Netlib (`NET_StreamBuilder`, `mkstream.c`) sends such a page to
+    `FO_SAVE_AS` and marks it `saving_to_disk`; the cache converter
+    leaves it out of both caches. A file whose name says it is
+    compressed (`.gz`, `.tgz`, `.z`, `.zip`) is saved as sent even with
+    `Content-Encoding: gzip`.
+  - `cmd/macfe68k/download.c`: the Save dialog (the name filled in, in
+    MacRoman), then the file is created with its Finder type and the
+    load moves to a context of its own (`NET_SetNewContext`), so the
+    page window's Stop and new pages leave it alone. A progress window
+    shows the bytes, the time left and a bar; Cancel, its close box,
+    Cmd-. and Escape stop it and delete the part saved, as does
+    quitting. Disk-full and other file errors show an alert (not yet
+    tested).
+  - `cmd/macfe68k/dlname.c` (also built into the host harness): the
+    name, from `Content-Disposition` or the URL, cleaned of folder
+    parts, colons and control characters and cut to 31 bytes keeping
+    the extension; type and creator from the `mime.*` prefs, by MIME
+    type then extension, with `TEXT` for text. Unknown types are
+    `????`/`????`.
+  - `Content-Disposition` (RFC 6266) parsing rewritten
+    (`net_ParseContentDisposition`, `mkutils.c`). 1998 split the value at
+    every `;`, so a quoted name holding one was cut, and it ignored
+    `filename*` (RFC 8187), spaces around `=` and backslash escapes.
+    `NET_RemoveQuotes` read, and could clear, the byte before an empty
+    value (`filename=`).
+  - Apple Events (Open Application, Open Documents, Get URL) now reply
+    first and the main loop starts the load. Netlib can read a
+    kept-open connection inside `NET_GetURL`, so the Save dialog opened
+    inside the handler and the sender got no reply until it closed
+    (seen as an AESEND timeout, -1712).
+  Checked in the harness (15 download cases, also under ASan) and on the
+  Quadra: names including "café – résumé.txt" from `filename*`, types,
+  Cancel in the Save dialog, Replace, Cancel/close box/Cmd-. during a
+  download, browsing and page Stop during one, and quitting.
+- Host harness only: `PR_Poll` (`prshim.c`) passed Linux's `POLLERR` on
+  without a read or write flag, so netlib couldn't find the ready socket
+  and asserted ("couldn't find the active socket", about 1 run in 150 at
+  the `/reset` case). It now reports only the flags asked for, with
+  errors and hang-ups as readable and writable, as the Mac's `_MD_poll`
+  does; 600 runs clean. `modsrv`'s gzip output no longer holds the time,
+  so `expected.txt` sums stay put.
 - Empty bodies and error statuses. Any response with `Content-Length: 0`
   (200, 404, 503, any status) on a kept-open connection waited for the
   30-second timeout and then said "Transfer interrupted!": netlib takes a

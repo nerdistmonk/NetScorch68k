@@ -456,7 +456,25 @@ PR_IMPLEMENT(PRInt32) PR_Poll(PRPollDesc *pds, PRIntn npds,
 		fail(map_errno(errno));
 		return -1;
 	}
-	for (i = 0; i < npds; i++)
-		pds[i].out_flags = (PRInt16)p[i].revents;
+	/* As the Mac's _MD_poll (macsockotpt.c): only the flags asked for. A
+	 * reset can come back as POLLERR alone, which netlib doesn't look
+	 * for ("couldn't find the active socket"); the Mac reports a dropped
+	 * connection as readable, so the read finds the error. */
+	n = 0;
+	for (i = 0; i < npds; i++) {
+		short r = p[i].revents, in = pds[i].in_flags, out = 0;
+
+		if (r & (POLLERR | POLLHUP | POLLNVAL))
+			r |= POLLIN | POLLOUT;
+		if ((in & PR_POLL_READ) && (r & POLLIN))
+			out |= PR_POLL_READ;
+		if ((in & PR_POLL_WRITE) && (r & POLLOUT))
+			out |= PR_POLL_WRITE;
+		if ((in & PR_POLL_EXCEPT) && (r & POLLPRI))
+			out |= PR_POLL_EXCEPT;
+		pds[i].out_flags = out;
+		if (out)
+			n++;
+	}
 	return n;
 }

@@ -47,6 +47,7 @@
 #include "xpfile68k.h"
 #include "netcache.h"
 #include "malloc68k.h"
+#include "download.h"
 #include "xp_thrmo.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
@@ -97,6 +98,7 @@ typedef struct bwin {
 	unsigned long prog_total, prog_read, prog_start;
 	int prog_unknown; /* connections of unknown length */
 	RgnHandle damage; /* updates held back by a modal dialog */
+	URL_Struct *nav_url; /* the page load in progress, if any */
 } bwin;
 
 /* The window being worked on. Event handling sets it to the window the
@@ -512,23 +514,30 @@ static void bar_click(Point pt)
  * netlib), so the damage is saved, cleared, and handed back afterwards by
  * modal_done().
  */
+void fe_hold_update(WindowPtr w)
+{
+	bwin *b = find_window(w);
+
+	if (b) {
+		if (!b->damage)
+			b->damage = NewRgn();
+		if (b->damage)
+			UnionRgn(b->damage, ((WindowPeek)w)->updateRgn,
+				b->damage);
+	}
+	BeginUpdate(w);
+	EndUpdate(w);
+}
+
+/* Download progress windows draw nothing of the page, so they are drawn. */
 static pascal Boolean modal_filter(DialogPtr d, EventRecord *ev, short *item)
 {
 	ModalFilterUPP std;
 	WindowPtr w;
-	bwin *b;
 
 	if (ev->what == updateEvt && (w = (WindowPtr)ev->message) != d) {
-		b = find_window(w);
-		if (b) {
-			if (!b->damage)
-				b->damage = NewRgn();
-			if (b->damage)
-				UnionRgn(b->damage, ((WindowPeek)w)->updateRgn,
-					b->damage);
-		}
-		BeginUpdate(w);
-		EndUpdate(w);
+		if (!DL_Update(w))
+			fe_hold_update(w);
 		ev->what = nullEvent;
 		return false;
 	}
@@ -537,7 +546,7 @@ static pascal Boolean modal_filter(DialogPtr d, EventRecord *ev, short *item)
 	return false;
 }
 
-static void modal_done(void)
+void fe_modal_done(void)
 {
 	GrafPtr old;
 	Point o;
@@ -575,13 +584,18 @@ static void show_alert(short id, const char *msg, short *item)
 	i = id == ALERT_CONFIRM ?
 		CautionAlert(id, (ModalFilterUPP)modal_filter) :
 		NoteAlert(id, (ModalFilterUPP)modal_filter);
-	modal_done();
+	fe_modal_done();
 	if (item)
 		*item = i;
 	if (any_loading())
 		SetCursor(*GetCursor(watchCursor));
 	if (B)
 		page_state();
+}
+
+void fe_note(const char *msg)
+{
+	show_alert(ALERT_NOTE, msg, NULL);
 }
 
 static void fe_alert(MWContext *c, const char *msg)
@@ -686,7 +700,7 @@ static XP_Bool fe_login(MWContext *c, const char *msg, char **user,
 		GetDialogItem(d, LOGIN_PASS, &type, &h, &r);
 		SetDialogItemText(h, PSTR("\p"));
 		DisposeDialog(d);
-		modal_done();
+		fe_modal_done();
 		if (item == ok) {
 			u = malloc((size_t)p[0] + 1);
 			pw = malloc(login_pass_len + 1);
@@ -848,12 +862,44 @@ static void fe_layout_new_doc(MWContext *c, URL_Struct *url, int32 *w,
 
 static void url_exit(URL_Struct *url, int result, MWContext *c)
 {
-	window_of(c)->loading = 0;
+	bwin *b = window_of(c), *was = B;
+	History_entry *h;
+
+	if (b->nav_url == url)
+		b->nav_url = NULL;
+	b->loading = 0;
 	if (!any_loading())
 		InitCursor();
+	/* The load has become a download (download.c), which now owns url.
+	 * The Location field goes back to the page shown. */
+	if (result == MK_CHANGING_CONTEXT) {
+		h = SHIST_GetCurrent(&c->hist);
+		B = b;
+		set_loc(h && h->address ? h->address : "");
+		B = was;
+		return;
+	}
 	if (result < 0 && url->error_msg)
 		fe_alert(c, url->error_msg);
 	NET_FreeURLStruct(url);
+}
+
+/* Documents saved to disk (netlib routes attachments and types nothing can
+ * show here to FO_SAVE_AS): only a window's own page load is saved, not
+ * the loads netlib makes for its other parts. */
+static NET_StreamClass *save_converter(int format_out, void *data,
+				       URL_Struct *url, MWContext *c)
+{
+	bwin *b;
+
+	(void)format_out;
+	(void)data;
+	for (b = windows; b; b = b->next)
+		if (b->cx == c)
+			break;
+	if (!b || url != b->nav_url)
+		return NULL;
+	return DL_NewStream(url, c);
 }
 
 /* Records the element at the top of the view in the current entry, so
@@ -885,6 +931,7 @@ static void load_url(URL_Struct *url)
 	B->prog_total = B->prog_read = B->prog_start = 0;
 	B->prog_unknown = 0;
 	SetCursor(*GetCursor(watchCursor));
+	B->nav_url = url;
 	NET_GetURL(url, FO_CACHE_AND_PRESENT, B->cx, url_exit);
 }
 
@@ -1097,6 +1144,28 @@ static OSErr got_required_params(const AppleEvent *ae)
 	return err != noErr ? err : errAEParamMissed;
 }
 
+/* The URL an Apple Event asked for. The main loop loads it once the
+ * handler has replied: a load can open the Save dialog at once (netlib may
+ * read a kept-open connection inside NET_GetURL), and the sender would wait
+ * for the reply until the dialog was closed. */
+static char *pending_url;
+
+/* Makes sure there is a window to load url in, and queues it. */
+static OSErr load_later(const char *url)
+{
+	char *u;
+
+	B = front_window();
+	if (!B && !new_window())
+		return memFullErr;
+	u = XP_STRDUP(url);
+	if (!u)
+		return memFullErr;
+	XP_FREEIF(pending_url);
+	pending_url = u;
+	return noErr;
+}
+
 /* Launched without documents: show the home page. */
 static pascal OSErr ae_open_app(const AppleEvent *ae, AppleEvent *reply, long refcon)
 {
@@ -1106,11 +1175,7 @@ static pascal OSErr ae_open_app(const AppleEvent *ae, AppleEvent *reply, long re
 	(void)refcon;
 	if (err != noErr)
 		return err;
-	B = front_window();
-	if (!B && !new_window())
-		return memFullErr;
-	go(HOME_URL, NULL);
-	return noErr;
+	return load_later(HOME_URL);
 }
 
 /* Only the first document is shown, in the front window. */
@@ -1135,15 +1200,12 @@ static pascal OSErr ae_open_docs(const AppleEvent *ae, AppleEvent *reply, long r
 	AEDisposeDesc(&list);
 	if (err != noErr)
 		return err;
-	B = front_window();
-	if (!B && !new_window())
-		return memFullErr;
 	url = fsspec_url(&fs);
 	if (!url)
 		return memFullErr;
-	go(url, NULL);
+	err = load_later(url);
 	XP_FREE(url);
-	return noErr;
+	return err;
 }
 
 static pascal OSErr ae_quit(const AppleEvent *ae, AppleEvent *reply, long refcon)
@@ -1182,11 +1244,7 @@ static pascal OSErr ae_get_url(const AppleEvent *ae, AppleEvent *reply, long ref
 		err = paramErr;
 	if (err == noErr) {
 		url[size] = '\0';
-		B = front_window();
-		if (!B && !new_window())
-			err = memFullErr;
-		else
-			go(url, NULL);
+		err = load_later(url);
 	}
 	XP_FREE(url);
 	return err;
@@ -1341,7 +1399,7 @@ static void open_location(void)
 	while (item != ok && item != cancel);
 	GetDialogItemText(h, p);
 	DisposeDialog(d);
-	modal_done();
+	fe_modal_done();
 	if (B) {
 		page_state();
 	} else {
@@ -1797,7 +1855,8 @@ static void update_edit_menu(void)
 static void update_menus(void)
 {
 	B = front_window();
-	enable(GetMenuHandle(MENU_FILE), FILE_CLOSE, B != NULL);
+	enable(GetMenuHandle(MENU_FILE), FILE_CLOSE,
+	       B != NULL || DL_IsWindow(FrontWindow()));
 	update_edit_menu();
 	update_go_menu();
 }
@@ -1826,6 +1885,8 @@ static void do_menu(long choice)
 			new_window_home();
 		else if (item == FILE_OPEN)
 			open_location();
+		else if (item == FILE_CLOSE && DL_IsWindow(FrontWindow()))
+			DL_Cancel(FrontWindow());
 		else if (B && item == FILE_CLOSE)
 			close_window(B);
 		break;
@@ -1926,7 +1987,7 @@ static void do_event(EventRecord *ev)
 		} else if (part == inSysWindow) {
 			SystemClick(ev, w);
 		} else if (!b) {
-			break;
+			DL_Click(ev, part, w);
 		} else if (part == inDrag) {
 			DragWindow(w, ev->where, &qd.screenBits.bounds);
 			B = b;
@@ -1954,7 +2015,11 @@ static void do_event(EventRecord *ev)
 		c = (char)(ev->message & charCodeMask);
 		key = (short)((ev->message & keyCodeMask) >> 8);
 		B = front_window();
-		if (ev->modifiers & cmdKey) {
+		if (DL_IsWindow(FrontWindow()) && (c == 0x1B ||
+		    (c == '.' && (ev->modifiers & cmdKey)))) {
+			if (ev->what == keyDown)
+				DL_Cancel(FrontWindow());
+		} else if (ev->modifiers & cmdKey) {
 			if (c == '.') {
 				if (B)
 					stop_load();
@@ -1975,6 +2040,8 @@ static void do_event(EventRecord *ev)
 		break;
 	case updateEvt:
 		w = (WindowPtr)ev->message;
+		if (DL_Update(w))
+			break;
 		b = find_window(w);
 		BeginUpdate(w);
 		if (b) {
@@ -1992,6 +2059,9 @@ static void do_event(EventRecord *ev)
 		AEProcessAppleEvent(ev);
 		break;
 	case activateEvt:
+		if (DL_Activate((WindowPtr)ev->message,
+				(ev->modifiers & activeFlag) != 0))
+			break;
 		b = find_window((WindowPtr)ev->message);
 		if (b) {
 			on = (ev->modifiers & activeFlag) != 0;
@@ -2269,6 +2339,8 @@ static int start_engine(void)
 	/* Folder listings from file: URLs (mkfile.c) become HTML. */
 	NET_RegisterContentTypeConverter(APPLICATION_HTTP_INDEX, FO_PRESENT,
 					 NULL, NET_HTTPIndexFormatToHTMLConverter);
+	NET_RegisterContentTypeConverter("*", FO_SAVE_AS, NULL,
+					 save_converter);
 	/* Inline images go to the image library (also from cvmime.c). */
 	NET_RegisterContentTypeConverter(IMAGE_GIF, FO_INTERNAL_IMAGE,
 					 (void *)IL_GIF, IL_NewStream);
@@ -2327,9 +2399,20 @@ int main(void)
 	while (!quit) {
 		/* Inline images may still be loading after the page itself. */
 		busy = NET_PollSockets();
-		if (WaitNextEvent(everyEvent, &ev, any_loading() || busy ? 0 : 6,
+		if (WaitNextEvent(everyEvent, &ev,
+				  any_loading() || busy || DL_Count() ? 0 : 6,
 				  NULL))
 			do_event(&ev);
+		if (pending_url) {
+			char *u = pending_url;
+
+			pending_url = NULL;
+			B = front_window();
+			if (B || new_window())
+				go(u, NULL);
+			XP_FREE(u);
+		}
+		DL_Idle();
 		fe68k_FireTimeouts();
 		track_memory();
 		for (b = windows; b; b = b->next) {
@@ -2352,6 +2435,7 @@ int main(void)
 			NET_InterruptWindow(b->cx);
 		qdfe_blur(b->cx);
 	}
+	DL_CancelAll();
 	/* The Mac front end's order at quit (CFrontApp::~CFrontApp): write
 	 * out and close history, delete cache files the index doesn't know,
 	 * then shut netlib down, which saves cookies and writes out and closes

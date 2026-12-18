@@ -69,7 +69,8 @@ add_library(hostzlib STATIC ${ZLIB_SRC})
 target_compile_options(hostzlib PRIVATE -O2 -Wall -Wextra)
 
 # The harness's own code is modern and warning-free.
-add_executable(nethost ${H}/nethost.c ${H}/prshim.c ${H}/stubs.c ${H}/unused.c)
+add_executable(nethost ${H}/nethost.c ${H}/prshim.c ${H}/stubs.c ${H}/unused.c
+	${S}/cmd/macfe68k/dlname.c)
 target_include_directories(nethost PRIVATE ${INC})
 target_compile_options(nethost PRIVATE -std=gnu99 -Wall -Wextra -DXP_UNIX -DLINUX
 	-DDEBUG -fno-strict-aliasing

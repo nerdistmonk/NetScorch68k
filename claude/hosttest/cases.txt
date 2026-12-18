@@ -164,23 +164,53 @@ http://@/status/200?empty&close
 # Resuming: a load stopped part way (-s) is kept in the cache if the
 # server takes ranges and asked for the rest with Range after a 304. An
 # HTML page carries "Transfer interrupted!", so it's loaded whole instead;
-# an image resumes (206). A 416 or a 200 to the Range loads it all afresh.
+# an image in a page (-i) resumes (206). A 416 or a 200 to the Range loads
+# it all afresh.
 -s
 100
 http://@/ranged/a
 http://@/ranged/a
 -s
 100
+-i
 http://@/ranged/b?gif
+-i
 http://@/ranged/b?gif
 -s
 100
+-i
 http://@/ranged/c?gif&416
+-i
 http://@/ranged/c?gif&416
 -s
 100
+-i
 http://@/ranged/d?gif&200
+-i
 http://@/ranged/d?gif&200
+
+# Downloads: a type the browser can't show, or a Content-Disposition
+# attachment, is saved ("save:" line: the name offered, cut to 31 bytes,
+# and the Finder type and creator from the mime.* prefs). Folder parts,
+# colons and bad escapes are taken out of the name; an inline HTML page is
+# shown. Saved files aren't cached, so the second a.zip is fetched again.
+http://@/download/a.zip?type=application/zip
+http://@/download/a.zip?type=application/zip
+http://@/download/files/My%20Archive.sit?type=application/octet-stream
+http://@/download/x?type=application/pdf&cd=attachment;%20filename=..%2F..%2Fetc%2Fpasswd
+http://@/download/page.html?type=text/html&cd=attachment;%20filename=page.html
+http://@/download/page2.html?type=text/html&cd=inline
+http://@/download/t.txt?type=text/plain&cd=attachment
+http://@/download/data.Z?type=application/octet-stream
+http://@/download/caf%E9.hqx?type=application/octet-stream
+http://@/download/?type=application/octet-stream
+http://@/download/a%3Ab%00c.bin?type=application/octet-stream
+http://@/download/x?type=application/x-foo&cd=attachment;%20filename*=UTF-8''A%2520very%2520long%2520file%2520name%2520with%2520%25C3%25BCmlauts%2520here.tar.gz
+http://@/download/abcdefghijklmnopqrstuvwxyz0123456789.some_really_long_extension_here?type=application/x-foo
+# A file named as compressed (.gz, .tgz, .z, .zip) is saved as it came even
+# if the server says Content-Encoding: gzip; any other file is decoded.
+http://@/download/src.tar.gz?type=application/x-tar&enc=gzip
+http://@/download/notes.txt?type=text/plain&cd=attachment&enc=gzip
 
 # Errors: a blocked port, a host with no DNS entry
 http://127.0.0.1:9/

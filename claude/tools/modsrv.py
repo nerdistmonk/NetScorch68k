@@ -41,6 +41,11 @@ Chunked bodies split a CR from its LF across writes on purpose.
                   If-Modified-Since; asked again with Range: 206 for the
                   rest, or with 416 a 416, or with 200 the whole page
                   (Range ignored); gif labels it image/gif
+  /download/X?... a small file: type=T sets Content-Type (default
+                  application/octet-stream), cd=V sends Content-Disposition: V
+                  (URL-decoded; %XX bytes are sent as they are), enc=KIND
+                  encodes it as /file's enc does, size=N makes it N bytes,
+                  slow=S sends it 1 KB every S seconds
   /posts          text/plain: how many POSTs the server has had so far
   /info100        a 100 Continue, then the page, in one write; also /info102,
                   /info103 (with a Link header); -split sends them 0.5 s apart
@@ -119,16 +124,17 @@ def log(*a):
 
 
 def encode(kind, data):
-    """Returns (Content-Encoding value, encoded bytes)."""
+    """Returns (Content-Encoding value, encoded bytes); the same bytes every
+    time (no gzip timestamp)."""
     if kind == "gzip2":
         h = len(data) // 2
-        return "gzip", gzip.compress(data[:h]) + gzip.compress(data[h:])
+        return "gzip", gzip.compress(data[:h], mtime=0) + gzip.compress(data[h:], mtime=0)
     if kind == "zlib":
         return "deflate", zlib.compress(data)
     if kind == "raw":
         c = zlib.compressobj(wbits=-15)
         return "deflate", c.compress(data) + c.flush()
-    g = gzip.compress(data)
+    g = gzip.compress(data, mtime=0)
     if kind == "corrupt":
         m = len(g) // 2
         return "gzip", g[:m] + bytes(b ^ 0x55 for b in g[m:m + 16]) + g[m + 16:]
@@ -254,6 +260,32 @@ def handle(conn, addr):
                 log("  -> %s" % code)
                 if "close" in q:
                     return
+                continue
+            if path.startswith("/download/"):
+                q = parts[1].split("?", 1)[1].split("&") if "?" in parts[1] else []
+                opt = {}
+                for x in q:
+                    k, _, v = x.partition("=")
+                    opt[k] = urllib.parse.unquote_to_bytes(v).decode("latin-1")
+                body = b"Download body for %s.\n" % path.encode() * 4
+                if "size" in opt:
+                    body = (body * (int(opt["size"]) // len(body) + 1))[:int(opt["size"])]
+                head = "Content-Type: %s\r\n" % opt.get("type", "application/octet-stream")
+                if "cd" in opt:
+                    head += "Content-Disposition: %s\r\n" % opt["cd"]
+                if "enc" in opt:
+                    ce, body = encode(opt["enc"], body)
+                    head += "Content-Encoding: %s\r\n" % ce
+                head = ("HTTP/1.1 200 OK\r\n%sContent-Length: %d\r\n\r\n"
+                        % (head, len(body))).encode("latin-1")
+                if "slow" in opt:
+                    conn.sendall(head)
+                    for i in range(0, len(body), 1024):
+                        time.sleep(float(opt["slow"]))
+                        conn.sendall(body[i:i + 1024])
+                else:
+                    conn.sendall(head + body)
+                log("  -> 200 download")
                 continue
             if path == "/posts":
                 body = b"%d\n" % posts

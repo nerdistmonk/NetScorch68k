@@ -94,7 +94,9 @@ plain text; image inputs; entities; reload leaks; NetScorch in error
 dialogs; `https:` refused until milestone 2; F5 and the arrow keys;
 several windows; chunked pages and the NXDOMAIN assertion (found in the
 prototype release); 303 and 308 redirects; 1xx interim responses; gzip
-and deflate pages.
+and deflate pages; downloads (a Save dialog with the file's name from
+`Content-Disposition` or the URL, a progress window with Cancel while
+browsing goes on, and the Finder type from the `mime.*` prefs).
 
 Left:
 
@@ -103,6 +105,10 @@ Left:
   refused-connection error away from the emulator. Kept on purpose while
   releases are only for torture testing (user's call); make it a pref
   once the preferences GUI exists.
+- A preferences window, as Netscape's: the home page (above), and a
+  Helpers panel to edit the `mime.*` table (`macprefsNav.js`) that
+  gives downloaded files their type and creator. Until then the table
+  can only be changed in the prefs file.
 - **Full HTTP/1.1** (RFC 9110 semantics, RFC 9111 caching, RFC 9112
   messages), required by the user before milestone 2. Done: `Host`,
   kept-open connections, chunked bodies, 1xx interim responses,
@@ -113,10 +119,8 @@ Left:
   and proxies (407), Basic and Digest, with a login dialog, and an
   alert for an error status with no page (`Retry-After` shown), and
   resuming a stopped download (206, or the whole file again after a 416
-  or a 200).
-  Missing, each to be shown failing against `modsrv` first:
-  - `Content-Disposition` filename (RFC 6266, including `filename*`) for
-    downloads.
+  or a 200), and `Content-Disposition` names for downloads (RFC 6266,
+  with `filename*`).
   - Not planned: pipelining (optional in the RFC, broken in practice),
     HTTP/2 and HTTP/3.
 - **Full HTML 4.01** (the user's requirement): every element and

@@ -233,7 +233,10 @@ Testing section) and find its clone through `$AB_DIR` (default
   `Retry-After`, `&empty`, `&close`), a page to resume from
   `/ranged/X` (the first GET stalls after 200 of 467 bytes; then 304,
   and a 206, or with `?416` a 416, with `?200` the whole page; `&gif`
-  sends it as an image); asked for a full URL (`GET http://...`), it acts
+  sends it as an image), a file to save from `/download/X` (`type=`
+  for `Content-Type`, `cd=` for `Content-Disposition`, `enc=` for a
+  content coding, `size=N` bytes, `slow=S` seconds per KB, to watch the
+  progress window); asked for a full URL (`GET http://...`), it acts
   as a proxy, and those logins become 407s with `Proxy-Authenticate`
   (see the top of the file). Python's
   `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,
@@ -282,7 +285,7 @@ read the new line in `expected.txt` before committing it. By hand:
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
         [-t SECS] [-m dont|normal|super] [-d DATA] [-l USER:PASS|-] \
-        [-x HOST:PORT|-] [-s BYTES] URL ...
+        [-x HOST:PORT|-] [-s BYTES] [-i] URL ...
 
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
@@ -297,6 +300,11 @@ read the new line in `expected.txt` before committing it. By hand:
   proxy; `-x -` (the default) goes direct.
 - **Stop:** `-s BYTES` presses Stop on the next URL once that many body
   bytes are in.
+- **Images:** `-i` loads the next URL as an image in a page is loaded.
+- **Downloads:** a document the browser would save (an attachment, or a
+  type it can't show) first prints a `save:` line: the name the Save
+  dialog would offer (UTF-8), that name cut to 31 bytes, and the Finder
+  type and creator (`cmd/macfe68k/dlname.c`).
 - **Load modes:** `-m` applies to the URLs after it, until the next `-m`:
   `dont` is a link or Back, `normal` Reload, `super` shift-Reload.
 - **History:** each load counts as a new session history entry, so a URL

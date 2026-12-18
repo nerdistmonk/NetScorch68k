@@ -442,7 +442,11 @@ struct URL_Struct_ {
    
     	    load_background,              /* Load in the "background".
                                              Suppress thermo, progress, etc. */
-			mailto_post;				  /* is this a mailto: post? */
+			mailto_post,				  /* is this a mailto: post? */
+			content_is_attachment,		  /* NetScorch: Content-Disposition
+										   * asks for the file to be saved */
+			saving_to_disk;				  /* NetScorch: NET_StreamBuilder
+										   * sent it to FO_SAVE_AS */
 #ifdef XP_CPLUSPLUS
     class MSG_Pane                *msg_pane; 
 #else

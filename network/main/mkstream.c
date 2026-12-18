@@ -132,6 +132,36 @@ NET_HaveConverterForMimeType(char *content_type)
     return FALSE;
 }
 
+/* NetScorch: whether the file being saved is named as a compressed one
+ * (.gz, .tgz, .z, .zip). Servers often label a .tar.gz "Content-Encoding:
+ * gzip"; the 1998 code decoded it and saved a plain tar under the .gz
+ * name. Such a file is saved as it came, as current browsers do. */
+PRIVATE XP_Bool
+net_name_is_compressed(URL_Struct *URL_s)
+{
+	static const char *exts[] = { ".gz", ".tgz", ".z", ".zip" };
+	const char *name = URL_s->content_name;
+	size_t len, i;
+
+	if (!name || !*name)
+	  {
+		name = URL_s->address;
+		if (!name)
+			return FALSE;
+		len = strcspn(name, "?#");
+	  }
+	else
+		len = PL_strlen(name);
+	for (i = 0; i < sizeof exts / sizeof exts[0]; i++)
+	  {
+		size_t n = PL_strlen(exts[i]);
+
+		if (len > n && !PL_strncasecmp(name + len - n, exts[i], n))
+			return TRUE;
+	  }
+	return FALSE;
+}
+
 /* Find a converter routine to create a stream and return the stream struct
 */
 PUBLIC NET_StreamClass * 
@@ -146,7 +176,23 @@ NET_StreamBuilder  (FO_Present_Types format_out,
 
     XP_List * ce_list_ptr = net_decoder_list[format_out];
 
+	XP_Bool keep_encoded = FALSE;
+
 	assert (URL_s->content_type);
+
+	/* NetScorch: a document the browser can't show, or one the server sent
+	 * as an attachment (Content-Disposition), is saved to disk through the
+	 * front end's FO_SAVE_AS converter, and kept out of the cache. */
+	if (format_out == FO_PRESENT && net_converter_list[FO_SAVE_AS]
+		&& (URL_s->content_is_attachment
+			|| !NET_HaveConverterForMimeType(URL_s->content_type)))
+	  {
+		format_out = FO_SAVE_AS;
+		ct_list_ptr = net_converter_list[FO_SAVE_AS];
+		ce_list_ptr = net_decoder_list[FO_SAVE_AS];
+		URL_s->saving_to_disk = TRUE;
+		keep_encoded = net_name_is_compressed(URL_s);
+	  }
 	
     TRACEMSG(("Entering StreamBuilder:\n\
      F-in: %s\n\
@@ -192,7 +238,8 @@ NET_StreamBuilder  (FO_Present_Types format_out,
 	 * content_encodings
      */
 	if ((URL_s->transfer_encoding && *URL_s->transfer_encoding)
-		|| (URL_s->content_encoding && *URL_s->content_encoding))
+		|| (URL_s->content_encoding && *URL_s->content_encoding
+			&& !keep_encoded))
 	  {
 		char *encoding;
 

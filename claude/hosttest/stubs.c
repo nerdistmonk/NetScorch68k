@@ -158,6 +158,59 @@ void nethost_set_pref(const char *name, const char *value)
 	}
 }
 
+/* A mime_type(root, mimetype, extension, load_action, appname, appsig,
+ * filetype); line: sets root.mimetype and the rest, as initpref.js's
+ * mime_type function does. */
+static int read_mime_type(const char *line)
+{
+	char arg[7][256], key[300];
+	static const char *leaf[7] = { NULL, "mimetype", "extension",
+		"load_action", "mac_appname", "mac_appsig", "mac_filetype" };
+	const char *p;
+	int i;
+
+	if (sscanf(line, " mime_type ( %c", key) != 1)
+		return 0;
+	p = strchr(line, '(') + 1;
+	for (i = 0; i < 7; i++) {
+		size_t n = 0;
+
+		while (*p == ' ')
+			p++;
+		if (*p == '"') {
+			arg[i][n++] = *p++;
+			while (*p && *p != '"')
+				if (n < sizeof arg[i] - 2)
+					arg[i][n++] = *p++;
+				else
+					p++;
+			if (*p != '"')
+				return 0;
+			arg[i][n++] = *p++;
+		} else {
+			while (*p && *p != ',' && *p != ')' && *p != ' ')
+				if (n < sizeof arg[i] - 1)
+					arg[i][n++] = *p++;
+				else
+					p++;
+		}
+		arg[i][n] = 0;
+		while (*p == ' ')
+			p++;
+		if (*p != (i < 6 ? ',' : ')'))
+			return 0;
+		p++;
+	}
+	if (arg[0][0] != '"')
+		return 0;
+	for (i = 1; i < 7; i++) {
+		snprintf(key, sizeof key, "%.*s.%s",
+			 (int)strlen(arg[0]) - 2, arg[0] + 1, leaf[i]);
+		nethost_set_pref(key, arg[i]);
+	}
+	return 1;
+}
+
 /* Reads the pref("name", value); lines (any function name) of a script. */
 static void read_prefs(const char *path)
 {
@@ -179,6 +232,8 @@ static void read_prefs(const char *path)
 		}
 		line[n] = 0;
 		n = 0;
+		if (read_mime_type(line))
+			continue;
 		if (sscanf(line, " %*[A-Za-z_] ( \"%255[^\"]\" , %511[^)]", name,
 			   value) == 2) {
 			char *e = value + strlen(value);
@@ -208,6 +263,47 @@ void nethost_prefs_init(void)
 	}
 	/* As browser.c's start_engine. */
 	nethost_set_pref("javascript.enabled", "false");
+}
+
+/* As prefapi.c's: "parent.a;parent.b;", each child once. */
+int PREF_CreateChildList(const char *parent_node, char **child_list)
+{
+	size_t plen = strlen(parent_node), size = 1, used = 0;
+	host_pref *p;
+	char *list = malloc(1);
+
+	if (!list)
+		return PREF_OUT_OF_MEMORY;
+	*list = 0;
+	for (p = prefs; p; p = p->next) {
+		size_t n;
+		char *hit;
+
+		if (strncmp(p->name, parent_node, plen) || p->name[plen] != '.')
+			continue;
+		n = plen + 1 + strcspn(p->name + plen + 1, ".");
+		for (hit = list; *hit; hit += strcspn(hit, ";") + 1)
+			if (strcspn(hit, ";") == n && !strncmp(hit, p->name, n))
+				break;
+		if (*hit)
+			continue;
+		if (used + n + 2 > size) {
+			char *grown = realloc(list, (used + n + 2) * 2);
+
+			if (!grown) {
+				free(list);
+				return PREF_OUT_OF_MEMORY;
+			}
+			list = grown;
+			size = (used + n + 2) * 2;
+		}
+		memcpy(list + used, p->name, n);
+		used += n;
+		list[used++] = ';';
+		list[used] = 0;
+	}
+	*child_list = list;
+	return PREF_NOERROR;
 }
 
 int PREF_GetCharPref(const char *pref, char *return_buf, int *buf_length)

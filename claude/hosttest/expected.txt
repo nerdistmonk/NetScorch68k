@@ -129,6 +129,35 @@ url=http://@/ranged/c?gif&416 status=-201 http=200 type=image/gif enc=- len=467 
 url=http://@/ranged/c?gif&416 status=1 http=200 type=image/gif enc=- len=467 bytes=467 sum=22ff4d7d
 url=http://@/ranged/d?gif&200 status=-201 http=200 type=image/gif enc=- len=467 bytes=200 sum=ff30907c
 url=http://@/ranged/d?gif&200 status=1 http=200 type=image/gif enc=- len=467 bytes=467 sum=22ff4d7d
+save: name="a.zip" fit="a.zip" type=ZIP  creator=ZIP 
+url=http://@/download/a.zip?type=application/zip status=1 http=200 type=application/zip enc=- len=140 bytes=140 sum=00079161
+save: name="a.zip" fit="a.zip" type=ZIP  creator=ZIP 
+url=http://@/download/a.zip?type=application/zip status=1 http=200 type=application/zip enc=- len=140 bytes=140 sum=00079161
+save: name="My Archive.sit" fit="My Archive.sit" type=SITD creator=SITx
+url=http://@/download/files/My%20Archive.sit?type=application/octet-stream status=1 http=200 type=application/octet-stream enc=- len=208 bytes=208 sum=8fc1850d
+save: name="passwd" fit="passwd" type=???? creator=????
+url=http://@/download/x?type=application/pdf&cd=attachment;%20filename=..%2F..%2Fetc%2Fpasswd status=1 http=200 type=application/pdf enc=- len=124 bytes=124 sum=3d6c2709 name="../../etc/passwd"
+save: name="page.html" fit="page.html" type=TEXT creator=NSRC
+url=http://@/download/page.html?type=text/html&cd=attachment;%20filename=page.html status=1 http=200 type=text/html enc=- len=156 bytes=156 sum=f84a0379 name="page.html"
+url=http://@/download/page2.html?type=text/html&cd=inline status=1 http=200 type=text/html enc=- len=160 bytes=160 sum=c09f40cd
+save: name="t.txt" fit="t.txt" type=TEXT creator=ttxt
+url=http://@/download/t.txt?type=text/plain&cd=attachment status=1 http=200 type=text/plain enc=- len=140 bytes=140 sum=2e7843f1
+save: name="data.Z" fit="data.Z" type=ZIVM creator=LZIV
+url=http://@/download/data.Z?type=application/octet-stream status=1 http=200 type=application/octet-stream enc=- len=144 bytes=144 sum=d542417d
+save: name="café.hqx" fit="café.hqx" type=TEXT creator=SITx
+url=http://@/download/caf%E9.hqx?type=application/octet-stream status=1 http=200 type=application/octet-stream enc=- len=160 bytes=160 sum=dd930435
+save: name="Download" fit="Download" type=???? creator=????
+url=http://@/download/?type=application/octet-stream status=1 http=200 type=application/octet-stream enc=- len=120 bytes=120 sum=7ee2b565
+save: name="a-b%00c.bin" fit="a-b%00c.bin" type=TEXT creator=SITx
+url=http://@/download/a%3Ab%00c.bin?type=application/octet-stream status=1 http=200 type=application/octet-stream enc=- len=172 bytes=172 sum=9715a745
+save: name="A very long file name with ümlauts here.tar.gz" fit="A very long file name wi.tar.gz" type=Gzip creator=Gzip
+url=http://@/download/x?type=application/x-foo&cd=attachment;%20filename*=UTF-8''A%2520very%2520long%2520file%2520name%2520with%2520%25C3%25BCmlauts%2520here.tar.gz status=1 http=200 type=application/x-foo enc=- len=124 bytes=124 sum=3d6c2709 name="A very long file name with ümlauts here.tar.gz"
+save: name="abcdefghijklmnopqrstuvwxyz0123456789.some_really_long_extension_here" fit="abcdefghijklmnopqrstuvwxyz01234" type=???? creator=????
+url=http://@/download/abcdefghijklmnopqrstuvwxyz0123456789.some_really_long_extension_here?type=application/x-foo status=1 http=200 type=application/x-foo enc=- len=392 bytes=392 sum=c6154765
+save: name="src.tar.gz" fit="src.tar.gz" type=Gzip creator=Gzip
+url=http://@/download/src.tar.gz?type=application/x-tar&enc=gzip status=1 http=200 type=application/x-tar enc=gzip len=58 bytes=58 sum=357dce79
+save: name="notes.txt" fit="notes.txt" type=TEXT creator=ttxt
+url=http://@/download/notes.txt?type=text/plain&cd=attachment&enc=gzip status=1 http=200 type=text/plain enc=- len=57 bytes=156 sum=80a8d0c5
 alert: Sorry, access to the port number given has been disabled for security reasons
 url=http://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: Warning: the following hosts are unknown:                      home.netscape.com                     home6.netscape.com                     internic.net  This means that some or all hosts will be unreachable.  Perhaps there is a problem with your name server? If your site must use a non-root name server, you will need to set the $SOCKS_NS environment variable to point at the appropriate name server.  It may (or may not) be necessary to set this variable, or the SOCKS host preference, to the IP address of the host in question rather than its name.  Consult your system administrator.
