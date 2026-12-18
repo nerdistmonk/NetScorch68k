@@ -56,7 +56,9 @@ commit before fixing it.
 
 The 1998 behaviour is a baseline, not a limit: the goal is a modern
 browser, so departing from it is fine when the change is a real
-improvement (say so in `completed.md`).
+improvement (say so in `completed.md`). Be sure to check any 1998 era
+code for bugs before implementing it because the reference codebase from
+1998 is very buggy.
 
 ## Milestones
 
