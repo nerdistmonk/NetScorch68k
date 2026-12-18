@@ -77,33 +77,8 @@ window, text, tables, forms, images and Netscape's alerts. Details in
 
 ### 1. A browser you can use on plain HTTP
 
-Done (notes on each in `claude/completed.md`): the `m1.html` checks
-(page colour, animated GIFs, images in tables, form submit); the platform
-layer (file calls, history and cache file names, the allocator); the
-status line and Stop; the toolbar and address field; the resizable window;
-Back and Forward with a Go menu; prefs, and the -192 launch failure;
-refused connections; the disk cache and global history dates; images
-(broken-image icons and placeholders, `BACKGROUND` images); CPU sharing
-(alerts, launch and the first page load); Apple Events (including Get
-URL), the Finder bundle and document icon, `file:` URLs and folder
-listings; table backgrounds
-between cells; Return submits forms; table memory leaks; the memory
-partition (12 MB minimum, 16 MB preferred); the Edit menu; cookies saved
-at quit; the Open Transport notifier mix-up and the "."-host assertion;
-plain text; image inputs; entities; reload leaks; NetScorch in error
-dialogs; `https:` refused until milestone 2; F5 and the arrow keys;
-several windows; chunked pages and the NXDOMAIN assertion (found in the
-prototype release); 303 and 308 redirects; 1xx interim responses; gzip
-and deflate pages; downloads (a Save dialog with the file's name from
-`Content-Disposition` or the URL, a progress window with Cancel while
-browsing goes on, and the Finder type from the `mime.*` prefs); full
-HTTP/1.1 (RFC 9110 semantics, RFC 9111 caching, RFC 9112 messages:
-`Host`, kept-open connections and their reuse, chunked bodies and
-trailers, 1xx, 304, ranges and resumed downloads, redirects, `gzip` and
-`deflate`, the caching rules, 401/407 logins with Basic and Digest, alerts
-for error statuses with no page, `Content-Disposition` names); front-end
-stubs that returned garbage. Not planned: HTTP pipelining (optional in
-the RFC, broken in practice), HTTP/2 and HTTP/3.
+Finished work is in `claude/completed.md`. Not planned: HTTP pipelining
+(optional in the RFC, broken in practice), HTTP/2 and HTTP/3.
 
 Left:
 
