@@ -99,11 +99,10 @@ Left:
   from the local spec copy
   (`/root/work/html/html4/html4-specs/www.w3.org`) and the test pages
   in `/root/work/html/html` (`html401.html`, `html401-2.html`,
-  `html32.html`). Done so far is in `completed.md`. Left: `LABEL` is
-  plain inline text (no focus on click); `&euro;`, `&alpha;`, `&rarr;`
-  and other characters Mac Roman lacks show as `?`; check
-  `html401-2.html` and `html32.html` end to end. `IFRAME` shows its
-  fallback content until frames exist (milestone 3). CSS is separate
+  `html32.html`). Done so far is in `completed.md`. Left, both in
+  milestone 3: characters Mac Roman lacks (`&euro;`, `&alpha;`,
+  `&rarr;`) show as `?` until the character-set work, and `IFRAME`
+  shows its fallback content until frames exist. CSS is separate
   (Netscape 4's CSS1 is partial).
 
 Open issues found along the way:
@@ -176,6 +175,16 @@ are sent over HTTPS only.
   For Latin-1 the 1998 path is in place but `FE_GetSingleByteTable`
   (`fe68k.c`) returns NULL: the 1998 'xlat' tables (`cmd/macfe/restext`)
   aren't built in.
+  Plan: keep page text in UTF-8 until it is drawn (window charset UTF-8
+  for every page) and have the front end pick a font per character:
+  Times or Courier for what Mac Roman has, Symbol for Greek, arrows and
+  maths, `?` only when no font has it. The parser can't do this today: it
+  turns entities into Mac Roman bytes as it reads them, so the missing
+  characters are lost before drawing. This also fixes the UTF-8 entity
+  bug above. Everything that handles page text needs the change:
+  measuring and line breaking, form fields, titles, the status bar and
+  link text. On System 7 neither Mac Roman nor Symbol has `€` (Mac OS
+  8.5 added it at Mac Roman 0xDB and Symbol 0xA0), so show `EUR` there.
 - Cookies, so logins work. Netlib already stores, saves and sends them,
   accepting all with no prompt (the 1998 default), but it follows the 1997
   rules, and today's sites send cookies it gets wrong (all in

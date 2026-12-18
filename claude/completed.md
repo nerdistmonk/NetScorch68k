@@ -875,3 +875,22 @@ the plan, and open issues found along the way are listed in `plan.md`.
     put the field on its own line after a blank one. An unclosed BUTTON
     is now ended at `</FORM>` before the paragraph closes, so it stays
     on its line too.
+  - Cell and caption alignment survives a table relayout. When a table
+    was widened (WIDTH, or a percentage), each cell was reflowed at its
+    new width, but the reflow moved the last line straight into the line
+    array without aligning it. ALIGN=CENTER/RIGHT cells, TH (centred by
+    default) and captions then sat at the left. The reflow now ends the
+    last line with a soft break like normal layout (`layrelay.c`,
+    `lo_rl_FlushLastLine`). Found in `html32.html`, section 3.
+  - `LABEL`: clicking a label's text or image acts on its control as a
+    click on the control would (checkbox and radio toggle, a text field
+    takes the focus with the caret at the end, submit and reset buttons
+    act; disabled controls ignore it). The control is the one whose ID
+    the label's FOR names, before or after the label, or else the first
+    control inside it. A label ends at `</LABEL>`, the next `<LABEL>` or
+    `</FORM>`. Text and images inside it carry the label's number,
+    copied the same way as their link, so it survives table reflow
+    (which renumbers elements). A link inside a label is followed
+    instead, and a click must be inside the text's own box (the hit
+    test returns the nearest element on the line). Test page:
+    `testpages/html4label.html`.
