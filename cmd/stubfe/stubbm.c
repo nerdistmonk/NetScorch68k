@@ -95,6 +95,7 @@ void*
 BMFE_GetClipContents(MWContext* context,
 		     int32* length)
 {
+	return NULL;
 }
 
 /* The user has requested to view the given url.  Show it to him in, using some
@@ -132,6 +133,7 @@ void*
 BMFE_OpenFindWindow(MWContext* context,
 		    BM_FindInfo* findInfo)
 {
+	return NULL;
 }
 
 /* Refresh each cell between and including first and last in the bookmarks

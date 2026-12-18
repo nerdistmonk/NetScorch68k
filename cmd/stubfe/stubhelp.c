@@ -26,9 +26,11 @@
 char *
 FE_GetNetHelpDir()
 {
+	return NULL;
 }
 
 MWContext *
 FE_GetNetHelpContext()
 {
+	return NULL;
 }

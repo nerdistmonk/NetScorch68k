@@ -625,3 +625,9 @@ int16 INTL_DocToWinCharSetID(int16 csid)
 {
 	return csid;
 }
+
+XP_Bool INTL_CanAutoSelect(int16 csid)
+{
+	(void)csid;
+	return FALSE;
+}

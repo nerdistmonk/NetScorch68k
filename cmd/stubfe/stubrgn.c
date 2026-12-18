@@ -23,11 +23,13 @@
 FE_Region
 FE_CreateRegion()
 {
+	return NULL;
 }
 
 FE_Region
 FE_CreateRectRegion(XP_Rect *rect)
 {
+	return NULL;
 }
 
 void
@@ -39,12 +41,14 @@ FE_Region
 FE_CopyRegion(FE_Region src,
 	      FE_Region dst)
 {
+	return NULL;
 }
 
 FE_Region 
 FE_SetRectRegion(FE_Region region, 
 		 XP_Rect *rect)
 {
+	return NULL;
 }
 
 void 
@@ -71,6 +75,7 @@ FE_SubtractRegion(FE_Region src1,
 XP_Bool 
 FE_IsEmptyRegion(FE_Region region)
 {
+	return TRUE;
 }
 
 void 
@@ -83,6 +88,7 @@ XP_Bool
 FE_IsEqualRegion(FE_Region rgn1, 
 		 FE_Region rgn2)
 {
+	return FALSE;
 }
 
 void 
@@ -96,6 +102,7 @@ XP_Bool
 FE_RectInRegion(FE_Region region, 
 		XP_Rect *rect)
 {
+	return FALSE;
 }
 
 /* For each rectangle that makes up this region, call the func */

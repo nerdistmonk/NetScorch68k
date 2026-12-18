@@ -38,6 +38,7 @@ FE_HandleLayerEvent(MWContext *context,
 		    CL_Layer *layer, 
 		    CL_Event *event)
 {
+	return PR_FALSE;
 }
 
 PRBool
@@ -45,5 +46,6 @@ FE_HandleEmbedEvent(MWContext *context,
 		    LO_EmbedStruct *embed,
 		    CL_Event *event)
 {
+	return PR_FALSE;
 }
 

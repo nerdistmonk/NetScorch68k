@@ -56,6 +56,7 @@ FE_GetCaretPosition(MWContext* context,
 		    int32* caretYLow,
 		    int32* caretYHigh)
 {
+	return FALSE;
 }
 
 void
@@ -79,11 +80,13 @@ MWContext*
 FE_CreateNewEditWindow(MWContext* pContext,
 		       URL_Struct* pURL)
 {
+	return NULL;
 }
 
 char*
 FE_URLToLocalName(char* url)
 {
+	return NULL;
 }
 
 void
@@ -108,11 +111,13 @@ FE_SetNewDocumentProperties(MWContext* context)
 Bool
 FE_CheckAndSaveDocument(MWContext* context)
 {
+	return FALSE;
 }
 
 Bool
 FE_CheckAndAutoSaveDocument(MWContext *context)
 {
+	return FALSE;
 }
 
 void 
@@ -126,12 +131,14 @@ FE_FinishedSave(MWContext* context,
 char *
 XP_BackupFileName (const char *url)
 {
+	return NULL;
 }
 
 Bool
 XP_ConvertUrlToLocalFile (const char *url,
 			  char **localName)
 {
+	return FALSE;
 }
 
 void

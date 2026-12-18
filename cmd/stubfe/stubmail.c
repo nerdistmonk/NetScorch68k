@@ -31,21 +31,25 @@
 const char*
 FE_UsersMailAddress()
 {
+	return NULL;
 }
 
 const char*
 FE_UsersFullName()
 {
+	return NULL;
 }
 
 const char *
 FE_UsersOrganization()
 {
+	return NULL;
 }
 
 const char*
 FE_UsersSignature()
 {
+	return NULL;
 }
 
 void
@@ -80,6 +84,7 @@ FE_GetTempFileFor(MWContext* context,
 		  XP_FileType ftype,
 		  XP_FileType* rettype)
 {
+	return NULL;
 }
 
 void
@@ -91,6 +96,7 @@ uint32
 FE_DiskSpaceAvailable (MWContext* context,
 		       const char* dir)
 {
+	return 0;
 }
 
 MSG_Pane*
@@ -99,6 +105,7 @@ FE_CreateCompositionPane(MWContext* old_context,
 			 const char* initialText,
 			 MSG_EditorType editorType)
 {
+	return NULL;
 }
 
 void
@@ -115,11 +122,13 @@ MWContext*
 FE_GetAddressBookContext(MSG_Pane* pane,
 			 XP_Bool viewnow)
 {
+	return NULL;
 }
 
 ABook*
 FE_GetAddressBook(MSG_Pane* pane)
 {
+	return NULL;
 }
 
 int
@@ -127,26 +136,31 @@ FE_ShowPropertySheetFor (MWContext* context,
 			 ABID entryID, 
 			 PersonEntry* pPerson)
 {
+	return 0;
 }
 
 XP_List* 
 FE_GetDirServers(void)
 {
+	return NULL;
 }
 
 MSG_Master*
 FE_GetMaster()
 {
+	return NULL;
 }
 
 XP_Bool
 FE_IsAltMailUsed(MWContext* context)
 {
+	return FALSE;
 }
 
 int
 FE_PromptIMAPSubscriptionUpgrade(MWContext* context)
 {
+	return 0;
 }
 
 XP_Bool
@@ -154,11 +168,13 @@ FE_CreateSubscribePaneOnHost(MSG_Master* master,
 			     MWContext* parentContext,
 			     MSG_Host* host)
 {
+	return FALSE;
 }
 
 const char *
 FE_UsersRealMailAddress()
 {
+	return NULL;
 }
 
 void
@@ -172,6 +188,7 @@ FE_NewsDownloadPrompt(MWContext *context,
 		      int32 numMessagesToDownload,
 		      XP_Bool *downloadAll)
 {
+	return FALSE;
 }
 
 void
@@ -200,4 +217,5 @@ FE_MsgShowHeaders(MSG_Pane *pPane,
 int
 msg_DeliverMessageExternally(MWContext *context, const char *msg_file)
 {
+	return 0;
 }

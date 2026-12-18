@@ -815,3 +815,20 @@ the plan, and open issues found along the way are listed in `plan.md`.
   three runs each: plain 284.2, 289.5, 289.8 s (mean 287.8); gzip
   289.3, 286.7, 290.9 s (mean 289.0). Inflating costs about 1 s; layout
   takes nearly all the time.
+- Front-end stubs that returned garbage. About 60 non-void stubs in
+  `cmd/stubfe` (stubbm, stubctxt, stubedit, stubform, stubgrid,
+  stubhelp, stublay, stubloc, stubmail, stubps, stubrdf, stubrgn,
+  stubsec) had no `return`; in the Mac binary they were
+  `link/nop/unlk/rts`, leaving whatever was in d0. Each now returns its
+  "nothing done" value (NULL, FALSE, 0, -1 for `FE_GetURL`);
+  `FE_StrColl` calls `strcoll`. Two were live:
+  - `INTL_ResourceCharSet` gave `StrAllocCopy` a wild pointer, so
+    `about:security` crashed (seen under ASan in nethost). It returns
+    NULL, and the URL now fails cleanly.
+  - `INTL_DefaultDocCharSetID`, called for every page and image without
+    a charset, returned a different garbage csid each time (seen under
+    gdb on the Quadra). As the 1998 Mac front end it now returns the
+    `intl.character_set` pref (Latin-1), with `CS_AUTO` where libi18n
+    allows. Raw Latin-1 bytes still show as Mac Roman: our
+    `FE_GetSingleByteTable` (`fe68k.c`) returns NULL, as the 1998 'xlat'
+    tables aren't built in (milestone 3). `entity.html` renders as before.

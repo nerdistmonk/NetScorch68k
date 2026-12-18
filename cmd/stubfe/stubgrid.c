@@ -38,6 +38,7 @@ void*
 FE_FreeGridWindow(MWContext *context,
 		  XP_Bool save_history)
 {
+	return NULL;
 }
 
 void
@@ -63,6 +64,7 @@ FE_MakeGridWindow(MWContext *old_context,
 		  NET_ReloadMethod force_reload,
 		  Bool no_edge)
 {
+	return NULL;
 }
 
 void

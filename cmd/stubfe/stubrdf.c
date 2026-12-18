@@ -28,4 +28,5 @@
 MWContext*
 FE_GetRDFContext()
 {
+	return NULL;
 }

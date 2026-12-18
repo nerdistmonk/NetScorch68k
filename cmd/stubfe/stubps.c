@@ -39,4 +39,5 @@ FE_GetPSIconData(int icon_number,
 		 IL_Pixmap *image,
 		 IL_Pixmap *mask)
 {
+	return FALSE;
 }

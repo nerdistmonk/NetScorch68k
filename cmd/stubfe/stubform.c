@@ -196,4 +196,5 @@ FE_ClickAnyElement(MWContext *context,
 		   int32 xx,
 		   int32 yy)
 {
+	return 0;
 }

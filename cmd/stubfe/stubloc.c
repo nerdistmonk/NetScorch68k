@@ -27,6 +27,7 @@
 #include "xpassert.h"
 #include "proto.h"
 #include "fe_proto.h"
+#include "prefapi.h"
 
 #include "libi18n.h"
 
@@ -52,6 +53,9 @@ FE_StrfTime(MWContext *context,
 	    int format,
 	    const struct tm *timeptr)
 {
+	if (maxsize)
+		*result = '\0';
+	return 0;
 }
 
 /*
@@ -64,6 +68,7 @@ FE_StrfTime(MWContext *context,
 int
 FE_StrColl(const char *s1, const char *s2)
 {
+	return strcoll(s1, s2);
 }
 
 /* 
@@ -79,6 +84,7 @@ FE_StrColl(const char *s1, const char *s2)
 char *
 INTL_ResourceCharSet()
 {
+	return NULL;
 }
 
 /*
@@ -96,6 +102,15 @@ INTL_ResourceCharSet()
 int16
 INTL_DefaultDocCharSetID(MWContext *cxt)
 {
+	int32 csid = 0;
+
+	/* As the 1998 Mac front end: no Encoding menu, so the preference. */
+	PREF_GetIntPref("intl.character_set", &csid);
+	if (csid == 0)
+		csid = CS_LATIN1;
+	if (INTL_CanAutoSelect((int16)csid))
+		csid |= CS_AUTO;
+	return (int16)csid;
 }
 
 /*

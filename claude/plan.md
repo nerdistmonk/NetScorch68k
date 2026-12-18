@@ -188,6 +188,9 @@ are sent over HTTPS only.
   `&#x..;` hex references aren't understood (HTML 4, after 1998), and
   characters Mac Roman lacks (€) show as `?`. Entities and decimal
   references already convert.
+  For Latin-1 the 1998 path is in place but `FE_GetSingleByteTable`
+  (`fe68k.c`) returns NULL: the 1998 'xlat' tables (`cmd/macfe/restext`)
+  aren't built in.
 - Cookies, so logins work. Netlib already stores, saves and sends them,
   accepting all with no prompt (the 1998 default), but it follows the 1997
   rules, and today's sites send cookies it gets wrong (all in

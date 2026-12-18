@@ -29,6 +29,7 @@ FE_SecurityDialog(MWContext* context,
 		  int message,
 		  XP_Bool* prefs_toggle)
 {
+	return TRUE;
 }
 
 void

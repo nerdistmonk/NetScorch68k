@@ -474,6 +474,7 @@ FE_GetContextID(MWContext *window_id)
 MWContext*
 FE_GetInitContext()
 {
+	return NULL;
 }
 
 MWContext*
@@ -482,6 +483,7 @@ FE_MakeNewWindow(MWContext *old_context,
 		 char *window_name,
 		 Chrome *chrome)
 {
+	return NULL;
 }
 
 void
@@ -533,6 +535,7 @@ FE_FindCommand(MWContext *context,
 	       XP_Bool backwards,
 	       XP_Bool wrap)
 {
+	return FALSE;
 }
 
 void 
@@ -591,6 +594,7 @@ int
 FE_GetURL (MWContext *context,
 	   URL_Struct *url)
 {
+	return -1;
 }
 
 void
@@ -603,21 +607,25 @@ FE_SetRefreshURLTimer(MWContext *context,
 int
 FE_EnableBackButton(MWContext* context)
 {
+	return 0;
 }
 
 int
 FE_EnableForwardButton(MWContext* context)
 {
+	return 0;
 }
 
 int
 FE_DisableBackButton(MWContext* context)
 {
+	return 0;
 }
 
 int
 FE_DisableForwardButton(MWContext* context)
 {
+	return 0;
 }
 
 MWContext *
@@ -625,6 +633,7 @@ FE_MakeBlankWindow(MWContext *old_context,
 		   URL_Struct *url,
 		   char *window_name)
 {
+	return NULL;
 }
 
 void
@@ -654,6 +663,7 @@ FE_AboutData(const char* which,
 	     int32* length_ret,
 	     char** content_type_ret)
 {
+	return NULL;
 }
 
 void
@@ -665,4 +675,5 @@ FE_FreeAboutData(void* data,
 XP_Bool
 FE_IsNetcasterInstalled()
 {
+	return FALSE;
 }
