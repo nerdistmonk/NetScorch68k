@@ -184,6 +184,7 @@ typedef struct _HTTPConData {
     Bool     posting;          /* are we posting? */
     Bool     doing_redirect;   /* are we redirecting? */
     Bool     save_redirect_method;   /* don't change METHOD when redirecting */
+    Bool     reparse;          /* line_buffer holds a response after a 1xx */
 	Bool     sent_authorization;     /* did we send auth with the request? */
     Bool     sent_proxy_auth;		 /* did we send proxy auth with the req? */
     Bool     authorization_required; /* did we get a 401 auth return code? */
@@ -374,8 +375,8 @@ net_check_for_company_hostname(ActiveEntry *ce)
 			PR_Free(CE_URL_S->address);
 			CE_URL_S->address = new_address;
 	
-	    	if(cd->connection->sock != NULL)
-		    	NET_TotalNumberOfOpenConnections--;
+			if(cd->connection->sock != NULL)
+				NET_TotalNumberOfOpenConnections--;
 
 			return(0);  /* will repeat this step */
 	  	  }
@@ -745,7 +746,7 @@ net_send_proxy_tunnel_request (ActiveEntry *ce)
 	  }
 
 	{
-		char line[200];
+		char line[256];
 		sprintf(line, "User-Agent: %.100s/%.90s" CRLF CRLF,
 				   XP_AppCodeName, XP_AppVersion);
 		StrAllocCat(command, line);
@@ -866,10 +867,10 @@ net_begin_upload_file (ActiveEntry *ce)
     filename = PL_strrchr(file_to_post, '/');
 #endif
 
-    if(!filename)
-        filename = file_to_post;
-    else
-        filename++; /* go past delimiter */
+	if(!filename)
+		filename = file_to_post;
+	else
+		filename++; /* go past delimiter */
 
 	/* get the size of the file adjusting for crlf conversion */
 	adjusted_file_size = net_get_size_with_crlf(file_to_post, xpFileToPost, ce->URL_s->add_crlf ? ce->URL_s->add_crlf[i-1] : FALSE);
@@ -1031,7 +1032,7 @@ net_build_http_request (URL_Struct * URL_s,
 
 		default:
 			PR_ASSERT(0);
-			/* fall through to GET */
+			/* fall through - to GET */
 
     	case URL_GET_METHOD:
 #define GET_WORD "GET "
@@ -1911,8 +1912,6 @@ HG07606
 PRIVATE void
 net_setup_http11_defaults(ActiveEntry *ce)
 {
-    HTTPConData * cd = (HTTPConData *)ce->con_data;
-
 	ce->URL_s->can_reuse_connection = TRUE;
 
 	return;
@@ -1936,6 +1935,15 @@ net_parse_first_http_line (ActiveEntry *ce)
 	Bool do_redirect = TRUE;
 	
 	TRACEMSG(("Entered: net_parse_first_http_line"));
+
+	/* What followed a 1xx in the same read may be all there is, so it is
+	 * parsed before the socket is read again.
+	 */
+	if(cd->reparse)
+	  {
+		cd->reparse = FALSE;
+		goto parse;
+	  }
 
 	CE_STATUS = PR_Read(cd->connection->sock, small_buf, MAX_FIRST_LINE_SIZE+10);
 
@@ -2014,6 +2022,7 @@ net_parse_first_http_line (ActiveEntry *ce)
     BlockAllocCat(CD_LINE_BUFFER, CD_LINE_BUFFER_SIZE, small_buf, CE_STATUS);
     CD_LINE_BUFFER_SIZE += CE_STATUS;
 
+parse:
 	for(ptr = CD_LINE_BUFFER, line_size=0; line_size < CD_LINE_BUFFER_SIZE; ptr++, line_size++)
 	    if(*ptr == LF)
 	  	  {
@@ -2154,44 +2163,54 @@ net_parse_first_http_line (ActiveEntry *ce)
         switch (CE_URL_S->server_status / 100) 
           {
 	      	  case 1:
-				if(CE_URL_S->server_status == 100)
+				if(CE_URL_S->server_status != 101)
 				{
-					char * end_of_line;
-					int cur_line_size;
+					/* An interim response (100 Continue, 102, 103 Early
+					 * Hints, RFC 9110 15.2): drop its status line and
+					 * header block, up to the empty line, and look for
+					 * the first line again. 101 is left alone: we never
+					 * ask to switch protocols.
+					 */
+					char *end = CD_LINE_BUFFER + CD_LINE_BUFFER_SIZE;
+					char *p = line_feed + 1;
+					int used;
 
-					/* 100 continue.  Ignore line and continue looking
-			 		 * for first line
-			 		 */
-
-					/* strip the "HTTP/1.1 100 Continue" from the line buffer */
-					end_of_line = line_feed;
-					cur_line_size = (end_of_line - cd->line_buffer)+1;
-
-					/* absorb any blank lines after the 100 continue */
-					while(cd->line_buffer_size > cur_line_size)
+					for(;;)
 					{
-						if(line_feed[1] == CR || line_feed[1] == LF)
-						{
-							cur_line_size++;
-							end_of_line++;
-						}
-						else
-						{
-							/* anything else stop */
+						if(p >= end)
+							return(0); /* not all here yet */
+						if(*p == LF)
 							break;
+						if(*p == CR)
+						{
+							if(p + 1 >= end)
+								return(0);
+							if(p[1] == LF)
+							{
+								p++;
+								break;
+							}
 						}
+						while(p < end && *p != LF)
+							p++;
+						if(p >= end)
+							return(0);
+						p++;
 					}
 
-					cd->line_buffer_size -= cur_line_size;
-					if(cd->line_buffer_size)
-						memmove(cd->line_buffer, end_of_line+1, cd->line_buffer_size); 
+					used = (p + 1) - CD_LINE_BUFFER;
+					CD_LINE_BUFFER_SIZE -= used;
+					if(CD_LINE_BUFFER_SIZE)
+					{
+						memmove(CD_LINE_BUFFER, p + 1, CD_LINE_BUFFER_SIZE);
+						cd->reparse = TRUE;
+					}
 
 					/* by not setting CD_NEXT_STATE to something different
 					 * we will come back to this function and look for another
 					 * first line.
 					 */
 					return(0);
-					
 				}
 				break;
 
@@ -2244,9 +2263,11 @@ net_parse_first_http_line (ActiveEntry *ce)
               case 3:   /* redirection and other such stuff */
 
 				if(!CD_ACTING_AS_PROXY 
-                     && (CE_URL_S->server_status == 301 || CE_URL_S->server_status == 302))
+                     && (CE_URL_S->server_status == 301 || CE_URL_S->server_status == 302
+                         || CE_URL_S->server_status == 303))
                   {
-                   /* Redirect with GET only (change POST to get)
+                   /* Redirect with GET only (change POST to get); 303
+					* (See Other, RFC 9110 15.4.4) always means GET.
 					*
 					* Supported within the HTTP module.  
 				    * Will retry after mime parsing 
@@ -2254,9 +2275,11 @@ net_parse_first_http_line (ActiveEntry *ce)
                     TRACEMSG(("Got Redirect code"));
                     CD_DOING_REDIRECT = TRUE;
                   }
-				if(!CD_ACTING_AS_PROXY && CE_URL_S->server_status == 307)
+				if(!CD_ACTING_AS_PROXY && (CE_URL_S->server_status == 307
+                     || CE_URL_S->server_status == 308))
                   {
-                   /* Redirect without changing METHOD
+                   /* Redirect without changing METHOD; 308 (Permanent
+					* Redirect, RFC 9110 15.4.9) is 307's permanent form.
 					* 
 					* Supported within the HTTP module.  
 				    * Will retry after mime parsing 
@@ -2754,9 +2777,9 @@ net_setup_http_stream(ActiveEntry * ce)
 
     /* set a default content type if one wasn't given 
      */
-    if(!CE_URL_S->content_type
+	if(!CE_URL_S->content_type
 		|| !*CE_URL_S->content_type)
-        StrAllocCopy(CE_URL_S->content_type, TEXT_HTML);
+		StrAllocCopy(CE_URL_S->content_type, TEXT_HTML);
 
 	/* If a stream previously exists from a partial cache
 	 * situation, reuse it
@@ -3803,6 +3826,8 @@ HTTP_ReadPrefs(void)
 
 MODULE_PRIVATE int PR_CALLBACK HTTP_PrefChangedFunc(const char *pref, void *data)
 {
+        (void)pref;
+        (void)data;
         HTTP_ReadPrefs();
         return TRUE;
 }

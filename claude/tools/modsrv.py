@@ -3,7 +3,11 @@ Content-Length for everything else. Logs request headers to stderr.
 Chunked bodies split a CR from its LF across writes on purpose.
   /page.html?gz   gzip the page if the request accepts gzip
   /redir?URL      301 to URL (default https://10.0.2.2:8001/)
-  /redir302?URL   the same with 302
+  /redir302?URL   the same with 302; also /redir303, /redir307, /redir308
+  /echo           a page showing the request's method and body
+  /info100        a 100 Continue, then the page, in one write; also /info102,
+                  /info103 (with a Link header); -split sends them 0.5 s apart
+POST is accepted anywhere; the body (Content-Length only) is logged.
   /reset          close the connection with a RST at once
   /reset-late     the same after one second
 usage: modsrv.py DIR [PORT]   (PORT defaults to 8001)"""
@@ -38,11 +42,25 @@ def handle(conn, addr):
             n += 1
             log("REQ#%d %s | %s" % (n, req, " | ".join(headers)))
             parts = req.split()
-            if len(parts) < 2 or parts[0] not in ("GET", "HEAD"):
+            if len(parts) < 2 or parts[0] not in ("GET", "HEAD", "POST"):
                 conn.sendall(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
                 log("  -> 400")
                 continue
+            body_in = b""
+            for h in headers:
+                if h.lower().startswith("content-length:"):
+                    body_in = f.read(int(h.split(":", 1)[1]))
+                    log("  body: %r" % body_in)
             path = parts[1].split("?")[0]
+            if path == "/echo":
+                body = ("<html><head><title>Echo</title></head><body><p>Method: %s</p>"
+                        "<p>Body: %s</p></body></html>"
+                        % (parts[0], body_in.decode("latin-1") or "(none)")).encode()
+                conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                             b"Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n"
+                             % len(body) + body)
+                log("  -> 200 echo %s" % parts[0])
+                continue
             if path.startswith("/reset"):
                 if "late" in path:
                     time.sleep(1)
@@ -50,9 +68,25 @@ def handle(conn, addr):
                 log("  -> RST")
                 conn.close()
                 return
+            if path.startswith("/info"):
+                code = int(path[5:8])
+                interim = {100: "100 Continue\r\n", 102: "102 Processing\r\n",
+                           103: "103 Early Hints\r\nLink: </test.gif>; rel=preload\r\n"}[code]
+                body = b"<html><head><title>After %d</title></head><body><p>The page after a %d.</p></body></html>" % (code, code)
+                final = (b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\n"
+                         b"Content-Length: %d\r\n\r\n" % len(body)) + body
+                first = ("HTTP/1.1 " + interim + "\r\n").encode()
+                if path.endswith("-split"):
+                    conn.sendall(first)
+                    time.sleep(0.5)
+                    conn.sendall(final)
+                else:
+                    conn.sendall(first + final)
+                log("  -> %d then 200%s" % (code, " split" if path.endswith("-split") else ""))
+                continue
             if path.startswith("/redir"):
                 q = parts[1].split("?", 1)[1] if "?" in parts[1] else "https://10.0.2.2:8001/"
-                code = 302 if "302" in path else 301
+                code = int(path[6:9]) if path[6:9].isdigit() else 301
                 body = b"<html><body>moved</body></html>"
                 conn.sendall(("HTTP/1.1 %d Moved\r\nLocation: %s\r\nContent-Type: text/html\r\n"
                               "Content-Length: %d\r\nConnection: keep-alive\r\n\r\n"

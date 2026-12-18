@@ -567,3 +567,27 @@ the plan, and open issues found along the way are listed in `plan.md`.
   Back and keeps typed form text on its own; 10 windows opened and
   closed, 4 of them while still loading, left free memory at 13065 K
   against 13066 K before.
+- 303 and 308 redirects. `mkhttp.c` knew only 301, 302 and 307 and
+  showed a 303 or 308's own body. 303 now redirects with GET, dropping
+  any POST body, like 301 and 302; 308 keeps the method and body, like
+  307. Checked on the Quadra with `post.html` on `modsrv`, which POSTs
+  through each code to `/echo`: 301, 302 and 303 arrive as GET with no
+  body, 307 and 308 as POST with the body; a GET through 303 or 308
+  also works.
+- 1xx interim responses (RFC 9110 15.2). 100 Continue was only handled
+  when it arrived on its own, and other 1xx not at all. Two bugs, seen
+  with `modsrv`'s `/info100`, `/info102` and `/info103`:
+  - A 102 or 103's header lines were not skipped, so the real
+    response's status line showed as page text, and the load never
+    ended.
+  - When the 1xx and the real response came in one read, the real one
+    was left in the line buffer while `net_parse_first_http_line` read
+    the socket again for more, so the page never finished. (The old
+    loop meant to skip blank lines after a 100 also tested the same
+    byte each time.)
+  Now every 1xx but 101 (we never ask to switch protocols) is dropped
+  with its header block, up to the empty line, waiting for more data if
+  the block is incomplete; anything after it is parsed before the
+  socket is read again. Checked on the Quadra: 100, 102 and 103, in one
+  write and 0.5 s apart, show the page and finish, on one kept-open
+  connection.

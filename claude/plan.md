@@ -93,13 +93,9 @@ Left:
   once the preferences GUI exists.
 - **Full HTTP/1.1** (RFC 9110 semantics, RFC 9111 caching, RFC 9112
   messages), required by the user before milestone 2. Done: `Host`,
-  kept-open connections, chunked bodies, 100 Continue, conditional
-  requests (304), ranges, 301, 302 and 307. Missing, each to be shown
-  failing against `modsrv` first:
-  - 303 (GET after a POST, used by logins) and 308 (keep the method;
-    common for permanent moves) are unknown to `mkhttp.c`.
-  - Other 1xx responses (e.g. 103 Early Hints, which carries headers)
-    must be skipped like 100; today only 100 is.
+  kept-open connections, chunked bodies, 1xx interim responses,
+  conditional requests (304), ranges, and redirects (301, 302, 303,
+  307, 308). Missing, each to be shown failing against `modsrv` first:
   - Content codings: `gzip` and `deflate` through `cvunzip.c` on a
     current zlib (see milestone 3; it moves here), then `gzip, deflate`
     back in `Accept-Encoding`.

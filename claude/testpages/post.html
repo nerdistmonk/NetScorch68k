@@ -1,0 +1,13 @@
+<html>
+<head><title>Redirects after POST</title></head>
+<body>
+<p>Each button POSTs x=1 through a redirect to /echo, which shows the
+method and body it got. 301, 302 and 303 should arrive as GET with no
+body; 307 and 308 as POST with x=1.</p>
+<form method="post" action="/redir301?/echo"><input type="hidden" name="x" value="1"><input type="submit" value="301"></form>
+<form method="post" action="/redir302?/echo"><input type="hidden" name="x" value="1"><input type="submit" value="302"></form>
+<form method="post" action="/redir303?/echo"><input type="hidden" name="x" value="1"><input type="submit" value="303"></form>
+<form method="post" action="/redir307?/echo"><input type="hidden" name="x" value="1"><input type="submit" value="307"></form>
+<form method="post" action="/redir308?/echo"><input type="hidden" name="x" value="1"><input type="submit" value="308"></form>
+</body>
+</html>
