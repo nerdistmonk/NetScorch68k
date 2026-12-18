@@ -201,6 +201,10 @@ Testing section) and find its clone through `$AB_DIR` (default
     `timeout`, default 300 s), so there are no fixed sleeps. A load that
     never visibly starts (an unchanged page from the cache) counts as
     done after the 6 s. Passing `wait=SECS` sleeps instead, as before.
+  - If the guest pointer rests on an element with a TITLE, the status bar
+    shows the title instead of Done and `wait_done` waits until its
+    timeout. Move the pointer off the page first
+    (`xdotool mousemove 1000 700`) or pass `wait=`.
   - Done is recognised by the hash of a 120x13 screenshot of the status
     bar, kept in `done-refs.txt`. The hash depends on screen depth, so a
     new setting (the IIci is 1-bit, the Quadra 8-bit) needs
@@ -231,7 +235,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   return value (d0) and caller. Start it at boot, launch NetScorch, then
   `touch LOG.go`; `touch LOG.stop` detaches. Steps in the script's header.
 - `warnscan.py REGEX [FLAGS]`: recompile the Mac build's sources whose
-  repo path matches REGEX with their real compile line, without `-w` and
+  whole repo path matches REGEX (e.g. `'lib/layout/layform\\.c'`; a
+  bare `layform` matches nothing) with their real compile line, without `-w` and
   with FLAGS (e.g. `-Wreturn-type`, `-Wall -Wextra`), and print the
   warnings. The Mac build hides them with `-w`. Run after `make -C build`.
 - `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
