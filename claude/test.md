@@ -304,6 +304,16 @@ A behaviour found with it is still confirmed on the Mac before a fix.
   (below), in about a second. The emulator is for what only the Mac
   shows (drawing, the front end, Open Transport, memory) and for
   timings.
+- **Keep tests short.** The user waits on every test, so a small change
+  should take minutes to check, not hours. Use the harness, then
+  `prefs-ab-fast`. Run the speed-limited settings (`prefs-ab`,
+  `prefs-iici-ab`) only for a timing the user asked for. Before any
+  test that will take more than about 5 minutes, say how long it will
+  take, and use the fewest runs that answer the question (a 68 KB page
+  takes about 285 s per load on the IIci; six of them cost 30 minutes
+  on 18 Dec 2026 when two were enough). Wait for the bridge with
+  `LISTDIR:untitled:` (the trailing colon matters; without it the
+  answer is an error and the wait never ends).
 - **Settings:** three prefs files, all outside the repo in `/root/work`,
   all with the AppleBridge disk and 64 MB.
   - `prefs-ab-fast`: the Quadra 650 with no CPU limit. **Use it for

@@ -386,6 +386,9 @@ test list.
 - Our code is in `cmd/macfe68k`. Fix Netscape's code in place, keeping the
   change small.
 - Confirm a bug in the emulator before fixing it (`claude/test.md`).
+- Keep tests short: host harness first, the uncapped Quadra next, the
+  speed-limited settings only for timings the user asked for (see "Keep
+  tests short" in `claude/test.md`).
 - Check `claude/completed.md` first: the problem may have been met before.
 - When an item is done, move its notes to `completed.md` and leave a line
   for it in the milestone's Done list here.
