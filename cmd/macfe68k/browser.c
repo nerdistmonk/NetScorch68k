@@ -2359,6 +2359,14 @@ static int start_engine(void)
 	/* libimg asks for images through the cache (FO_CACHE_AND_INTERNAL_IMAGE). */
 	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_INTERNAL_IMAGE, NULL,
 					 NET_CacheConverter);
+	/* OBJECT DATA is fetched to learn its type (layobj.c, cvmime.c).
+	 * With no handler the converter returns NULL, the object becomes
+	 * unknown and its fallback content shows; without this netlib
+	 * alerts "did not find a converter". */
+	NET_RegisterContentTypeConverter("*", FO_OBJECT, NULL,
+					 LO_NewObjectStream);
+	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_OBJECT, NULL,
+					 NET_CacheConverter);
 	/* HTTP/1.1 servers send most pages chunked (also from cvmime.c). */
 	NET_RegisterUniversalEncodingConverter("chunked", NULL,
 					       NET_ChunkedDecoderStream);
