@@ -28,7 +28,9 @@ http://@/redir307?http://@/long.html?enc=gzip&cl
 
 # Framing, each followed by a load on the same connection: chunked with
 # a stray Content-Length, two Content-Lengths that disagree (an error), a
-# 204 claiming a body, and a 304 with the page's full Content-Length
+# 204 claiming a body, a 304 with the page's full Content-Length, and
+# chunked trailers (Content-Type and Content-Length ones must be ignored)
+http://@/long.html?trailer
 http://@/long.html?tecl
 http://@/long.html?cl
 http://@/long.html?cl&cl2

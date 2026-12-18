@@ -636,6 +636,11 @@ the plan, and open issues found along the way are listed in `plan.md`.
   (`HTTP_SETUP_STREAM`); nothing in NetScorch sends HEAD yet. Checked
   on the Quadra: the chunked page loads whole, the alert shows, and the
   next page loads.
+- Chunked trailers (fields after the last chunk). `cvchunk.c` parsed
+  them as headers, so with `modsrv`'s `&trailer` a finished page's
+  record turned to `text/plain` and length 5. They are now read and
+  dropped (RFC 9110 6.5), including one split across reads; checked in
+  the host harness.
 - gzip and deflate pages (`Content-Encoding`). Pages came out as binary
   if a server compressed them anyway, and `Accept-Encoding` said
   `identity`. It now says `gzip, deflate`:

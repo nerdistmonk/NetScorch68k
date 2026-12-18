@@ -222,7 +222,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   default): kept-open connections, chunked HTML with each CR and LF sent
   separately, `?gz` for gzip, `?enc=` for any content coding (gzip,
   two gzip members, zlib, raw deflate, corrupt, truncated), framing
-  faults (`&tecl`, `&cl2`, `/204`, a 304 with a length via `&lm`), redirects,
+  faults (`&tecl`, `&cl2`, `/204`, a 304 with a length via `&lm`),
+  chunked trailers (`&trailer`), redirects,
   `/reset` and `/reset-late` RSTs (see the top of the file). Python's
   `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,
   so test HTTP/1.1 work against this one. The guest reaches it as

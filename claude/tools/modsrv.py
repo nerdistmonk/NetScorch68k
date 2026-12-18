@@ -9,6 +9,9 @@ Chunked bodies split a CR from its LF across writes on purpose.
   /redir?URL      301 to URL (default https://10.0.2.2:8001/)
   /redir302?URL   the same with 302; also /redir303, /redir307, /redir308
   /file?...&tecl  chunked HTML that also has a (wrong) Content-Length: 10
+  /file?...&trailer  chunked HTML ending with trailers (Content-Type:
+                  text/plain, Content-Length: 5, X-Sum), the last one split
+                  across two writes
   /file?...&cl2   two different Content-Lengths (the second 5 more)
   /file?...&lm    send Last-Modified; If-Modified-Since gets a 304 that has
                   the full Content-Length but no body
@@ -168,7 +171,12 @@ def handle(conn, addr):
                     time.sleep(0.05)  # LF in a separate segment
                     conn.sendall(b"\n")
                     time.sleep(0.01)
-                conn.sendall(b"0\r\n\r\n")
+                if "trailer" in query:
+                    conn.sendall(b"0\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nX-Su")
+                    time.sleep(0.05)
+                    conn.sendall(b"m: 1\r\n\r\n")
+                else:
+                    conn.sendall(b"0\r\n\r\n")
                 log("  -> 200 chunked %s %d" % (ce or "identity", len(data)))
             else:
                 conn.sendall(("HTTP/1.1 200 OK\r\nDate: %s\r\nServer: modsrv\r\n"

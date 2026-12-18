@@ -105,10 +105,9 @@ Left:
   messages), required by the user before milestone 2. Done: `Host`,
   kept-open connections, chunked bodies, 1xx interim responses,
   conditional requests (304), ranges, redirects (301, 302, 303, 307,
-  308), the `gzip` and `deflate` content codings and message framing. Missing, each to be
+  308), the `gzip` and `deflate` content codings, message framing and
+  chunked trailers. Missing, each to be
   shown failing against `modsrv` first:
-  - Chunked trailers (headers after the last chunk) are read and
-    dropped safely.
   - Caching: `Vary` (store or reuse a response only for the same request
     headers), `no-cache` forcing revalidation, `s-maxage`/`private`
     ignored correctly, `Age` counted in freshness. `max-age`,

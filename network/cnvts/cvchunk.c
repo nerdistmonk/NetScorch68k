@@ -196,7 +196,6 @@ PRIVATE int net_ChunkedWrite (NET_StreamClass *stream, char* s, int32 l)
         else if(obj->cur_state == PARSE_FOOTER)
         {
             char *line_feed;
-            char *value;
 
             /* parse until we see two CRLF's in a row */
             if((line_feed = PL_strnchr(obj->in_buf, LF, obj->in_buf_size)) == NULL)
@@ -216,19 +215,11 @@ PRIVATE int net_ChunkedWrite (NET_StreamClass *stream, char* s, int32 l)
     			return MK_MULTIPART_MESSAGE_COMPLETED;
             }
 
-            /* names are separated from values with a colon
-            */
-            value = PL_strchr(obj->in_buf, ':');
-            if(value)
-                value++;
-
-            /* otherwise parse the line as a mime header */
-            NET_ParseMimeHeader(obj->format_out,
-                                obj->context,
-                                obj->URL_s,
-                                obj->in_buf,
-                                value,
-								FALSE);
+            /* NetScorch: trailer fields are dropped, not parsed as
+             * headers: they come after the page has been typed and
+             * stored, and one such as Content-Type or Content-Length
+             * would wrongly change it (RFC 9110 6.5).
+             */
 
             /* strip the line from the buffer */
 			obj->in_buf_size -= (line_feed+1) - obj->in_buf;
