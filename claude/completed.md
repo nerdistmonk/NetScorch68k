@@ -551,3 +551,19 @@ the plan, and open issues found along the way are listed in `plan.md`.
   (`ilclient.c` line 1350); likely fixed by the socket fix. Checked on the
   Quadra (33 MHz limit): Back after the page said Done, with no assertion.
   The page takes over 20 minutes there and starves AppleBridge meanwhile.
+- Several windows. File > New Window (Cmd-N) opens one on the home page,
+  20 pixels below and right of the front window, made smaller if it
+  would run off the screen. Each window has its own context, history,
+  scroll position, address field and status bar: `browser.c` keeps them
+  in a `bwin` per window and `qdfe.c` a `qdfe_view` per context, and
+  engine callbacks find theirs from the context. Images draw into their
+  own context's window.
+- File > Close (Cmd-W) and the close box close a window, freeing its
+  context in the order of macfe's `CNSContext::NoMoreUsers` (interrupt,
+  discard the document, end the history session). Closing the last
+  window leaves NetScorch running, as on the Mac; New Window and Open
+  Location (which then opens a window) still work, and Close and the Go
+  menu are dimmed. Checked on the Quadra: each window navigates, goes
+  Back and keeps typed form text on its own; 10 windows opened and
+  closed, 4 of them while still loading, left free memory at 13065 K
+  against 13066 K before.

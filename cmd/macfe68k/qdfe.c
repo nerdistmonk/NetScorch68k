@@ -33,9 +33,22 @@
 extern MWContext *STUBFE_CreateMWContext(void);
 
 static ContextFuncs qdfe_funcs;
-static GrafPtr qdfe_port;
-static int32 qdfe_doc_width, qdfe_doc_height;
-static LO_Color qdfe_bg = { 255, 255, 255 };
+/* Each context's view, kept in its fe.view. */
+typedef struct {
+	GrafPtr port;
+	int32 doc_w, doc_h; /* document size last reported by layout */
+	LO_Color bg;
+	/* The text field with the focus; focus_te is NULL for a password
+	 * field, which is edited without TextEdit. */
+	LO_FormElementData *focus_data;
+	LO_FormElementStruct *focus_fe;
+	TEHandle focus_te;
+} qdfe_view;
+
+/* The view being drawn or worked on: each entry point that takes a
+ * context selects it with USE_VIEW before anything below uses it. */
+static qdfe_view *V;
+#define USE_VIEW(cx) (V = (qdfe_view *)(cx)->fe.view)
 
 static void set_color(const LO_Color *c, int fore)
 {
@@ -114,9 +127,10 @@ static int qdfe_GetTextInfo(MWContext *cx, LO_TextStruct *text,
 	FontInfo fi;
 	char *s;
 
-	if (!qdfe_port || !text->text_attr)
+	USE_VIEW(cx);
+	if (!V->port || !text->text_attr)
 		return -1;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	set_font(text->text_attr);
 	GetFontInfo(&fi);
 	s = (char *)text->text;
@@ -138,11 +152,12 @@ static void qdfe_GetTextFrame(MWContext *cx, LO_TextStruct *text, int32 start,
 	FontInfo fi;
 	short left = 0, width = 0;
 
+	USE_VIEW(cx);
 	frame->left = frame->right = text->x + text->x_offset;
 	frame->top = frame->bottom = text->y + text->y_offset;
-	if (!qdfe_port || !text->text_attr)
+	if (!V->port || !text->text_attr)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	set_font(text->text_attr);
 	GetFontInfo(&fi);
 	if (s && start >= 0 && start <= end && end < text->text_len) {
@@ -161,9 +176,10 @@ static int qdfe_MeasureText(MWContext *cx, LO_TextStruct *text, short *locs)
 	short extra;
 	int i;
 
-	if (!qdfe_port || !text->text_attr || !s)
+	USE_VIEW(cx);
+	if (!V->port || !text->text_attr || !s)
 		return 0;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	set_font(text->text_attr);
 	GetFontInfo(&fi);
 	extra = italic_extra(text->text_attr, &fi);
@@ -182,7 +198,7 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 	char *s = (char *)text->text;
 	short x, base;
 
-	if (!qdfe_port || !text->text_attr || !s)
+	if (!V->port || !text->text_attr || !s)
 		return;
 	if (start < 0)
 		start = 0;
@@ -190,7 +206,7 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 		end = text->text_len - 1;
 	if (end < start)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	set_font(text->text_attr);
 	GetFontInfo(&fi);
 	x = (short)(text->x + text->x_offset + TextWidth(s, 0, (short)start));
@@ -211,12 +227,14 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 static void qdfe_DisplayText(MWContext *cx, int loc, LO_TextStruct *text,
 			     XP_Bool need_bg)
 {
+	USE_VIEW(cx);
 	draw_text(text, 0, text->text_len - 1, need_bg);
 }
 
 static void qdfe_DisplaySubtext(MWContext *cx, int loc, LO_TextStruct *text,
 				int32 start, int32 end, XP_Bool need_bg)
 {
+	USE_VIEW(cx);
 	draw_text(text, start, end, need_bg);
 }
 
@@ -224,10 +242,10 @@ static void qdfe_DisplaySubtext(MWContext *cx, int loc, LO_TextStruct *text,
  * application can keep scroll bars outside it. */
 static void view_rect(Rect *r)
 {
-	Rect c = (**qdfe_port->clipRgn).rgnBBox;
+	Rect c = (**V->port->clipRgn).rgnBBox;
 
-	if (!SectRect(&qdfe_port->portRect, &c, r))
-		*r = qdfe_port->portRect;
+	if (!SectRect(&V->port->portRect, &c, r))
+		*r = V->port->portRect;
 }
 
 static void qdfe_LayoutNewDocument(MWContext *cx, URL_Struct *url, int32 *w,
@@ -235,16 +253,17 @@ static void qdfe_LayoutNewDocument(MWContext *cx, URL_Struct *url, int32 *w,
 {
 	Rect r;
 
+	USE_VIEW(cx);
 	view_rect(&r);
 	*w = r.right - r.left;
 	*h = r.bottom - r.top;
 	*mw = 8;
 	*mh = 8;
-	qdfe_doc_width = qdfe_doc_height = 0;
+	V->doc_w = V->doc_h = 0;
 	/* Layout doesn't clear the view for a new document. */
-	qdfe_bg.red = qdfe_bg.green = qdfe_bg.blue = 255;
-	SetPort(qdfe_port);
-	fill_rect(&r, &qdfe_bg);
+	V->bg.red = V->bg.green = V->bg.blue = 255;
+	SetPort(V->port);
+	fill_rect(&r, &V->bg);
 }
 
 /* libi18n has already converted page text to the display charset. */
@@ -262,7 +281,7 @@ static void paint_page(MWContext *cx, const Rect *r)
 	Rect a = *r, t;
 
 	if (!bd || bd->is_transparent || tile != LO_TILE_BOTH)
-		fill_rect(r, &qdfe_bg);
+		fill_rect(r, &V->bg);
 	if (!bd)
 		return;
 	/* Like the compositor's background layer: one row and/or column only
@@ -282,9 +301,10 @@ static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
 {
 	Rect r;
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
 	if (bg)
 		fill_rect(&r, bg);
@@ -296,27 +316,30 @@ static void qdfe_ClearView(MWContext *cx, int which)
 {
 	Rect r;
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return;
-	SetPort(qdfe_port);
-	r = qdfe_port->portRect;
+	SetPort(V->port);
+	r = V->port->portRect;
 	paint_page(cx, &r);
 }
 
 static void qdfe_SetBackgroundColor(MWContext *cx, uint8 r, uint8 g, uint8 b)
 {
-	if (qdfe_bg.red == r && qdfe_bg.green == g && qdfe_bg.blue == b)
+	USE_VIEW(cx);
+	if (V->bg.red == r && V->bg.green == g && V->bg.blue == b)
 		return;
-	qdfe_bg.red = r;
-	qdfe_bg.green = g;
-	qdfe_bg.blue = b;
-	qdfe_invalidate();
+	V->bg.red = r;
+	V->bg.green = g;
+	V->bg.blue = b;
+	qdfe_invalidate(cx);
 }
 
 static void qdfe_SetDocDimension(MWContext *cx, int loc, int32 w, int32 h)
 {
-	qdfe_doc_width = w;
-	qdfe_doc_height = h;
+	USE_VIEW(cx);
+	V->doc_w = w;
+	V->doc_h = h;
 }
 
 static void draw_border(const Rect *r, const short w[4], int32 style,
@@ -329,15 +352,16 @@ static void qdfe_DisplayHR(MWContext *cx, int loc, LO_HorizRuleStruct *hr)
 	static const short one[4] = { 1, 1, 1, 1 };
 	Rect r;
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	SetRect(&r, (short)(hr->x + hr->x_offset),
 		(short)(hr->y + hr->y_offset),
 		(short)(hr->x + hr->x_offset + hr->width),
 		(short)(hr->y + hr->y_offset + hr->height));
 	if (hr->ele_attrmask & LO_ELE_SHADED)
-		draw_border(&r, one, BORDER_INSET, &qdfe_bg);
+		draw_border(&r, one, BORDER_INSET, &V->bg);
 	else
 		PaintRect(&r);
 }
@@ -346,9 +370,10 @@ static void qdfe_DisplayBullet(MWContext *cx, int loc, LO_BulletStruct *b)
 {
 	Rect r;
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	SetRect(&r, (short)(b->x + b->x_offset), (short)(b->y + b->y_offset),
 		(short)(b->x + b->x_offset + b->width),
 		(short)(b->y + b->y_offset + b->height));
@@ -371,9 +396,10 @@ static void qdfe_DisplayBorder(MWContext *cx, int loc, int x, int y, int w,
 {
 	Rect r;
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
 	if (style == LO_BEVEL) {
 		short widths[4];
@@ -515,13 +541,14 @@ static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
 	Rect r;
 	short w[4];
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return;
 	w[0] = (short)t->border_top_width;
 	w[1] = (short)t->border_left_width;
 	w[2] = (short)t->border_bottom_width;
 	w[3] = (short)t->border_right_width;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	SetRect(&r, (short)(t->x + t->x_offset), (short)(t->y + t->y_offset),
 		(short)(t->x + t->x_offset + t->width),
 		(short)(t->y + t->y_offset + t->height));
@@ -533,12 +560,13 @@ static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
 static void qdfe_DisplayCell(MWContext *cx, int loc, LO_CellStruct *c)
 {
 	lo_TableRec *table = (lo_TableRec *)c->table;
-	const LO_Color *color = &qdfe_bg;
+	const LO_Color *color = &V->bg;
 	int32 style = BORDER_INSET;
 	Rect r;
 	short w[4];
 
-	if (!qdfe_port || c->border_width <= 0)
+	USE_VIEW(cx);
+	if (!V->port || c->border_width <= 0)
 		return;
 	if (table && table->table_ele) {
 		color = &table->table_ele->border_color;
@@ -548,7 +576,7 @@ static void qdfe_DisplayCell(MWContext *cx, int loc, LO_CellStruct *c)
 			style = table->table_ele->border_style;
 	}
 	w[0] = w[1] = w[2] = w[3] = (short)c->border_width;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	SetRect(&r, (short)(c->x + c->x_offset), (short)(c->y + c->y_offset),
 		(short)(c->x + c->x_offset + c->width),
 		(short)(c->y + c->y_offset + c->height));
@@ -867,9 +895,10 @@ static void qdfe_GetFormElementInfo(MWContext *cx, LO_FormElementStruct *fe)
 {
 	ctl_box b;
 
-	if (!qdfe_port || !fe->element_data)
+	USE_VIEW(cx);
+	if (!V->port || !fe->element_data)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	init_value(fe->element_data);
 	b = form_box(fe->element_data);
 	fe->width = b.w;
@@ -1217,12 +1246,10 @@ static void draw_list(const Rect *r, lo_FormElementSelectData *sel)
 	ForeColor(blackColor);
 }
 
-/* The text field with keyboard focus. Text and textarea fields edit
- * through a TextEdit record; password fields are edited here so they can
- * show bullets. */
-static LO_FormElementData *focus_data;
-static LO_FormElementStruct *focus_fe;
-static TEHandle focus_te;
+/* The text field with keyboard focus (in the view). Text and textarea
+ * fields edit through a TextEdit record; password fields are edited here
+ * so they can show bullets. focus_gen is shared by all views, so a
+ * field's number is unique to it. */
 static long focus_gen; /* bumped each time a field takes the focus */
 
 static void draw_focus(const Rect *r);
@@ -1249,9 +1276,10 @@ static void qdfe_DisplayFormElement(MWContext *cx, int loc,
 	short x, y;
 	Rect r;
 
-	if (!qdfe_port || !d)
+	USE_VIEW(cx);
+	if (!V->port || !d)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	PenNormal();
 	if (!form_rect(fe, &b, &r))
 		return;
@@ -1298,8 +1326,8 @@ static void qdfe_DisplayFormElement(MWContext *cx, int loc,
 	default:
 		break;
 	}
-	if (d == focus_data) {
-		focus_fe = fe;
+	if (d == V->focus_data) {
+		V->focus_fe = fe;
 		draw_focus(&r);
 	}
 }
@@ -1312,9 +1340,10 @@ static void te_load(void);
 static void qdfe_GetFormElementValue(MWContext *cx, LO_FormElementStruct *fe,
 				     XP_Bool hide)
 {
+	USE_VIEW(cx);
 	if (!fe->element_data)
 		return;
-	if (fe->element_data == focus_data)
+	if (fe->element_data == V->focus_data)
 		te_store();
 	init_value(fe->element_data);
 }
@@ -1325,6 +1354,7 @@ static void qdfe_ResetFormElement(MWContext *cx, LO_FormElementStruct *fe)
 	lo_FormElementOptionData *opt;
 	int32 i;
 
+	USE_VIEW(cx);
 	if (!d)
 		return;
 	switch (d->type) {
@@ -1357,7 +1387,7 @@ static void qdfe_ResetFormElement(MWContext *cx, LO_FormElementStruct *fe)
 		return;
 	}
 	init_value(d);
-	if (d == focus_data)
+	if (d == V->focus_data)
 		te_load();
 	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
 }
@@ -1365,6 +1395,7 @@ static void qdfe_ResetFormElement(MWContext *cx, LO_FormElementStruct *fe)
 static void qdfe_SetFormElementToggle(MWContext *cx, LO_FormElementStruct *fe,
 				      XP_Bool toggle)
 {
+	USE_VIEW(cx);
 	if (!fe->element_data)
 		return;
 	fe->element_data->ele_toggle.toggled = toggle;
@@ -1377,16 +1408,16 @@ static void qdfe_SetFormElementToggle(MWContext *cx, LO_FormElementStruct *fe,
 
 static int focus_multiline(void)
 {
-	return focus_data && focus_data->type == FORM_TYPE_TEXTAREA;
+	return V->focus_data && V->focus_data->type == FORM_TYPE_TEXTAREA;
 }
 
 static PA_Block *focus_text(void)
 {
-	if (!focus_data)
+	if (!V->focus_data)
 		return NULL;
-	if (focus_data->type == FORM_TYPE_TEXTAREA)
-		return &focus_data->ele_textarea.current_text;
-	return &focus_data->ele_text.current_text;
+	if (V->focus_data->type == FORM_TYPE_TEXTAREA)
+		return &V->focus_data->ele_textarea.current_text;
+	return &V->focus_data->ele_text.current_text;
 }
 
 /* TextEdit breaks lines with CR; layout's Mac LINEBREAK is LF. */
@@ -1396,22 +1427,22 @@ static void te_load(void)
 	char *s, *buf;
 	long i, n;
 
-	if (!focus_te || !text)
+	if (!V->focus_te || !text)
 		return;
-	(**focus_te).destRect = (**focus_te).viewRect;
+	(**V->focus_te).destRect = (**V->focus_te).viewRect;
 	s = lock_str(*text);
 	n = s ? (long)strlen(s) : 0;
 	buf = n ? (char *)NewPtr(n) : NULL;
 	if (buf) {
 		for (i = 0; i < n; i++)
 			buf[i] = s[i] == '\n' ? '\r' : s[i];
-		TESetText(buf, n, focus_te);
+		TESetText(buf, n, V->focus_te);
 		DisposePtr(buf);
 	} else {
-		TESetText("", 0, focus_te);
+		TESetText("", 0, V->focus_te);
 	}
 	unlock_str(*text);
-	TESetSelect(n, n, focus_te);
+	TESetSelect(n, n, V->focus_te);
 }
 
 static void te_store(void)
@@ -1420,19 +1451,19 @@ static void te_store(void)
 	char *d, *src;
 	long i, len;
 
-	if (!focus_te || !text)
+	if (!V->focus_te || !text)
 		return;
-	len = (**focus_te).teLength;
+	len = (**V->focus_te).teLength;
 	n = PA_ALLOC(len + 1);
 	if (!n)
 		return;
 	PA_LOCK(d, char *, n);
-	HLock((**focus_te).hText);
-	src = *(**focus_te).hText;
+	HLock((**V->focus_te).hText);
+	src = *(**V->focus_te).hText;
 	for (i = 0; i < len; i++)
 		d[i] = src[i] == '\r' ? '\n' : src[i];
 	d[len] = '\0';
-	HUnlock((**focus_te).hText);
+	HUnlock((**V->focus_te).hText);
 	PA_UNLOCK(n);
 	if (*text)
 		PA_FREE(*text);
@@ -1454,25 +1485,25 @@ static void draw_focus(const Rect *r)
 	short x;
 
 	field_inner(r, &in);
-	if (focus_te) {
+	if (V->focus_te) {
 		/* Follow the element if layout moved it. */
-		old = (**focus_te).viewRect;
+		old = (**V->focus_te).viewRect;
 		if (old.left != in.left || old.top != in.top) {
-			OffsetRect(&(**focus_te).destRect,
+			OffsetRect(&(**V->focus_te).destRect,
 				   (short)(in.left - old.left),
 				   (short)(in.top - old.top));
-			(**focus_te).viewRect = in;
+			(**V->focus_te).viewRect = in;
 		}
 		fill_white(&in);
-		TEUpdate(&in, focus_te);
+		TEUpdate(&in, V->focus_te);
 		return;
 	}
 	/* Password: caret after the bullets. */
 	use_font(1);
 	GetFontInfo(&fi);
-	s = lock_str(focus_data->ele_text.current_text);
+	s = lock_str(V->focus_data->ele_text.current_text);
 	x = (short)(in.left + (s ? (short)strlen(s) : 0) * CharWidth('\245'));
-	unlock_str(focus_data->ele_text.current_text);
+	unlock_str(V->focus_data->ele_text.current_text);
 	clip = push_clip(&in);
 	MoveTo(x, in.top);
 	LineTo(x, (short)(in.top + fi.ascent + fi.descent - 1));
@@ -1481,24 +1512,26 @@ static void draw_focus(const Rect *r)
 
 static void redraw_focus(MWContext *cx)
 {
-	if (focus_fe)
-		qdfe_DisplayFormElement(cx, FE_VIEW, focus_fe);
+	if (V->focus_fe)
+		qdfe_DisplayFormElement(cx, FE_VIEW, V->focus_fe);
 }
 
 void qdfe_blur(MWContext *cx)
 {
-	LO_FormElementStruct *fe = focus_fe;
+	LO_FormElementStruct *fe;
 
-	if (!focus_data)
+	USE_VIEW(cx);
+	fe = V->focus_fe;
+	if (!V->focus_data)
 		return;
-	SetPort(qdfe_port);
-	if (focus_te) {
+	SetPort(V->port);
+	if (V->focus_te) {
 		te_store();
-		TEDispose(focus_te);
-		focus_te = NULL;
+		TEDispose(V->focus_te);
+		V->focus_te = NULL;
 	}
-	focus_data = NULL;
-	focus_fe = NULL;
+	V->focus_data = NULL;
+	V->focus_fe = NULL;
 	if (fe)
 		qdfe_DisplayFormElement(cx, FE_VIEW, fe);
 }
@@ -1509,35 +1542,35 @@ static void focus_field(MWContext *cx, LO_FormElementStruct *fe,
 	LO_FormElementData *d = fe->element_data;
 	Rect in, dest;
 
-	if (d == focus_data) {
-		if (focus_te)
-			TEClick(pt, (mods & shiftKey) != 0, focus_te);
+	if (d == V->focus_data) {
+		if (V->focus_te)
+			TEClick(pt, (mods & shiftKey) != 0, V->focus_te);
 		return;
 	}
 	qdfe_blur(cx);
-	focus_data = d;
-	focus_fe = fe;
+	V->focus_data = d;
+	V->focus_fe = fe;
 	focus_gen++;
 	if (d->type != FORM_TYPE_PASSWORD) {
 		field_inner(r, &in);
 		dest = in;
 		use_font(1);
-		focus_te = TENew(&dest, &in);
-		if (!focus_te) {
-			focus_data = NULL;
-			focus_fe = NULL;
+		V->focus_te = TENew(&dest, &in);
+		if (!V->focus_te) {
+			V->focus_data = NULL;
+			V->focus_fe = NULL;
 			return;
 		}
 		if (d->type != FORM_TYPE_TEXTAREA ||
 		    d->ele_textarea.auto_wrap == TEXTAREA_WRAP_OFF)
-			(**focus_te).crOnly = -1;
-		TEAutoView(true, focus_te);
+			(**V->focus_te).crOnly = -1;
+		TEAutoView(true, V->focus_te);
 		te_load();
-		TEActivate(focus_te);
+		TEActivate(V->focus_te);
 	}
 	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
-	if (focus_te)
-		TEClick(pt, false, focus_te);
+	if (V->focus_te)
+		TEClick(pt, false, V->focus_te);
 }
 
 /* Follow the mouse until release; buttons show inverted while the mouse is
@@ -1736,9 +1769,10 @@ LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 	ctl_box b;
 	Rect r;
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return NULL;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	ele = LO_XYToElement(cx, pt.h, pt.v, NULL);
 	/* <INPUT TYPE=IMAGE> is laid out as an image: submit with the click
 	 * point inside it, not counting the border (CHTMLView.cp). */
@@ -1818,9 +1852,9 @@ static LO_FormSubmitData *implicit_submit(MWContext *cx)
 	int32 i, fields = 0;
 	int type;
 
-	if (!focus_fe)
+	if (!V->focus_fe)
 		return NULL;
-	form = LO_GetFormDataByID(cx, focus_fe->layer_id, focus_fe->form_id);
+	form = LO_GetFormDataByID(cx, V->focus_fe->layer_id, V->focus_fe->form_id);
 	if (!form || !form->form_elements)
 		return NULL;
 	PA_LOCK(ele, LO_Element **, form->form_elements);
@@ -1839,7 +1873,7 @@ static LO_FormSubmitData *implicit_submit(MWContext *cx)
 	if (button)
 		return button->element_data->ele_minimal.disabled ?
 			NULL : LO_SubmitForm(cx, button);
-	return fields == 1 ? LO_SubmitForm(cx, focus_fe) : NULL;
+	return fields == 1 ? LO_SubmitForm(cx, V->focus_fe) : NULL;
 }
 
 LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
@@ -1850,21 +1884,22 @@ LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 	long used;
 	int printable = (unsigned char)c >= 0x20 && c != 0x7F;
 
-	if (!focus_data || (mods & cmdKey))
+	USE_VIEW(cx);
+	if (!V->focus_data || (mods & cmdKey))
 		return NULL;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	if (!focus_multiline() && (c == '\r' || c == 0x03))
 		return implicit_submit(cx);
 	if (!focus_multiline() && c == '\t')
 		return NULL;
-	if (focus_te) {
-		used = (**focus_te).teLength -
-		       ((**focus_te).selEnd - (**focus_te).selStart);
-		if (printable && focus_data->type != FORM_TYPE_TEXTAREA &&
-		    focus_data->ele_text.max_size > 0 &&
-		    used >= focus_data->ele_text.max_size)
+	if (V->focus_te) {
+		used = (**V->focus_te).teLength -
+		       ((**V->focus_te).selEnd - (**V->focus_te).selStart);
+		if (printable && V->focus_data->type != FORM_TYPE_TEXTAREA &&
+		    V->focus_data->ele_text.max_size > 0 &&
+		    used >= V->focus_data->ele_text.max_size)
 			return NULL;
-		TEKey(c, focus_te);
+		TEKey(c, V->focus_te);
 		return NULL;
 	}
 	/* Password: append and backspace only. */
@@ -1876,8 +1911,8 @@ LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 			s[len - 1] = '\0';
 		unlock_str(*text);
 	} else if (printable) {
-		if (focus_data->ele_text.max_size > 0 &&
-		    (long)len >= focus_data->ele_text.max_size) {
+		if (V->focus_data->ele_text.max_size > 0 &&
+		    (long)len >= V->focus_data->ele_text.max_size) {
 			unlock_str(*text);
 			return NULL;
 		}
@@ -1906,35 +1941,40 @@ LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 
 void qdfe_idle(MWContext *cx)
 {
-	if (focus_te) {
-		SetPort(qdfe_port);
-		TEIdle(focus_te);
+	USE_VIEW(cx);
+	if (V->focus_te) {
+		SetPort(V->port);
+		TEIdle(V->focus_te);
 	}
 }
 
-long qdfe_edit_field(TEHandle *te, int *multiline, long *max)
+long qdfe_edit_field(MWContext *cx, TEHandle *te, int *multiline, long *max)
 {
-	if (!focus_data)
+	USE_VIEW(cx);
+	if (!V->focus_data)
 		return 0;
-	*te = focus_te;
+	*te = V->focus_te;
 	*multiline = focus_multiline();
-	*max = focus_multiline() ? 0 : focus_data->ele_text.max_size;
+	*max = focus_multiline() ? 0 : V->focus_data->ele_text.max_size;
 	return focus_gen;
 }
 
 void qdfe_edit_redraw(MWContext *cx)
 {
+	USE_VIEW(cx);
 	redraw_focus(cx);
 }
 
-Handle qdfe_secret_get(void)
+Handle qdfe_secret_get(MWContext *cx)
 {
-	PA_Block *text = focus_text();
+	PA_Block *text;
 	char *s;
 	Handle h;
 	long n;
 
-	if (!text || focus_te)
+	USE_VIEW(cx);
+	text = focus_text();
+	if (!text || V->focus_te)
 		return NULL;
 	s = lock_str(*text);
 	n = s ? (long)strlen(s) : 0;
@@ -1947,10 +1987,12 @@ Handle qdfe_secret_get(void)
 
 void qdfe_secret_set(MWContext *cx, const char *s, long n)
 {
-	PA_Block *text = focus_text(), b;
+	PA_Block *text, b;
 	char *d;
 
-	if (!text || focus_te)
+	USE_VIEW(cx);
+	text = focus_text();
+	if (!text || V->focus_te)
 		return;
 	b = PA_ALLOC(n + 1);
 	if (!b)
@@ -1963,7 +2005,7 @@ void qdfe_secret_set(MWContext *cx, const char *s, long n)
 	if (*text)
 		PA_FREE(*text);
 	*text = b;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	redraw_focus(cx);
 }
 
@@ -1971,24 +2013,26 @@ void qdfe_refresh(MWContext *cx)
 {
 	Rect r;
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return;
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	view_rect(&r);
 	paint_page(cx, &r);
 	LO_RefreshArea(cx, r.left, r.top, (uint32)(r.right - r.left),
 		       (uint32)(r.bottom - r.top));
 }
 
-void qdfe_invalidate(void)
+void qdfe_invalidate(MWContext *cx)
 {
 	GrafPtr save;
 	Rect r;
 
-	if (!qdfe_port)
+	USE_VIEW(cx);
+	if (!V->port)
 		return;
 	GetPort(&save);
-	SetPort(qdfe_port);
+	SetPort(V->port);
 	view_rect(&r);
 	InvalRect(&r);
 	SetPort(save);
@@ -2040,43 +2084,96 @@ static int init_images(MWContext *cx)
 
 MWContext *qdfe_new_context(GrafPtr port)
 {
-	MWContext *cx = STUBFE_CreateMWContext();
+	MWContext *cx;
+	qdfe_view *v;
 
-	if (!cx || !port)
+	if (!port)
 		return NULL;
-	qdfe_port = port;
-	memcpy(&qdfe_funcs, cx->funcs, sizeof qdfe_funcs);
-	qdfe_funcs.LayoutNewDocument = qdfe_LayoutNewDocument;
-	qdfe_funcs.TranslateISOText = qdfe_TranslateISOText;
-	qdfe_funcs.GetTextInfo = qdfe_GetTextInfo;
-	qdfe_funcs.MeasureText = qdfe_MeasureText;
-	qdfe_funcs.GetTextFrame = qdfe_GetTextFrame;
-	qdfe_funcs.DisplayText = qdfe_DisplayText;
-	qdfe_funcs.DisplaySubtext = qdfe_DisplaySubtext;
-	qdfe_funcs.EraseBackground = qdfe_EraseBackground;
-	qdfe_funcs.ClearView = qdfe_ClearView;
-	qdfe_funcs.SetBackgroundColor = qdfe_SetBackgroundColor;
-	qdfe_funcs.SetDocDimension = qdfe_SetDocDimension;
-	qdfe_funcs.DisplayHR = qdfe_DisplayHR;
-	qdfe_funcs.DisplayBullet = qdfe_DisplayBullet;
-	qdfe_funcs.DisplayBorder = qdfe_DisplayBorder;
-	qdfe_funcs.DisplayTable = qdfe_DisplayTable;
-	qdfe_funcs.DisplayCell = qdfe_DisplayCell;
-	qdfe_funcs.GetFormElementInfo = qdfe_GetFormElementInfo;
-	qdfe_funcs.GetFormElementValue = qdfe_GetFormElementValue;
-	qdfe_funcs.ResetFormElement = qdfe_ResetFormElement;
-	qdfe_funcs.SetFormElementToggle = qdfe_SetFormElementToggle;
-	qdfe_funcs.DisplayFormElement = qdfe_DisplayFormElement;
+	v = XP_NEW_ZAP(qdfe_view);
+	if (!v)
+		return NULL;
+	cx = STUBFE_CreateMWContext();
+	if (!cx) {
+		XP_FREE(v);
+		return NULL;
+	}
+	v->port = port;
+	v->bg.red = v->bg.green = v->bg.blue = 255;
+	cx->fe.view = v;
+	/* All contexts share the table, which the application may change
+	 * further, so it is filled in once. */
+	if (!qdfe_funcs.DisplayText) {
+		memcpy(&qdfe_funcs, cx->funcs, sizeof qdfe_funcs);
+		qdfe_funcs.LayoutNewDocument = qdfe_LayoutNewDocument;
+		qdfe_funcs.TranslateISOText = qdfe_TranslateISOText;
+		qdfe_funcs.GetTextInfo = qdfe_GetTextInfo;
+		qdfe_funcs.MeasureText = qdfe_MeasureText;
+		qdfe_funcs.GetTextFrame = qdfe_GetTextFrame;
+		qdfe_funcs.DisplayText = qdfe_DisplayText;
+		qdfe_funcs.DisplaySubtext = qdfe_DisplaySubtext;
+		qdfe_funcs.EraseBackground = qdfe_EraseBackground;
+		qdfe_funcs.ClearView = qdfe_ClearView;
+		qdfe_funcs.SetBackgroundColor = qdfe_SetBackgroundColor;
+		qdfe_funcs.SetDocDimension = qdfe_SetDocDimension;
+		qdfe_funcs.DisplayHR = qdfe_DisplayHR;
+		qdfe_funcs.DisplayBullet = qdfe_DisplayBullet;
+		qdfe_funcs.DisplayBorder = qdfe_DisplayBorder;
+		qdfe_funcs.DisplayTable = qdfe_DisplayTable;
+		qdfe_funcs.DisplayCell = qdfe_DisplayCell;
+		qdfe_funcs.GetFormElementInfo = qdfe_GetFormElementInfo;
+		qdfe_funcs.GetFormElementValue = qdfe_GetFormElementValue;
+		qdfe_funcs.ResetFormElement = qdfe_ResetFormElement;
+		qdfe_funcs.SetFormElementToggle = qdfe_SetFormElementToggle;
+		qdfe_funcs.DisplayFormElement = qdfe_DisplayFormElement;
+	}
 	cx->funcs = &qdfe_funcs;
 	cx->convertPixX = 1;
 	cx->convertPixY = 1;
-	if (!init_images(cx))
+	if (!init_images(cx)) {
+		qdfe_free_context(cx);
 		return NULL;
+	}
 	return cx;
 }
 
-void qdfe_doc_size(int32 *w, int32 *h)
+void qdfe_free_context(MWContext *cx)
 {
-	*w = qdfe_doc_width;
-	*h = qdfe_doc_height;
+	qdfe_view *v = (qdfe_view *)cx->fe.view;
+
+	if (v && v->focus_te)
+		TEDispose(v->focus_te);
+	if (cx->img_cx)
+		IL_DestroyGroupContext(cx->img_cx);
+	if (cx->color_space)
+		IL_ReleaseColorSpace(cx->color_space);
+	XP_FREEIF(v);
+	if (V == v)
+		V = NULL;
+	XP_FREEIF(cx->title);
+	XP_DeleteContext(cx);
+}
+
+void qdfe_use_port(MWContext *cx)
+{
+	USE_VIEW(cx);
+	SetPort(V->port);
+}
+
+void qdfe_activate(MWContext *cx, int on)
+{
+	USE_VIEW(cx);
+	if (!V->focus_te)
+		return;
+	SetPort(V->port);
+	if (on)
+		TEActivate(V->focus_te);
+	else
+		TEDeactivate(V->focus_te);
+}
+
+void qdfe_doc_size(MWContext *cx, int32 *w, int32 *h)
+{
+	USE_VIEW(cx);
+	*w = V->doc_w;
+	*h = V->doc_h;
 }

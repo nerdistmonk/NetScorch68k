@@ -91,14 +91,6 @@ Left:
   refused-connection error away from the emulator. Kept on purpose while
   releases are only for torture testing (user's call); make it a pref
   once the preferences GUI exists.
-- From the user's torture testing:
-  - There's no way to open a second window, so only one page can be
-    open at a time. Add File > New Window (Cmd-N). Next up. The engine
-    already handles several contexts; the work is moving the front end's
-    per-page globals (`browser.c`, `qdfe.c`) into a per-window structure.
-    Netscape's own front end (`cmd/macfe`, C++ PowerPlant, not ported)
-    shows what the engine expects when a context is made and freed.
-    Tabs could build on this later.
 - **Full HTTP/1.1** (RFC 9110 semantics, RFC 9111 caching, RFC 9112
   messages), required by the user before milestone 2. Done: `Host`,
   kept-open connections, chunked bodies, 100 Continue, conditional

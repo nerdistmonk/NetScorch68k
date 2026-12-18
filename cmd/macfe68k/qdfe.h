@@ -5,14 +5,23 @@
 #include <TextEdit.h>
 
 /* Create a context that draws into port (document coordinates; scroll with
- * SetOrigin). Returns NULL on failure. */
+ * SetOrigin). Returns NULL on failure. Each context keeps its view in
+ * fe.view; all share one ContextFuncs table. */
 MWContext *qdfe_new_context(GrafPtr port);
+/* Free the context and its view and image context. Interrupt its loads,
+ * discard its document and end its session history first. */
+void qdfe_free_context(MWContext *cx);
+/* Make the context's port the current port. */
+void qdfe_use_port(MWContext *cx);
+/* Show or hide the focused text field's selection and caret, for window
+ * activation. */
+void qdfe_activate(MWContext *cx, int on);
 
 /* Bits per pixel of the current port (1 for a black-and-white port). */
 short qdfe_depth(void);
 
 /* Document size last reported by layout. */
-void qdfe_doc_size(int32 *w, int32 *h);
+void qdfe_doc_size(MWContext *cx, int32 *w, int32 *h);
 
 /* Events for the port's window. Points are local (document) coordinates.
  * qdfe_click and qdfe_key return the form data when a Submit button was
@@ -25,7 +34,7 @@ void qdfe_idle(MWContext *cx);
  * Layout also takes the page width from that area. */
 void qdfe_refresh(MWContext *cx);
 /* Ask for the page area to be repainted at the next update event. */
-void qdfe_invalidate(void);
+void qdfe_invalidate(MWContext *cx);
 /* Drop keyboard focus, saving the field's text. Call before the document
  * is discarded. */
 void qdfe_blur(MWContext *cx);
@@ -34,11 +43,11 @@ void qdfe_blur(MWContext *cx);
  * it takes line breaks, and its MAXLENGTH (0 for none). It returns 0 when no
  * field has the focus, otherwise a number that changes whenever the focus
  * moves. Call with the page's port state. */
-long qdfe_edit_field(TEHandle *te, int *multiline, long *max);
+long qdfe_edit_field(MWContext *cx, TEHandle *te, int *multiline, long *max);
 /* Redraw the focused field after its TextEdit text was replaced. */
 void qdfe_edit_redraw(MWContext *cx);
 /* A copy of the focused password field's text, or NULL. */
-Handle qdfe_secret_get(void);
+Handle qdfe_secret_get(MWContext *cx);
 /* Replace the focused password field's text with n bytes of s. */
 void qdfe_secret_set(MWContext *cx, const char *s, long n);
 /* The absolute URL of the link at pt, or NULL; free it with XP_FREE. */

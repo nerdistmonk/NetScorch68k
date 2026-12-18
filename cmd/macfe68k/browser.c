@@ -59,10 +59,13 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define TOOL_H 26 /* toolbar: 22-pixel buttons, then a dividing line */
 #define BTN_W 22
 #define GO_MENU_MAX 15 /* pages listed in the Go menu */
+#define MIN_W 220 /* the smallest a window can be sized */
+#define MIN_H 120
+#define STAGGER 20 /* a new window is this far down and right of the last */
 #define PSTR(s) ((ConstStr255Param)(s))
 
 enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO };
-enum { FILE_OPEN = 1, FILE_QUIT = 3 };
+enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_QUIT = 5 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL };
 enum { GO_BACK = 1, GO_FORWARD, GO_FIRST_PAGE = 4 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130 };
@@ -72,47 +75,101 @@ enum { OPEN_FIELD = 4 };
 enum { BTN_BACK, BTN_FORWARD, BTN_RELOAD, BTN_STOP, BTN_N };
 #define BTN_ICON 130
 
-static WindowPtr win;
-static TEHandle loc; /* the Location field */
-static Rect loc_frame;
-static int loc_active;
-static long loc_gen = 1; /* bumped when the field gains focus or is set */
-static signed char btn_shown[BTN_N]; /* enabled state as drawn; -1 = never */
-static ControlHandle vbar;
-static MWContext *cx;
-static Rect page; /* page area at origin 0 */
-static short scroll_y;
-static int loading, quit;
-static int doc_started; /* the load in progress has reached layout */
+/* A browser window and its page's context. */
+typedef struct bwin {
+	struct bwin *next;
+	WindowPtr win;
+	TEHandle loc; /* the Location field */
+	Rect loc_frame;
+	int loc_active;
+	signed char btn_shown[BTN_N]; /* enabled state as drawn; -1 = never */
+	ControlHandle vbar;
+	MWContext *cx;
+	Rect page; /* page area at origin 0 */
+	short scroll_y;
+	int loading;
+	int doc_started; /* the load in progress has reached layout */
+	int stopped; /* Command-. stopped the current load */
+	char status[256];
+	unsigned long prog_total, prog_read, prog_start;
+	int prog_unknown; /* connections of unknown length */
+	RgnHandle damage; /* updates held back by a modal dialog */
+} bwin;
+
+/* The window being worked on. Event handling sets it to the window the
+ * event is for, and each callback from the engine to its context's
+ * window, restoring it on return. */
+static bwin *B;
+static bwin *windows;
+static int quit;
+static long loc_gen = 1; /* bumped when a field gains focus or is set */
 static long low_free = -1; /* lowest free heap seen, for the About box */
 static int go_first; /* session history index of the Go menu's first page */
 static void (*layout_new_doc)(MWContext *, URL_Struct *, int32 *, int32 *,
 			      int32 *, int32 *);
-static int stopped; /* Command-. stopped the current load */
-static char status[256];
-static unsigned long prog_total, prog_read, prog_start;
-static int prog_unknown; /* connections of unknown length */
 
 static void *pa_alloc(unsigned int n) { return malloc(n); }
 static void pa_free(void *p) { free(p); }
 
 static void layout_chrome(void);
+static bwin *new_window(void);
+static void new_window_home(void);
+static void close_window(bwin *b);
+
+/* The window showing a context. */
+static bwin *window_of(MWContext *c)
+{
+	return (bwin *)c->fe.newView;
+}
+
+static int any_loading(void)
+{
+	bwin *b;
+
+	for (b = windows; b; b = b->next)
+		if (b->loading)
+			return 1;
+	return 0;
+}
+
+/* The browser window w, or NULL if it isn't one. */
+static bwin *find_window(WindowPtr w)
+{
+	bwin *b;
+
+	for (b = windows; b; b = b->next)
+		if (b->win == w)
+			return b;
+	return NULL;
+}
+
+/* The frontmost browser window, which menu commands and keys act on. */
+static bwin *front_window(void)
+{
+	WindowPtr w;
+	bwin *b;
+
+	for (w = FrontWindow(); w; w = (WindowPtr)((WindowPeek)w)->nextWindow)
+		if ((b = find_window(w)) != NULL)
+			return b;
+	return NULL;
+}
 
 static void page_state(void)
 {
-	Rect r = page;
+	Rect r = B->page;
 
-	SetPort(win);
-	SetOrigin(0, (short)(scroll_y - page.top));
-	OffsetRect(&r, 0, (short)(scroll_y - page.top));
+	SetPort(B->win);
+	SetOrigin(0, (short)(B->scroll_y - B->page.top));
+	OffsetRect(&r, 0, (short)(B->scroll_y - B->page.top));
 	ClipRect(&r);
 }
 
 static void chrome_state(void)
 {
-	SetPort(win);
+	SetPort(B->win);
 	SetOrigin(0, 0);
-	ClipRect(&win->portRect);
+	ClipRect(&B->win->portRect);
 }
 
 static void c2p(const char *s, Str255 p)
@@ -129,11 +186,11 @@ static void c2p(const char *s, Str255 p)
 static void draw_status(void)
 {
 	Rect r;
-	short font = win->txFont, size = win->txSize, face = win->txFace;
+	short font = B->win->txFont, size = B->win->txSize, face = B->win->txFace;
 	Str255 p;
 
 	chrome_state();
-	r = win->portRect;
+	r = B->win->portRect;
 	r.top = (short)(r.bottom - STATUS_H);
 	MoveTo(r.left, r.top);
 	LineTo(r.right, r.top);
@@ -143,7 +200,7 @@ static void draw_status(void)
 	TextFont(kFontIDGeneva);
 	TextSize(9);
 	TextFace(0);
-	c2p(status, p);
+	c2p(B->status, p);
 	MoveTo((short)(r.left + 4), (short)(r.bottom - 4));
 	DrawString(p);
 	TextFont(font);
@@ -156,13 +213,13 @@ static void draw_status(void)
  * the toolbar and status strip. */
 static void draw_grow(void)
 {
-	Rect r = win->portRect;
+	Rect r = B->win->portRect;
 
 	chrome_state();
 	r.left = (short)(r.right - (BAR_W - 1));
 	r.top = (short)(r.bottom - (BAR_W - 1));
 	ClipRect(&r);
-	DrawGrowIcon(win);
+	DrawGrowIcon(B->win);
 	page_state();
 }
 
@@ -170,9 +227,9 @@ static void set_status(const char *msg)
 {
 	if (!msg)
 		msg = "";
-	if (!strncmp(status, msg, sizeof status - 1))
+	if (!strncmp(B->status, msg, sizeof B->status - 1))
 		return;
-	strncpy(status, msg, sizeof status - 1);
+	strncpy(B->status, msg, sizeof B->status - 1);
 	draw_status();
 }
 
@@ -180,13 +237,13 @@ static int btn_enabled(int i)
 {
 	switch (i) {
 	case BTN_BACK:
-		return cx && SHIST_CanGoBack(cx);
+		return B->cx && SHIST_CanGoBack(B->cx);
 	case BTN_FORWARD:
-		return cx && SHIST_CanGoForward(cx);
+		return B->cx && SHIST_CanGoForward(B->cx);
 	case BTN_RELOAD:
-		return cx && SHIST_GetCurrent(&cx->hist);
+		return B->cx && SHIST_GetCurrent(&B->cx->hist);
 	default:
-		return cx && NET_AreThereActiveConnectionsForWindow(cx);
+		return B->cx && NET_AreThereActiveConnectionsForWindow(B->cx);
 	}
 }
 
@@ -211,7 +268,7 @@ static void draw_button(int i, int pressed)
 		   !on ? kTransformDisabled :
 		   pressed ? kTransformSelected : kTransformNone,
 		   (short)(BTN_ICON + i));
-	btn_shown[i] = (signed char)on;
+	B->btn_shown[i] = (signed char)on;
 }
 
 /* Redraws the buttons whose enabled state has changed. */
@@ -220,7 +277,7 @@ static void update_buttons(void)
 	int i, drawn = 0;
 
 	for (i = 0; i < BTN_N; i++) {
-		if (btn_enabled(i) == btn_shown[i])
+		if (btn_enabled(i) == B->btn_shown[i])
 			continue;
 		if (!drawn)
 			chrome_state();
@@ -238,10 +295,10 @@ static void draw_toolbar(void)
 
 	for (i = 0; i < BTN_N; i++)
 		draw_button(i, 0);
-	FrameRect(&loc_frame);
-	TEUpdate(&(**loc).viewRect, loc);
-	MoveTo(win->portRect.left, TOOL_H - 1);
-	LineTo(win->portRect.right, TOOL_H - 1);
+	FrameRect(&B->loc_frame);
+	TEUpdate(&(**B->loc).viewRect, B->loc);
+	MoveTo(B->win->portRect.left, TOOL_H - 1);
+	LineTo(B->win->portRect.right, TOOL_H - 1);
 }
 
 static void set_loc(const char *addr)
@@ -250,52 +307,56 @@ static void set_loc(const char *addr)
 
 	chrome_state();
 	loc_gen++;
-	TESetText(addr, (long)strlen(addr), loc);
-	(**loc).destRect = (**loc).viewRect;
-	TECalText(loc);
-	TESetSelect(32767, 32767, loc);
-	r = (**loc).viewRect;
+	TESetText(addr, (long)strlen(addr), B->loc);
+	(**B->loc).destRect = (**B->loc).viewRect;
+	TECalText(B->loc);
+	TESetSelect(32767, 32767, B->loc);
+	r = (**B->loc).viewRect;
 	EraseRect(&r);
-	TEUpdate(&r, loc);
+	TEUpdate(&r, B->loc);
 	page_state();
 }
 
 static void loc_focus(int on)
 {
-	if (on == loc_active)
+	if (on == B->loc_active)
 		return;
 	if (on) {
 		page_state();
-		qdfe_blur(cx);
+		qdfe_blur(B->cx);
 		loc_gen++;
 	}
 	chrome_state();
 	if (on)
-		TEActivate(loc);
+		TEActivate(B->loc);
 	else
-		TEDeactivate(loc);
-	loc_active = on;
+		TEDeactivate(B->loc);
+	B->loc_active = on;
 	page_state();
 }
 
 static void fe_progress(MWContext *c, const char *msg)
 {
-	(void)c;
+	bwin *was = B;
+
+	B = window_of(c);
 	set_status(msg);
+	B = was;
 }
 
 /* Byte counts for all of a load's connections, as macfe's CNSContext
  * keeps them. */
 static void fe_graph_init(MWContext *c, URL_Struct *url, int32 len)
 {
-	(void)c;
+	bwin *b = window_of(c);
+
 	(void)url;
-	if (!prog_start)
-		prog_start = TickCount() / 60;
+	if (!b->prog_start)
+		b->prog_start = TickCount() / 60;
 	if (len > 0)
-		prog_total += (unsigned long)len;
+		b->prog_total += (unsigned long)len;
 	else
-		prog_unknown++;
+		b->prog_unknown++;
 }
 
 static void fe_graph_destroy(MWContext *c, URL_Struct *url, int32 len,
@@ -310,28 +371,33 @@ static void fe_graph_destroy(MWContext *c, URL_Struct *url, int32 len,
 static void fe_graph(MWContext *c, URL_Struct *url, int32 got, int32 since,
 		     int32 len)
 {
+	bwin *was = B;
 	const char *msg;
 
-	(void)c;
 	(void)url;
-	prog_read += (unsigned long)since;
-	msg = XP_ProgressText(prog_unknown || got > len ? 0 : prog_total,
-			      prog_read, prog_start, TickCount() / 60);
+	B = window_of(c);
+	B->prog_read += (unsigned long)since;
+	msg = XP_ProgressText(B->prog_unknown || got > len ? 0 : B->prog_total,
+			      B->prog_read, B->prog_start, TickCount() / 60);
 	if (msg)
 		set_status(msg);
+	B = was;
 }
 
 static void fe_all_complete(MWContext *c)
 {
-	(void)c;
-	prog_total = prog_read = prog_start = 0;
-	prog_unknown = 0;
-	set_status(stopped ? "Transfer interrupted" : "Document: Done");
+	bwin *was = B;
+
+	B = window_of(c);
+	B->prog_total = B->prog_read = B->prog_start = 0;
+	B->prog_unknown = 0;
+	set_status(B->stopped ? "Transfer interrupted" : "Document: Done");
+	B = was;
 }
 
 static short page_h(void)
 {
-	return (short)(page.bottom - page.top);
+	return (short)(B->page.bottom - B->page.top);
 }
 
 static void update_bar(void)
@@ -339,16 +405,16 @@ static void update_bar(void)
 	int32 w, h;
 	long max;
 
-	qdfe_doc_size(&w, &h);
+	qdfe_doc_size(B->cx, &w, &h);
 	max = (long)h - page_h();
 	if (max < 0)
 		max = 0;
 	if (max > 32000)
 		max = 32000;
-	if (max == GetControlMaximum(vbar))
+	if (max == GetControlMaximum(B->vbar))
 		return;
 	chrome_state();
-	SetControlMaximum(vbar, (short)max);
+	SetControlMaximum(B->vbar, (short)max);
 	page_state();
 }
 
@@ -359,40 +425,40 @@ static void scroll_to(long y)
 	Rect r;
 	RgnHandle junk;
 
-	if (y > GetControlMaximum(vbar))
-		y = GetControlMaximum(vbar);
+	if (y > GetControlMaximum(B->vbar))
+		y = GetControlMaximum(B->vbar);
 	if (y < 0)
 		y = 0;
-	dy = (short)(scroll_y - y);
+	dy = (short)(B->scroll_y - y);
 	if (!dy)
 		return;
 	page_state();
-	r = page;
-	OffsetRect(&r, 0, (short)(scroll_y - page.top));
+	r = B->page;
+	OffsetRect(&r, 0, (short)(B->scroll_y - B->page.top));
 	if (dy > -page_h() && dy < page_h()) {
 		junk = NewRgn();
 		ScrollRect(&r, 0, dy, junk);
 		DisposeRgn(junk);
 	}
-	scroll_y = (short)y;
+	B->scroll_y = (short)y;
 	page_state();
 	/* Redraw the rows that scrolled into view. */
-	r = page;
-	OffsetRect(&r, 0, (short)(scroll_y - page.top));
+	r = B->page;
+	OffsetRect(&r, 0, (short)(B->scroll_y - B->page.top));
 	if (dy < 0 && -dy < page_h())
 		r.top = r.bottom + dy;
 	else if (dy > 0 && dy < page_h())
 		r.bottom = r.top + dy;
 	ClipRect(&r);
-	qdfe_refresh(cx);
+	qdfe_refresh(B->cx);
 	chrome_state();
-	SetControlValue(vbar, scroll_y);
+	SetControlValue(B->vbar, B->scroll_y);
 	page_state();
 }
 
 static pascal void bar_action(ControlHandle c, short part)
 {
-	long y = scroll_y;
+	long y = B->scroll_y;
 
 	switch (part) {
 	case kControlUpButtonPart:
@@ -421,8 +487,8 @@ static void bar_click(Point pt)
 	short part;
 
 	chrome_state();
-	part = FindControl(pt, win, &c);
-	if (c != vbar || !part) {
+	part = FindControl(pt, B->win, &c);
+	if (c != B->vbar || !part) {
 		page_state();
 		return;
 	}
@@ -443,20 +509,20 @@ static void bar_click(Point pt)
  * netlib), so the damage is saved, cleared, and handed back afterwards by
  * modal_done().
  */
-static RgnHandle modal_damage;
-
 static pascal Boolean modal_filter(DialogPtr d, EventRecord *ev, short *item)
 {
 	ModalFilterUPP std;
 	WindowPtr w;
+	bwin *b;
 
 	if (ev->what == updateEvt && (w = (WindowPtr)ev->message) != d) {
-		if (w == win) {
-			if (!modal_damage)
-				modal_damage = NewRgn();
-			if (modal_damage)
-				UnionRgn(modal_damage, ((WindowPeek)w)->updateRgn,
-					modal_damage);
+		b = find_window(w);
+		if (b) {
+			if (!b->damage)
+				b->damage = NewRgn();
+			if (b->damage)
+				UnionRgn(b->damage, ((WindowPeek)w)->updateRgn,
+					b->damage);
 		}
 		BeginUpdate(w);
 		EndUpdate(w);
@@ -472,20 +538,23 @@ static void modal_done(void)
 {
 	GrafPtr old;
 	Point o;
+	bwin *b;
 
-	if (!modal_damage)
-		return;
-	if (win && !EmptyRgn(modal_damage)) {
-		GetPort(&old);
-		SetPort(win);
-		o.h = o.v = 0;
-		LocalToGlobal(&o);
-		OffsetRgn(modal_damage, (short)-o.h, (short)-o.v);
-		InvalRgn(modal_damage);
-		SetPort(old);
+	GetPort(&old);
+	for (b = windows; b; b = b->next) {
+		if (!b->damage)
+			continue;
+		if (!EmptyRgn(b->damage)) {
+			SetPort(b->win);
+			o.h = o.v = 0;
+			LocalToGlobal(&o);
+			OffsetRgn(b->damage, (short)-o.h, (short)-o.v);
+			InvalRgn(b->damage);
+		}
+		DisposeRgn(b->damage);
+		b->damage = NULL;
 	}
-	DisposeRgn(modal_damage);
-	modal_damage = NULL;
+	SetPort(old);
 }
 
 static void show_alert(short id, const char *msg, short *item)
@@ -506,23 +575,29 @@ static void show_alert(short id, const char *msg, short *item)
 	modal_done();
 	if (item)
 		*item = i;
-	if (loading)
+	if (any_loading())
 		SetCursor(*GetCursor(watchCursor));
-	page_state();
+	if (B)
+		page_state();
 }
 
 static void fe_alert(MWContext *c, const char *msg)
 {
-	(void)c;
+	bwin *was = B;
+
+	B = window_of(c);
 	show_alert(ALERT_NOTE, msg, NULL);
+	B = was;
 }
 
 static XP_Bool fe_confirm(MWContext *c, const char *msg)
 {
+	bwin *was = B;
 	short item;
 
-	(void)c;
+	B = window_of(c);
 	show_alert(ALERT_CONFIRM, msg, &item);
+	B = was;
 	return item == ok;
 }
 
@@ -539,7 +614,7 @@ void debugstr(const char *s)
 	size_t n;
 	int i;
 
-	if (busy || !win)
+	if (busy || !windows)
 		return;
 	strncpy(msg, s, sizeof msg - 1);
 	msg[sizeof msg - 1] = '\0';
@@ -611,49 +686,56 @@ static void fe_set_title(MWContext *c, char *title)
 	if ((!title || !*title) && he)
 		title = he->address;
 	c2p(title ? title : "", p);
-	SetWTitle(win, p);
+	SetWTitle(window_of(c)->win, p);
 }
 
-static void fe_get_doc_position(MWContext *c, int loc, int32 *x, int32 *y)
+static void fe_get_doc_position(MWContext *c, int where, int32 *x, int32 *y)
 {
-	(void)c;
-	(void)loc;
+	(void)where;
 	*x = 0;
-	*y = scroll_y;
+	*y = window_of(c)->scroll_y;
 }
 
-static void fe_set_doc_position(MWContext *c, int loc, int32 x, int32 y)
+static void fe_set_doc_position(MWContext *c, int where, int32 x, int32 y)
 {
-	(void)c;
-	(void)loc;
+	bwin *was = B;
+
+	(void)where;
 	(void)x;
+	B = window_of(c);
 	update_bar();
 	scroll_to(y);
 	/* Layout positions the view after holding back drawing (restored
 	 * history position, #name targets) and expects the compositor to
 	 * repaint it all; without one, repaint the whole view here. */
 	page_state();
-	qdfe_refresh(cx);
+	qdfe_refresh(B->cx);
+	B = was;
 }
 
 static void fe_layout_new_doc(MWContext *c, URL_Struct *url, int32 *w,
 			      int32 *h, int32 *mw, int32 *mh)
 {
+	bwin *was = B;
+
 	/* Layout has saved the old page's form data in its entry; the new page
 	 * becomes the current one, or an existing entry if it came from
 	 * history. */
-	doc_started = 1;
+	B = window_of(c);
+	B->doc_started = 1;
 	SHIST_AddDocument(c, SHIST_CreateHistoryEntry(url, NULL));
 	if (url && url->address)
 		set_loc(url->address);
+	B = was;
 	layout_new_doc(c, url, w, h, mw, mh);
 }
 
-static void url_exit(URL_Struct *url, int status, MWContext *c)
+static void url_exit(URL_Struct *url, int result, MWContext *c)
 {
-	loading = 0;
-	InitCursor();
-	if (status < 0 && url->error_msg)
+	window_of(c)->loading = 0;
+	if (!any_loading())
+		InitCursor();
+	if (result < 0 && url->error_msg)
 		fe_alert(c, url->error_msg);
 	NET_FreeURLStruct(url);
 }
@@ -664,30 +746,30 @@ static void save_position(void)
 {
 	LO_Element *e;
 
-	if (!SHIST_GetCurrent(&cx->hist))
+	if (!SHIST_GetCurrent(&B->cx->hist))
 		return;
-	e = LO_XYToNearestElement(cx, 0, scroll_y, NULL);
+	e = LO_XYToNearestElement(B->cx, 0, B->scroll_y, NULL);
 	if (e)
-		SHIST_SetPositionOfCurrentDoc(&cx->hist, e->lo_any.ele_id);
+		SHIST_SetPositionOfCurrentDoc(&B->cx->hist, e->lo_any.ele_id);
 }
 
 static void load_url(URL_Struct *url)
 {
-	if (loading)
-		NET_InterruptWindow(cx);
-	stopped = 0;
-	qdfe_blur(cx);
+	if (B->loading)
+		NET_InterruptWindow(B->cx);
+	B->stopped = 0;
+	qdfe_blur(B->cx);
 	save_position();
-	scroll_y = 0;
+	B->scroll_y = 0;
 	chrome_state();
-	SetControlValue(vbar, 0);
+	SetControlValue(B->vbar, 0);
 	page_state();
-	loading = 1;
-	doc_started = 0;
-	prog_total = prog_read = prog_start = 0;
-	prog_unknown = 0;
+	B->loading = 1;
+	B->doc_started = 0;
+	B->prog_total = B->prog_read = B->prog_start = 0;
+	B->prog_unknown = 0;
 	SetCursor(*GetCursor(watchCursor));
-	NET_GetURL(url, FO_CACHE_AND_PRESENT, cx, url_exit);
+	NET_GetURL(url, FO_CACHE_AND_PRESENT, B->cx, url_exit);
 }
 
 static void load(const char *addr, LO_FormSubmitData *sub,
@@ -711,7 +793,7 @@ static void go(const char *addr, LO_FormSubmitData *sub)
  * the page comes from the cache, its form contents, as Netscape did). */
 static void reload(void)
 {
-	History_entry *h = SHIST_GetCurrent(&cx->hist);
+	History_entry *h = SHIST_GetCurrent(&B->cx->hist);
 	URL_Struct *url;
 
 	if (!h)
@@ -733,13 +815,13 @@ static void reload(void)
  * keeping its scroll position and form contents. */
 static void resize_reload(void)
 {
-	History_entry *h = SHIST_GetCurrent(&cx->hist);
+	History_entry *h = SHIST_GetCurrent(&B->cx->hist);
 	URL_Struct *url;
 
 	if (!h)
 		return;
 	save_position();
-	url = SHIST_CreateURLStructFromHistoryEntry(cx, h);
+	url = SHIST_CreateURLStructFromHistoryEntry(B->cx, h);
 	if (!url)
 		return;
 	url->force_reload = NET_RESIZE_RELOAD;
@@ -753,17 +835,17 @@ static void window_resized(short old_w)
 	long max;
 
 	chrome_state();
-	InvalRect(&win->portRect);
+	InvalRect(&B->win->portRect);
 	layout_chrome();
 	update_bar();
-	max = GetControlMaximum(vbar);
-	if (scroll_y > max)
-		scroll_y = (short)max;
+	max = GetControlMaximum(B->vbar);
+	if (B->scroll_y > max)
+		B->scroll_y = (short)max;
 	page_state();
 	/* Only the width changes the layout. A page still waiting for its
 	 * first data will be laid out at the new width anyway. */
-	if (win->portRect.right - win->portRect.left != old_w &&
-	    (!loading || doc_started))
+	if (B->win->portRect.right - B->win->portRect.left != old_w &&
+	    (!B->loading || B->doc_started))
 		resize_reload();
 }
 
@@ -771,39 +853,39 @@ static void grow_window(Point where)
 {
 	Rect lim;
 	long size;
-	short old_w = (short)(win->portRect.right - win->portRect.left);
+	short old_w = (short)(B->win->portRect.right - B->win->portRect.left);
 
-	SetRect(&lim, 220, 120, qd.screenBits.bounds.right,
+	SetRect(&lim, MIN_W, MIN_H, qd.screenBits.bounds.right,
 		qd.screenBits.bounds.bottom);
-	size = GrowWindow(win, where, &lim);
+	size = GrowWindow(B->win, where, &lim);
 	if (!size)
 		return;
 	chrome_state();
-	SizeWindow(win, LoWord(size), HiWord(size), true);
+	SizeWindow(B->win, LoWord(size), HiWord(size), true);
 	window_resized(old_w);
 }
 
 static void zoom_window(Point where, short part)
 {
-	short old_w = (short)(win->portRect.right - win->portRect.left);
+	short old_w = (short)(B->win->portRect.right - B->win->portRect.left);
 
-	if (!TrackBox(win, where, part))
+	if (!TrackBox(B->win, where, part))
 		return;
 	chrome_state();
-	EraseRect(&win->portRect);
-	ZoomWindow(win, part, false);
+	EraseRect(&B->win->portRect);
+	ZoomWindow(B->win, part, false);
 	window_resized(old_w);
 }
 
 /* Goes to session history entry n (1 is the first). */
 static void go_entry(int n)
 {
-	History_entry *he = SHIST_GetObjectNum(&cx->hist, n);
+	History_entry *he = SHIST_GetObjectNum(&B->cx->hist, n);
 	URL_Struct *url;
 
 	if (!he)
 		return;
-	url = SHIST_CreateURLStructFromHistoryEntry(cx, he);
+	url = SHIST_CreateURLStructFromHistoryEntry(B->cx, he);
 	if (url)
 		load_url(url);
 }
@@ -831,9 +913,9 @@ static void go_typed(const char *text)
 
 static void stop_load(void)
 {
-	if (NET_AreThereActiveConnectionsForWindow(cx)) {
-		stopped = 1;
-		NET_InterruptWindow(cx);
+	if (NET_AreThereActiveConnectionsForWindow(B->cx)) {
+		B->stopped = 1;
+		NET_InterruptWindow(B->cx);
 	}
 }
 
@@ -908,11 +990,14 @@ static pascal OSErr ae_open_app(const AppleEvent *ae, AppleEvent *reply, long re
 	(void)refcon;
 	if (err != noErr)
 		return err;
+	B = front_window();
+	if (!B && !new_window())
+		return memFullErr;
 	go(HOME_URL, NULL);
 	return noErr;
 }
 
-/* There is one window, so only the first document is shown. */
+/* Only the first document is shown, in the front window. */
 static pascal OSErr ae_open_docs(const AppleEvent *ae, AppleEvent *reply, long refcon)
 {
 	AEDescList list;
@@ -934,6 +1019,9 @@ static pascal OSErr ae_open_docs(const AppleEvent *ae, AppleEvent *reply, long r
 	AEDisposeDesc(&list);
 	if (err != noErr)
 		return err;
+	B = front_window();
+	if (!B && !new_window())
+		return memFullErr;
 	url = fsspec_url(&fs);
 	if (!url)
 		return memFullErr;
@@ -973,14 +1061,14 @@ static OSErr install_ae_handlers(void)
 
 static void go_back(void)
 {
-	if (SHIST_CanGoBack(cx))
-		go_entry(cx->hist.cur_doc - 1);
+	if (SHIST_CanGoBack(B->cx))
+		go_entry(B->cx->hist.cur_doc - 1);
 }
 
 static void go_forward(void)
 {
-	if (SHIST_CanGoForward(cx))
-		go_entry(cx->hist.cur_doc + 1);
+	if (SHIST_CanGoForward(B->cx))
+		go_entry(B->cx->hist.cur_doc + 1);
 }
 
 static void loc_key(char c)
@@ -989,10 +1077,10 @@ static void loc_key(char c)
 	long n;
 
 	if (c == '\r' || c == 0x03) {
-		n = (**loc).teLength;
+		n = (**B->loc).teLength;
 		if (n > 255)
 			n = 255;
-		memcpy(addr, *(**loc).hText, (size_t)n);
+		memcpy(addr, *(**B->loc).hText, (size_t)n);
 		addr[n] = '\0';
 		loc_focus(0);
 		go_typed(addr);
@@ -1001,7 +1089,7 @@ static void loc_key(char c)
 	if (c == '\t')
 		return;
 	chrome_state();
-	TEKey(c, loc);
+	TEKey(c, B->loc);
 	page_state();
 }
 
@@ -1031,17 +1119,17 @@ static void toolbar_click(Point pt, EventModifiers mods)
 	Rect r;
 	int i, in;
 
-	if (PtInRect(pt, &loc_frame)) {
-		if (!loc_active) {
+	if (PtInRect(pt, &B->loc_frame)) {
+		if (!B->loc_active) {
 			/* The first click selects the whole URL to type over. */
 			loc_focus(1);
 			chrome_state();
-			TESetSelect(0, 32767, loc);
+			TESetSelect(0, 32767, B->loc);
 			page_state();
 			return;
 		}
 		chrome_state();
-		TEClick(pt, (mods & shiftKey) != 0, loc);
+		TEClick(pt, (mods & shiftKey) != 0, B->loc);
 		page_state();
 		return;
 	}
@@ -1079,16 +1167,18 @@ static void open_location(void)
 	Rect r;
 	Str255 p;
 	char addr[256];
+	GrafPtr wm;
 
 	InitCursor();
 	d = GetNewDialog(DLOG_OPEN, NULL, (WindowPtr)-1);
 	if (!d) {
-		page_state();
+		if (B)
+			page_state();
 		return;
 	}
 	GetDialogItem(d, OPEN_FIELD, &type, &h, &r);
-	c2p(SHIST_GetCurrent(&cx->hist) ?
-	    SHIST_GetCurrent(&cx->hist)->address : "", p);
+	c2p(B && SHIST_GetCurrent(&B->cx->hist) ?
+	    SHIST_GetCurrent(&B->cx->hist)->address : "", p);
 	SetDialogItemText(h, p);
 	SelectDialogItemText(d, OPEN_FIELD, 0, 32767);
 	SetDialogDefaultItem(d, ok);
@@ -1099,12 +1189,31 @@ static void open_location(void)
 	GetDialogItemText(h, p);
 	DisposeDialog(d);
 	modal_done();
-	page_state();
+	if (B) {
+		page_state();
+	} else {
+		/* Not left on the dialog's port now it's gone. */
+		GetWMgrPort(&wm);
+		SetPort(wm);
+	}
 	if (item != ok || !p[0])
 		return;
 	memcpy(addr, p + 1, p[0]);
 	addr[p[0]] = '\0';
+	/* With no window open, the page gets a new one. */
+	if (!B && !new_window()) {
+		SysBeep(10);
+		return;
+	}
 	go_typed(addr);
+}
+
+static void enable(MenuHandle m, short item, int on)
+{
+	if (on)
+		EnableItem(m, item);
+	else
+		DisableItem(m, item);
 }
 
 /* Brings the Go menu up to date with the session history: Back and Forward,
@@ -1116,25 +1225,19 @@ static void update_go_menu(void)
 	const char *name;
 	char text[64];
 	Str255 p;
-	int i, n = cx->hist.num_entries;
+	int i, n = B ? B->cx->hist.num_entries : 0;
 	size_t len;
 
 	while (CountMenuItems(m) >= GO_FIRST_PAGE - 1)
 		DeleteMenuItem(m, GO_FIRST_PAGE - 1);
-	if (SHIST_CanGoBack(cx))
-		EnableItem(m, GO_BACK);
-	else
-		DisableItem(m, GO_BACK);
-	if (SHIST_CanGoForward(cx))
-		EnableItem(m, GO_FORWARD);
-	else
-		DisableItem(m, GO_FORWARD);
+	enable(m, GO_BACK, B && SHIST_CanGoBack(B->cx));
+	enable(m, GO_FORWARD, B && SHIST_CanGoForward(B->cx));
 	if (!n)
 		return;
 	AppendMenu(m, PSTR("\p(-"));
 	go_first = n > GO_MENU_MAX ? n - GO_MENU_MAX + 1 : 1;
 	for (i = go_first; i <= n; i++) {
-		he = SHIST_GetObjectNum(&cx->hist, i);
+		he = SHIST_GetObjectNum(&B->cx->hist, i);
 		name = he && he->title && *he->title ? he->title :
 		       he && he->address ? he->address : "";
 		len = strlen(name);
@@ -1150,7 +1253,7 @@ static void update_go_menu(void)
 		AppendMenu(m, PSTR("\p "));
 		c2p(text, p);
 		SetMenuItemText(m, (short)(GO_FIRST_PAGE + i - go_first), p);
-		if (i == cx->hist.cur_doc)
+		if (i == B->cx->hist.cur_doc)
 			CheckItem(m, (short)(GO_FIRST_PAGE + i - go_first), true);
 	}
 }
@@ -1187,14 +1290,18 @@ static void get_field(edit_field *f)
 	f->multiline = 0;
 	f->max = 0;
 	f->chrome = 0;
-	if (loc_active) {
+	if (!B) {
+		f->id = 0;
+		return;
+	}
+	if (B->loc_active) {
 		f->id = -loc_gen;
-		f->te = loc;
+		f->te = B->loc;
 		f->chrome = 1;
 		return;
 	}
 	page_state();
-	f->id = qdfe_edit_field(&f->te, &f->multiline, &f->max);
+	f->id = qdfe_edit_field(B->cx, &f->te, &f->multiline, &f->max);
 }
 
 static void field_state(const edit_field *f)
@@ -1211,7 +1318,7 @@ static Handle field_save(const edit_field *f, short *ss, short *se)
 	Handle h;
 
 	if (!f->te) {
-		h = qdfe_secret_get();
+		h = qdfe_secret_get(B->cx);
 		*ss = *se = h ? (short)GetHandleSize(h) : 0;
 		return h;
 	}
@@ -1233,7 +1340,7 @@ static int field_same(const edit_field *f, Handle h)
 	if (f->te)
 		return (**f->te).teLength == n &&
 		       !memcmp(*(**f->te).hText, *h, (size_t)n);
-	now = qdfe_secret_get();
+	now = qdfe_secret_get(B->cx);
 	same = now && GetHandleSize(now) == n && !memcmp(*now, *h, (size_t)n);
 	if (now)
 		DisposeHandle(now);
@@ -1248,7 +1355,7 @@ static void field_restore(const edit_field *f, Handle h, short ss, short se)
 	HLock(h);
 	if (!f->te) {
 		page_state();
-		qdfe_secret_set(cx, *h, n);
+		qdfe_secret_set(B->cx, *h, n);
 		HUnlock(h);
 		return;
 	}
@@ -1264,7 +1371,7 @@ static void field_restore(const edit_field *f, Handle h, short ss, short se)
 		EraseRect(&r);
 		TEUpdate(&r, f->te);
 	} else {
-		qdfe_edit_redraw(cx);
+		qdfe_edit_redraw(B->cx);
 	}
 	page_state();
 }
@@ -1343,10 +1450,10 @@ static void field_key(char c, EventModifiers mods)
 	get_field(&f);
 	if (f.id)
 		h = field_save(&f, &ss, &se);
-	if (loc_active) {
+	if (B->loc_active) {
 		loc_key(c);
 	} else {
-		sub = qdfe_key(cx, c, mods);
+		sub = qdfe_key(B->cx, c, mods);
 		if (sub)
 			submit(sub);
 	}
@@ -1436,7 +1543,7 @@ static void edit_paste(const edit_field *f, Handle h, short ss, short se)
 		}
 		HLock(n);
 		page_state();
-		qdfe_secret_set(cx, *n, GetHandleSize(n));
+		qdfe_secret_set(B->cx, *n, GetHandleSize(n));
 		DisposeHandle(n);
 	}
 	DisposeHandle(p);
@@ -1492,14 +1599,6 @@ static void edit_command(short item)
 	undo_set(&f, item == EDIT_CUT ? UNDO_CUT : UNDO_CLEAR, h, ss, se);
 }
 
-static void enable(MenuHandle m, short item, int on)
-{
-	if (on)
-		EnableItem(m, item);
-	else
-		DisableItem(m, item);
-}
-
 /* Undo's wording follows PowerPlant's (STR# 44 to 47). */
 static void update_edit_menu(void)
 {
@@ -1541,8 +1640,11 @@ static void update_edit_menu(void)
 	enable(m, EDIT_ALL, f.te && (**f.te).teLength > 0);
 }
 
+/* Brings the menus up to date for the front window, which becomes B. */
 static void update_menus(void)
 {
+	B = front_window();
+	enable(GetMenuHandle(MENU_FILE), FILE_CLOSE, B != NULL);
 	update_edit_menu();
 	update_go_menu();
 }
@@ -1560,20 +1662,27 @@ static void do_menu(long choice)
 		} else {
 			GetMenuItemText(GetMenuHandle(MENU_APPLE), item, name);
 			OpenDeskAcc(name);
-			page_state();
+			if (B)
+				page_state();
 		}
 		break;
 	case MENU_FILE:
-		if (item == FILE_OPEN)
-			open_location();
-		else if (item == FILE_QUIT)
+		if (item == FILE_QUIT)
 			quit = 1;
+		else if (item == FILE_NEW)
+			new_window_home();
+		else if (item == FILE_OPEN)
+			open_location();
+		else if (B && item == FILE_CLOSE)
+			close_window(B);
 		break;
 	case MENU_EDIT:
-		if (!SystemEdit((short)(item - 1)))
+		if (!SystemEdit((short)(item - 1)) && B)
 			edit_command(item);
 		break;
 	case MENU_GO:
+		if (!B)
+			break;
 		if (item == GO_BACK)
 			go_back();
 		else if (item == GO_FORWARD)
@@ -1606,15 +1715,15 @@ static void content_click(EventRecord *ev)
 
 	chrome_state();
 	GlobalToLocal(&pt);
-	if (pt.v < page.top) {
+	if (pt.v < B->page.top) {
 		toolbar_click(pt, ev->modifiers);
 		return;
 	}
-	if (pt.v >= page.bottom) {
+	if (pt.v >= B->page.bottom) {
 		page_state();
 		return;
 	}
-	if (pt.h >= page.right) {
+	if (pt.h >= B->page.right) {
 		bar_click(pt);
 		return;
 	}
@@ -1622,12 +1731,12 @@ static void content_click(EventRecord *ev)
 	page_state();
 	pt = ev->where;
 	GlobalToLocal(&pt);
-	sub = qdfe_click(cx, pt, ev->modifiers);
+	sub = qdfe_click(B->cx, pt, ev->modifiers);
 	if (sub) {
 		submit(sub);
 		return;
 	}
-	link = qdfe_link_at(cx, pt);
+	link = qdfe_link_at(B->cx, pt);
 	if (link) {
 		go(link, NULL);
 		XP_FREE(link);
@@ -1650,63 +1759,79 @@ static void do_event(EventRecord *ev)
 	short part;
 	char c;
 	short key;
+	bwin *b;
+	int on;
 
 	switch (ev->what) {
 	case mouseDown:
 		part = FindWindow(ev->where, &w);
+		b = find_window(w);
 		undo.typing = 0;
 		if (part == inMenuBar) {
 			update_menus();
 			do_menu(MenuSelect(ev->where));
 		} else if (part == inSysWindow) {
 			SystemClick(ev, w);
+		} else if (!b) {
+			break;
 		} else if (part == inDrag) {
 			DragWindow(w, ev->where, &qd.screenBits.bounds);
+			B = b;
 			page_state();
-		} else if (part == inGrow && w == win) {
+		} else if (part == inGrow) {
+			B = b;
 			grow_window(ev->where);
-		} else if ((part == inZoomIn || part == inZoomOut) && w == win) {
+		} else if (part == inZoomIn || part == inZoomOut) {
+			B = b;
 			zoom_window(ev->where, part);
 		} else if (part == inGoAway) {
 			if (TrackGoAway(w, ev->where))
-				quit = 1;
-		} else if (part == inContent && w == win) {
-			if (w != FrontWindow())
+				close_window(b);
+		} else if (part == inContent) {
+			if (w != FrontWindow()) {
 				SelectWindow(w);
-			else
+			} else {
+				B = b;
 				content_click(ev);
+			}
 		}
 		break;
 	case keyDown:
 	case autoKey:
 		c = (char)(ev->message & charCodeMask);
 		key = (short)((ev->message & keyCodeMask) >> 8);
+		B = front_window();
 		if (ev->modifiers & cmdKey) {
-			if (c == '.')
-				stop_load();
-			else if (ev->what == keyDown) {
+			if (c == '.') {
+				if (B)
+					stop_load();
+			} else if (ev->what == keyDown) {
 				update_menus();
 				do_menu(MenuKey(c));
 			}
+		} else if (!B) {
+			break;
 		} else if (key == KEY_F5) {
 			if (ev->what == keyDown)
 				reload();
 		} else if ((c == 0x1E || c == 0x1F) && !focused_field()) {
-			scroll_to(scroll_y + (c == 0x1E ? -ARROW_STEP : ARROW_STEP));
+			scroll_to(B->scroll_y + (c == 0x1E ? -ARROW_STEP : ARROW_STEP));
 		} else {
 			field_key(c, ev->modifiers);
 		}
 		break;
 	case updateEvt:
 		w = (WindowPtr)ev->message;
+		b = find_window(w);
 		BeginUpdate(w);
-		if (w == win) {
+		if (b) {
+			B = b;
 			chrome_state();
-			DrawControls(win);
+			DrawControls(B->win);
 			draw_toolbar();
 			draw_status();
 			draw_grow();
-			qdfe_refresh(cx);
+			qdfe_refresh(B->cx);
 		}
 		EndUpdate(w);
 		break;
@@ -1714,14 +1839,18 @@ static void do_event(EventRecord *ev)
 		AEProcessAppleEvent(ev);
 		break;
 	case activateEvt:
-		if ((WindowPtr)ev->message == win) {
+		b = find_window((WindowPtr)ev->message);
+		if (b) {
+			on = (ev->modifiers & activeFlag) != 0;
+			B = b;
 			chrome_state();
-			HiliteControl(vbar, (ev->modifiers & activeFlag) ? 0 : 255);
-			if (loc_active && (ev->modifiers & activeFlag))
-				TEActivate(loc);
-			else if (loc_active)
-				TEDeactivate(loc);
+			HiliteControl(B->vbar, on ? 0 : 255);
+			if (B->loc_active && on)
+				TEActivate(B->loc);
+			else if (B->loc_active)
+				TEDeactivate(B->loc);
 			draw_grow();
+			qdfe_activate(B->cx, on);
 		}
 		break;
 	default:
@@ -1738,7 +1867,7 @@ static void make_menus(void)
 	AppendResMenu(m, 'DRVR');
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_FILE, PSTR("\pFile"));
-	AppendMenu(m, PSTR("\pOpen Location\311/L;(-;Quit/Q"));
+	AppendMenu(m, PSTR("\pNew Window/N;Open Location\311/L;Close/W;(-;Quit/Q"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_EDIT, PSTR("\pEdit"));
 	AppendMenu(m, PSTR("\pUndo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;"
@@ -1753,52 +1882,162 @@ static void make_menus(void)
 /* Places the page, scroll bar and Location field for the window's size. */
 static void layout_chrome(void)
 {
-	Rect r = win->portRect;
+	Rect r = B->win->portRect;
 
-	page = r;
-	page.top += TOOL_H;
-	page.right -= BAR_W - 1;
-	page.bottom -= STATUS_H;
+	B->page = r;
+	B->page.top += TOOL_H;
+	B->page.right -= BAR_W - 1;
+	B->page.bottom -= STATUS_H;
 	chrome_state();
-	MoveControl(vbar, (short)(r.right - BAR_W + 1), (short)(page.top - 1));
-	SizeControl(vbar, BAR_W, (short)(page.bottom - page.top + 2));
-	SetRect(&loc_frame, (short)(4 + BTN_N * (BTN_W + 2) + 6), 4,
+	MoveControl(B->vbar, (short)(r.right - BAR_W + 1), (short)(B->page.top - 1));
+	SizeControl(B->vbar, BAR_W, (short)(B->page.bottom - B->page.top + 2));
+	SetRect(&B->loc_frame, (short)(4 + BTN_N * (BTN_W + 2) + 6), 4,
 		(short)(r.right - 6), 22);
-	r = loc_frame;
+	r = B->loc_frame;
 	InsetRect(&r, 3, 2);
-	(**loc).viewRect = r;
-	(**loc).destRect = r;
-	TECalText(loc);
+	(**B->loc).viewRect = r;
+	(**B->loc).destRect = r;
+	TECalText(B->loc);
 	page_state();
 }
 
+/* Makes B's window and its controls: below and right of the front
+ * window, made smaller to fit the screen, or at the top left if it would
+ * be smaller than a window can be sized. */
 static int make_window(void)
 {
 	Rect b, r;
+	bwin *front = front_window();
+	GrafPtr old;
+	Point o;
 
 	SetRect(&b, 4, 42, 636, 476);
-	win = NewCWindow(NULL, &b, PSTR("\pNetScorch"), true, zoomDocProc,
-			 (WindowPtr)-1, true, 0);
-	if (!win)
+	if (front) {
+		GetPort(&old);
+		SetPort(front->win);
+		o.h = o.v = 0;
+		LocalToGlobal(&o);
+		SetPort(old);
+		/* The front window's content in global coordinates, whatever
+		 * its port's origin. */
+		r = front->win->portRect;
+		OffsetRect(&r, (short)(o.h + STAGGER), (short)(o.v + STAGGER));
+		if (r.right > qd.screenBits.bounds.right - 4)
+			r.right = (short)(qd.screenBits.bounds.right - 4);
+		if (r.bottom > qd.screenBits.bounds.bottom - 4)
+			r.bottom = (short)(qd.screenBits.bounds.bottom - 4);
+		if (r.right - r.left >= MIN_W && r.bottom - r.top >= MIN_H)
+			b = r;
+	}
+	B->win = NewCWindow(NULL, &b, PSTR("\pNetScorch"), true, zoomDocProc,
+			    (WindowPtr)-1, true, 0);
+	if (!B->win)
 		return 0;
-	SetPort(win);
+	SetPort(B->win);
 	SetRect(&r, 0, 0, BAR_W, BAR_W);
-	vbar = NewControl(win, &r, PSTR("\p"), false, 0, 0, 0, scrollBarProc, 0);
-	if (!vbar)
+	B->vbar = NewControl(B->win, &r, PSTR("\p"), false, 0, 0, 0, scrollBarProc, 0);
+	if (!B->vbar)
 		return 0;
-	memset(btn_shown, -1, sizeof btn_shown);
+	memset(B->btn_shown, -1, sizeof B->btn_shown);
 	TextFont(kFontIDGeneva);
 	TextSize(10);
-	loc = TENew(&r, &r);
+	B->loc = TENew(&r, &r);
 	TextFont(0);
 	TextSize(0);
-	if (!loc)
+	if (!B->loc)
 		return 0;
-	(**loc).crOnly = -1;
-	TEAutoView(true, loc);
+	(**B->loc).crOnly = -1;
+	TEAutoView(true, B->loc);
 	layout_chrome();
-	ShowControl(vbar);
+	ShowControl(B->vbar);
 	return 1;
+}
+
+/* Frees b and its window and context. */
+static void close_window(bwin *b)
+{
+	bwin **p;
+	GrafPtr wm;
+
+	B = b;
+	if (b->cx) {
+		/* The order of CNSContext::NoMoreUsers. */
+		XP_InterruptContext(b->cx);
+		qdfe_blur(b->cx);
+		LO_DiscardDocument(b->cx);
+		SHIST_EndSession(b->cx);
+		qdfe_free_context(b->cx);
+	}
+	if (b->loc)
+		TEDispose(b->loc);
+	if (b->damage)
+		DisposeRgn(b->damage);
+	for (p = &windows; *p; p = &(*p)->next)
+		if (*p == b) {
+			*p = b->next;
+			break;
+		}
+	if (b->win) {
+		/* Not left as the current port once it's gone. */
+		GetWMgrPort(&wm);
+		SetPort(wm);
+		DisposeWindow(b->win);
+	}
+	XP_FREE(b);
+	B = front_window();
+}
+
+/* Opens a browser window, which becomes B; NULL if there isn't the
+ * memory for it. */
+static bwin *new_window(void)
+{
+	bwin *b = XP_NEW_ZAP(bwin);
+	ContextFuncs *f;
+
+	if (!b)
+		return NULL;
+	B = b;
+	if (!make_window()) {
+		close_window(b);
+		return NULL;
+	}
+	page_state();
+	b->cx = qdfe_new_context(b->win);
+	if (!b->cx) {
+		close_window(b);
+		return NULL;
+	}
+	b->cx->type = MWContextBrowser;
+	b->cx->fe.newView = b;
+	SHIST_InitSession(b->cx);
+	/* All contexts share one table; set it up with the first. */
+	f = b->cx->funcs;
+	if (!layout_new_doc) {
+		f->Alert = fe_alert;
+		f->Confirm = fe_confirm;
+		f->SetDocTitle = fe_set_title;
+		f->GetDocPosition = fe_get_doc_position;
+		layout_new_doc = f->LayoutNewDocument;
+		f->LayoutNewDocument = fe_layout_new_doc;
+		f->Progress = fe_progress;
+		f->GraphProgressInit = fe_graph_init;
+		f->GraphProgressDestroy = fe_graph_destroy;
+		f->GraphProgress = fe_graph;
+		f->AllConnectionsComplete = fe_all_complete;
+		f->SetDocPosition = fe_set_doc_position;
+	}
+	b->next = windows;
+	windows = b;
+	return b;
+}
+
+/* File > New Window: a window showing the home page. */
+static void new_window_home(void)
+{
+	if (new_window())
+		go(HOME_URL, NULL);
+	else
+		SysBeep(10);
 }
 
 /* Cache flushers for the allocator: each frees the least recently used
@@ -1853,24 +2092,6 @@ static int start_engine(void)
 	 * Reset) at once. */
 	PREF_SetBoolPref("javascript.enabled", FALSE);
 	LM_InitMocha();
-	page_state();
-	cx = qdfe_new_context(win);
-	if (!cx)
-		return 0;
-	cx->type = MWContextBrowser;
-	SHIST_InitSession(cx);
-	cx->funcs->Alert = fe_alert;
-	cx->funcs->Confirm = fe_confirm;
-	cx->funcs->SetDocTitle = fe_set_title;
-	cx->funcs->GetDocPosition = fe_get_doc_position;
-	layout_new_doc = cx->funcs->LayoutNewDocument;
-	cx->funcs->LayoutNewDocument = fe_layout_new_doc;
-	cx->funcs->Progress = fe_progress;
-	cx->funcs->GraphProgressInit = fe_graph_init;
-	cx->funcs->GraphProgressDestroy = fe_graph_destroy;
-	cx->funcs->GraphProgress = fe_graph;
-	cx->funcs->AllConnectionsComplete = fe_all_complete;
-	cx->funcs->SetDocPosition = fe_set_doc_position;
 	funcs.mem_allocate = pa_alloc;
 	funcs.mem_free = pa_free;
 	funcs.PA_ParsedTag = process_tag;
@@ -1922,6 +2143,7 @@ int main(void)
 {
 	EventRecord ev;
 	XP_Bool busy;
+	bwin *b;
 
 	InitGraf(&qd.thePort);
 	InitFonts();
@@ -1934,33 +2156,39 @@ int main(void)
 	make_menus();
 	/* The first page comes from the Open Application or Open Documents
 	 * event that the Finder sends at launch. */
-	if (!make_window() || !start_engine() || install_ae_handlers() != noErr) {
+	if (!start_engine() || !new_window() ||
+	    install_ae_handlers() != noErr) {
 		SysBeep(10);
 		return 1;
 	}
 	while (!quit) {
-		/* Image decoding and animation, run from socket polling and
-		 * timers, draw into the current port. */
-		SetPort(win);
 		/* Inline images may still be loading after the page itself. */
 		busy = NET_PollSockets();
-		if (WaitNextEvent(everyEvent, &ev, loading || busy ? 0 : 6, NULL))
+		if (WaitNextEvent(everyEvent, &ev, any_loading() || busy ? 0 : 6,
+				  NULL))
 			do_event(&ev);
-		SetPort(win);
 		fe68k_FireTimeouts();
 		track_memory();
-		update_bar();
-		update_buttons();
-		if (loc_active && FrontWindow() == win) {
-			chrome_state();
-			TEIdle(loc);
-			page_state();
+		for (b = windows; b; b = b->next) {
+			B = b;
+			update_bar();
+			update_buttons();
 		}
-		qdfe_idle(cx);
+		B = front_window();
+		if (B && FrontWindow() == B->win) {
+			if (B->loc_active) {
+				chrome_state();
+				TEIdle(B->loc);
+				page_state();
+			}
+			qdfe_idle(B->cx);
+		}
 	}
-	if (loading)
-		NET_InterruptWindow(cx);
-	qdfe_blur(cx);
+	for (b = windows; b; b = b->next) {
+		if (b->loading)
+			NET_InterruptWindow(b->cx);
+		qdfe_blur(b->cx);
+	}
 	/* The Mac front end's order at quit (CFrontApp::~CFrontApp): write
 	 * out and close history, delete cache files the index doesn't know,
 	 * then shut netlib down, which saves cookies and writes out and closes

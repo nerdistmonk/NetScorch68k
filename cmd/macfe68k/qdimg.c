@@ -75,13 +75,13 @@ _IMGCB_UpdatePixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixma
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_ControlPixmapBits(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/,
+_IMGCB_ControlPixmapBits(IMGCB * /*img_cb*/, jint /*op*/, void *dpy_cx,
 			 IL_Pixmap * /*pixmap*/, IL_PixmapControl message)
 {
 	/* Without a compositor, layout draws images only when the page is
 	 * repainted, so repaint once an image has finished decoding. */
 	if (message == IL_RELEASE_BITS)
-		qdfe_invalidate();
+		qdfe_invalidate((MWContext *)dpy_cx);
 }
 
 JMC_PUBLIC_API(void)
@@ -102,7 +102,7 @@ static const BitMap *current_dest(void)
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixmap *image,
+_IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void *dpy_cx, IL_Pixmap *image,
 		     IL_Pixmap *mask, jint x, jint y, jint x_offset,
 		     jint y_offset, jint width, jint height, jint /*req_w*/,
 		     jint /*req_h*/)
@@ -136,6 +136,7 @@ _IMGCB_DisplayPixmap(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, IL_Pixm
 	} else
 		mask = NULL;
 
+	qdfe_use_port((MWContext *)dpy_cx);
 	dst = current_dest();
 	/* Below 256 colours a plain copy maps each pixel to the nearest colour,
 	 * which in black and white is almost always black. */
@@ -229,12 +230,13 @@ _IMGCB_GetIconDimensions(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, int
 }
 
 JMC_PUBLIC_API(void)
-_IMGCB_DisplayIcon(IMGCB * /*img_cb*/, jint /*op*/, void * /*dpy_cx*/, jint x, jint y,
+_IMGCB_DisplayIcon(IMGCB * /*img_cb*/, jint /*op*/, void *dpy_cx, jint x, jint y,
 		   jint icon_number)
 {
 	CIconHandle ic = image_icon(icon_number);
 	Rect r;
 
+	qdfe_use_port((MWContext *)dpy_cx);
 	if (ic) {
 		const Rect *b = &(*ic)->iconPMap.bounds;
 
