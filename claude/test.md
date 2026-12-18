@@ -235,7 +235,7 @@ Testing section) and find its clone through `$AB_DIR` (default
   return value (d0) and caller. Start it at boot, launch NetScorch, then
   `touch LOG.go`; `touch LOG.stop` detaches. Steps in the script's header.
 - `warnscan.py REGEX [FLAGS]`: recompile the Mac build's sources whose
-  whole repo path matches REGEX (e.g. `'lib/layout/layform\\.c'`; a
+  whole repo path matches REGEX (e.g. `'lib/layout/layform\.c'`; a
   bare `layform` matches nothing) with their real compile line, without `-w` and
   with FLAGS (e.g. `-Wreturn-type`, `-Wall -Wextra`), and print the
   warnings. The Mac build hides them with `-w`. Run after `make -C build`.
