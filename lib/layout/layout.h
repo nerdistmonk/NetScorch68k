@@ -1130,6 +1130,7 @@ extern void lo_FreeLabels(lo_TopState *);
 extern void lo_TitleTagStart(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_TitleTagEnd(lo_DocState *, PA_Tag *);
 extern int16 lo_TitleParam(MWContext *, lo_DocState *, PA_Tag *);
+extern int16 lo_TabIndexParam(MWContext *, PA_Tag *);
 extern void lo_FreeTitles(lo_TopState *top_state, Bool whole_doc);
 extern void lo_BeginSelectTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndSelectTag(MWContext *, lo_DocState *);

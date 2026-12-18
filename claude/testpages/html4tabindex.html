@@ -1,0 +1,26 @@
+<html><head><title>TABINDEX</title></head><body>
+<p><a href="/one">one</a> <a href="/second" tabindex="2">second(ti=2)</a>
+<a href="/first" tabindex="1">first(ti=1)</a> <a href="/skip" tabindex="-1">skipped(-1)</a>
+<a name="noref">no href</a> <a href="/bad" tabindex="x">two(ti=x)</a>
+<table width="120" border="1"><tr><td><a href="/wrap">a link that wraps over lines</a></td>
+<td><a href="#cell">cell link</a></td></tr></table>
+<a href="/img"><img src="test.gif" width="40" height="40"></a>
+<map name="m"><area shape="rect" coords="0,0,20,40" href="/left"><area shape="rect" coords="20,0,40,40" nohref><area shape="circle" coords="30,20,10" href="/circle"></map>
+<img src="test.gif" width="40" height="40" usemap="#m" border="0">
+<form action="/submitted">
+<input type="text" name="t" size="6" value="text">
+<input type="password" name="p" size="4" value="pw">
+<input type="text" name="d" size="4" value="dis" disabled>
+<input type="checkbox" name="c" value="on">
+<input type="radio" name="r" value="1"><input type="radio" name="r" value="2" checked><input type="radio" name="r" value="3">
+<input type="radio" name="s" value="1" disabled><input type="radio" name="s" value="2">
+<select name="o"><option>alpha<option>beta<option disabled>gamma<option>delta</select>
+<select name="m" multiple size="2"><option>m1<option>m2<option>m3</select>
+<br><textarea name="ta" rows="2" cols="10">area</textarea>
+<input type="submit" value="Go"> <input type="reset"> <button type="button" name="b">Btn</button>
+<input type="hidden" name="h" value="x"> <input type="file" name="f" size="6">
+<input type="image" src="test.gif" width="20" height="20" name="im">
+<input type="submit" value="neg" tabindex="-1">
+</form>
+<a href="/last">last</a>
+</body></html>

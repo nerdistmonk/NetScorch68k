@@ -211,6 +211,7 @@ struct LO_AnchorData_struct {
     XP_Bool event_handler_present; /*Indicates whether there's a JS handler */
 #endif
     uint8 flags;            /* Indicates whether to suppress visual feedback */
+    int16 tabindex;		/* TABINDEX; -1 leaves it out of the tab order */
     double prevalue;	/* <A HREF="http://gagan/PrefetchingThoughts.html" PRE=0.5> */
 };
 
@@ -519,6 +520,7 @@ struct LO_ImageStruct_struct {
     LO_ImageStruct *next_image; /* next image in list for this document */
     int16 label;		/* LABEL it is inside (numbered from 1), or 0 */
     int16 title;		/* TITLE that applies (numbered from 1), or 0 */
+    int16 tabindex;		/* TABINDEX of an INPUT TYPE=IMAGE */
 };
 
 /* Tiling mode for implementing CSS's background-repeat property */
@@ -738,6 +740,18 @@ struct lo_FormElementKeygenData_struct {
 };
 
 
+/* A keyboard focus stop: ele, or AREA number area (from 1) of image ele. */
+typedef struct LO_TabStop_struct {
+    LO_Element *ele;
+    int32 area;
+} LO_TabStop;
+
+/* A rectangle in document coordinates. */
+typedef struct LO_TabRect_struct {
+    int32 left, top, right, bottom;
+} LO_TabRect;
+
+
 union LO_FormElementData_struct {
     int32 type;
     lo_FormElementTextData ele_text;
@@ -794,6 +808,7 @@ struct LO_FormElementStruct_struct {
     int16 sel_end;
     CL_Layer *layer;
     int16 title;		/* TITLE that applies (numbered from 1), or 0 */
+    int16 tabindex;		/* TABINDEX; -1 leaves it out of the tab order */
 };
 
 

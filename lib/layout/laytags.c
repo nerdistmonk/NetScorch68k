@@ -1637,7 +1637,12 @@ lo_process_anchor_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 
 			state->current_anchor =
 				lo_NewAnchor(state, anchor, targ_buff);
-			if (state->current_anchor == NULL)
+			if (state->current_anchor != NULL)
+			{
+				state->current_anchor->tabindex =
+					lo_TabIndexParam(context, tag);
+			}
+			else
 			{
 			    PA_FREE(anchor);
 			    if (targ_buff != NULL)
@@ -4858,6 +4863,51 @@ lo_TitleParam(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	int16 num = lo_title_fetch(context, state, tag);
 
 	return (num < 0) ? 0 : num;
+}
+
+/* TABINDEX by the HTML rules for parsing integers: 0 if absent or not a
+ * number, -1 if negative (left out of the tab order), at most 32767. */
+int16
+lo_TabIndexParam(MWContext *context, PA_Tag *tag)
+{
+	PA_Block buff;
+	char *str;
+	char *p;
+	Bool negative = FALSE;
+	int32 val = 0;
+	int16 result = 0;
+
+	if (tag == NULL)
+		return 0;
+	buff = lo_FetchParamValue(context, tag, PARAM_TABINDEX);
+	if (buff == NULL)
+		return 0;
+	PA_LOCK(str, char *, buff);
+	p = str;
+	while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' ||
+	       *p == '\f')
+		p++;
+	if (*p == '-' || *p == '+')
+	{
+		negative = (*p == '-');
+		p++;
+	}
+	if (*p >= '0' && *p <= '9')
+	{
+		while (*p >= '0' && *p <= '9')
+		{
+			if (val < 32767)
+				val = val * 10 + (*p - '0');
+			p++;
+		}
+		if (negative && val > 0)
+			result = -1;
+		else
+			result = (int16)(val > 32767 ? 32767 : val);
+	}
+	PA_UNLOCK(buff);
+	PA_FREE(buff);
+	return result;
 }
 
 /* Before a tag is laid out: end what it implicitly ends, and open its

@@ -7132,3 +7132,441 @@ LO_getNextTabableElement( MWContext *context, LO_TabFocusData *pCurrentFocus, in
 
 
 
+
+/*
+ * Keyboard focus order (HTML 4.01 section 17.11.1, as modern browsers do
+ * it): elements with a positive TABINDEX first, lowest first, then those
+ * with TABINDEX 0 or none in document order.  A negative TABINDEX leaves
+ * the element out.  The stops are links (one per A, however many pieces
+ * it is laid out in), linked image-map AREAs, image inputs and the form
+ * controls a user can operate.  Of a group of radio buttons only the
+ * checked one is a stop, or the first one if none is checked.
+ */
+
+typedef struct {
+	LO_TabStop stop;
+	void *key;		/* the anchor of a link, to merge its pieces */
+	int32 order;		/* ele_id: document order */
+	int16 tabindex;
+	Bool drop;
+} lo_TabEntry;
+
+typedef struct {
+	lo_TabEntry *v;
+	int32 n, max;
+	Bool failed;
+} lo_TabList;
+
+static void
+lo_tab_add(lo_TabList *l, LO_Element *ele, int32 area, void *key,
+	   int16 tabindex)
+{
+	lo_TabEntry *e;
+
+	if (tabindex < 0 || l->failed)
+		return;
+	if (l->n == l->max)
+	{
+		int32 max = l->max ? l->max * 2 : 64;
+		lo_TabEntry *v;
+
+		v = l->v ? (lo_TabEntry *)XP_REALLOC(l->v, max * sizeof(*v))
+			 : (lo_TabEntry *)XP_ALLOC(max * sizeof(*v));
+		if (v == NULL)
+		{
+			l->failed = TRUE;
+			return;
+		}
+		l->v = v;
+		l->max = max;
+	}
+	e = &l->v[l->n++];
+	e->stop.ele = ele;
+	e->stop.area = area;
+	e->key = key;
+	e->order = ele->lo_any.ele_id;
+	e->tabindex = tabindex;
+	e->drop = FALSE;
+}
+
+static Bool
+lo_tab_control(LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+
+	if (d == NULL)
+		return FALSE;
+	switch (d->type)
+	{
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+	case FORM_TYPE_FILE:
+		return !d->ele_text.disabled;
+	case FORM_TYPE_TEXTAREA:
+		return !d->ele_textarea.disabled;
+	case FORM_TYPE_SUBMIT:
+	case FORM_TYPE_RESET:
+	case FORM_TYPE_BUTTON:
+		return !d->ele_minimal.disabled;
+	case FORM_TYPE_CHECKBOX:
+	case FORM_TYPE_RADIO:
+		return !d->ele_toggle.disabled;
+	case FORM_TYPE_SELECT_ONE:
+	case FORM_TYPE_SELECT_MULT:
+		return !d->ele_select.disabled;
+	default:
+		return FALSE;
+	}
+}
+
+static void lo_tab_walk(MWContext *context, lo_TabList *l, LO_Element *e);
+
+static void
+lo_tab_image(MWContext *context, lo_TabList *l, LO_ImageStruct *im)
+{
+	lo_MapRec *map;
+	lo_MapAreaRec *a;
+	int32 n = 0;
+
+	if (im->image_attr != NULL && im->image_attr->usemap_name != NULL)
+	{
+		/* A client-side map's own AREAs are the stops. */
+		(void)LO_MapXYToAreaAnchor(context, im, 0, 0);
+		map = (lo_MapRec *)im->image_attr->usemap_ptr;
+		for (a = map ? map->areas : NULL; a != NULL; a = a->next)
+		{
+			if (a->anchor == NULL || a->anchor->anchor == NULL)
+				continue;
+			n++;
+			lo_tab_add(l, (LO_Element *)im, n, NULL,
+				   a->anchor->tabindex);
+		}
+		return;
+	}
+	if (im->image_attr != NULL &&
+	    (im->image_attr->attrmask & LO_ATTR_ISFORM))
+		lo_tab_add(l, (LO_Element *)im, 0, NULL, im->tabindex);
+	else if (im->anchor_href != NULL && im->anchor_href->anchor != NULL)
+		lo_tab_add(l, (LO_Element *)im, 0, im->anchor_href,
+			   im->anchor_href->tabindex);
+}
+
+static void
+lo_tab_walk(MWContext *context, lo_TabList *l, LO_Element *e)
+{
+	for (; e != NULL; e = e->lo_any.next)
+	{
+		switch (e->type)
+		{
+		case LO_TEXT:
+			if (e->lo_text.anchor_href != NULL &&
+			    e->lo_text.anchor_href->anchor != NULL)
+				lo_tab_add(l, e, 0, e->lo_text.anchor_href,
+					   e->lo_text.anchor_href->tabindex);
+			break;
+		case LO_IMAGE:
+			lo_tab_image(context, l, &e->lo_image);
+			break;
+		case LO_FORM_ELE:
+			if (lo_tab_control(&e->lo_form))
+				lo_tab_add(l, e, 0, NULL, e->lo_form.tabindex);
+			break;
+		case LO_CELL:
+			lo_tab_walk(context, l, e->lo_cell.cell_list);
+			lo_tab_walk(context, l, e->lo_cell.cell_float_list);
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+static int
+lo_tab_by_key(const void *a, const void *b)
+{
+	const lo_TabEntry *x = (const lo_TabEntry *)a;
+	const lo_TabEntry *y = (const lo_TabEntry *)b;
+
+	if (x->key != y->key)
+		return (char *)x->key < (char *)y->key ? -1 : 1;
+	if (x->order != y->order)
+		return x->order < y->order ? -1 : 1;
+	return 0;
+}
+
+static int
+lo_tab_by_order(const void *a, const void *b)
+{
+	const lo_TabEntry *x = (const lo_TabEntry *)a;
+	const lo_TabEntry *y = (const lo_TabEntry *)b;
+
+	if (x->tabindex != y->tabindex)
+	{
+		/* Positive first, lowest first; 0 after them all. */
+		if (x->tabindex == 0)
+			return 1;
+		if (y->tabindex == 0)
+			return -1;
+		return x->tabindex < y->tabindex ? -1 : 1;
+	}
+	if (x->order != y->order)
+		return x->order < y->order ? -1 : 1;
+	if (x->stop.area != y->stop.area)
+		return x->stop.area < y->stop.area ? -1 : 1;
+	return 0;
+}
+
+/* Are radio buttons a and b in one group (same form and NAME)? */
+static Bool
+lo_tab_same_group(LO_FormElementStruct *a, LO_FormElementStruct *b)
+{
+	char *n1, *n2;
+	Bool same;
+
+	if (a->form_id != b->form_id || a->layer_id != b->layer_id)
+		return FALSE;
+	if (a->element_data->ele_toggle.name == NULL ||
+	    b->element_data->ele_toggle.name == NULL)
+		return FALSE;
+	PA_LOCK(n1, char *, a->element_data->ele_toggle.name);
+	PA_LOCK(n2, char *, b->element_data->ele_toggle.name);
+	same = (XP_STRCMP(n1, n2) == 0);
+	PA_UNLOCK(b->element_data->ele_toggle.name);
+	PA_UNLOCK(a->element_data->ele_toggle.name);
+	return same;
+}
+
+static Bool
+lo_tab_is_radio(lo_TabEntry *e)
+{
+	return e->stop.ele->type == LO_FORM_ELE &&
+	       e->stop.ele->lo_form.element_data->type == FORM_TYPE_RADIO;
+}
+
+/* Is the radio button e the one stop of its group? */
+static Bool
+lo_tab_radio_stop(lo_TabList *l, lo_TabEntry *e)
+{
+	LO_FormElementStruct *fe = &e->stop.ele->lo_form;
+	lo_TabEntry *first = e;
+	int32 i;
+
+	if (fe->element_data->ele_toggle.toggled)
+		return TRUE;
+	for (i = 0; i < l->n; i++)
+	{
+		lo_TabEntry *o = &l->v[i];
+
+		if (o == e || !lo_tab_is_radio(o) ||
+		    !lo_tab_same_group(fe, &o->stop.ele->lo_form))
+			continue;
+		if (o->stop.ele->lo_form.element_data->ele_toggle.toggled)
+			return FALSE;
+		if (o->order < first->order)
+			first = o;
+	}
+	return first == e;
+}
+
+int32
+LO_TabStops(MWContext *context, LO_TabStop **out)
+{
+	lo_DocState *state;
+	LO_Element **array;
+	lo_TabList l;
+	int32 i, n;
+	LO_TabStop *stops;
+
+	*out = NULL;
+	state = LO_getDocState(context);
+	if (state == NULL || state->line_array == NULL)
+		return 0;
+	XP_MEMSET(&l, 0, sizeof(l));
+	XP_LOCK_BLOCK(array, LO_Element **, state->line_array);
+	lo_tab_walk(context, &l, array[0]);
+	XP_UNLOCK_BLOCK(state->line_array);
+	lo_tab_walk(context, &l, state->float_list);
+	if (l.failed || l.n == 0)
+	{
+		XP_FREEIF(l.v);
+		return 0;
+	}
+
+	/* A link laid out in several pieces is one stop, at its first. */
+	XP_QSORT(l.v, l.n, sizeof(lo_TabEntry), lo_tab_by_key);
+	n = 0;
+	for (i = 0; i < l.n; i++)
+	{
+		if (n > 0 && l.v[i].key != NULL && l.v[i].key == l.v[n-1].key)
+			continue;
+		l.v[n++] = l.v[i];
+	}
+	l.n = n;
+
+	for (i = 0; i < l.n; i++)
+		l.v[i].drop = lo_tab_is_radio(&l.v[i]) &&
+			      !lo_tab_radio_stop(&l, &l.v[i]);
+	n = 0;
+	for (i = 0; i < l.n; i++)
+	{
+		if (!l.v[i].drop)
+			l.v[n++] = l.v[i];
+	}
+	l.n = n;
+
+	XP_QSORT(l.v, l.n, sizeof(lo_TabEntry), lo_tab_by_order);
+	stops = (LO_TabStop *)XP_ALLOC(l.n * sizeof(LO_TabStop));
+	if (stops == NULL)
+	{
+		XP_FREE(l.v);
+		return 0;
+	}
+	for (i = 0; i < l.n; i++)
+		stops[i] = l.v[i].stop;
+	XP_FREE(l.v);
+	*out = stops;
+	return n;
+}
+
+static lo_MapAreaRec *
+lo_tab_area(MWContext *context, LO_TabStop *stop)
+{
+	if (stop->area <= 0 || stop->ele->type != LO_IMAGE)
+		return NULL;
+	return LO_getTabableMapArea(context, &stop->ele->lo_image, stop->area);
+}
+
+LO_AnchorData *
+LO_TabStopAnchor(MWContext *context, LO_TabStop *stop)
+{
+	lo_MapAreaRec *a;
+
+	if (stop->area > 0)
+	{
+		a = lo_tab_area(context, stop);
+		return a ? a->anchor : NULL;
+	}
+	if (stop->ele->type == LO_TEXT)
+		return stop->ele->lo_text.anchor_href;
+	if (stop->ele->type == LO_IMAGE && (stop->ele->lo_image.image_attr ==
+	    NULL || !(stop->ele->lo_image.image_attr->attrmask &
+	    LO_ATTR_ISFORM)))
+		return stop->ele->lo_image.anchor_href;
+	return NULL;
+}
+
+static void
+lo_tab_rect(LO_Element *e, LO_TabRect *r)
+{
+	r->left = e->lo_any.x + e->lo_any.x_offset;
+	r->top = e->lo_any.y + e->lo_any.y_offset;
+	r->right = r->left + e->lo_any.width;
+	r->bottom = r->top + e->lo_any.height;
+	if (e->type == LO_IMAGE)
+	{
+		r->right += 2 * e->lo_image.border_width;
+		r->bottom += 2 * e->lo_image.border_width;
+	}
+}
+
+static int32
+lo_tab_link_rects(LO_Element *e, LO_AnchorData *a, LO_TabRect *r,
+		  int32 n, int32 max)
+{
+	for (; e != NULL && n < max; e = e->lo_any.next)
+	{
+		if ((e->type == LO_TEXT && e->lo_text.anchor_href == a) ||
+		    (e->type == LO_IMAGE && e->lo_image.anchor_href == a))
+			lo_tab_rect(e, &r[n++]);
+		else if (e->type == LO_CELL)
+		{
+			n = lo_tab_link_rects(e->lo_cell.cell_list, a, r, n, max);
+			n = lo_tab_link_rects(e->lo_cell.cell_float_list, a, r,
+					      n, max);
+		}
+	}
+	return n;
+}
+
+int32
+LO_TabStopRects(MWContext *context, LO_TabStop *stop, LO_TabRect *r,
+		int32 max)
+{
+	lo_DocState *state;
+	LO_Element **array;
+	LO_AnchorData *a;
+	lo_MapAreaRec *area;
+	int32 n, i, left, top;
+
+	if (max <= 0)
+		return 0;
+	if (stop->area > 0)
+	{
+		LO_ImageStruct *im = &stop->ele->lo_image;
+
+		area = lo_tab_area(context, stop);
+		if (area == NULL)
+			return 0;
+		left = im->x + im->x_offset + im->border_width;
+		top = im->y + im->y_offset + im->border_width;
+		if (area->type == AREA_SHAPE_CIRCLE && area->coord_cnt >= 3)
+		{
+			r->left = area->coords[0] - area->coords[2];
+			r->top = area->coords[1] - area->coords[2];
+			r->right = area->coords[0] + area->coords[2];
+			r->bottom = area->coords[1] + area->coords[2];
+		}
+		else if ((area->type == AREA_SHAPE_RECT ||
+			  area->type == AREA_SHAPE_POLY) &&
+			 area->coord_cnt >= 4)
+		{
+			r->left = r->right = area->coords[0];
+			r->top = r->bottom = area->coords[1];
+			for (i = 0; i + 1 < area->coord_cnt; i += 2)
+			{
+				if (area->coords[i] < r->left)
+					r->left = area->coords[i];
+				if (area->coords[i] > r->right)
+					r->right = area->coords[i];
+				if (area->coords[i+1] < r->top)
+					r->top = area->coords[i+1];
+				if (area->coords[i+1] > r->bottom)
+					r->bottom = area->coords[i+1];
+			}
+		}
+		else
+		{
+			r->left = r->top = 0;
+			r->right = im->width;
+			r->bottom = im->height;
+		}
+		/* Keep it on the image. */
+		if (r->left < 0)
+			r->left = 0;
+		if (r->top < 0)
+			r->top = 0;
+		if (r->right > im->width)
+			r->right = im->width;
+		if (r->bottom > im->height)
+			r->bottom = im->height;
+		r->left += left;
+		r->right += left;
+		r->top += top;
+		r->bottom += top;
+		return 1;
+	}
+	a = LO_TabStopAnchor(context, stop);
+	if (a == NULL)
+	{
+		lo_tab_rect(stop->ele, r);
+		return 1;
+	}
+	state = LO_getDocState(context);
+	if (state == NULL || state->line_array == NULL)
+		return 0;
+	XP_LOCK_BLOCK(array, LO_Element **, state->line_array);
+	n = lo_tab_link_rects(array[0], a, r, 0, max);
+	XP_UNLOCK_BLOCK(state->line_array);
+	n = lo_tab_link_rects(state->float_list, a, r, n, max);
+	return n;
+}

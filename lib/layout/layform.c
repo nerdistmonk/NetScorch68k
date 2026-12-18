@@ -722,7 +722,8 @@ lo_recolor_form_element_bg(lo_DocState *state, LO_FormElementStruct *form_ele,
 
 
 static LO_FormElementStruct *
-new_form_element(MWContext *context, lo_DocState *state, int32 type)
+new_form_element(MWContext *context, lo_DocState *state, int32 type,
+	PA_Tag *tag)
 {
 	LO_FormElementStruct *form_element;
 	lo_DocLists *doc_lists;
@@ -731,6 +732,7 @@ new_form_element(MWContext *context, lo_DocState *state, int32 type)
 	LO_TextAttr tmp_attr;
 #endif
 
+	(void)type;
 	doc_lists = lo_GetCurrentDocLists(state);
 	
 	form_element = (LO_FormElementStruct *)lo_NewElement(context, state, LO_FORM_ELE, NULL, 0);
@@ -756,6 +758,7 @@ new_form_element(MWContext *context, lo_DocState *state, int32 type)
 	form_element->form_id = doc_lists->current_form_num;
 	form_element->layer_id = lo_CurrentLayerId(state);
 	form_element->title = LO_OPEN_TITLE(state);
+	form_element->tabindex = lo_TabIndexParam(context, tag);
 	form_element->element_data = NULL;
 	form_element->element_index = 0;
 #ifdef MOCHA
@@ -927,7 +930,7 @@ lo_form_input_text(MWContext *context, lo_DocState *state,
 	char *tptr;
 	int16 charset;
 
-	form_element = new_form_element(context, state, type);
+	form_element = new_form_element(context, state, type, tag);
 	if (form_element == NULL)
 	{
 		return(NULL);
@@ -1086,7 +1089,7 @@ lo_form_textarea(MWContext *context, lo_DocState *state,
 #endif /* defined(XP_MAC)&&defined(MOCHA) */
 	char *str;
 
-	form_element = new_form_element(context, state, type);
+	form_element = new_form_element(context, state, type, tag);
 	if (form_element == NULL)
 	{
 		return(NULL);
@@ -1219,7 +1222,7 @@ lo_form_input_minimal(MWContext *context, lo_DocState *state,
 	LO_FormElementStruct *form_element;
 	lo_FormElementMinimalData *form_data;
 
-	form_element = new_form_element(context, state, type);
+	form_element = new_form_element(context, state, type, tag);
 	if (form_element == NULL)
 	{
 		return(NULL);
@@ -1427,7 +1430,7 @@ lo_form_input_toggle(MWContext *context, lo_DocState *state,
 	lo_FormElementToggleData *form_data;
 	PA_Block buff;
 
-	form_element = new_form_element(context, state, type);
+	form_element = new_form_element(context, state, type, tag);
 	if (form_element == NULL)
 	{
 		return(NULL);
@@ -1496,7 +1499,7 @@ lo_form_input_object(MWContext *context, lo_DocState *state,
 	LO_FormElementStruct *form_element;
 	lo_FormElementObjectData *form_data;
 
-	form_element = new_form_element(context, state, type);
+	form_element = new_form_element(context, state, type, tag);
 	if (form_element == NULL)
 	{
 		return(NULL);
@@ -1621,7 +1624,7 @@ lo_form_select(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		type = FORM_TYPE_SELECT_ONE;
 	}
 
-	form_element = new_form_element(context, state, type);
+	form_element = new_form_element(context, state, type, tag);
 	if (form_element == NULL)
 	{
 		return(NULL);
@@ -1656,6 +1659,13 @@ lo_form_select(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	form_data->multiple = multiple;
 	form_data->size = size;
 	form_data->type = type;
+	form_data->disabled = FALSE;
+	buff = lo_FetchParamValue(context, tag, PARAM_DISABLED);
+	if (buff != NULL)
+	{
+		PA_FREE(buff);
+		form_data->disabled = TRUE;
+	}
 
 	/*
 	 * Selects can set a preferred minimum width
@@ -1743,7 +1753,7 @@ lo_form_keygen(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	LO_FormElementStruct *form_element;
 	lo_FormElementKeygenData *form_data;
 
-	form_element = new_form_element(context, state, FORM_TYPE_KEYGEN);
+	form_element = new_form_element(context, state, FORM_TYPE_KEYGEN, tag);
 	if (form_element == NULL)
 	{
 		return(NULL);
@@ -2503,6 +2513,12 @@ lo_ProcessInputTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		return;
 	}
 
+	/* Text, minimal and toggle data all keep disabled at one offset. */
+	if (type != FORM_TYPE_OBJECT) /* can't disable objects? */
+	{
+		form_element->element_data->ele_minimal.disabled = disabled;
+	}
+
 	if (type == FORM_TYPE_HIDDEN)
 	{
 		Bool status;
@@ -2512,11 +2528,6 @@ lo_ProcessInputTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 	else
 	{
-		if (type != FORM_TYPE_OBJECT) /* can't disable objects? */
-		  {
-			form_element->element_data->ele_minimal.disabled = disabled;
-		  }
-
 		lo_add_form_element(context, state, form_element);
 		lo_LabelNoteControl(context, state, tag, form_element);
 	}
@@ -3013,12 +3024,10 @@ lo_get_form_element_data(MWContext *context,
 			form_data = (lo_FormElementTextData *)
 				form_element->element_data;
 
-#if DISABLED_READONLY_SUPPORT
 			if (form_data->disabled == TRUE)
 			  /* if a form element is disabled, it's name/value pair isn't sent
 				 to the server. */
 			  break;
-#endif
 
 			if (form_data->name != NULL)
 			{
@@ -3036,12 +3045,10 @@ lo_get_form_element_data(MWContext *context,
 			form_data = (lo_FormElementTextareaData *)
 				form_element->element_data;
 
-#if DISABLED_READONLY_SUPPORT
 			if (form_data->disabled == TRUE)
 			  /* if a form element is disabled, it's name/value pair isn't sent
 				 to the server. */
 			  break;
-#endif
 
 			if (form_data->name != NULL)
 			{
@@ -3065,12 +3072,10 @@ lo_get_form_element_data(MWContext *context,
 			form_data = (lo_FormElementMinimalData *)
 				form_element->element_data;
 
-#if DISABLED_READONLY_SUPPORT
 			if (form_data->disabled == TRUE)
 			  /* if a form element is disabled, it's name/value pair isn't sent
 				 to the server. */
 			  break;
-#endif
 
 			if (form_data->name != NULL)
 			{
@@ -3091,12 +3096,10 @@ lo_get_form_element_data(MWContext *context,
 			form_data = (lo_FormElementMinimalData *)
 				form_element->element_data;
 
-#if DISABLED_READONLY_SUPPORT
 			if (form_data->disabled == TRUE)
 			  /* if a form element is disabled, it's name/value pair isn't sent
 				 to the server. */
 			  break;
-#endif
 
 			if (form_data->name != NULL)
 			{
@@ -3113,12 +3116,10 @@ lo_get_form_element_data(MWContext *context,
 			form_data = (lo_FormElementToggleData *)
 				form_element->element_data;
 
-#if DISABLED_READONLY_SUPPORT
 			if (form_data->disabled == TRUE)
 			  /* if a form element is disabled, it's name/value pair isn't sent
 				 to the server. */
 			  break;
-#endif
 
 			if ((form_data->toggled != FALSE)&&
 				(form_data->name != NULL))
@@ -3138,12 +3139,10 @@ lo_get_form_element_data(MWContext *context,
 			form_data = (lo_FormElementSelectData *)
 				form_element->element_data;
 
-#if DISABLED_READONLY_SUPPORT
 			if (form_data->disabled == TRUE)
 			  /* if a form element is disabled, it's name/value pair isn't sent
 				 to the server. */
 			  break;
-#endif
 
 			if ((form_data->name != NULL)&&
 				(form_data->option_cnt > 0))
@@ -3152,7 +3151,9 @@ lo_get_form_element_data(MWContext *context,
 				form_data->options);
 			    for (i=0; i < form_data->option_cnt; i++)
 			    {
-				if (options[i].selected == FALSE)
+				/* A disabled OPTION isn't sent either. */
+				if (options[i].selected == FALSE ||
+				    options[i].disabled)
 				{
 					continue;
 				}

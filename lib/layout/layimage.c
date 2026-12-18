@@ -1552,6 +1552,7 @@ lo_PartialFormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	image->anchor_href = state->current_anchor;
 	image->label = LO_OPEN_LABEL(state);
 	image->title = LO_OPEN_TITLE(state);
+	image->tabindex = lo_TabIndexParam(context, tag);
 
 	if (image->border_width < 0)
 	{
@@ -1678,6 +1679,7 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	image->anchor_href = state->current_anchor;
 	image->label = LO_OPEN_LABEL(state);
 	image->title = LO_OPEN_TITLE(state);
+	image->tabindex = lo_TabIndexParam(context, tag);
 
 	if (image->anchor_href != NULL)
 	{

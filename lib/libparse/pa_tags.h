@@ -408,6 +408,7 @@
 #define PARAM_RULES		"rules"
 #define PARAM_FOR		"for"
 #define PARAM_TITLE		"title"
+#define PARAM_TABINDEX		"tabindex"
 
 /* Mocha event handler names */
 #define PARAM_ONLOAD		"onload"

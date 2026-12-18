@@ -918,3 +918,24 @@ the plan, and open issues found along the way are listed in `plan.md`.
       own TITLE, otherwise the image's. Optional end tags (P, LI, DT/DD,
       TD/TR, OPTION) end a title's scope as the parser ends the element.
       Test page: `html4title.html`.
+    - TABINDEX and keyboard focus: Tab and Shift-Tab move through
+      links (one stop per A, however it wraps), linked AREAs, image
+      inputs and enabled form controls. Positive TABINDEX comes first,
+      lowest first, then 0 or none in document order; negative is
+      skipped. A radio group is one stop (its checked button, else the
+      first). Text fields take the caret with their text selected;
+      anything else gets a dotted ring. Past either end the focus goes
+      to the Location field, then round again. A click moves the
+      starting point. Keys on the ring: Return follows a link; Space or
+      Return presses a button or image input; Space toggles a checkbox;
+      arrows check the next or previous radio in the group; Up/Down
+      move a select's selection, and Space/Return open a popup; Return
+      on a checkbox or radio submits the form implicitly. Tab in a
+      TEXTAREA moves the focus instead of typing a tab. The page scrolls
+      to show the focused stop. Test page: `html4tabindex.html`.
+    - Disabled controls aren't submitted (HTML 4.01 17.13.2): the
+      checks in `lo_get_form_element_data` were behind the never-defined
+      `DISABLED_READONLY_SUPPORT`. Hidden inputs now keep `disabled`, a
+      selected but disabled OPTION isn't sent, and SELECT DISABLED is
+      parsed (drawn greyed, not a tab stop). Test page:
+      `html4disabled.html`.

@@ -191,6 +191,10 @@ LO_FormRadioSet(MWContext *context, LO_FormElementStruct *form_element);
 extern LO_FormElementStruct *LO_LabelControl(MWContext *context,
 	LO_Element *element);
 extern const char *LO_ElementTitle(MWContext *context, LO_Element *element);
+extern int32 LO_TabStops(MWContext *context, LO_TabStop **stops);
+extern LO_AnchorData *LO_TabStopAnchor(MWContext *context, LO_TabStop *stop);
+extern int32 LO_TabStopRects(MWContext *context, LO_TabStop *stop,
+	LO_TabRect *rects, int32 max);
 extern const char *LO_MapXYToAreaTitle(MWContext *context,
 	LO_ImageStruct *image, int32 x, int32 y);
 extern void LO_SaveFormData(MWContext *context);

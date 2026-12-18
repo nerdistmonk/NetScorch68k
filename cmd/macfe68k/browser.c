@@ -372,6 +372,7 @@ static void loc_focus(int on)
 	if (on) {
 		page_state();
 		qdfe_blur(B->cx);
+		qdfe_tab_reset(B->cx);
 		loc_gen++;
 	}
 	chrome_state();
@@ -1976,6 +1977,47 @@ static int focused_field(void)
 	return f.id != 0;
 }
 
+/* Tab and Shift-Tab: through the page's tab stops, then to the Location
+ * field and round again. */
+static void tab_key(int forward)
+{
+	long top, bottom;
+
+	undo.typing = 0;
+	if (B->loc_active)
+		loc_focus(0);
+	page_state();
+	if (!qdfe_tab(B->cx, forward, &top, &bottom)) {
+		loc_focus(1);
+		chrome_state();
+		TESetSelect(0, 32767, B->loc);
+		page_state();
+		return;
+	}
+	if (bottom - top > page_h() || top < B->scroll_y)
+		scroll_to(top - ARROW_STEP);
+	else if (bottom > B->scroll_y + page_h())
+		scroll_to(bottom - page_h() + ARROW_STEP);
+}
+
+/* A key for the page's focus ring; true if used. */
+static int ring_key(char c)
+{
+	LO_FormSubmitData *sub;
+	char *link;
+
+	page_state();
+	if (!qdfe_ring_key(B->cx, c, &sub, &link))
+		return 0;
+	if (sub)
+		submit(sub);
+	if (link) {
+		go(link, NULL);
+		XP_FREE(link);
+	}
+	return 1;
+}
+
 static void do_event(EventRecord *ev)
 {
 	WindowPtr w;
@@ -2041,6 +2083,10 @@ static void do_event(EventRecord *ev)
 		} else if (key == KEY_F5) {
 			if (ev->what == keyDown)
 				reload();
+		} else if (c == '\t') {
+			tab_key(!(ev->modifiers & shiftKey));
+		} else if (!focused_field() && ring_key(c)) {
+			;
 		} else if ((c == 0x1E || c == 0x1F) && !focused_field()) {
 			scroll_to(B->scroll_y + (c == 0x1E ? -ARROW_STEP : ARROW_STEP));
 		} else {

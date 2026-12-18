@@ -619,6 +619,10 @@ lo_BeginMapArea(MWContext *context, lo_DocState *state, PA_Tag *tag)
 				PA_UNLOCK(area->alt);
 				anchor->alt = alt_buff;
 			}
+			if (anchor != NULL)
+			{
+				anchor->tabindex = lo_TabIndexParam(context, tag);
+			}
 		}
 
         /* If SUPPRESS attribute is present, suppress visual feedback (dashed rectangle)

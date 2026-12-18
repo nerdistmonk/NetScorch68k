@@ -38,6 +38,16 @@ void qdfe_invalidate(MWContext *cx);
 /* Drop keyboard focus, saving the field's text. Call before the document
  * is discarded. */
 void qdfe_blur(MWContext *cx);
+/* Tab: move the keyboard focus to the next stop on the page, or the
+ * previous one if !forward, setting *top and *bottom to its extent in
+ * document coordinates.  0 when there is none: the focus leaves the page. */
+int qdfe_tab(MWContext *cx, int forward, long *top, long *bottom);
+/* The Location field has taken the focus. */
+void qdfe_tab_reset(MWContext *cx);
+/* A key for the stop with the focus ring; true if used.  It may set *sub
+ * to form data to submit or *link to a URL to follow (XP_FREE it). */
+int qdfe_ring_key(MWContext *cx, char c, LO_FormSubmitData **sub,
+		  char **link);
 /* Edit menu support. qdfe_edit_field describes the focused text field: its
  * TextEdit record (NULL for a password field, which has no selection), whether
  * it takes line breaks, and its MAXLENGTH (0 for none). It returns 0 when no

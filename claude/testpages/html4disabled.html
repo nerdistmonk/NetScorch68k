@@ -1,0 +1,14 @@
+<html><head><title>DISABLED submit</title></head><body>
+<p>Press Go: the query should be exactly <code>t=ok&amp;c=ok&amp;r=ok&amp;s=ok&amp;m=ok&amp;h=ok&amp;go=Go</code>.
+<form action="/submitted">
+<input type="text" name="t" value="ok"> <input type="text" name="xt" value="no" disabled><br>
+<textarea name="xa" disabled>no</textarea><br>
+<input type="checkbox" name="c" value="ok" checked> <input type="checkbox" name="xc" value="no" checked disabled><br>
+<input type="radio" name="r" value="ok" checked> <input type="radio" name="xr" value="no" checked disabled><br>
+<select name="s"><option>ok</select> <select name="xs" disabled><option>no</select><br>
+<select name="m" multiple size="3"><option selected>ok<option selected disabled>no<option>other</select><br>
+<input type="hidden" name="h" value="ok"><input type="hidden" name="xh" value="no" disabled>
+<input type="file" name="xf" disabled>
+<input type="submit" name="go" value="Go">
+</form>
+</body></html>

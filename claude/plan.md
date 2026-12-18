@@ -102,9 +102,8 @@ Left:
   `html32.html`). Done so far is in `completed.md`. Left, both in
   milestone 3: characters Mac Roman lacks (`&euro;`, `&alpha;`,
   `&rarr;`) show as `?` until the character-set work, and `IFRAME`
-  shows its fallback content until frames exist. Still open from the
-  attribute audit: TABINDEX and ACCESSKEY, which need keyboard
-  focus moving between controls and links (Tab does nothing yet). CSS is separate
+  shows its fallback content until frames exist. ACCESSKEY is left
+  out on purpose; see `unimplemented.md`. CSS is separate
   (Netscape 4's CSS1 is partial).
 
 Open issues found along the way:
@@ -121,6 +120,7 @@ Open issues found along the way:
   pref name of 512 characters or more leaves `buf` without its NUL, and
   `XP_ASSERT(substring[buflen] > 0)` fails when the match is the last
   name in the list, where the next character is the NUL.
+- Form controls outside a FORM aren't drawn (the 1998 behaviour).
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.

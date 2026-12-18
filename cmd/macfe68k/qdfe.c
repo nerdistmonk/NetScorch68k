@@ -47,6 +47,14 @@ typedef struct {
 	LO_FormElementData *focus_data;
 	LO_FormElementStruct *focus_fe;
 	TEHandle focus_te;
+	/* Keyboard focus on anything but a text field shows as a ring
+	 * around the tab stop; ring.ele is NULL when there is none.  It is
+	 * only used once found among layout's current stops. */
+	LO_TabStop ring;
+	Rect ring_bounds;	/* what the ring was drawn over */
+	/* The last click, where Tab goes on from.  Compared, never used. */
+	LO_Element *tab_from;
+	LO_AnchorData *tab_from_anchor;
 } qdfe_view;
 
 /* The view being drawn or worked on: each entry point that takes a
@@ -273,6 +281,9 @@ static void qdfe_LayoutNewDocument(MWContext *cx, URL_Struct *url, int32 *w,
 	*mw = 8;
 	*mh = 8;
 	V->doc_w = V->doc_h = 0;
+	V->ring.ele = NULL;
+	V->tab_from = NULL;
+	V->tab_from_anchor = NULL;
 	/* Layout doesn't clear the view for a new document. */
 	V->bg.red = V->bg.green = V->bg.blue = 255;
 	SetPort(V->port);
@@ -1924,6 +1935,8 @@ static LO_FormSubmitData *label_click(MWContext *cx, LO_FormElementStruct *fe)
 		qdfe_blur(cx);
 		return NULL;
 	}
+	V->tab_from = (LO_Element *)fe;
+	V->tab_from_anchor = NULL;
 	switch (d->type) {
 	case FORM_TYPE_TEXT:
 	case FORM_TYPE_PASSWORD:
@@ -2022,6 +2035,9 @@ static void choose_file(MWContext *cx, LO_FormElementStruct *fe)
 	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
 }
 
+static void ring_hide(void);
+static void ring_draw(MWContext *cx);
+
 LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 {
 	LO_Element *ele;
@@ -2035,6 +2051,26 @@ LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 		return NULL;
 	SetPort(V->port);
 	ele = LO_XYToElement(cx, pt.h, pt.v, NULL);
+	/* A click moves the keyboard focus: Tab goes on from what was
+	 * clicked. */
+	ring_hide();
+	V->tab_from = NULL;
+	V->tab_from_anchor = NULL;
+	if (ele && ele->type == LO_FORM_ELE) {
+		V->tab_from = ele;
+	} else if (ele && ele_rect(ele, &r) && PtInRect(pt, &r)) {
+		V->tab_from = ele;
+		if (ele->type == LO_TEXT)
+			V->tab_from_anchor = ele->lo_text.anchor_href;
+		else if (ele->type == LO_IMAGE && ele->lo_image.image_attr &&
+			 ele->lo_image.image_attr->usemap_name)
+			V->tab_from_anchor = LO_MapXYToAreaAnchor(cx,
+				&ele->lo_image,
+				pt.h - (r.left + ele->lo_image.border_width),
+				pt.v - (r.top + ele->lo_image.border_width));
+		else if (ele->type == LO_IMAGE)
+			V->tab_from_anchor = ele->lo_image.anchor_href;
+	}
 	/* <INPUT TYPE=IMAGE> is laid out as an image: submit with the click
 	 * point inside it, not counting the border (CHTMLView.cp). */
 	if (ele && ele->type == LO_IMAGE && ele->lo_image.image_attr &&
@@ -2129,7 +2165,8 @@ LO_FormSubmitData *qdfe_click(MWContext *cx, Point pt, EventModifiers mods)
 /* Return or Enter in a one-line field: WHATWG implicit submission. Image
  * inputs aren't in the form's element list, so they are never the default
  * button. */
-static LO_FormSubmitData *implicit_submit(MWContext *cx)
+static LO_FormSubmitData *implicit_submit(MWContext *cx,
+					  LO_FormElementStruct *from)
 {
 	lo_FormData *form;
 	LO_Element **ele;
@@ -2137,9 +2174,9 @@ static LO_FormSubmitData *implicit_submit(MWContext *cx)
 	int32 i, fields = 0;
 	int type;
 
-	if (!V->focus_fe)
+	if (!from)
 		return NULL;
-	form = LO_GetFormDataByID(cx, V->focus_fe->layer_id, V->focus_fe->form_id);
+	form = LO_GetFormDataByID(cx, from->layer_id, from->form_id);
 	if (!form || !form->form_elements)
 		return NULL;
 	PA_LOCK(ele, LO_Element **, form->form_elements);
@@ -2158,7 +2195,412 @@ static LO_FormSubmitData *implicit_submit(MWContext *cx)
 	if (button)
 		return button->element_data->ele_minimal.disabled ?
 			NULL : LO_SubmitForm(cx, button);
-	return fields == 1 ? LO_SubmitForm(cx, V->focus_fe) : NULL;
+	return fields == 1 ? LO_SubmitForm(cx, from) : NULL;
+}
+
+/* Keyboard focus.  Tab and Shift-Tab step through layout's tab stops;
+ * a text field takes the caret, anything else gets a dotted ring. */
+
+/* Index of the stop matching e (with area, or the link anchor a), or -1. */
+static int32 tab_match(MWContext *cx, LO_TabStop *s, int32 n, LO_Element *e,
+		       int32 area, LO_AnchorData *a)
+{
+	int32 i;
+
+	if (!e)
+		return -1;
+	for (i = 0; i < n; i++)
+		if (s[i].ele == e && s[i].area == area)
+			return i;
+	if (a)
+		for (i = 0; i < n; i++)
+			if (LO_TabStopAnchor(cx, &s[i]) == a)
+				return i;
+	return -1;
+}
+
+static void ring_hide(void)
+{
+	if (!V->ring.ele)
+		return;
+	V->ring.ele = NULL;
+	SetPort(V->port);
+	InvalRect(&V->ring_bounds);
+}
+
+/* Rectangles of the ring around stop s, each one pixel outside it. */
+#define RING_MAX 16
+static int ring_rects(MWContext *cx, LO_TabStop *s, Rect *out)
+{
+	LO_TabRect r[RING_MAX];
+	ctl_box b;
+	int32 n, i, j;
+	int merged;
+
+	if (s->ele->type == LO_FORM_ELE) {
+		if (!form_rect(&s->ele->lo_form, &b, &out[0]))
+			return 0;
+		InsetRect(&out[0], -2, -2);
+		return 1;
+	}
+	n = LO_TabStopRects(cx, s, r, RING_MAX);
+	/* The pieces of a link on one line make one box. */
+	do {
+		merged = 0;
+		for (i = 0; i < n; i++)
+			for (j = i + 1; j < n; j++) {
+				if (r[i].top >= r[j].bottom ||
+				    r[j].top >= r[i].bottom ||
+				    r[i].left > r[j].right + 4 ||
+				    r[j].left > r[i].right + 4)
+					continue;
+				if (r[j].left < r[i].left)
+					r[i].left = r[j].left;
+				if (r[j].right > r[i].right)
+					r[i].right = r[j].right;
+				if (r[j].top < r[i].top)
+					r[i].top = r[j].top;
+				if (r[j].bottom > r[i].bottom)
+					r[i].bottom = r[j].bottom;
+				r[j] = r[--n];
+				merged = 1;
+				j--;
+			}
+	} while (merged);
+	for (i = 0; i < n; i++) {
+		SetRect(&out[i], (short)r[i].left, (short)r[i].top,
+			(short)r[i].right, (short)r[i].bottom);
+		InsetRect(&out[i], -1, -1);
+	}
+	return (int)n;
+}
+
+/* Draw the ring, dropping it if layout no longer has its stop. */
+static void ring_draw(MWContext *cx)
+{
+	LO_TabStop *s;
+	Rect r[RING_MAX];
+	int32 n;
+	int k, i;
+
+	if (!V->ring.ele)
+		return;
+	n = LO_TabStops(cx, &s);
+	if (tab_match(cx, s, n, V->ring.ele, V->ring.area, NULL) < 0) {
+		V->ring.ele = NULL;
+		XP_FREEIF(s);
+		return;
+	}
+	XP_FREEIF(s);
+	k = ring_rects(cx, &V->ring, r);
+	if (!k) {
+		V->ring.ele = NULL;
+		return;
+	}
+	SetPort(V->port);
+	PenNormal();
+	PenPat(&qd.gray);
+	V->ring_bounds = r[0];
+	for (i = 0; i < k; i++) {
+		FrameRect(&r[i]);
+		UnionRect(&V->ring_bounds, &r[i], &V->ring_bounds);
+	}
+	PenNormal();
+}
+
+/* Forget where Tab was: the Location field has the focus. */
+void qdfe_tab_reset(MWContext *cx)
+{
+	USE_VIEW(cx);
+	ring_hide();
+	V->tab_from = NULL;
+	V->tab_from_anchor = NULL;
+}
+
+static int text_stop(LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+
+	switch (d->type) {
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+		return !d->ele_text.read_only;
+	case FORM_TYPE_TEXTAREA:
+		return !d->ele_textarea.read_only;
+	default:
+		return 0;
+	}
+}
+
+int qdfe_tab(MWContext *cx, int forward, long *top, long *bottom)
+{
+	LO_TabStop *s, stop;
+	Rect r[RING_MAX], fr;
+	ctl_box b;
+	int32 n, i;
+	int k;
+	LO_FormElementStruct *fe;
+
+	USE_VIEW(cx);
+	if (!V->port)
+		return 0;
+	SetPort(V->port);
+	n = LO_TabStops(cx, &s);
+	if (V->focus_fe)
+		i = tab_match(cx, s, n, (LO_Element *)V->focus_fe, 0, NULL);
+	else if (V->ring.ele)
+		i = tab_match(cx, s, n, V->ring.ele, V->ring.area, NULL);
+	else
+		i = tab_match(cx, s, n, V->tab_from, 0, V->tab_from_anchor);
+	if (i < 0)
+		i = forward ? 0 : n - 1;
+	else
+		i += forward ? 1 : -1;
+	ring_hide();
+	V->tab_from = NULL;
+	V->tab_from_anchor = NULL;
+	if (i < 0 || i >= n) {
+		qdfe_blur(cx);
+		XP_FREEIF(s);
+		return 0;
+	}
+	stop = s[i];
+	XP_FREE(s);
+	fe = stop.ele->type == LO_FORM_ELE ? &stop.ele->lo_form : NULL;
+	if (fe && text_stop(fe) && form_rect(fe, &b, &fr)) {
+		focus_field(cx, fe, &fr, NULL, 0);
+		if (V->focus_te)
+			TESetSelect(0, 32767, V->focus_te);
+		r[0] = fr;
+		k = 1;
+	} else {
+		qdfe_blur(cx);
+		V->ring = stop;
+		ring_draw(cx);
+		k = ring_rects(cx, &stop, r);
+	}
+	V->tab_from = stop.ele;
+	*top = k ? r[0].top : 0;
+	*bottom = k ? r[0].bottom : 0;
+	for (i = 1; i < k; i++) {
+		if (r[i].top < *top)
+			*top = r[i].top;
+		if (r[i].bottom > *bottom)
+			*bottom = r[i].bottom;
+	}
+	return 1;
+}
+
+static int same_radio_group(LO_FormElementStruct *a, LO_FormElementStruct *b)
+{
+	char *n1, *n2;
+	int same;
+
+	if (a->form_id != b->form_id || a->layer_id != b->layer_id ||
+	    !a->element_data->ele_toggle.name ||
+	    !b->element_data->ele_toggle.name)
+		return 0;
+	n1 = lock_str(a->element_data->ele_toggle.name);
+	n2 = lock_str(b->element_data->ele_toggle.name);
+	same = strcmp(n1, n2) == 0;
+	unlock_str(b->element_data->ele_toggle.name);
+	unlock_str(a->element_data->ele_toggle.name);
+	return same;
+}
+
+/* Arrows in a radio group check the next or previous button, wrapping. */
+static void radio_step(MWContext *cx, LO_FormElementStruct *fe, int dir)
+{
+	lo_FormData *form;
+	LO_Element **ele;
+	LO_FormElementStruct *o, *to = NULL;
+	int32 i, j, n, at = -1;
+
+	form = LO_GetFormDataByID(cx, fe->layer_id, fe->form_id);
+	if (!form || !form->form_elements)
+		return;
+	n = form->form_ele_cnt;
+	PA_LOCK(ele, LO_Element **, form->form_elements);
+	for (i = 0; i < n; i++)
+		if (ele[i] == (LO_Element *)fe)
+			at = i;
+	for (i = 1; at >= 0 && i < n && !to; i++) {
+		j = ((at + dir * i) % n + n) % n;
+		o = (LO_FormElementStruct *)ele[j];
+		if (o && o->element_data &&
+		    o->element_data->type == FORM_TYPE_RADIO &&
+		    !o->element_data->ele_toggle.disabled &&
+		    same_radio_group(fe, o))
+			to = o;
+	}
+	PA_UNLOCK(form->form_elements);
+	if (!to)
+		return;
+	ring_hide();
+	LO_FormRadioSet(cx, to);
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+	qdfe_DisplayFormElement(cx, FE_VIEW, to);
+	V->ring.ele = (LO_Element *)to;
+	V->ring.area = 0;
+	ring_draw(cx);
+}
+
+/* Up and Down select the option above or below the selected one. */
+static void select_step(MWContext *cx, LO_FormElementStruct *fe, int dir)
+{
+	lo_FormElementSelectData *sel = &fe->element_data->ele_select;
+	lo_FormElementOptionData *opt;
+	int32 k, cur = -1, row, top;
+
+	if (!sel->options_valid || !sel->options || sel->option_cnt <= 0)
+		return;
+	PA_LOCK(opt, lo_FormElementOptionData *, sel->options);
+	for (k = 0; k < sel->option_cnt; k++)
+		if (opt[k].selected) {
+			cur = k;
+			if (dir < 0)
+				break;
+		}
+	k = cur >= 0 ? cur + dir : dir > 0 ? 0 : sel->option_cnt - 1;
+	while (k >= 0 && k < sel->option_cnt && opt[k].disabled)
+		k += dir;
+	if (k < 0 || k >= sel->option_cnt) {
+		PA_UNLOCK(sel->options);
+		return;
+	}
+	for (row = 0; row < sel->option_cnt; row++)
+		opt[row].selected = (row == k);
+	row = k;
+	for (cur = 0; cur <= k; cur++)
+		if (opt[cur].group_label)
+			row++;
+	PA_UNLOCK(sel->options);
+	if (fe->element_data->type == FORM_TYPE_SELECT_MULT) {
+		top = list_top(sel);
+		if (row < top)
+			set_list_top(cx, fe, row);
+		else if (row >= top + list_rows(sel))
+			set_list_top(cx, fe, row - list_rows(sel) + 1);
+	}
+	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+}
+
+/* A key for the stop with the ring.  Return or Enter follows a link,
+ * Space or Return presses a button, Space checks a box, arrows move in a
+ * radio group or a list.  True if the key was used. */
+int qdfe_ring_key(MWContext *cx, char c, LO_FormSubmitData **sub,
+		  char **link)
+{
+	LO_TabStop *s;
+	LO_Element *e;
+	LO_FormElementStruct *fe;
+	LO_FormElementData *d;
+	LO_AnchorData *a;
+	ctl_box b;
+	Rect r;
+	int32 n;
+	int ret = c == '\r' || c == 0x03, space = c == ' ';
+	int up = c == 0x1C || c == 0x1E, down = c == 0x1D || c == 0x1F;
+	char *t;
+
+	USE_VIEW(cx);
+	*sub = NULL;
+	*link = NULL;
+	if (!V->ring.ele || !V->port)
+		return 0;
+	n = LO_TabStops(cx, &s);
+	if (tab_match(cx, s, n, V->ring.ele, V->ring.area, NULL) < 0) {
+		XP_FREEIF(s);
+		V->ring.ele = NULL;
+		return 0;
+	}
+	XP_FREEIF(s);
+	SetPort(V->port);
+	e = V->ring.ele;
+	if (e->type != LO_FORM_ELE) {
+		if (e->type == LO_IMAGE && e->lo_image.image_attr &&
+		    (e->lo_image.image_attr->attrmask & LO_ATTR_ISFORM)) {
+			if (!ret && !space)
+				return 0;
+			*sub = LO_SubmitImageForm(cx, &e->lo_image, 0, 0);
+			return 1;
+		}
+		if (!ret)
+			return 0;
+		a = LO_TabStopAnchor(cx, &V->ring);
+		if (a && a->anchor) {
+			t = lock_str(a->anchor);
+			if (t)
+				*link = XP_STRDUP(t);
+			unlock_str(a->anchor);
+		}
+		return 1;
+	}
+	fe = &e->lo_form;
+	d = fe->element_data;
+	switch (d->type) {
+	case FORM_TYPE_SUBMIT:
+		if (!ret && !space)
+			return 0;
+		*sub = LO_SubmitForm(cx, fe);
+		return 1;
+	case FORM_TYPE_RESET:
+		if (!ret && !space)
+			return 0;
+		LO_ResetForm(cx, fe);
+		return 1;
+	case FORM_TYPE_BUTTON:
+		return ret || space;
+	case FORM_TYPE_CHECKBOX:
+		if (space) {
+			d->ele_toggle.toggled = !d->ele_toggle.toggled;
+			qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+		} else if (ret) {
+			*sub = implicit_submit(cx, fe);
+		} else {
+			return 0;
+		}
+		return 1;
+	case FORM_TYPE_RADIO:
+		if (space) {
+			LO_FormRadioSet(cx, fe);
+			qdfe_DisplayFormElement(cx, FE_VIEW, fe);
+		} else if (ret) {
+			*sub = implicit_submit(cx, fe);
+		} else if (up || down) {
+			radio_step(cx, fe, down ? 1 : -1);
+		} else {
+			return 0;
+		}
+		return 1;
+	case FORM_TYPE_SELECT_ONE:
+		if ((ret || space) && form_rect(fe, &b, &r))
+			popup_click(cx, fe, &r);
+		else if (c == 0x1E || c == 0x1F)
+			select_step(cx, fe, c == 0x1F ? 1 : -1);
+		else
+			return 0;
+		return 1;
+	case FORM_TYPE_SELECT_MULT:
+		if (c != 0x1E && c != 0x1F)
+			return 0;
+		select_step(cx, fe, c == 0x1F ? 1 : -1);
+		return 1;
+	case FORM_TYPE_FILE:
+		if (!ret && !space)
+			return 0;
+		choose_file(cx, fe);
+		return 1;
+	case FORM_TYPE_TEXT:
+	case FORM_TYPE_PASSWORD:
+		/* Read-only: Return still submits. */
+		if (!ret)
+			return 0;
+		*sub = implicit_submit(cx, fe);
+		return 1;
+	default:
+		return 0;
+	}
 }
 
 LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
@@ -2174,7 +2616,7 @@ LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 		return NULL;
 	SetPort(V->port);
 	if (!focus_multiline() && (c == '\r' || c == 0x03))
-		return implicit_submit(cx);
+		return implicit_submit(cx, V->focus_fe);
 	if (!focus_multiline() && c == '\t')
 		return NULL;
 	if (V->focus_te) {
@@ -2306,6 +2748,7 @@ void qdfe_refresh(MWContext *cx)
 	paint_page(cx, &r);
 	LO_RefreshArea(cx, r.left, r.top, (uint32)(r.right - r.left),
 		       (uint32)(r.bottom - r.top));
+	ring_draw(cx);
 }
 
 void qdfe_invalidate(MWContext *cx)
