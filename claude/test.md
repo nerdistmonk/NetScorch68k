@@ -180,9 +180,13 @@ Testing section) and find its clone through `$AB_DIR` (default
   on the disk image (default `system7-ab.img` next to the repo) and check
   the image with `fsck.hfs`.
 - `ab.py`: `cmd(verb)`, `readfile(path)`, `shot(png)`, `click(x, y)`,
-  `type_text(text)`, `goto(url)`, `reload()` and `wait_done()`, for use
-  from Python.
-  - `goto` and `reload` return when the status bar says "Document: Done"
+  `type_text(text)`, `goto(url)`, `open_url(url)`, `reload()` and
+  `wait_done()`, for use from Python.
+  - `open_url` sends NetScorch a Get URL Apple Event (AppleBridge's
+    `AESEND`) instead of typing, about 4x faster than `goto` on the
+    uncapped Quadra. Use it unless the test is about the address field
+    itself; it raises if NetScorch isn't running.
+  - `goto`, `open_url` and `reload` return when the status bar says "Document: Done"
     (`wait_done`: up to 6 s for the load to start, then until Done or
     `timeout`, default 300 s), so there are no fixed sleeps. A load that
     never visibly starts (an unchanged page from the cache) counts as
@@ -321,7 +325,7 @@ A behaviour found with it is still confirmed on the Mac before a fix.
   these notes ran faster than a real Quadra.
 - **Waiting:** poll for the state you want; never sleep a fixed time.
   Wait for the bridge with `LISTDIR:untitled:` in a loop, and for pages
-  with `goto`/`wait_done`. Check many pages at once with `runpages.py`
+  with `open_url`/`goto`/`wait_done`. Check many pages at once with `runpages.py`
   and its contact sheet.
 - **Shutting down:** send `SHUTDOWN` with `send_command.py` while the
   AppleBridge host server is still running, wait for the emulator

@@ -4,7 +4,7 @@
     python3 runpages.py [-o DIR] [-t TIMEOUT] [-p POLL] URL|@FILE ...
 
 @FILE reads one URL per line (blank lines and # comments skipped). For each
-URL: ab.goto() (waits for "Document: Done"), then a screenshot. Writes
+URL: ab.open_url() (waits for "Document: Done"), then a screenshot. Writes
 DIR/NN.png, DIR/times.txt, and DIR/sheet.png (ImageMagick montage, 3 across,
 captioned with the URL and load time) so a whole batch is reviewed with one
 image view. A page that never reaches Done is marked TIMEOUT and the batch
@@ -37,7 +37,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     shots, rows = [], []
     for i, url in enumerate(urls_from(a.urls)):
-        t = ab.goto(url, timeout=a.timeout, poll=a.poll)
+        t = ab.open_url(url, timeout=a.timeout, poll=a.poll)
         png = os.path.join(a.out, "%02d.png" % i)
         ab.shot(png)
         took = "TIMEOUT" if t is None else "%.1fs" % t

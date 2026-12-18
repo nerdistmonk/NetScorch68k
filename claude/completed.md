@@ -349,6 +349,12 @@ the plan, and open issues found along the way are listed in `plan.md`.
     so it answers errAEEventNotHandled. Each name in the path is escaped
     with `NET_Escape`; a name containing `/` would still map to the wrong
     path.
+  - Get URL ('GURL' 'GURL', the URL as text), as Netscape's Mac versions
+    had: loads the URL in the front window (opening one if none). Added
+    18 Dec 2026 so tests send a URL in one bridge round trip
+    (`ab.open_url`) instead of typing it: on the uncapped Quadra
+    `big.html` took 1.5 s that way against 6.3 s with `goto`. A 322-
+    character URL arrives whole; an event without a URL answers -1701.
   - Creator code `NSRC` (not in the Type/Creator Database 3.1 of 1997;
     Netscape's `MOSS` would clash with a real Navigator). `bundle.r` has
     the owner resource, a BNDL and FREFs for the app and `TEXT` files.

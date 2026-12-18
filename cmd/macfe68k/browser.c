@@ -1043,6 +1043,40 @@ static pascal OSErr ae_quit(const AppleEvent *ae, AppleEvent *reply, long refcon
 	return noErr;
 }
 
+/* Get URL ('GURL' 'GURL', the URL as text): loads it in the front window,
+ * as Netscape's Mac versions did. */
+static pascal OSErr ae_get_url(const AppleEvent *ae, AppleEvent *reply, long refcon)
+{
+	DescType type;
+	Size size;
+	char *url;
+	OSErr err;
+
+	(void)reply;
+	(void)refcon;
+	err = AESizeOfParam(ae, keyDirectObject, &type, &size);
+	if (err != noErr)
+		return err;
+	url = (char *)XP_ALLOC(size + 1);
+	if (!url)
+		return memFullErr;
+	err = AEGetParamPtr(ae, keyDirectObject, typeChar, &type, url, size, &size);
+	if (err == noErr)
+		err = got_required_params(ae);
+	if (err == noErr && size == 0)
+		err = paramErr;
+	if (err == noErr) {
+		url[size] = '\0';
+		B = front_window();
+		if (!B && !new_window())
+			err = memFullErr;
+		else
+			go(url, NULL);
+	}
+	XP_FREE(url);
+	return err;
+}
+
 /* Print Documents has no handler: there is no printing, and
  * AEProcessAppleEvent answers errAEEventNotHandled for it. */
 static OSErr install_ae_handlers(void)
@@ -1057,6 +1091,9 @@ static OSErr install_ae_handlers(void)
 	if (err == noErr)
 		err = AEInstallEventHandler(kCoreEventClass, kAEQuitApplication,
 					    NewAEEventHandlerUPP(ae_quit), 0, false);
+	if (err == noErr)
+		err = AEInstallEventHandler('GURL', 'GURL',
+					    NewAEEventHandlerUPP(ae_get_url), 0, false);
 	return err;
 }
 

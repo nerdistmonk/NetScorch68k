@@ -134,6 +134,23 @@ def goto(url, wait=None, timeout=300, poll=2.0):
     return wait_done(timeout, poll)
 
 
+def open_url(url, wait=None, timeout=300, poll=2.0):
+    """Like goto(), but sends NetScorch a Get URL ('GURL') Apple Event
+    instead of typing: one bridge round trip whatever the URL's length.
+    Raises if the event fails (NetScorch not running, or it refused it)."""
+    def h(s):
+        return s.encode("mac_roman").hex().upper()
+    st, out = cmd("AESEND:%s:%s:%s:%s:120" % (
+        h("NSRC"), h("GURL"), h("GURL"),
+        base64.b64encode(url.encode("mac_roman")).decode("ascii")))
+    if st != 0:
+        raise RuntimeError("GURL failed: status %s %s" % (st, out.strip()))
+    if wait is not None:
+        time.sleep(wait)
+        return None
+    return wait_done(timeout, poll)
+
+
 def reload(wait=None, timeout=300, poll=2.0):
     click(*RELOAD)
     if wait is not None:

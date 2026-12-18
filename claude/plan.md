@@ -358,9 +358,10 @@ test list.
        limit; `prefs-ab` or `prefs-iici-ab` only for timings). Poll
        `LISTDIR:untitled:` until it answers (about 2 s after boot), then
        send `LAUNCH:untitled:NetScorch`.
-    4. Drive it from Python with `claude/tools/ab.py`: `goto(url)` types a
-       URL into the address field and returns at "Document: Done",
-       `reload()`, `click(x, y)`, `shot(png)` and
+    4. Drive it from Python with `claude/tools/ab.py`: `open_url(url)`
+       loads a URL (a Get URL Apple Event) and returns at "Document:
+       Done"; `goto(url)` types it into the address field instead.
+       Also `reload()`, `click(x, y)`, `shot(png)` and
        `readfile("untitled:<file>")`. Use `runpages.py` for a batch of
        pages. A page is checked once per session, so an edited test page
        needs `reload()`. The other tools are listed in `claude/test.md`.
