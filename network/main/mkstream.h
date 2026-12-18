@@ -69,4 +69,11 @@ void
 NET_RegisterUniversalEncodingConverter(char *encoding_in,
                               void          * data_obj,
                               NET_Converter * converter_func);
+/* register a content-coding decoder for everything except the formats that
+ * go through the cache (which keeps the encoded bytes)
+ */
+void
+NET_RegisterContentDecoder(char *encoding_in,
+                           void          * data_obj,
+                           NET_Converter * converter_func);
 #endif  /* MKSTREAM.h */

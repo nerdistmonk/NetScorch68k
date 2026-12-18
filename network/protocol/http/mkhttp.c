@@ -1354,9 +1354,8 @@ net_build_http_request (URL_Struct * URL_s,
             BlockAllocCat(*command, csize, line_buffer, PL_strlen(line_buffer));
 			csize += PL_strlen(line_buffer);
 
-			/* No gzip decoder is built in, and a missing header means
-			 * "any encoding is fine", so ask for plain bytes. */
-			sprintf(line_buffer, "Accept-Encoding: identity" CRLF);
+			/* The codings cvunzip.c decodes. */
+			sprintf(line_buffer, "Accept-Encoding: gzip, deflate" CRLF);
             BlockAllocCat(*command, csize, line_buffer, PL_strlen(line_buffer));
 			csize += PL_strlen(line_buffer);
 

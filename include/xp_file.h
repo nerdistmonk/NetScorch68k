@@ -514,7 +514,7 @@ extern char *FE_GlobalHist;
  /* #### Note! This defn is dangerous because `count' is evaluated twice! */
 # define XP_FileWrite(source, count, file)	\
 	fwrite((void*)(source), 1, \
-		   (size_t) ((count) == -1 ? strlen((char*)source) : (count)), \
+		   ((count) == -1 ? strlen((char*)source) : (size_t) (count)), \
 		   (file))
 
 # define XP_FileClose(file) fclose ((file))

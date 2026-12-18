@@ -94,11 +94,9 @@ Left:
 - **Full HTTP/1.1** (RFC 9110 semantics, RFC 9111 caching, RFC 9112
   messages), required by the user before milestone 2. Done: `Host`,
   kept-open connections, chunked bodies, 1xx interim responses,
-  conditional requests (304), ranges, and redirects (301, 302, 303,
-  307, 308). Missing, each to be shown failing against `modsrv` first:
-  - Content codings: `gzip` and `deflate` through `cvunzip.c` on a
-    current zlib (see milestone 3; it moves here), then `gzip, deflate`
-    back in `Accept-Encoding`.
+  conditional requests (304), ranges, redirects (301, 302, 303, 307,
+  308) and the `gzip` and `deflate` content codings. Missing, each to be
+  shown failing against `modsrv` first:
   - Chunked trailers (headers after the last chunk) are read and
     dropped safely.
   - Caching: `Vary` (store or reuse a response only for the same request
@@ -203,14 +201,10 @@ are sent over HTTPS only.
   undo (frogfind showed binary). Test with a server that keeps
   connections open and sends chunked, gzip-if-asked pages; Python's
   `http.server` answers HTTP/1.0-style and hid both bugs.
-- gzip pages: moved to milestone 1 ("Full HTTP/1.1"). Notes kept here:
-  `Content-Encoding: gzip` pages download smaller over
-  slow links. The 1998 decoder `network/cnvts/cvunzip.c` is in the drop
-  but not built; bring it back on a current zlib (shared with PNG, below;
-  not the drop's zlib 1.0.4, which has known holes), register it for
-  `gzip` and `x-gzip`, then put `gzip` back in `Accept-Encoding`
-  (`mkhttp.c`, where it now says `identity`). Check that gzip on top of
-  chunked works, and measure decode speed and memory on the IIci.
+- gzip and deflate pages: done in milestone 1 (see `completed.md`).
+  Still to do: measure decode speed on the IIci; on the last try the
+  IIci setting's guest had no network (`OTOpenEndpoint failed!`, then
+  the Finder too short of memory to restart).
 - Cookies, so logins work. Netlib already stores, saves and sends them,
   accepting all with no prompt (the 1998 default), but it follows the 1997
   rules, and today's sites send cookies it gets wrong (all in
@@ -237,8 +231,9 @@ are sent over HTTPS only.
   libpng 0.95 (a 1997 beta) with years of known holes, reachable by any
   page, so don't use it: build a current libpng instead, which still has
   the progressive reader (`png_process_data`) that `ipng.c` uses, and
-  adapt the glue to its API. The drop's `modules/zlib` is old too; use a
-  current zlib, which could later serve gzip downloads. Check the code
+  adapt the glue to its API. The drop's `modules/zlib` is old too; use
+  the current zlib already in `modules/zlib` (vendored for gzip pages;
+  only the inflate side is there). Check the code
   size and decode speed on the IIci, and that alpha is drawn the way
   transparent GIFs are (`if.c` and `scale.c` have code for PNG alpha).
 - WebP images, after PNG, if worth it. HTTP Archive's 2024 Web Almanac

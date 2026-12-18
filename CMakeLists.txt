@@ -32,7 +32,7 @@ set(INC ${FE} ${FE}/compat ${S}/include ${S}/lib/mac/NSStdLib/include
 	${S}/modules/libfont/src ${S}/modules/libfont/jmcgen/include ${S}/modules/rdf/include
 	${S}/modules/security/freenav
 	${S}/network/main ${S}/network/cache ${S}/network/cnvts ${S}/network/client
-	${S}/network/protocol/http ${S}/network/protocol/file)
+	${S}/network/protocol/http ${S}/network/protocol/file ${S}/modules/zlib)
 
 # NSPR, the portable runtime (threads, sockets over Open Transport, files).
 set(P ${S}/nsprpub/pr/src)
@@ -45,6 +45,12 @@ target_compile_options(nspr PRIVATE ${OLDC} -DMAC_NSPR_STANDALONE)
 set_source_files_properties(${P}/md/mac/macio.c ${P}/md/mac/mactime.c ${P}/md/mac/mdmac.c
 	${P}/md/mac/macthr.c ${P}/md/mac/macsockotpt.c
 	PROPERTIES COMPILE_FLAGS "-include ${FE}/nsprmac.h")
+
+# zlib 1.3.1, unmodified, inflate side only (gzip/deflate pages, cvunzip.c).
+# Modern code, so it's built with warnings on and optimised, unlike the rest.
+file(GLOB ZLIB_SRC ${S}/modules/zlib/*.c)
+add_library(zlib STATIC ${ZLIB_SRC})
+target_compile_options(zlib PRIVATE -m68020 -msoft-float -O2 -Wall -Wextra)
 
 # The browser engine: parser, layout, style, network, images, JavaScript, prefs.
 set(ENGINE_DIRS cmd/stubfe dbm/src jpeg js/src lib/htmldlgs lib/layout lib/libi18n
@@ -115,7 +121,7 @@ target_include_directories(NetScorch PRIVATE ${INC})
 target_compile_options(NetScorch PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")
 target_compile_definitions(NetScorch PRIVATE REAL_OT OT_NO_ERRNO)
 target_link_libraries(NetScorch -Wl,--whole-archive engine nspr -Wl,--no-whole-archive
-	OpenTptInet OpenTransport OpenTransportApp m)
+	zlib OpenTptInet OpenTransport OpenTransportApp m)
 # posix68k.c's _open_r replaces Retro68's, which shares an object with the
 # other file calls and so can't be overridden by defining it.
 target_link_options(NetScorch PRIVATE -Wl,--wrap=_open_r)

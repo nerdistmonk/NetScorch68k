@@ -470,7 +470,7 @@ net_CacheStore(net_CacheObject * obj,
 {
 	DBT *data, *key;
 	int status;
-	static cache_sync_count = 0;
+	static int cache_sync_count = 0;
     XP_StatStruct stat_entry;
 
 	/* larubbio */
@@ -785,7 +785,7 @@ net_CacheStore(net_CacheObject * obj,
 		    URL_s->SARCache->DiskCacheSize += net_calc_real_file_size(obj->content_length);
 		    URL_s->SARCache->NumberInDiskCache++;
 
-	        if(URL_s->SARCache->DiskCacheSize > URL_s->SARCache->MaxSize && -1 != URL_s->SARCache->MaxSize )
+	        if(URL_s->SARCache->DiskCacheSize > URL_s->SARCache->MaxSize && (uint32)-1 != URL_s->SARCache->MaxSize )
 		    {
 			    TRACEMSG(("MaxSize exceeded!!!"));
 			    /* delete the file since we wont remember it
@@ -1407,8 +1407,8 @@ PRIVATE void net_CacheComplete (NET_StreamClass *stream)
 	CacheDataObject *obj=stream->data_object;	
 	/* close the cache file 
 	 */
-    if(obj->fp)
-        XP_FileClose(obj->fp);
+	if(obj->fp)
+		XP_FileClose(obj->fp);
 
 	assert(obj->cache_object);
 
@@ -1525,11 +1525,12 @@ extern char **fe_encoding_extensions; /* gag! */
 
 /* setup the stream
  */
-MODULE_PRIVATE NET_StreamClass * 
-NET_CacheConverter (FO_Present_Types format_out,
+PRIVATE NET_StreamClass * 
+net_CacheConverter (FO_Present_Types format_out,
                     void       *converter_obj,
                     URL_Struct *URL_s,
-                    MWContext  *window_id)
+                    MWContext  *window_id,
+                    char       *org_content_encoding)
 {
     CacheDataObject * data_object=0;
     net_CacheObject * cache_object=0;
@@ -1665,7 +1666,7 @@ NET_CacheConverter (FO_Present_Types format_out,
 
         StrAllocCopy(cache_object->content_type, URL_s->content_type);
         StrAllocCopy(cache_object->charset, URL_s->charset);
-        StrAllocCopy(cache_object->content_encoding, URL_s->content_encoding);
+        StrAllocCopy(cache_object->content_encoding, org_content_encoding);
 
 		/* copy security info */
 		cache_object->security_on             = URL_s->security_on;
@@ -1760,7 +1761,7 @@ NET_CacheConverter (FO_Present_Types format_out,
 				if (suffix)
 				  {
 					junk = suffix + 1;
-					while (isalnum (*junk))
+					while (isalnum ((unsigned char)*junk))
 					  junk++;
 					old_char = *junk;
 					*junk = 0;
@@ -1940,13 +1941,18 @@ NET_CacheConverter (FO_Present_Types format_out,
 		if(want_to_cache)
 		  {
 			net_MemCacheConverterObject mem_conv_obj;
+			char *next_encoding = URL_s->content_encoding;
 
 			mem_conv_obj.next_stream = next_stream;
 			mem_conv_obj.dont_hold_URL_s = dont_hold_URL_s;
-			return(NET_MemCacheConverter(format_out, 
+			/* the memory cache records the encoding from URL_s */
+			URL_s->content_encoding = org_content_encoding;
+			stream = NET_MemCacheConverter(format_out, 
 										 &mem_conv_obj,
 										 URL_s, 
-										 window_id));
+										 window_id);
+			URL_s->content_encoding = next_encoding;
+			return(stream);
 		  }
 
 		/* bypass the whole cache mechanism
@@ -1962,6 +1968,26 @@ NET_CacheConverter (FO_Present_Types format_out,
 
 	return(NULL);
 
+}
+
+/* A decoder (gzip, deflate) built as the next stream clears the URL's
+ * content encoding, but the cache keeps the encoded bytes, so it must record
+ * the encoding they arrived with.
+ */
+MODULE_PRIVATE NET_StreamClass * 
+NET_CacheConverter (FO_Present_Types format_out,
+                    void       *converter_obj,
+                    URL_Struct *URL_s,
+                    MWContext  *window_id)
+{
+	char *org_content_encoding = 0;
+	NET_StreamClass *stream;
+
+	StrAllocCopy(org_content_encoding, URL_s->content_encoding);
+	stream = net_CacheConverter(format_out, converter_obj, URL_s, window_id,
+								org_content_encoding);
+	PR_FREEIF(org_content_encoding);
+	return stream;
 }
 
 /***************************************************************************
@@ -2345,8 +2371,8 @@ NET_FindURLInCache(URL_Struct * URL_s, MWContext *ctxt)
 							URL_s->post_data_size);
 	
 
-    if(byterange)
-        *byterange = byterange_char;
+	if(byterange)
+		*byterange = byterange_char;
 
 	status = (*cache_database->get)(cache_database, key, &data, 0);
 
@@ -2639,8 +2665,9 @@ NET_FindURLInCache(URL_Struct * URL_s, MWContext *ctxt)
 PUBLIC void
 NET_ReadCacheFAT(char * cachefatfile, XP_Bool stat_files)
 {
-    if(net_MaxDiskCacheSize > 0)
-    	net_OpenCacheFatDB();
+	(void)cachefatfile; (void)stat_files;
+	if(net_MaxDiskCacheSize > 0)
+		net_OpenCacheFatDB();
 
 	return;
 }
@@ -2663,6 +2690,7 @@ NET_CacheInit(void)
 PUBLIC void
 NET_WriteCacheFAT(char *filename, XP_Bool final_call)
 {
+	(void)filename; (void)final_call;
 	net_StoreDiskCacheSize();
 
 	if(!cache_database)
@@ -2682,6 +2710,7 @@ NET_WriteCacheFAT(char *filename, XP_Bool final_call)
 MODULE_PRIVATE void
 NET_CleanupCache (char * filename)
 {
+	(void)filename;
 	net_StoreDiskCacheSize();
 
 	if(!cache_database)
@@ -2733,7 +2762,10 @@ net_cache_recursive_file_finder(XP_HashList *hash_table,
 	XP_Dir dir_ptr;
    	XP_DirEntryStruct * dir_entry;
 	int base_len;
-	int prefix_len, d_len, status;
+	int prefix_len, status;
+#ifdef XP_UNIX
+	int d_len;
+#endif
 	char *dir_prefix=0;
 	char *d_name;
 	XP_Bool add_dir_prefix=TRUE;
@@ -2769,7 +2801,9 @@ net_cache_recursive_file_finder(XP_HashList *hash_table,
 		 * is the same
 		 */
 		d_name = dir_entry->d_name;
+#ifdef XP_UNIX
 		d_len = PL_strlen(d_name);
+#endif
 		status = 0;
 		if(PL_strncmp(d_name, prefix, prefix_len))
 	 	  {

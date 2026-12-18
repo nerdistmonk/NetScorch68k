@@ -142,6 +142,7 @@ NET_ExplainErrorDetails (int code, ...)
 	case MK_MSG_ERROR_WRITING_MAIL_FOLDER:
 	case MK_MSG_SEARCH_FAILED:
 	case MK_MSG_FOLDER_BUSY:
+	case MK_BAD_GZIP_HEADER:
 		msg = PL_strdup(XP_GetString(code));
 		break;
 

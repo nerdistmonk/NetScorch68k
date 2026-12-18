@@ -41,6 +41,7 @@
 #include "il_strm.h"
 #include "libimg.h"
 #include "cvchunk.h"
+#include "cvunzip.h"
 #include "qdfe.h"
 #include "fetimer68k.h"
 #include "xpfile68k.h"
@@ -2136,6 +2137,15 @@ static int start_engine(void)
 	/* HTTP/1.1 servers send most pages chunked (also from cvmime.c). */
 	NET_RegisterUniversalEncodingConverter("chunked", NULL,
 					       NET_ChunkedDecoderStream);
+	/* Compressed pages (cvunzip.c). The cache keeps them compressed. */
+	NET_RegisterContentDecoder(ENCODING_GZIP, ENCODING_GZIP,
+				   NET_UnZipConverter);
+	NET_RegisterContentDecoder(ENCODING_GZIP2, ENCODING_GZIP2,
+				   NET_UnZipConverter);
+	NET_RegisterContentDecoder(ENCODING_DEFLATE, ENCODING_DEFLATE,
+				   NET_UnZipConverter);
+	NET_RegisterContentDecoder(ENCODING_DEFLATE2, ENCODING_DEFLATE2,
+				   NET_UnZipConverter);
 	return 1;
 }
 

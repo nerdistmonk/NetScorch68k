@@ -196,7 +196,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   an odd offset (the cause of the -192 launch failure).
 - `modsrv.py DIR [PORT]`: a modern HTTP/1.1 server (port 8001 by
   default): kept-open connections, chunked HTML with each CR and LF sent
-  separately, `?gz` for gzip, `/redir` and `/redir302` redirects,
+  separately, `?gz` for gzip, `?enc=` for any content coding (gzip,
+  two gzip members, zlib, raw deflate, corrupt, truncated), redirects,
   `/reset` and `/reset-late` RSTs (see the top of the file). Python's
   `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,
   so test HTTP/1.1 work against this one. The guest reaches it as

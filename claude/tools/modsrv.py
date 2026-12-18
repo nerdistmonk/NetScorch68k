@@ -2,6 +2,10 @@
 Content-Length for everything else. Logs request headers to stderr.
 Chunked bodies split a CR from its LF across writes on purpose.
   /page.html?gz   gzip the page if the request accepts gzip
+  /file?enc=KIND  encode any file whatever the request accepts: gzip, x-gzip,
+                  gzip2 (two gzip members), zlib and raw (both labelled
+                  deflate), corrupt (gzip with damaged data), trunc (gzip cut
+                  in half); add &cl to send HTML with Content-Length, not chunked
   /redir?URL      301 to URL (default https://10.0.2.2:8001/)
   /redir302?URL   the same with 302; also /redir303, /redir307, /redir308
   /echo           a page showing the request's method and body
@@ -11,7 +15,7 @@ POST is accepted anywhere; the body (Content-Length only) is logged.
   /reset          close the connection with a RST at once
   /reset-late     the same after one second
 usage: modsrv.py DIR [PORT]   (PORT defaults to 8001)"""
-import gzip, os, struct, socket, sys, threading, time, mimetypes
+import gzip, os, zlib, struct, socket, sys, threading, time, mimetypes
 
 ROOT = sys.argv[1]
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8001
@@ -20,6 +24,25 @@ PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8001
 def log(*a):
     sys.stderr.write(" ".join(str(x) for x in a) + "\n")
     sys.stderr.flush()
+
+
+def encode(kind, data):
+    """Returns (Content-Encoding value, encoded bytes)."""
+    if kind == "gzip2":
+        h = len(data) // 2
+        return "gzip", gzip.compress(data[:h]) + gzip.compress(data[h:])
+    if kind == "zlib":
+        return "deflate", zlib.compress(data)
+    if kind == "raw":
+        c = zlib.compressobj(wbits=-15)
+        return "deflate", c.compress(data) + c.flush()
+    g = gzip.compress(data)
+    if kind == "corrupt":
+        m = len(g) // 2
+        return "gzip", g[:m] + bytes(b ^ 0x55 for b in g[m:m + 16]) + g[m + 16:]
+    if kind == "trunc":
+        return "gzip", g[:len(g) // 2]
+    return ("x-gzip" if kind == "x-gzip" else "gzip"), g
 
 
 def handle(conn, addr):
@@ -107,13 +130,20 @@ def handle(conn, addr):
             date = time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime())
             gz = ctype == "text/html" and "?gz" in parts[1] and any(
                 h.lower().startswith("accept-encoding:") and "gzip" in h.lower() for h in headers)
+            query = parts[1].split("?", 1)[1].split("&") if "?" in parts[1] else []
+            ce = ""
             if gz:
                 data = gzip.compress(data)
-            if ctype == "text/html":
+                ce = "gzip"
+            for q in query:
+                if q.startswith("enc="):
+                    ce, data = encode(q[4:], data)
+            ceh = "Content-Encoding: %s\r\n" % ce if ce else ""
+            if ctype == "text/html" and "cl" not in query:
                 conn.sendall(("HTTP/1.1 200 OK\r\nDate: %s\r\nServer: modsrv\r\n"
                               "Content-Type: text/html; charset=utf-8\r\n%s"
                               "Transfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n"
-                              % (date, "Content-Encoding: gzip\r\n" if gz else "")).encode())
+                              % (date, ceh)).encode())
                 for i in range(0, len(data), 700):
                     c = data[i:i + 700]
                     conn.sendall(b"%x\r\n" % len(c) + c + b"\r")
@@ -121,13 +151,13 @@ def handle(conn, addr):
                     conn.sendall(b"\n")
                     time.sleep(0.01)
                 conn.sendall(b"0\r\n\r\n")
-                log("  -> 200 chunked%s %d" % (" gzip" if gz else "", len(data)))
+                log("  -> 200 chunked %s %d" % (ce or "identity", len(data)))
             else:
                 conn.sendall(("HTTP/1.1 200 OK\r\nDate: %s\r\nServer: modsrv\r\n"
-                              "Content-Type: %s\r\nContent-Length: %d\r\n"
-                              "Connection: keep-alive\r\n\r\n" % (date, ctype, len(data))).encode()
+                              "Content-Type: %s\r\n%sContent-Length: %d\r\n"
+                              "Connection: keep-alive\r\n\r\n" % (date, ctype, ceh, len(data))).encode()
                              + data)
-                log("  -> 200 length %d" % len(data))
+                log("  -> 200 length %s %d" % (ce or "identity", len(data)))
     except OSError as e:
         log("  conn error", e)
     finally:

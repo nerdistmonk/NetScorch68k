@@ -591,3 +591,27 @@ the plan, and open issues found along the way are listed in `plan.md`.
   socket is read again. Checked on the Quadra: 100, 102 and 103, in one
   write and 0.5 s apart, show the page and finish, on one kept-open
   connection.
+- gzip and deflate pages (`Content-Encoding`). Pages came out as binary
+  if a server compressed them anyway, and `Accept-Encoding` said
+  `identity`. It now says `gzip, deflate`:
+  - zlib 1.3.1 (unmodified, inflate side only) is in `modules/zlib`,
+    built as its own library at -O2.
+  - `network/cnvts/cvunzip.c` is a new decoder; only the 1998 file's
+    stream plumbing was kept. It handles gzip and x-gzip, deflate and
+    x-deflate (zlib-wrapped or raw, judged from the first two bytes),
+    gzip members joined end to end, and junk after the last member.
+  - Damaged data shows "Corruption was detected in the compressed GZip
+    file that was requested" (`mkmessag.c` now uses that string, where
+    1998 showed "Communications exception (-336)"). Data cut short
+    shows what arrived and ends like a cut-off plain page.
+  - `NET_RegisterContentDecoder` (`mkstream.c`) registers the decoder
+    for every output except the cache-only ones, so the cache stores
+    the encoded bytes (their size matches `Content-Length`) and decodes
+    them again when read back. `NET_CacheConverter` keeps the original
+    `content_encoding` for the cache entry, since the decoder clears it
+    before the entry was written.
+  Checked on the Quadra with `modsrv`'s `?enc=`: each coding, chunked
+  and with `Content-Length`, renders; a 100 KB page reaches its last
+  line as gzip, two members and raw deflate; Back, Forward and Reload of
+  gzip pages work from the cache; six loads left free memory at
+  12892 K against 12209 K before.

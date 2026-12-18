@@ -286,8 +286,10 @@ XP_ListNextEncodingType(PRBool first)
     static XP_List * decoder_list_ptr;
     net_ConverterStruct * converter;
 	static int count;
-	static index = 0;
+	static int index = 0;
 	static int curArrayIndex = 0;
+
+	(void)first;
 
 
 	while ((index < count) && (curArrayIndex < MAX_FORMATS_OUT)) {
@@ -427,7 +429,7 @@ net_RegisterGenericConverterOrDecoder(XP_List        ** conv_list,
 	    pList = XP_ListNew();
 	    if(!pList)
 	        return; /* big error */
-		conv_list[format_out] = pList;
+	    conv_list[format_out] = pList;
  	    XP_ListAddObject(pList, new_converter_struct);
 	    return;
       }
@@ -638,6 +640,31 @@ NET_RegisterUniversalEncodingConverter(char *encoding_in,
 											 converter_func);
 	}
 
+}
+
+/* register a content-coding decoder (gzip, deflate) for every type and
+ * every output format except the ones that go through the cache, so the
+ * cache keeps the encoded bytes, which match the Content-Length, and they
+ * are decoded again whenever they are read back
+ */
+MODULE_PRIVATE void
+NET_RegisterContentDecoder(char *encoding_in,
+                           void          * data_obj,
+                           NET_Converter * converter_func)
+{
+    int i;
+
+	for (i = 0; i < MAX_FORMATS_OUT; i++)
+	{
+	  if (i & FO_CACHE_ONLY)
+		continue;
+	  net_RegisterGenericConverterOrDecoder (net_decoder_list,
+											 "*",
+											 encoding_in,
+											 i,  /* format out */
+											 data_obj,
+											 converter_func);
+	}
 }
 
 void
@@ -1095,7 +1122,7 @@ if(cur_entry->status < 0)												\
         XP_List *list_ptr = net_converter_list[i];
         net_ConverterStruct *csp;
 
-        sprintf(buffer, "<li><ul><p>%s", j < sizeof(fo_names)/sizeof(fo_names[0]) ? 
+        sprintf(buffer, "<li><ul><p>%s", (size_t)j < sizeof(fo_names)/sizeof(fo_names[0]) ? 
                    fo_names[j] : fo_names[0]);
         PUT_PART(buffer);
 
@@ -1163,7 +1190,7 @@ if(cur_entry->status < 0)												\
         XP_List *list_ptr = net_decoder_list[i];
         net_ConverterStruct *csp;
 
-        sprintf(buffer, "<li><ul><p>%s", j < sizeof(fo_names)/sizeof(fo_names[0]) ? 
+        sprintf(buffer, "<li><ul><p>%s", (size_t)j < sizeof(fo_names)/sizeof(fo_names[0]) ? 
                    fo_names[j] : fo_names[0]);
         PUT_PART(buffer);
 
