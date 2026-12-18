@@ -161,6 +161,27 @@ http://@/status/503?empty&retry=Wed,%2021%20Oct%202015%2007:28:00%20GMT
 http://@/status/500?empty&close
 http://@/status/200?empty&close
 
+# Resuming: a load stopped part way (-s) is kept in the cache if the
+# server takes ranges and asked for the rest with Range after a 304. An
+# HTML page carries "Transfer interrupted!", so it's loaded whole instead;
+# an image resumes (206). A 416 or a 200 to the Range loads it all afresh.
+-s
+100
+http://@/ranged/a
+http://@/ranged/a
+-s
+100
+http://@/ranged/b?gif
+http://@/ranged/b?gif
+-s
+100
+http://@/ranged/c?gif&416
+http://@/ranged/c?gif&416
+-s
+100
+http://@/ranged/d?gif&200
+http://@/ranged/d?gif&200
+
 # Errors: a blocked port, a host with no DNS entry
 http://127.0.0.1:9/
 http://no.such.host.invalid/

@@ -2,7 +2,7 @@
  *
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
  *           [-m dont|normal|super] [-d DATA] [-l USER:PASS]
- *           [-x HOST:PORT] URL ...
+ *           [-x HOST:PORT] [-s BYTES] URL ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
@@ -11,7 +11,9 @@
  * application/x-www-form-urlencoded) to the next URL only. -l answers
  * login prompts for the URLs after it ("login: ..." lines; - cancels, the
  * default; three tries a URL at most). -x sends the http URLs after it
- * through the proxy at HOST:PORT (- for none, the default). For each URL
+ * through the proxy at HOST:PORT (- for none, the default). -s stops the
+ * next URL only, as the Stop button does, once BYTES of its body are in.
+ * For each URL
  * one line goes to stdout:
  *
  *   url=... status=1 http=200 type=text/html enc=- len=13369 bytes=68882
@@ -60,6 +62,7 @@ typedef struct {
 
 static int done;
 static int32 last_bytes;
+static long stop_at;	/* -s: stop the next URL at this many bytes */
 static uint32 last_sum;
 static const char *out_prefix;
 static int url_index;
@@ -74,6 +77,7 @@ static int sink_write(NET_StreamClass *stream, const char *s, int32 len)
 		k->sum *= 16777619u;
 	}
 	k->bytes += len;
+	last_bytes = k->bytes;
 	if (k->fp && len > 0)
 		fwrite(s, 1, (size_t)len, k->fp);
 	return 0;
@@ -296,6 +300,10 @@ int main(int argc, char **argv)
 			NET_SelectProxyStyle(PROXY_STYLE_MANUAL);
 			continue;
 		}
+		if (!strcmp(argv[i], "-s") && i + 1 < argc) {
+			stop_at = atol(argv[++i]);
+			continue;
+		}
 		if (!strcmp(argv[i], "-d") && i + 1 < argc) {
 			post = argv[++i];
 			continue;
@@ -330,7 +338,10 @@ int main(int argc, char **argv)
 			if (!NET_PollSockets())
 				nethost_idle();
 			nethost_fire_timeouts();
+			if (stop_at && !done && last_bytes >= stop_at)
+				NET_InterruptWindow(cx);
 		}
+		stop_at = 0;
 		if (!done) {
 			NET_InterruptWindow(cx);
 			printf("url=%s TIMEOUT after %.0f s\n", argv[i], timeout);

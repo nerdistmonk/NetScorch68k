@@ -641,6 +641,28 @@ the plan, and open issues found along the way are listed in `plan.md`.
   record turned to `text/plain` and length 5. They are now read and
   dropped (RFC 9110 6.5), including one split across reads; checked in
   the host harness.
+- Resuming a stopped download. After a Stop on a server that takes
+  ranges, the next load replays the cached part and asks for the rest.
+  Three bugs, shown in the host harness (new `-s BYTES` Stop and
+  `modsrv`'s `/ranged/X`):
+  - The resumed page was corrupt: Stop writes "Transfer interrupted!"
+    into the stream, so it went into the cached part too, and the range
+    asked for started 37 bytes late. A page cut off that way is now kept
+    only for history and loaded whole next time.
+  - A 416 left the partial page and an "error 416" alert, and a 200 in
+    reply to a range request gave "network error (I/O error)". Both now
+    drop the cached part and load the whole file again
+    (`net_http_restart_whole`).
+  - `Content-Range: bytes */467` (sent with a 416) left the parsed
+    values unset; both range parsers in `mkutils.c` now check the parse.
+- Stop could miss a window's loads. `FE_GetContextID` in
+  `cmd/stubfe/stubctxt.c` returned nothing (on the Mac whatever was in
+  `d0`), so netlib compared garbage IDs when deciding which loads
+  belonged to the window. Found because Stop did nothing in the ASan
+  harness build. It now returns the context pointer, as the 1998 Mac and
+  X front ends did.
+- Host harness only: the Unix `xp_TempName` (`lib/xp/xp_file.c`) wrote
+  past a global buffer (found by ASan); the Mac uses its own version.
 - Empty bodies and error statuses. Any response with `Content-Length: 0`
   (200, 404, 503, any status) on a kept-open connection waited for the
   30-second timeout and then said "Transfer interrupted!": netlib takes a

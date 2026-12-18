@@ -109,9 +109,10 @@ Left:
   chunked trailers, the caching rules, connection reuse (closed or
   reset connections, POSTs never resent) and logins to servers (401)
   and proxies (407), Basic and Digest, with a login dialog, and an
-  alert for an error status with no page (`Retry-After` shown).
+  alert for an error status with no page (`Retry-After` shown), and
+  resuming a stopped download (206, or the whole file again after a 416
+  or a 200).
   Missing, each to be shown failing against `modsrv` first:
-  - 416.
   - `Content-Disposition` filename (RFC 6266, including `filename*`) for
     downloads.
   - Not planned: pipelining (optional in the RFC, broken in practice),

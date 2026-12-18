@@ -1329,16 +1329,17 @@ xp_TempName (XP_FileType type, const char * prefix, char* buf, char* buf2, unsig
 	}
 #endif /* !CACHE_SUBDIRS */
 
-  XP_STRNCAT (value, prefix, NS_BUFFER_SIZE - XP_STRLEN(value));
-  XP_STRNCAT (value, buf2, NS_BUFFER_SIZE - XP_STRLEN(value));
+  /* NetScorch: value can point into buf (the cache subdirectory case), so
+   * the room left is measured from buf; measured from value, the last line
+   * wrote past the end of buf. strncat adds the NUL after its count. */
+  XP_STRNCAT (value, prefix, NS_BUFFER_SIZE - 1 - XP_STRLEN(buf));
+  XP_STRNCAT (value, buf2, NS_BUFFER_SIZE - 1 - XP_STRLEN(buf));
 
   /* Tao
    */
   if (type == xpAddrBook) {
-	  XP_STRNCAT (value, ".nab", NS_BUFFER_SIZE - XP_STRLEN(value));
+	  XP_STRNCAT (value, ".nab", NS_BUFFER_SIZE - 1 - XP_STRLEN(buf));
   }/* if */
-
-  value[NS_BUFFER_SIZE - 1] = '\0'; /* just in case */
 
   DO_TRACE(("WH_TempName called: returning: %s", value));
 

@@ -465,6 +465,10 @@ STUBFE_CreateMWContext()
 int32
 FE_GetContextID(MWContext *window_id)
 {
+  /* NetScorch: the stub returned nothing, so netlib compared garbage IDs
+   * and Stop could miss the window's loads.  Use the context pointer, as
+   * the 1998 Mac and X front ends did. */
+  return (int32)(unsigned long)window_id;
 }
 
 MWContext*

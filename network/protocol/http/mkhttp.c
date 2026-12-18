@@ -1799,6 +1799,39 @@ net_token_is(const char *p, int len, const char *name)
 	return (int)PL_strlen(name) == len && !PL_strncasecmp(p, name, len);
 }
 
+/* NetScorch: a resumed load (the rest of a partly cached file asked for
+ * with Range) got a 416 or the whole file, so the file has changed and the
+ * part already shown is no use. Forget the cached part and load the whole
+ * URL again, as the busy retry below does. Clearing the byte-range flags
+ * stops the cache stream's abort keeping the part once more.
+ */
+PRIVATE int
+net_http_restart_whole(ActiveEntry *ce)
+{
+	HTTPConData *cd = (HTTPConData *)ce->con_data;
+
+	TRACEMSG(("HTTP: resume refused (%d), loading the whole file",
+			  ce->URL_s->server_status));
+	ce->URL_s->server_can_do_byteranges = FALSE;
+	ce->URL_s->server_can_do_restart = FALSE;
+#ifdef MOZILLA_CLIENT
+	NET_RemoveURLFromCache(ce->URL_s);
+#endif
+	PR_FREEIF(ce->URL_s->range_header);
+	ce->URL_s->range_header = NULL;
+	PR_FREEIF(ce->URL_s->cache_file);
+	ce->URL_s->cache_file = NULL;
+	ce->URL_s->content_length = 0;
+	ce->URL_s->real_content_length = 0;
+	ce->URL_s->last_modified = 0;
+	ce->URL_s->low_range = 0;
+	ce->URL_s->high_range = 0;
+	cd->partial_cache_file = FALSE;
+	cd->reuse_stream = FALSE;
+	CD_NEXT_STATE = HTTP_ERROR_DONE;
+	return MK_DO_REDIRECT;
+}
+
 /* NetScorch: Retry-After is either a number of seconds or an HTTP-date
  * (RFC 9110 10.2.3).
  */
@@ -2540,15 +2573,11 @@ parse:
                    		&& CE_URL_S->server_status != 206)
               	  {
                 	/* we asked for a range and got back
-                 	 * the whole document.  Something
-                 	 * went wrong, error out.
+                 	 * the whole document. NetScorch: a server may
+					 * ignore Range (RFC 9110 14.2), so this isn't an
+					 * error; load the whole file afresh.
                  	 */
-               		CE_STATUS = MK_TCP_READ_ERROR;
-					ce->URL_s->error_msg = NET_ExplainErrorDetails(
-															MK_TCP_READ_ERROR, 
-															XP_ERRNO_EIO);
-					CD_NEXT_STATE = HTTP_ERROR_DONE;
-					return(CE_STATUS);
+					return(CE_STATUS = net_http_restart_whole(ce));
               	  }
 
                 break;
@@ -2626,6 +2655,12 @@ parse:
               case 4:    /* client error */
 
 				CE_URL_S->preset_content_type = FALSE;
+
+				/* NetScorch: 416, the cached part no longer fits the
+				 * file (RFC 9110 15.5.17); load the whole file */
+				if(CE_URL_S->server_status == 416 && cd->partial_cache_file
+				   && ce->URL_s->range_header && !CD_ACTING_AS_PROXY)
+					return(CE_STATUS = net_http_restart_whole(ce));
 
                 if(CE_URL_S->server_status == 401 && !CD_ACTING_AS_PROXY)
                   {
@@ -4113,6 +4148,13 @@ net_InterruptHTTP(ActiveEntry * ce)
 				XP_GetString(XP_TRANSFER_INTERRUPTED));
 
 		PUTSTRING(buffer);
+
+		/* NetScorch: the note is now in the cache file too, so the
+		 * file can't be resumed with Range later; have the cache keep
+		 * it only for history, as for servers without ranges.
+		 */
+		CE_URL_S->server_can_do_byteranges = FALSE;
+		CE_URL_S->server_can_do_restart = FALSE;
 
 		/* steps from HTTP_DONE duplicated, with the addition of
 		 * NET_RefreshCacheFileExpiration 

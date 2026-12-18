@@ -230,7 +230,10 @@ Testing section) and find its clone through `$AB_DIR` (default
   (`/posts`), logins as `user`/`pass` under `/auth/KIND/` (`basic`,
   `md5`, `sha256`, `sess`, `old` for RFC 2069, `both` for several
   challenges, `stale`), any status from `/status/NNN` (`?retry=` for
-  `Retry-After`, `&empty`, `&close`); asked for a full URL (`GET http://...`), it acts
+  `Retry-After`, `&empty`, `&close`), a page to resume from
+  `/ranged/X` (the first GET stalls after 200 of 467 bytes; then 304,
+  and a 206, or with `?416` a 416, with `?200` the whole page; `&gif`
+  sends it as an image); asked for a full URL (`GET http://...`), it acts
   as a proxy, and those logins become 407s with `Proxy-Authenticate`
   (see the top of the file). Python's
   `http.server` answers HTTP/1.0-style and hides chunked and gzip bugs,
@@ -279,7 +282,7 @@ read the new line in `expected.txt` before committing it. By hand:
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
         [-t SECS] [-m dont|normal|super] [-d DATA] [-l USER:PASS|-] \
-        [-x HOST:PORT|-] URL ...
+        [-x HOST:PORT|-] [-s BYTES] URL ...
 
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
@@ -292,6 +295,8 @@ read the new line in `expected.txt` before committing it. By hand:
   prompt prints as a `login:` line.
 - **Proxy:** `-x HOST:PORT` sends the http URLs after it through that
   proxy; `-x -` (the default) goes direct.
+- **Stop:** `-s BYTES` presses Stop on the next URL once that many body
+  bytes are in.
 - **Load modes:** `-m` applies to the URLs after it, until the next `-m`:
   `dont` is a link or Back, `normal` Reload, `super` shift-Reload.
 - **History:** each load counts as a new session history entry, so a URL

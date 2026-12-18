@@ -35,6 +35,12 @@ Chunked bodies split a CR from its LF across writes on purpose.
   /status/NNN     a page with status NNN; ?retry=V sends Retry-After: V
                   (%20 for spaces, so an HTTP-date works), &empty sends no
                   body, &close ends the body by closing (no Content-Length)
+  /ranged/X?...   a page with Accept-Ranges that stalls after 200 bytes
+                  until the client gives up (nethost -s), the first time
+                  only (later plain GETs get it all); 304 to
+                  If-Modified-Since; asked again with Range: 206 for the
+                  rest, or with 416 a 416, or with 200 the whole page
+                  (Range ignored); gif labels it image/gif
   /posts          text/plain: how many POSTs the server has had so far
   /info100        a 100 Continue, then the page, in one write; also /info102,
                   /info103 (with a Link header); -split sends them 0.5 s apart
@@ -51,6 +57,7 @@ PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8001
 posts = 0
 nonces = set()
 stale_sent = set()            # header fields already sent stale=true
+stalled = set()               # /ranged URLs already cut short
 USER, PASS = "user", "pass"
 
 
@@ -184,6 +191,53 @@ def handle(conn, addr):
                                                  for c in ch), len(body))
                                   ).encode() + body)
                     log("  -> %s %s" % (st[:3], " / ".join(c.split(",")[0] for c in ch)))
+                continue
+            if path.startswith("/ranged/"):
+                q = parts[1].split("?", 1)[1].split("&") if "?" in parts[1] else []
+                body = (b"<html><head><title>Ranged</title></head><body><p>"
+                        + b"0123456789" * 40 + b"</p></body></html>")
+                rng = [h.split(":", 1)[1].strip() for h in headers
+                       if h.lower().startswith("range:")]
+                head = ("Content-Type: %s\r\nAccept-Ranges: bytes\r\n"
+                        "Last-Modified: Wed, 21 Oct 2015 07:28:00 GMT\r\n"
+                        % ("image/gif" if "gif" in q else "text/html"))
+                if not rng and any(h.lower().startswith("if-modified-since:") for h in headers):
+                    conn.sendall(b"HTTP/1.1 304 Not Modified\r\n\r\n")
+                    log("  -> 304")
+                    continue
+                if not rng and parts[1] in stalled:
+                    conn.sendall(("HTTP/1.1 200 OK\r\n%sContent-Length: %d\r\n\r\n"
+                                  % (head, len(body))).encode() + body)
+                    log("  -> 200 whole")
+                    continue
+                if not rng:
+                    stalled.add(parts[1])
+                    conn.sendall(("HTTP/1.1 200 OK\r\n%sContent-Length: %d\r\n\r\n"
+                                  % (head, len(body))).encode() + body[:200])
+                    log("  -> 200, waiting at 200 of %d" % len(body))
+                    conn.settimeout(10)
+                    try:
+                        while conn.recv(4096):
+                            pass
+                    except OSError:
+                        pass
+                    return
+                if "416" in q:
+                    conn.sendall(("HTTP/1.1 416 Range Not Satisfiable\r\n"
+                                  "Content-Range: bytes */%d\r\nContent-Length: 0\r\n\r\n"
+                                  % len(body)).encode())
+                    log("  -> 416")
+                elif "200" in q:
+                    conn.sendall(("HTTP/1.1 200 OK\r\n%sContent-Length: %d\r\n\r\n"
+                                  % (head, len(body))).encode() + body)
+                    log("  -> 200, Range ignored")
+                else:
+                    lo = int(rng[0].split("=")[1].split("-")[0])
+                    conn.sendall(("HTTP/1.1 206 Partial Content\r\n%sContent-Range: bytes %d-%d/%d"
+                                  "\r\nContent-Length: %d\r\n\r\n"
+                                  % (head, lo, len(body) - 1, len(body), len(body) - lo)).encode()
+                                 + body[lo:])
+                    log("  -> 206 from %d" % lo)
                 continue
             if path.startswith("/status/"):
                 code = path[8:].strip("/")

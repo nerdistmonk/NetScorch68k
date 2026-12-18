@@ -1269,10 +1269,15 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 				 *
 				 * Scan through temp variables because %l is 64 bits on OSF1
                  */
-                sscanf(value, "bytes %lu-%lu/%lu", &low, &high, &length);
-				URL_s->low_range = (int32) low;
-				URL_s->high_range = (int32) high;
-				URL_s->content_length = (int32) length;
+                /* NetScorch: a 416 sends "bytes *" and a length, no range;
+                 * leave the fields alone rather than set them from unset
+                 * numbers */
+                if(sscanf(value, "bytes %lu-%lu/%lu", &low, &high, &length) == 3)
+                  {
+                	URL_s->low_range = (int32) low;
+                	URL_s->high_range = (int32) high;
+                	URL_s->content_length = (int32) length;
+                  }
 
                 /* if we get a range header set the "can-do-byteranges"
                  * since it must be doing byteranges
@@ -1513,10 +1518,15 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 				 *
 				 * Scan through temp variables because %l is 64 bits on OSF1
 				 */
-				sscanf(value, "bytes %lu-%lu/%lu", &low, &high, &length); 
-				URL_s->low_range = (int32) low;
-				URL_s->high_range = (int32) high;
-				URL_s->content_length = (int32) length;
+				/* NetScorch: a 416 sends "bytes *" and a length, no range;
+				 * leave the fields alone rather than set them from unset
+				 * numbers */
+				if(sscanf(value, "bytes %lu-%lu/%lu", &low, &high, &length) == 3)
+				  {
+					URL_s->low_range = (int32) low;
+					URL_s->high_range = (int32) high;
+					URL_s->content_length = (int32) length;
+				  }
 
 				/* if we get a range header set the "can-do-byteranges"
 				 * since it must be doing byteranges
