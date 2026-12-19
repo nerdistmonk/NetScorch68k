@@ -283,3 +283,5 @@ ftp://bob:x@{F}/
 ftp://{F}/a%0D%0AQUIT
 nethelp:topic
 about:blank
+about:blank#top
+about:foo

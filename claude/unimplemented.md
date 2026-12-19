@@ -30,9 +30,9 @@ Spec features NetScorch68k leaves out on purpose, and why.
   only; active mode needs the server to connect in, which NAT and
   firewalls block.
 
-- **`about:` URLs** (RFC 6694; `about:blank` in the URL Standard): no
-  loader is registered, so typing or following one gives "Location (URL)
-  is not recognized".
+- **`about:` URLs other than `about:blank`** (RFC 6694): there are no
+  internal pages (`about:cache` and the like), so they give "Location
+  (URL) is not recognized".
 
 ## Preferences
 

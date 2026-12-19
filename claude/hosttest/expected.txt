@@ -225,5 +225,7 @@ alert: This Location (URL) is not recognized:   ftp://{F}/a%0D%0AQUIT  Check the
 url=ftp://{F}/a%0D%0AQUIT status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: This Location (URL) is not recognized:   nethelp:topic  Check the Location and try again.
 url=nethelp:topic status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
-alert: This Location (URL) is not recognized:   about:blank  Check the Location and try again.
-url=about:blank status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=about:blank status=1 http=0 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+url=about:blank#top status=1 http=0 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
+alert: This Location (URL) is not recognized:   about:foo  Check the Location and try again.
+url=about:foo status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5

@@ -1507,3 +1507,9 @@ the plan, and open issues found along the way are listed in `plan.md`.
     in every harness build. Mac build warning-free; analyzer clean.
     Emulator: typed `nethelp:topic` and `about:blank` give the alert, and
     `10.0.2.2:8000/bg.html` still loads.
+- `about:blank` loads as an empty HTML page, as the URL Standard has it
+  (`about:` in any case, path exactly `blank`, any query or fragment);
+  other `about:` URLs are "not recognized". Tests: `about:blank`,
+  `about:blank#top` and `about:foo` cases; 159 loads as expected in every
+  harness build. Mac build warning-free; analyzer clean. Emulator: typed
+  `about:blank` shows a blank page with "Document: Done".

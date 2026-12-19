@@ -4428,6 +4428,39 @@ net_WysiwygLoad(ActiveEntry *ce)
 	return MK_DO_REDIRECT;
 }
 
+/* about:blank (the URL Standard's: path "blank", with any query or
+ * fragment) is an empty HTML document; other about: URLs aren't loaded.
+ */
+PRIVATE int32
+net_AboutLoad(ActiveEntry *ce)
+{
+	const char *rest = ce->URL_s->address + 6;	/* past "about:" */
+	NET_StreamClass *stream;
+
+	if (PL_strncmp(rest, "blank", 5)
+		|| (rest[5] != '\0' && rest[5] != '?' && rest[5] != '#'))
+	  {
+		ce->URL_s->error_msg = NET_ExplainErrorDetails(MK_MALFORMED_URL_ERROR,
+													   ce->URL_s->address);
+		ce->status = MK_MALFORMED_URL_ERROR;
+		return -1;
+	  }
+
+	StrAllocCopy(ce->URL_s->content_type, TEXT_HTML);
+	ce->format_out = CLEAR_CACHE_BIT(ce->format_out);
+	stream = NET_StreamBuilder(ce->format_out, ce->URL_s, ce->window_id);
+	if (!stream)
+	  {
+		ce->URL_s->error_msg = NET_ExplainErrorDetails(MK_UNABLE_TO_CONVERT);
+		ce->status = MK_UNABLE_TO_CONVERT;
+		return -1;
+	  }
+	(*stream->complete)(stream);
+	PR_Free(stream);
+	ce->status = MK_DATA_LOADED;
+	return -1;
+}
+
 PRIVATE int32
 net_ProtoMainStub(ActiveEntry *ce)
 {
@@ -4474,6 +4507,7 @@ NET_InitTotallyRandomStuffPeopleAddedProtocols(void)
 	net_reg_random_protocol(net_HTMLPanelLoad, HTML_PANEL_HANDLER_TYPE_URL);
 	net_reg_random_protocol(net_HTMLDialogLoad, HTML_DIALOG_HANDLER_TYPE_URL);
 	net_reg_random_protocol(net_WysiwygLoad, WYSIWYG_TYPE_URL);
+	net_reg_random_protocol(net_AboutLoad, ABOUT_TYPE_URL);
 }
 
 #endif /* MOZILLA_CLIENT */
