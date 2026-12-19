@@ -987,3 +987,13 @@ the plan, and open issues found along the way are listed in `plan.md`.
   shortcut) and a Home button right of Stop, with a 16x16 house drawn
   after Communicator's (`toolbar.py`). It goes to the home page even when
   new windows open blank, and both are greyed when no home page is set.
+- Running in the background (`size.r`: `canBackground`,
+  `acceptSuspendResumeEvents`). Before, NetScorch got no time behind
+  another application, so loads, downloads and Apple Events from other
+  apps all stalled (a Get URL timed out, -1712). A dialog the user didn't
+  ask for (an alert, a login, a download's Save dialog) waits in
+  `fe_wait_front` while NetScorch is behind: its icon (`SICN` 128) flashes
+  in the menu bar and the alert sound plays, and the dialog comes up once
+  NetScorch is brought forward; a Quit meanwhile skips it. The cursor is
+  left alone in the background. Open Documents was checked both ways
+  (dropped at launch and while running).

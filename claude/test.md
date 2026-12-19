@@ -155,6 +155,11 @@ no warnings under `-Wall -Wextra`. To check it:
   `nst`, Open with SimpleText); downloading it must save it and open it
   in SimpleText, both when SimpleText is running (Apple Event) and when
   it isn't (launch).
+  - In the background: launch SimpleText over NetScorch, then
+    `ab.open_url('http://10.0.2.2:8000/helper.nst', wait=4)`. The server
+    log shows the fetch and NetScorch's icon flashes in the menu bar; the
+    Save dialog appears only once NetScorch is brought forward. A
+    `QUIT:NSRC` instead must quit without showing it.
 - `loadimages.html` and `loadimages2.html`: View > Load Images. Turn
   "Load images automatically" off and clear the disk cache first. Page 1's
   image is a placeholder until Load Images, which is then greyed; page 2's
@@ -212,6 +217,12 @@ Testing section) and find its clone through `$AB_DIR` (default
     `AESEND`) instead of typing, about 4x faster than `goto` on the
     uncapped Quadra. Use it unless the test is about the address field
     itself; it raises if NetScorch isn't running.
+  - Open Documents (a file dropped on the app): `LAUNCH:<app>\t<doc>`
+    for the launch case. For a running app, this daemon rejects
+    `alias()`/`file()` ("malformed descriptor tree"), so send a raw
+    FSSpec: vRefNum -1, dirID 2 (the volume root), Pascal name padded to
+    63 bytes, e.g. `tools.mac_send_apple_event('NSRC', 'aevt', 'odoc',
+    parameters="'----':[fss(«hex»)]")`.
   - `goto`, `open_url` and `reload` return when the status bar says "Document: Done"
     (`wait_done`: up to 6 s for the load to start, then until Done or
     `timeout`, default 300 s), so there are no fixed sleeps. A load that

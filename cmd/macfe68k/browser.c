@@ -27,6 +27,7 @@
 #include <Icons.h>
 #include <Scrap.h>
 #include <Resources.h>
+#include <Notification.h>
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
@@ -116,6 +117,8 @@ typedef struct bwin {
 static bwin *B;
 static bwin *windows;
 static int quit;
+/* Whether NetScorch is the front application (suspend and resume). */
+static int in_front = 1;
 static long loc_gen = 1; /* bumped when a field gains focus or is set */
 static long low_free = -1; /* lowest free heap seen, for the About box */
 static int go_first; /* session history index of the Go menu's first page */
@@ -634,6 +637,56 @@ void fe_modal_done(void)
 	SetPort(old);
 }
 
+/* The cursor belongs to the front application. */
+static void busy_cursor(void)
+{
+	if (in_front)
+		SetCursor(*GetCursor(watchCursor));
+}
+
+static void arrow_cursor(void)
+{
+	if (in_front)
+		InitCursor();
+}
+
+/* A dialog that isn't the answer to something the user did (a page's
+ * alert, a login, a download's Save dialog) may be needed while
+ * NetScorch is behind another application. As Apple's guidelines ask,
+ * it isn't put up there: NetScorch's icon flashes in the menu bar, a
+ * diamond marks it in the Application menu and the alert sound plays,
+ * and the dialog waits until NetScorch is brought forward. Returns
+ * whether to go on with the dialog: not if a Quit came meanwhile. */
+int fe_wait_front(void)
+{
+	NMRec nm;
+	EventRecord ev;
+	int posted;
+
+	if (in_front)
+		return !quit;
+	memset(&nm, 0, sizeof nm);
+	nm.qType = nmType;
+	nm.nmMark = 1;
+	nm.nmIcon = GetResource('SICN', 128);
+	nm.nmSound = (Handle)-1;
+	posted = NMInstall(&nm) == noErr;
+	while (!in_front && !quit) {
+		if (!WaitNextEvent(everyEvent, &ev, 30, NULL))
+			continue;
+		if (ev.what == osEvt &&
+		    (ev.message >> 24 & 0xFF) == suspendResumeMessage)
+			in_front = (ev.message & resumeFlag) != 0;
+		else if (ev.what == updateEvt && !DL_Update((WindowPtr)ev.message))
+			fe_hold_update((WindowPtr)ev.message);
+		else if (ev.what == kHighLevelEvent)
+			AEProcessAppleEvent(&ev);
+	}
+	if (posted)
+		NMRemove(&nm);
+	return !quit;
+}
+
 /* Alerts 128 and 129 (browser.r) are 130 high with an 80-high message
  * at 70..388 across and buttons 98..118 down. */
 enum { ALERT_TEXT_H = 80, ALERT_TEXT_W = 318, ALERT_BOTTOM = 190,
@@ -700,6 +753,11 @@ static void show_alert(short id, const char *msg, short *item)
 	Str255 p;
 	short i;
 
+	if (!fe_wait_front()) {
+		if (item)
+			*item = cancel;
+		return;
+	}
 	c2p(msg, p);
 	/* Netscape's messages break lines with LF; dialog text breaks on CR. */
 	for (i = 1; i <= p[0]; i++)
@@ -715,7 +773,7 @@ static void show_alert(short id, const char *msg, short *item)
 	if (item)
 		*item = i;
 	if (any_loading())
-		SetCursor(*GetCursor(watchCursor));
+		busy_cursor();
 	if (B)
 		page_state();
 }
@@ -801,6 +859,8 @@ static XP_Bool fe_login(MWContext *c, const char *msg, char **user,
 	char *u = NULL, *pw = NULL;
 	short i;
 
+	if (!fe_wait_front())
+		return FALSE;
 	B = window_of(c);
 	InitCursor();
 	c2p(msg ? msg : "", p);
@@ -847,7 +907,7 @@ static XP_Bool fe_login(MWContext *c, const char *msg, char **user,
 		login_pass_len = 0;
 	}
 	if (any_loading())
-		SetCursor(*GetCursor(watchCursor));
+		busy_cursor();
 	if (B)
 		page_state();
 	B = was;
@@ -996,7 +1056,7 @@ static void url_exit(URL_Struct *url, int result, MWContext *c)
 		b->nav_url = NULL;
 	b->loading = 0;
 	if (!any_loading())
-		InitCursor();
+		arrow_cursor();
 	/* The load has become a download (download.c), which now owns url.
 	 * The Location field goes back to the page shown. */
 	if (result == MK_CHANGING_CONTEXT) {
@@ -1063,7 +1123,7 @@ static void load_url(URL_Struct *url)
 	B->doc_started = 0;
 	B->prog_total = B->prog_read = B->prog_start = 0;
 	B->prog_unknown = 0;
-	SetCursor(*GetCursor(watchCursor));
+	busy_cursor();
 	B->nav_url = url;
 	NET_GetURL(url, FO_CACHE_AND_PRESENT, B->cx, url_exit);
 }
@@ -2298,6 +2358,17 @@ static void do_event(EventRecord *ev)
 	case kHighLevelEvent:
 		AEProcessAppleEvent(ev);
 		break;
+	case osEvt:
+		/* Switching applications; the Process Manager also sends the
+		 * front window its (de)activate event. */
+		if ((ev->message >> 24 & 0xFF) == suspendResumeMessage) {
+			in_front = (ev->message & resumeFlag) != 0;
+			if (any_loading())
+				busy_cursor();
+			else
+				arrow_cursor();
+		}
+		break;
 	case activateEvt:
 		if (DL_Activate((WindowPtr)ev->message,
 				(ev->modifiers & activeFlag) != 0))
@@ -2688,12 +2759,12 @@ int main(void)
 			B = b;
 			update_bar();
 			update_buttons();
-			if (b->hover[0] && (b != front_window() ||
+			if (b->hover[0] && (!in_front || b != front_window() ||
 					    FrontWindow() != b->win))
 				set_hover(NULL);
 		}
 		B = front_window();
-		if (B && FrontWindow() == B->win) {
+		if (in_front && B && FrontWindow() == B->win) {
 			track_hover();
 			if (B->loc_active) {
 				chrome_state();

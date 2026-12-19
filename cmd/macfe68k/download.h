@@ -43,6 +43,10 @@ void DL_CancelAll(void);
 void fe_note(const char *msg);
 void fe_hold_update(WindowPtr w);
 void fe_modal_done(void);
+/* Before a dialog the user didn't ask for: waits, with a notification,
+ * while NetScorch is behind another application. Returns 0 if the dialog
+ * should be skipped (a Quit came meanwhile). */
+int fe_wait_front(void);
 /* The filter for modal dialogs and alerts: other windows' updates are
  * held for fe_modal_done, download windows are drawn, and the standard
  * filter does the rest. */

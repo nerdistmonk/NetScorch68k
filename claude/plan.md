@@ -102,14 +102,10 @@ Left:
 
 Open issues found along the way:
 
-- Delayed (images off) and insecure (HTTPS) image icons not yet seen.
-- Apple Events now wait for the main loop (`load_later` in `browser.c`).
-  Get URL and Open Application were checked in the guest; Open Documents
-  (a file dropped on the app) was not.
+- The insecure (HTTPS) image icon has not been seen yet (the delayed
+  icon has).
 - The download disk-full alert has never been seen: no test fills the
   disk.
-- The download Save dialog may open while NetScorch is in the background
-  (a Get URL from another app); not checked.
 - `pref_addChild` (`prefapi.c`, 1998), not yet confirmed at runtime: a
   pref name of 512 characters or more leaves `buf` without its NUL, and
   `XP_ASSERT(substring[buflen] > 0)` fails when the match is the last

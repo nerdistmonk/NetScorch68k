@@ -657,6 +657,8 @@ NET_StreamClass *DL_NewStream(URL_Struct *url, MWContext *cx)
 	suggest_name(url, utf8, name);
 	XP_FREE(utf8);
 
+	if (!fe_wait_front())
+		return stop_stream(cx);
 	GetPort(&old);
 	where.h = where.v = -1;
 	filter = NewModalFilterYDUPP(put_filter);
