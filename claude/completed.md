@@ -1206,3 +1206,20 @@ the plan, and open issues found along the way are listed in `plan.md`.
   `STUBFE_##func`) or function tables, so it isn't reliably safe.
   - The 68k code is unchanged apart from `__LINE__` constants;
     host harness passes.
+- Untagged warnings in the 1998 code (12, now 0). GCC prints these
+  without a `[-W...]` tag, so earlier counts missed them.
+  - `dbm/include/cdefs.h`: the GCC 2.5 version test (`__GNUC_MINOR__
+    < 5`) also matched GCC 16.1, so `__attribute__` was defined away
+    in `ndbm.c`. The test now checks `__GNUC__ == 2`. `__CONCAT`,
+    `__dead` and `__pure` are only defined if the system hasn't.
+    `ndbm.c` compiles the same.
+  - `dbm/include/mcom_db.h`: the Mac endian, `O_ACCMODE` and `EFTYPE`
+    defines are under `#ifndef`, as in `include/mcom_db.h`.
+  - `include/libevent.h`: removed the unused `SIZE_MAX`/`SIZE_MIN`
+    flags, which overrode `<stdint.h>`.
+  - `_macos.h`: forward-declare `struct PRSegment` before the segment
+    prototypes; `#undef MAXPATHLEN` before defining it (keeps 512).
+  - `macsockotpt.c`: compare the `InetHost` address with 0, not NULL.
+  - `jslock.c`: the SPARC asm used old multi-line string literals;
+    now joined string literals.
+  - No object file changed; host harness passes.

@@ -479,6 +479,7 @@ extern PRStatus _MD_gethostname(char *name, int namelen);
 */
 
 #define _MD_INIT_SEGS()		
+struct PRSegment;
 extern PRStatus _MD_AllocSegment(struct PRSegment *seg, PRUint32 size, void *vaddr);
 extern void _MD_FreeSegment(struct PRSegment *seg);
 #define _MD_ALLOC_SEGMENT	_MD_AllocSegment
@@ -545,6 +546,7 @@ typedef short PROSFD;
 
 #define MAX_PATH 			512
 #define MAX_MAC_FILENAME	31
+#undef MAXPATHLEN
 #define MAXPATHLEN			MAX_PATH
 
 

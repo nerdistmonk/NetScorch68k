@@ -163,11 +163,17 @@
 #ifndef NSPR20
 #include "prmacos.h"
 #endif
+#ifndef BIG_ENDIAN
 #define BIG_ENDIAN 4321
 #define LITTLE_ENDIAN 1234
 #define BYTE_ORDER BIG_ENDIAN
+#endif
+#ifndef O_ACCMODE
 #define O_ACCMODE       3       /* Mask for file access modes */
+#endif
+#ifndef EFTYPE
 #define EFTYPE 2000
+#endif
 XP_BEGIN_PROTOS
 int mkstemp(const char *path);
 XP_END_PROTOS

@@ -56,7 +56,7 @@
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 /* The thread netlib and layout run on and its event queue (defined in
- * mochastubs.c; libevent.h redefines SIZE_MAX). */
+ * mochastubs.c). */
 extern PRThread *mozilla_thread;
 extern PREventQueue *mozilla_event_queue;
 

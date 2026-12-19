@@ -1548,7 +1548,7 @@ PR_IMPLEMENT(struct hostent *) gethostbyname(const char * name)
 		goto ErrorExit;
 
 	sHostEnt.h_name = sHostInfo.name;
-	for (index=0; index<kMaxHostAddrs && sHostInfo.addrs[index] != NULL; index++)
+	for (index=0; index<kMaxHostAddrs && sHostInfo.addrs[index] != 0; index++)
 		sAddresses[index] = &sHostInfo.addrs[index];
 	sAddresses[index] = NULL;	
 	sHostEnt.h_addr_list = (char **)sAddresses;
