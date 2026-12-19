@@ -317,11 +317,13 @@ array_join_sub(JSContext *cx, JSObject *obj, JSString *sep, JSBool literalize,
 	} else {
 	    MAKE_SHARP(he);
 	    nchars = js_strlen(chars);
-	    chars = realloc((ochars = chars), nchars * sizeof(jschar) + growth);
-	    if (!chars) {
-	    	free(ochars);
+	    ochars = realloc(chars, nchars * sizeof(jschar) + growth);
+	    if (!ochars) {
+	    	free(chars);
+	    	chars = NULL;
 		goto done;
 	    }
+	    chars = ochars;
 	}
 	chars[nchars++] = '[';
     } else {
@@ -360,11 +362,13 @@ array_join_sub(JSContext *cx, JSObject *obj, JSString *sep, JSBool literalize,
 	    if (!chars)
 		goto done;
 	} else {
-	    chars = realloc((ochars = chars), growth);
-	    if (!chars) {
-		free(ochars);
+	    ochars = realloc(chars, growth);
+	    if (!ochars) {
+		free(chars);
+		chars = NULL;
 		goto done;
 	    }
+	    chars = ochars;
 	}
 
 	if (sepstr) {

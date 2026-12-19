@@ -747,8 +747,8 @@ lo_ProcessStyleAttribute(MWContext *context, lo_DocState *state, PA_Tag *tag, ch
 
     stuff = (ETEvalStuff *) XP_NEW_ZAP(ETEvalStuff);
     if (!stuff) {
-	/* what do we free here? */
-	XP_FREE(new_id);
+	XP_FREEIF(scope_to);
+	XP_FREE(script_buff);
         return FALSE;
     }
 

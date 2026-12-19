@@ -116,8 +116,16 @@ Open issues found along the way:
   misleading-indentation, sign-compare, unused-but-set-variable,
   cast-function-type, unused-variable, unused-function, comment,
   unknown-pragmas, unused-parameter, the untagged warnings and
-  missing-field-initializers (see `completed.md`). The scan is now
-  clean; next, drop `-w` from `OLDC`.
+  missing-field-initializers (see `completed.md`). Those scans used
+  `-fsyntax-only`, which skips the passes that report unused static
+  functions, fallthrough, use-after-free and similar; a full compile
+  found 90 more. The likely bugs among them are fixed; 67 are left:
+  46 unused-function, 17 implicit-fallthrough and 4 unused-variable.
+  Fix those, then drop `-w` from `OLDC`.
+- **Crash leaving `html4disabled.html`.** Loading any page after
+  `html4disabled.html` makes basilisk68k itself segfault (a host write
+  far outside guest RAM, so a wild guest write that the emulator
+  doesn't bounds-check). Happens at `6b51884` too. Not yet debugged.
 - **PICS parser leaks.** Parsing one PICS label still leaks 340 bytes
   (host LSan): `LabelOptions_new`, `XP_ListNew` in
   `PICS_ParsePICSLable`, the `XP_STRDUP` in `picsapi.c`

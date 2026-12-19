@@ -125,7 +125,7 @@ INTL_MidTruncateString (int16 csid, const char *input, char *output, int max_len
    * Copy 1st half
    */
   strncpy (output, input, begin_len);
-  strncpy (output + begin_len, "...", 3);
+  memcpy (output + begin_len, "...", 3);
 
   /* 
    * find the remainder

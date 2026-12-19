@@ -382,11 +382,13 @@ js_obj_toSource(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     } else {
 	MAKE_SHARP(he);
 	nchars = js_strlen(chars);
-	chars = realloc((ochars = chars), (nchars + 2 + 1) * sizeof(jschar));
-	if (!chars) {
-	    free(ochars);
+	ochars = realloc(chars, (nchars + 2 + 1) * sizeof(jschar));
+	if (!ochars) {
+	    free(chars);
+	    chars = NULL;
 	    goto done;
 	}
+	chars = ochars;
     }
     chars[nchars++] = '{';
 
@@ -452,16 +454,18 @@ js_obj_toSource(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 #endif
 
 	/* Allocate 1 + 1 at end for closing brace and terminating 0. */
-	chars = realloc((ochars = chars),
+	ochars = realloc(chars,
 			(nchars + (comma ? 2 : 0) +
 			 idstr->length + 1 + vsharplength + vlength +
 			 1 + 1) * sizeof(jschar));
-	if (!chars) {
+	if (!ochars) {
 	    /* Save code space on error: let JS_free ignore null vsharp. */
 	    JS_free(cx, vsharp);
-	    free(ochars);
+	    free(chars);
+	    chars = NULL;
 	    goto done;
 	}
+	chars = ochars;
 
 	if (comma) {
 	    chars[nchars++] = comma[0];

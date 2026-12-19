@@ -3001,6 +3001,7 @@ bm_write_address( char *pszAddress, XP_File fp )
     WRITE( pszBuf, -1, fp );
     
     XP_FREE( pszBuf );
+    return 0;
 }
 
 /* writes out a URL entry to look like:
@@ -6970,8 +6971,8 @@ BM_ExpandHeaderString(MWContext* context, const char* value,
 					  XP_Bool expandfull)
 {
   BM_Frame* f = GETFRAME(context);
-  char* name;
-  char* address;
+  char* name = NULL;
+  char* address = NULL;
   char* curname;
   char* curaddress;
   char* pHashStr;

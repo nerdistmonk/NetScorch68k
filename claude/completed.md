@@ -1235,3 +1235,30 @@ the plan, and open issues found along the way are listed in `plan.md`.
     regenerated so its empty slots are `{"", 0}`.
   - Data sections are byte-identical; code differs only in `__LINE__`
     constants. Host harness passes.
+- Warnings a full compile finds but `-fsyntax-only` doesn't: the likely
+  bugs (22 of 90). `/tmp/warn/run.py`-style scans must compile (`-c -o
+  /dev/null`), not `-fsyntax-only`.
+  - `stystruc.c` `SS_setString`/`SS_setNumber`: on a failed allocation
+    freed the pair, then read its fields. Confirmed with ASan (forced
+    `strdup` failure); now frees the fields first.
+  - `layscrip.c` `lo_ProcessStyleAttribute`: freed `new_id` twice when
+    `XP_NEW_ZAP` failed. Confirmed with ASan; that path now frees
+    `scope_to` and `script_buff` instead (no leaks under ASan).
+  - `macio.c` `SetLogFileTypeCreator`: `PStrFromCStr` wrote up to 256
+    bytes into a `Str31`. Confirmed with ASan; now a `Str255`.
+  - `jsarray.c`, `jsobj.c`: the failed-`realloc` paths were correct but
+    written so GCC couldn't tell; now realloc into a temporary.
+  - `jsnum.c` `js_strtod`/`js_strtol`: did `estr - cstr` after freeing
+    `cstr`; the offset is now taken first.
+  - `bkmks.c`: `bm_write_address` fell off the end (now `return 0`);
+    `BM_ExpandHeaderString` (uncalled) freed uninitialised `name` and
+    `address` without MOZ_MAIL_NEWS (now NULL).
+  - `csstrlen.c`: `strncpy` of `"..."` without its NUL is now `memcpy`.
+  - Host harness passes; only these files' objects changed.
+- NSPR's libc replacements removed (`mdmac.c`): `strdup`, `strlen`,
+  `strcmp`, `strcasecmp`, `exit` and `abort` now come from newlib. The
+  old `strcmp` compared signed chars and `exit` skipped `atexit`
+  handlers. The old `strlen` returned 0 for NULL; a temporary
+  `--wrap=strlen` build that reported NULL callers found none at
+  startup or over 35 test pages (all but `cookie` and `cookieask`).
+  `memcpy` (BlockMoveData) stays for now. Host harness passes.

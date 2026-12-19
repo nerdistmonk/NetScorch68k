@@ -724,10 +724,11 @@ js_strtod(const jschar *s, jschar **ep, jsdouble *dp)
     }
     errno = 0;
     d = PR_strtod(cstr, &estr);
+    i = estr - cstr;
     free(cstr);
     if (errno == ERANGE)
 	return JS_FALSE;
-    *ep = (jschar *)s + (estr - cstr);
+    *ep = (jschar *)s + i;
     *dp = d;
     return JS_TRUE;
 }
@@ -753,10 +754,11 @@ js_strtol(const jschar *s, jschar **ep, jsint base, jsdouble *dp)
     }
     errno = 0;
     l = strtol(cstr, &estr, base);
+    i = estr - cstr;
     free(cstr);
     if (errno == ERANGE)
 	return JS_FALSE;
-    *ep = (jschar *)s + (estr - cstr);
+    *ep = (jschar *)s + i;
     *dp = (jsdouble)l;
     return JS_TRUE;
 }

@@ -1004,7 +1004,7 @@ void SetLogFileTypeCreator(const char *logFile)
 {
 	HParamBlockRec pb;
 	OSErr err;
-	Str31 pName;
+	Str255 pName;
 
 	PStrFromCStr(logFile, pName);
 	pb.fileParam.ioCompletion = nil;

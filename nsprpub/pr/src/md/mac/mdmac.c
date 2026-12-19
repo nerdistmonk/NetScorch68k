@@ -472,24 +472,6 @@ void dprintf(const char *format, ...)
    debugger installed, DebugStr is a fatal system error. */
 
 
-char *strdup(const char *source)
-{
-	char 	*newAllocation;
-	size_t	stringLength;
-
-#ifdef DEBUG
-	PR_ASSERT(source);
-#endif
-	
-	stringLength = strlen(source) + 1;
-	
-	newAllocation = (char *)PR_MALLOC(stringLength);
-	if (newAllocation == NULL)
-		return NULL;
-	BlockMoveData(source, newAllocation, stringLength);
-	return newAllocation;
-}
-
 //	PStrFromCStr converts the source C string to a destination
 //	pascal string as it copies. The dest string will
 //	be truncated to fit into an Str255 if necessary.
@@ -554,62 +536,6 @@ void CStrFromPStr(ConstStr255Param pString, char **cString)
 	}
 }
 
-
-size_t strlen(const char *source)
-{
-	size_t currentLength = 0;
-	
-	if (source == NULL)
-		return currentLength;
-			
-	while (*source++ != '\0')
-		currentLength++;
-		
-	return currentLength;
-}
-
-int strcmpcore(const char *str1, const char *str2, int caseSensitive)
-{
-	char 	currentChar1, currentChar2;
-
-	while (1) {
-	
-		currentChar1 = *str1;
-		currentChar2 = *str2;
-		
-		if (!caseSensitive) {
-			
-			if ((currentChar1 >= 'a') && (currentChar1 <= 'z'))
-				currentChar1 += ('A' - 'a');
-		
-			if ((currentChar2 >= 'a') && (currentChar2 <= 'z'))
-				currentChar2 += ('A' - 'a');
-		
-		}
-	
-		if (currentChar1 == '\0')
-			break;
-	
-		if (currentChar1 != currentChar2)
-			return currentChar1 - currentChar2;
-			
-		str1++;
-		str2++;
-	
-	}
-	
-	return currentChar1 - currentChar2;
-}
-
-int strcmp(const char *str1, const char *str2)
-{
-	return strcmpcore(str1, str2, true);
-}
-
-int strcasecmp(const char *str1, const char *str2)
-{
-	return strcmpcore(str1, str2, false);
-}
 
 #if 0 /* libc supplies memset */
 asm void *memset(void *target, int pattern, size_t length)										// Legal asm qualifier
@@ -685,19 +611,6 @@ void dprintf(const char *format, ...)
 	
 	debugstr(buffer);
 	PR_DELETE(buffer);
-}
-
-void
-exit(int result)
-{
-	(void)result;
-
-		ExitToShell();
-}
-
-void abort(void)
-{
-	exit(-1);
 }
 
 #endif

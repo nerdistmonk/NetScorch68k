@@ -296,9 +296,9 @@ SS_setString(SS_StyleStruct *self, char *name, char *value, int32 priority)
 		if(!new_pair->name || !new_pair->value)
 		{
 			/* malloc error */
-			XP_FREE(new_pair);
 			XP_FREEIF(new_pair->name);
 			XP_FREEIF(new_pair->value);
+			XP_FREE(new_pair);
 			return;
 		}
 
@@ -340,9 +340,9 @@ SS_setNumber(SS_StyleStruct *self, char *name, SS_Number *value, int32 priority)
         if(!new_pair->name || !new_pair->value)
         {
             /* malloc error */
-            XP_FREE(new_pair);
             XP_FREEIF(new_pair->name);
             SS_freeSSNumber(self, new_pair->value);
+            XP_FREE(new_pair);
 			
             return;
         }
