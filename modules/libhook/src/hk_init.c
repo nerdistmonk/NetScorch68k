@@ -44,7 +44,8 @@ static JSClass autoconf_class = {
 	"HookConfig", 0,
 	hk_HookObjectAddProperty, hk_HookObjectDeleteProperty,
 	JS_PropertyStub, hk_HookObjectSetProperty,
-	JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub
+	JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
+	JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 

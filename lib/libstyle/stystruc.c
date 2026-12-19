@@ -58,7 +58,7 @@ typedef struct _SS_StyleStruct {
  * allocate SS_StyleStructs from a pool
  */
 static XP_AllocStructInfo SS_StyleStructAlloc =
-  { XP_INITIALIZE_ALLOCSTRUCTINFO(sizeof(SS_StyleStruct)) };
+  { XP_INITIALIZE_ALLOCSTRUCTINFO(sizeof(SS_StyleStruct)), NULL, 0, NULL, NULL, 0 };
 
 void
 SS_freeSSNumber(SS_StyleStruct *self, SS_Number *obj)

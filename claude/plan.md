@@ -115,8 +115,9 @@ Open issues found along the way:
   format, the other small classes, char-subscripts,
   misleading-indentation, sign-compare, unused-but-set-variable,
   cast-function-type, unused-variable, unused-function, comment,
-  unknown-pragmas, unused-parameter and the untagged warnings (see
-  `completed.md`); 931 missing-field-initializers left.
+  unknown-pragmas, unused-parameter, the untagged warnings and
+  missing-field-initializers (see `completed.md`). The scan is now
+  clean; next, drop `-w` from `OLDC`.
 - **PICS parser leaks.** Parsing one PICS label still leaks 340 bytes
   (host LSan): `LabelOptions_new`, `XP_ListNew` in
   `PICS_ParsePICSLable`, the `XP_STRDUP` in `picsapi.c`

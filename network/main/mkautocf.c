@@ -176,15 +176,16 @@ PRIVATE Bool	pacf_find_proxy_undefined = FALSE;
 /* Javascript stuff. A javascript context does the interpretation and
  * compilation of the pac file. */
 PRIVATE JSPropertySpec pc_props[] = {
-    {"secondary", PACF_SECONDARY_URL},
-    {"bindings",  PACF_BINDINGS},
+    {"secondary", PACF_SECONDARY_URL, 0, NULL, NULL},
+    {"bindings",  PACF_BINDINGS, 0, NULL, NULL},
     {0}
 };
 
 PRIVATE JSClass pc_class = {
     "ProxyConfig", 0,
     JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 /* PRIVATE JSPropertySpec no_props[1] = { { NULL } }; */
@@ -207,20 +208,20 @@ MODULE_PRIVATE JSBool PR_CALLBACK proxy_myIpAddress(JSContext *mc, JSObject *obj
 MODULE_PRIVATE JSBool PR_CALLBACK proxy_regExpMatch(JSContext *mc, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
 
 PRIVATE JSFunctionSpec pc_methods[] = {
-    { "weekdayRange",        proxy_weekdayRange,        3},
-    { "dateRange",           proxy_dateRange,           7},
-    { "timeRange",           proxy_timeRange,           7},
-    { "isPlainHostName",     proxy_isPlainHostName,     1},
-    { "dnsDomainLevels",     proxy_dnsDomainLevels,     1},
-    { "dnsDomainIs",         proxy_dnsDomainIs,         2},
-    { "localHostOrDomainIs", proxy_localHostOrDomainIs, 2},
-    { "isResolvable",        proxy_isResolvable,        1},
-    { "dnsResolve",          proxy_dnsResolve,          1},
-    { "isInNet",             proxy_isInNet,             3},
-    { "myIpAddress",         proxy_myIpAddress,         0},
-    { "regExpMatch",         proxy_regExpMatch,         2},
-    { "shExpMatch",          proxy_regExpMatch,         2},
-    { NULL,                  NULL,                      0}
+    { "weekdayRange",        proxy_weekdayRange,        3, 0, 0},
+    { "dateRange",           proxy_dateRange,           7, 0, 0},
+    { "timeRange",           proxy_timeRange,           7, 0, 0},
+    { "isPlainHostName",     proxy_isPlainHostName,     1, 0, 0},
+    { "dnsDomainLevels",     proxy_dnsDomainLevels,     1, 0, 0},
+    { "dnsDomainIs",         proxy_dnsDomainIs,         2, 0, 0},
+    { "localHostOrDomainIs", proxy_localHostOrDomainIs, 2, 0, 0},
+    { "isResolvable",        proxy_isResolvable,        1, 0, 0},
+    { "dnsResolve",          proxy_dnsResolve,          1, 0, 0},
+    { "isInNet",             proxy_isInNet,             3, 0, 0},
+    { "myIpAddress",         proxy_myIpAddress,         0, 0, 0},
+    { "regExpMatch",         proxy_regExpMatch,         2, 0, 0},
+    { "shExpMatch",          proxy_regExpMatch,         2, 0, 0},
+    { NULL,                  NULL,                      0, 0, 0}
 };
 
 PRIVATE char *mkMethodString( int method ) {

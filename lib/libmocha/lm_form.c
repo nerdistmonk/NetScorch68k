@@ -33,7 +33,7 @@ enum form_array_slot {
 
 static JSPropertySpec form_array_props[] = {
     {lm_length_str, FORM_ARRAY_LENGTH,
-		    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT},
+		    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT, NULL, NULL},
     {0}
 };
 
@@ -108,7 +108,8 @@ JSClass lm_form_array_class = {
     "FormArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     form_array_getProperty, form_array_getProperty, JS_EnumerateStub,
-    JS_ResolveStub, JS_ConvertStub, form_array_finalize
+    JS_ResolveStub, JS_ConvertStub, form_array_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -173,13 +174,13 @@ enum form_slot {
 static char form_action_str[] = "action";
 
 static JSPropertySpec form_props[] = {
-    {"length",          FORM_LENGTH,    JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"name",            FORM_NAME,      JSPROP_ENUMERATE},
-    {"elements",        FORM_ELEMENTS,  JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"method",          FORM_METHOD,    JSPROP_ENUMERATE},
-    {form_action_str,   FORM_ACTION,    JSPROP_ENUMERATE},
-    {"encoding",        FORM_ENCODING,  JSPROP_ENUMERATE},
-    {"target",          FORM_TARGET,    JSPROP_ENUMERATE},
+    {"length",          FORM_LENGTH,    JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"name",            FORM_NAME,      JSPROP_ENUMERATE, NULL, NULL},
+    {"elements",        FORM_ELEMENTS,  JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"method",          FORM_METHOD,    JSPROP_ENUMERATE, NULL, NULL},
+    {form_action_str,   FORM_ACTION,    JSPROP_ENUMERATE, NULL, NULL},
+    {"encoding",        FORM_ENCODING,  JSPROP_ENUMERATE, NULL, NULL},
+    {"target",          FORM_TARGET,    JSPROP_ENUMERATE, NULL, NULL},
     {0}
 };
 
@@ -497,7 +498,8 @@ form_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_form_class = {
     "Form", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, form_getProperty, form_setProperty,
-    form_list_properties, form_resolve_name, JS_ConvertStub, form_finalize
+    form_list_properties, form_resolve_name, JS_ConvertStub, form_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -602,8 +604,8 @@ form_submit(JSContext *cx, JSObject *obj,
 }
 
 static JSFunctionSpec form_methods[] = {
-    {"reset",	form_reset,	0},
-    {"submit",	form_submit,	0},
+    {"reset",	form_reset,	0, 0, 0},
+    {"submit",	form_submit,	0, 0, 0},
     {0}
 };
 

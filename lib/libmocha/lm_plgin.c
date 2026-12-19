@@ -161,10 +161,10 @@ enum mimetype_slot
 
 static JSPropertySpec mimetype_props[] =
 {
-    {"type",          MIMETYPE_TYPE,	      JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"description",   MIMETYPE_DESCRIPTION,   JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"suffixes",      MIMETYPE_SUFFIXES,      JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"enabledPlugin", MIMETYPE_ENABLEDPLUGIN, JSPROP_ENUMERATE|JSPROP_READONLY},
+    {"type",          MIMETYPE_TYPE,	      JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"description",   MIMETYPE_DESCRIPTION,   JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"suffixes",      MIMETYPE_SUFFIXES,      JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"enabledPlugin", MIMETYPE_ENABLEDPLUGIN, JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -174,7 +174,8 @@ static JSClass mimetype_class =
     "MimeType",	JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     mimetype_getProperty, mimetype_getProperty, JS_EnumerateStub,
-    JS_ResolveStub, JS_ConvertStub, mimetype_finalize
+    JS_ResolveStub, JS_ConvertStub, mimetype_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -380,10 +381,10 @@ enum plugin_slot
 
 static JSPropertySpec plugin_props[] =
 {
-    {"name",        PLUGIN_NAME,            JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"filename",    PLUGIN_FILENAME,        JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"description", PLUGIN_DESCRIPTION,     JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"length",      PLUGIN_ARRAY_LENGTH,    JSPROP_ENUMERATE | JSPROP_READONLY},
+    {"name",        PLUGIN_NAME,            JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"filename",    PLUGIN_FILENAME,        JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"description", PLUGIN_DESCRIPTION,     JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"length",      PLUGIN_ARRAY_LENGTH,    JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -392,7 +393,8 @@ static JSClass plugin_class =
     "Plugin", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     plugin_getProperty, plugin_getProperty, JS_EnumerateStub,
-    plugin_resolve_name, JS_ConvertStub, plugin_finalize
+    plugin_resolve_name, JS_ConvertStub, plugin_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -653,7 +655,7 @@ enum pluginlist_slot
 
 static JSPropertySpec pluginlist_props[] =
 {
-    {"length",  PLUGINLIST_ARRAY_LENGTH,    JSPROP_READONLY},
+    {"length",  PLUGINLIST_ARRAY_LENGTH,    JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -663,13 +665,14 @@ static JSClass pluginlist_class =
     "PluginArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     pluginlist_getProperty, pluginlist_getProperty, pluginlist_enumerate,
-    pluginlist_resolve_name, JS_ConvertStub, pluginlist_finalize
+    pluginlist_resolve_name, JS_ConvertStub, pluginlist_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 
 static JSFunctionSpec pluginlist_methods[] =
 {
-    {"refresh", pluginlist_refresh, 0},
+    {"refresh", pluginlist_refresh, 0, 0, 0},
     {0}
 };
 
@@ -948,7 +951,7 @@ enum mimetypelist_slot
 
 static JSPropertySpec mimetypelist_props[] =
 {
-    {"length",  MIMETYPELIST_ARRAY_LENGTH,  JSPROP_READONLY},
+    {"length",  MIMETYPELIST_ARRAY_LENGTH,  JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -958,7 +961,8 @@ static JSClass mimetypelist_class =
     "MimeTypeArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     mimetypelist_getProperty, mimetypelist_getProperty, mimetypelist_enumerate,
-    mimetypelist_resolve_name, JS_ConvertStub, mimetypelist_finalize
+    mimetypelist_resolve_name, JS_ConvertStub, mimetypelist_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 

@@ -49,18 +49,18 @@ enum input_slot {
 static char lm_options_str[] = "options";
 
 static JSPropertySpec input_props[] = {
-    {"type",            INPUT_TYPE,           JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"name",            INPUT_NAME,           JSPROP_ENUMERATE},
-    {"form",            INPUT_FORM,           JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"value",           INPUT_VALUE,          JSPROP_ENUMERATE},
-    {"defaultValue",    INPUT_DEFAULT_VALUE,  JSPROP_ENUMERATE},
-    {lm_length_str,     INPUT_LENGTH,         JSPROP_ENUMERATE},
-    {lm_options_str,    INPUT_OPTIONS,        JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"selectedIndex",   INPUT_SELECTED_INDEX, JSPROP_ENUMERATE},
-    {"status",          INPUT_STATUS,         0},
-    {"defaultStatus",   INPUT_DEFAULT_STATUS, 0},
-    {PARAM_CHECKED,     INPUT_STATUS,         JSPROP_ENUMERATE},
-    {"defaultChecked",  INPUT_DEFAULT_STATUS, JSPROP_ENUMERATE},
+    {"type",            INPUT_TYPE,           JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"name",            INPUT_NAME,           JSPROP_ENUMERATE, NULL, NULL},
+    {"form",            INPUT_FORM,           JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"value",           INPUT_VALUE,          JSPROP_ENUMERATE, NULL, NULL},
+    {"defaultValue",    INPUT_DEFAULT_VALUE,  JSPROP_ENUMERATE, NULL, NULL},
+    {lm_length_str,     INPUT_LENGTH,         JSPROP_ENUMERATE, NULL, NULL},
+    {lm_options_str,    INPUT_OPTIONS,        JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"selectedIndex",   INPUT_SELECTED_INDEX, JSPROP_ENUMERATE, NULL, NULL},
+    {"status",          INPUT_STATUS,         0, NULL, NULL},
+    {"defaultStatus",   INPUT_DEFAULT_STATUS, 0, NULL, NULL},
+    {PARAM_CHECKED,     INPUT_STATUS,         JSPROP_ENUMERATE, NULL, NULL},
+    {"defaultChecked",  INPUT_DEFAULT_STATUS, JSPROP_ENUMERATE, NULL, NULL},
 #if DISABLED_READONLY_SUPPORT
     {"disabled",	INPUT_DISABLED,       JSPROP_ENUMERATE},
     {"readonly",	INPUT_READONLY,       JSPROP_ENUMERATE},
@@ -100,11 +100,11 @@ enum option_slot {
 };
 
 static JSPropertySpec option_props[] = {
-    {"index",           OPTION_INDEX,            JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"text",            OPTION_TEXT,             JSPROP_ENUMERATE},
-    {"value",           OPTION_VALUE,            JSPROP_ENUMERATE},
-    {"defaultSelected", OPTION_DEFAULT_SELECTED, JSPROP_ENUMERATE},
-    {"selected",        OPTION_SELECTED,         JSPROP_ENUMERATE},
+    {"index",           OPTION_INDEX,            JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"text",            OPTION_TEXT,             JSPROP_ENUMERATE, NULL, NULL},
+    {"value",           OPTION_VALUE,            JSPROP_ENUMERATE, NULL, NULL},
+    {"defaultSelected", OPTION_DEFAULT_SELECTED, JSPROP_ENUMERATE, NULL, NULL},
+    {"selected",        OPTION_SELECTED,         JSPROP_ENUMERATE, NULL, NULL},
     {0}
 };
 
@@ -345,7 +345,8 @@ option_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_option_class = {
     "Option", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, option_getProperty, option_setProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, option_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, option_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 /*
@@ -1257,7 +1258,8 @@ input_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_input_class = {
     "Input", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, input_getProperty, input_setProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, input_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, input_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -1593,11 +1595,11 @@ input_disable(JSContext *cx, JSObject *obj,
 #endif /* NOTYET */
 
 static JSFunctionSpec input_methods[] = {
-    {lm_toString_str,   input_toString,        0},
-    {"focus",           input_focus,            0},
-    {"blur",            input_blur,             0},
-    {"select",          input_select,           0},
-    {"click",           input_click,            0},
+    {lm_toString_str,   input_toString,        0, 0, 0},
+    {"focus",           input_focus,            0, 0, 0},
+    {"blur",            input_blur,             0, 0, 0},
+    {"select",          input_select,           0, 0, 0},
+    {"click",           input_click,            0, 0, 0},
 #ifdef NOTYET
     {"enable",          input_enable,           0},
     {"disable",         input_disable,          0},
@@ -1614,7 +1616,7 @@ enum input_array_slot {
 
 static JSPropertySpec input_array_props[] = {
     {lm_length_str, INPUT_ARRAY_LENGTH,
-		    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT},
+		    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT, NULL, NULL},
     {0}
 };
 
@@ -1663,7 +1665,8 @@ JSClass lm_input_array_class = {
     "InputArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     input_array_getProperty, input_array_getProperty, JS_EnumerateStub,
-    JS_ResolveStub, JS_ConvertStub, input_array_finalize
+    JS_ResolveStub, JS_ConvertStub, input_array_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 #ifdef NOTYET

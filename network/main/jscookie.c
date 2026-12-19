@@ -73,16 +73,16 @@ enum cookie_slot {
  *   to de secure?  -chouck
  */
 static JSPropertySpec cookie_props[] = {
-    { "path",       COOKIE_PATH,        JSPROP_ENUMERATE },
-    { "domain",     COOKIE_DOMAIN,      JSPROP_ENUMERATE },
-    { "name",       COOKIE_NAME,        JSPROP_ENUMERATE },
-    { "value",      COOKIE_VALUE,       JSPROP_ENUMERATE },
-    { "expires",    COOKIE_EXPIRES,     JSPROP_ENUMERATE },
-    { "url",        COOKIE_URL,         JSPROP_ENUMERATE|JSPROP_READONLY },
-    { "isSecure",   COOKIE_IS_SECURE,   JSPROP_ENUMERATE },
-    { "isDomain",   COOKIE_IS_DOMAIN,   JSPROP_ENUMERATE },
-    { "prompt",     COOKIE_PROMPT_PREF, JSPROP_ENUMERATE|JSPROP_READONLY },
-    { "preference", COOKIE_PREF,        JSPROP_ENUMERATE|JSPROP_READONLY },
+    { "path",       COOKIE_PATH,        JSPROP_ENUMERATE, NULL, NULL },
+    { "domain",     COOKIE_DOMAIN,      JSPROP_ENUMERATE, NULL, NULL },
+    { "name",       COOKIE_NAME,        JSPROP_ENUMERATE, NULL, NULL },
+    { "value",      COOKIE_VALUE,       JSPROP_ENUMERATE, NULL, NULL },
+    { "expires",    COOKIE_EXPIRES,     JSPROP_ENUMERATE, NULL, NULL },
+    { "url",        COOKIE_URL,         JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL },
+    { "isSecure",   COOKIE_IS_SECURE,   JSPROP_ENUMERATE, NULL, NULL },
+    { "isDomain",   COOKIE_IS_DOMAIN,   JSPROP_ENUMERATE, NULL, NULL },
+    { "prompt",     COOKIE_PROMPT_PREF, JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL },
+    { "preference", COOKIE_PREF,        JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL },
     { 0 }
 };
 
@@ -214,13 +214,15 @@ cookie_finalize(JSContext *cx, JSObject *obj)
 static JSClass global_class = {
     "CookieFilters", 0 /* no private data */,
     JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 static JSClass js_cookie_class = {
     "Cookie", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, cookie_getProperty, cookie_setProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, cookie_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, cookie_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 /* cookie.accept() -- mark it okay */
@@ -339,16 +341,16 @@ cookie_filter_trace(JSContext *cx, JSObject * obj, uint argc, jsval *argv, jsval
 #endif
 
 static JSFunctionSpec cookie_methods[] = {
-    { "accept", cookie_accept, 0 },
-    { "reject", cookie_reject, 0 },
-    { "ask",    cookie_ask, 0 },
-    { "confirm", cookie_confirm, 1 },
+    { "accept", cookie_accept, 0, 0, 0 },
+    { "reject", cookie_reject, 0, 0, 0 },
+    { "ask",    cookie_ask, 0, 0, 0 },
+    { "confirm", cookie_confirm, 1, 0, 0 },
     { 0 }
 };
 
 static JSFunctionSpec filter_methods[] = {
 #ifdef DEBUG
-    { "trace", cookie_filter_trace, 1 },
+    { "trace", cookie_filter_trace, 1, 0, 0 },
 #endif
     { 0 }
 };

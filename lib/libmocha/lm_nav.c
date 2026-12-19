@@ -52,13 +52,13 @@ enum nav_slot {
 };
 
 static JSPropertySpec nav_props[] = {
-    {"userAgent",     NAV_USER_AGENT,       JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"appCodeName",   NAV_APP_CODE_NAME,    JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"appVersion",    NAV_APP_VERSION,      JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"appName",       NAV_APP_NAME,         JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"language",      NAV_APP_LANGUAGE,     JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"platform",      NAV_APP_PLATFORM,     JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"securityPolicy", NAV_SECURITY_POLICY, JSPROP_ENUMERATE | JSPROP_READONLY},
+    {"userAgent",     NAV_USER_AGENT,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"appCodeName",   NAV_APP_CODE_NAME,    JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"appVersion",    NAV_APP_VERSION,      JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"appName",       NAV_APP_NAME,         JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"language",      NAV_APP_LANGUAGE,     JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"platform",      NAV_APP_PLATFORM,     JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"securityPolicy", NAV_SECURITY_POLICY, JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -139,7 +139,8 @@ nav_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_navigator_class = {
     "Navigator", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, nav_getProperty, nav_getProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, nav_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, nav_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -246,12 +247,12 @@ nav_make_default(JSContext *cx, JSObject *obj,
 }
 
 static JSFunctionSpec nav_methods[] = {
-    {"javaEnabled",	    nav_java_enabled,       0},
-    {"taintEnabled",	    nav_taint_enabled,      0},
-    {"preference",   	    nav_prefs,      	    1},
-    {"savePreferences",	    nav_save_prefs,	    0},
-    {"isNetscapeDefault",   nav_is_default,	    0},
-    {"makeNetscapeDefault", nav_make_default,  	    0},
+    {"javaEnabled",	    nav_java_enabled,       0, 0, 0},
+    {"taintEnabled",	    nav_taint_enabled,      0, 0, 0},
+    {"preference",   	    nav_prefs,      	    1, 0, 0},
+    {"savePreferences",	    nav_save_prefs,	    0, 0, 0},
+    {"isNetscapeDefault",   nav_is_default,	    0, 0, 0},
+    {"makeNetscapeDefault", nav_make_default,  	    0, 0, 0},
     {0}
 };
 
@@ -262,7 +263,8 @@ static JSClass mail_class =
 {
     "Mail", 0 /* no private data, yet */,
     JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 /*
@@ -292,7 +294,7 @@ mail_update(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 }
 
 static JSFunctionSpec mail_methods[] = {
-    {"updateFolder",   	mail_update,      	1},
+    {"updateFolder",   	mail_update,      	1, 0, 0},
     {0}
 };
 

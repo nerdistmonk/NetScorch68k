@@ -79,7 +79,7 @@ SML_IsSaveOn(SML_StyleAndTagStack *self)
  * the application
  */
 static XP_AllocStructInfo TagStructAlloc =
-  { XP_INITIALIZE_ALLOCSTRUCTINFO(sizeof(TagStruct)) };
+  { XP_INITIALIZE_ALLOCSTRUCTINFO(sizeof(TagStruct)), NULL, 0, NULL, NULL, 0 };
 
 TagStruct *
 SML_NewTagStruct(SML_StyleAndTagStack *self, char *name, char *class_name, char *id)
@@ -131,7 +131,7 @@ SML_FreeTagStruct(SML_StyleAndTagStack *self, TagStruct *tag)
  * the application
  */
 static XP_AllocStructInfo TagAndStyleAssocAlloc =
-  { XP_INITIALIZE_ALLOCSTRUCTINFO(sizeof(TagAndStyleAssoc)) };
+  { XP_INITIALIZE_ALLOCSTRUCTINFO(sizeof(TagAndStyleAssoc)), NULL, 0, NULL, NULL, 0 };
 
 TagAndStyleAssoc *
 sml_new_assoc(SML_StyleAndTagStack *self, TagStruct *tag, StyleStruct *style)

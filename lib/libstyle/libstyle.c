@@ -1053,9 +1053,9 @@ jss_GetStyleForTopTag(StyleAndTagStack *styleStack)
 
 /* Grouping syntax methods */
 static JSFunctionSpec tag_groupingMethods[] = {
-	{"margins", Tag_Margin, 1},
-	{"paddings", Tag_Padding, 1},
-	{"borderWidths", Tag_BorderWidth, 1},
+	{"margins", Tag_Margin, 1, 0, 0},
+	{"paddings", Tag_Padding, 1, 0, 0},
+	{"borderWidths", Tag_BorderWidth, 1, 0, 0},
 	{0}
 };
 
@@ -1153,7 +1153,8 @@ JSS_ResolveDocName(JSContext *mc, MWContext *context, JSObject *obj, jsval id)
 JSClass Tags_class = {
     "JSSTags", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, Tags_ResolveName, JS_ConvertStub, jss_FinalizeStyleObject
+    JS_EnumerateStub, Tags_ResolveName, JS_ConvertStub, jss_FinalizeStyleObject,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 /*
@@ -1164,7 +1165,8 @@ JSClass Tags_class = {
 JSClass Classes_class = {
     "JSSClasses", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, Classes_ResolveName, JS_ConvertStub, jss_FinalizeStyleObject
+    JS_EnumerateStub, Classes_ResolveName, JS_ConvertStub, jss_FinalizeStyleObject,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 /*
@@ -1174,6 +1176,7 @@ JSClass Classes_class = {
 JSClass Tag_class = {
     "JSSTag", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, Tag_GetProperty, Tag_SetProperty,
-    JS_EnumerateStub, Tag_ResolveName, JS_ConvertStub, JS_FinalizeStub
+    JS_EnumerateStub, Tag_ResolveName, JS_ConvertStub, JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 

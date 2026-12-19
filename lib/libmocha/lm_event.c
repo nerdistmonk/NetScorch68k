@@ -66,41 +66,41 @@ static JSEventNames event_names[] = {
 #define NUM_EVENTS      (sizeof event_names / sizeof event_names[0])
 
 static JSConstDoubleSpec event_constants[] = {
-    {EVENT_ALT_MASK             , "ALT_MASK"},
-    {EVENT_CONTROL_MASK         , "CONTROL_MASK"},
-    {EVENT_SHIFT_MASK           , "SHIFT_MASK"},
-    {EVENT_META_MASK            , "META_MASK"},
-    {EVENT_MOUSEDOWN		, "MOUSEDOWN"},
-    {EVENT_MOUSEUP		, "MOUSEUP"},
-    {EVENT_MOUSEOVER		, "MOUSEOVER"},
-    {EVENT_MOUSEOUT		, "MOUSEOUT"},
-    {EVENT_MOUSEMOVE		, "MOUSEMOVE"},
-    {EVENT_MOUSEDRAG		, "MOUSEDRAG"},
-    {EVENT_CLICK		, "CLICK"},
-    {EVENT_DBLCLICK		, "DBLCLICK"},
-    {EVENT_KEYDOWN		, "KEYDOWN"},
-    {EVENT_KEYUP		, "KEYUP"},
-    {EVENT_KEYPRESS		, "KEYPRESS"},
-    {EVENT_DRAGDROP		, "DRAGDROP"},
-    {EVENT_FOCUS		, "FOCUS"},
-    {EVENT_BLUR			, "BLUR"},
-    {EVENT_SELECT		, "SELECT"},
-    {EVENT_CHANGE		, "CHANGE"},
-    {EVENT_RESET		, "RESET"},
-    {EVENT_SUBMIT		, "SUBMIT"},
-    {EVENT_SCROLL		, "SCROLL"},
-    {EVENT_LOAD			, "LOAD"},
-    {EVENT_UNLOAD		, "UNLOAD"},
-    {EVENT_XFER_DONE		, "XFER_DONE"},
-    {EVENT_ABORT		, "ABORT"},
-    {EVENT_ERROR		, "ERROR"},
-    {EVENT_LOCATE		, "LOCATE"},
-    {EVENT_MOVE			, "MOVE"},
-    {EVENT_RESIZE		, "RESIZE"},
-    {EVENT_FORWARD		, "FORWARD"},
-    {EVENT_HELP			, "HELP"},
-    {EVENT_BACK			, "BACK"},
-    {0, 0}
+    {EVENT_ALT_MASK             , "ALT_MASK", 0, {0}},
+    {EVENT_CONTROL_MASK         , "CONTROL_MASK", 0, {0}},
+    {EVENT_SHIFT_MASK           , "SHIFT_MASK", 0, {0}},
+    {EVENT_META_MASK            , "META_MASK", 0, {0}},
+    {EVENT_MOUSEDOWN		, "MOUSEDOWN", 0, {0}},
+    {EVENT_MOUSEUP		, "MOUSEUP", 0, {0}},
+    {EVENT_MOUSEOVER		, "MOUSEOVER", 0, {0}},
+    {EVENT_MOUSEOUT		, "MOUSEOUT", 0, {0}},
+    {EVENT_MOUSEMOVE		, "MOUSEMOVE", 0, {0}},
+    {EVENT_MOUSEDRAG		, "MOUSEDRAG", 0, {0}},
+    {EVENT_CLICK		, "CLICK", 0, {0}},
+    {EVENT_DBLCLICK		, "DBLCLICK", 0, {0}},
+    {EVENT_KEYDOWN		, "KEYDOWN", 0, {0}},
+    {EVENT_KEYUP		, "KEYUP", 0, {0}},
+    {EVENT_KEYPRESS		, "KEYPRESS", 0, {0}},
+    {EVENT_DRAGDROP		, "DRAGDROP", 0, {0}},
+    {EVENT_FOCUS		, "FOCUS", 0, {0}},
+    {EVENT_BLUR			, "BLUR", 0, {0}},
+    {EVENT_SELECT		, "SELECT", 0, {0}},
+    {EVENT_CHANGE		, "CHANGE", 0, {0}},
+    {EVENT_RESET		, "RESET", 0, {0}},
+    {EVENT_SUBMIT		, "SUBMIT", 0, {0}},
+    {EVENT_SCROLL		, "SCROLL", 0, {0}},
+    {EVENT_LOAD			, "LOAD", 0, {0}},
+    {EVENT_UNLOAD		, "UNLOAD", 0, {0}},
+    {EVENT_XFER_DONE		, "XFER_DONE", 0, {0}},
+    {EVENT_ABORT		, "ABORT", 0, {0}},
+    {EVENT_ERROR		, "ERROR", 0, {0}},
+    {EVENT_LOCATE		, "LOCATE", 0, {0}},
+    {EVENT_MOVE			, "MOVE", 0, {0}},
+    {EVENT_RESIZE		, "RESIZE", 0, {0}},
+    {EVENT_FORWARD		, "FORWARD", 0, {0}},
+    {EVENT_HELP			, "HELP", 0, {0}},
+    {EVENT_BACK			, "BACK", 0, {0}},
+    {0, 0, 0, {0}}
 };
 
 const char *
@@ -172,21 +172,21 @@ enum event_tinyid {
 };
 
 static JSPropertySpec event_props[] = {
-    {"type"		, EVENT_TYPE,		JSPROP_ENUMERATE},
-    {"x"		, EVENT_X,		JSPROP_ENUMERATE},
-    {"y"		, EVENT_Y,		JSPROP_ENUMERATE},
-    {"width"		, EVENT_X,		JSPROP_ENUMERATE},
-    {"height"		, EVENT_Y,		JSPROP_ENUMERATE},
-    {"layerX"		, EVENT_LAYERX,		JSPROP_ENUMERATE},
-    {"layerY"		, EVENT_LAYERY,		JSPROP_ENUMERATE},
-    {"which"		, EVENT_WHICH,		JSPROP_ENUMERATE},
-    {"modifiers"	, EVENT_MODIFIERS,	JSPROP_ENUMERATE},
-    {"data"		, EVENT_DATA,		JSPROP_ENUMERATE},
-    {"pageX"		, EVENT_DOCX,		JSPROP_ENUMERATE},
-    {"pageY"		, EVENT_DOCY,		JSPROP_ENUMERATE},
-    {"screenX"		, EVENT_SCREENX,	JSPROP_ENUMERATE},
-    {"screenY"		, EVENT_SCREENY,	JSPROP_ENUMERATE},
-    {"target"		, EVENT_OBJECT,		JSPROP_ENUMERATE},
+    {"type"		, EVENT_TYPE,		JSPROP_ENUMERATE, NULL, NULL},
+    {"x"		, EVENT_X,		JSPROP_ENUMERATE, NULL, NULL},
+    {"y"		, EVENT_Y,		JSPROP_ENUMERATE, NULL, NULL},
+    {"width"		, EVENT_X,		JSPROP_ENUMERATE, NULL, NULL},
+    {"height"		, EVENT_Y,		JSPROP_ENUMERATE, NULL, NULL},
+    {"layerX"		, EVENT_LAYERX,		JSPROP_ENUMERATE, NULL, NULL},
+    {"layerY"		, EVENT_LAYERY,		JSPROP_ENUMERATE, NULL, NULL},
+    {"which"		, EVENT_WHICH,		JSPROP_ENUMERATE, NULL, NULL},
+    {"modifiers"	, EVENT_MODIFIERS,	JSPROP_ENUMERATE, NULL, NULL},
+    {"data"		, EVENT_DATA,		JSPROP_ENUMERATE, NULL, NULL},
+    {"pageX"		, EVENT_DOCX,		JSPROP_ENUMERATE, NULL, NULL},
+    {"pageY"		, EVENT_DOCY,		JSPROP_ENUMERATE, NULL, NULL},
+    {"screenX"		, EVENT_SCREENX,	JSPROP_ENUMERATE, NULL, NULL},
+    {"screenY"		, EVENT_SCREENY,	JSPROP_ENUMERATE, NULL, NULL},
+    {"target"		, EVENT_OBJECT,		JSPROP_ENUMERATE, NULL, NULL},
     {0}
 };
 
@@ -391,7 +391,8 @@ event_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_event_class = {
     "Event", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub,  JS_PropertyStub,  event_getProperty,  event_setProperty,
-    JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,     event_finalize
+    JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,     event_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 
@@ -439,7 +440,8 @@ lm_Event(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 static JSClass event_receiver_class = {
     "EventReceiver", 0,
     JS_PropertyStub,  JS_PropertyStub,  JS_PropertyStub,  JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,   JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,   JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -470,14 +472,15 @@ event_receiver_handle_event(JSContext *cx, JSObject *obj,
 }
 
 static JSFunctionSpec event_receiver_methods[] = {
-    {"handleEvent",     event_receiver_handle_event,       1},
+    {"handleEvent",     event_receiver_handle_event,       1, 0, 0},
     {0}
 };
 
 static JSClass event_capturer_class = {
     "EventCapturer", 0,
     JS_PropertyStub,  JS_PropertyStub,  JS_PropertyStub,  JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,   JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,   JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -535,9 +538,9 @@ event_capturer_release_events(JSContext *cx, JSObject *obj,
 }
 
 static JSFunctionSpec event_capturer_methods[] = {
-    {"routeEvent",	event_capturer_route_event,        1},
-    {"captureEvents",   event_capturer_capture_events,	   1},
-    {"releaseEvents",   event_capturer_release_events,     1},
+    {"routeEvent",	event_capturer_route_event,        1, 0, 0},
+    {"captureEvents",   event_capturer_capture_events,	   1, 0, 0},
+    {"releaseEvents",   event_capturer_release_events,     1, 0, 0},
     {0}
 };
 

@@ -32,10 +32,10 @@ enum hist_slot {
 };
 
 static JSPropertySpec hist_props[] = {
-    {lm_length_str,     HIST_LENGTH,    JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"current",         HIST_CURRENT,   JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"previous",        HIST_PREVIOUS,  JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"next",            HIST_NEXT,      JSPROP_ENUMERATE|JSPROP_READONLY},
+    {lm_length_str,     HIST_LENGTH,    JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"current",         HIST_CURRENT,   JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"previous",        HIST_PREVIOUS,  JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"next",            HIST_NEXT,      JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -156,7 +156,8 @@ hist_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_hist_class = {
     "History", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, hist_getProperty, hist_getProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, hist_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, hist_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 JSBool PR_CALLBACK
@@ -286,10 +287,10 @@ hist_toString(JSContext *cx, JSObject *obj,
 }
 
 static JSFunctionSpec hist_methods[] = {
-    {"go",              hist_go,                1},
-    {"back",            hist_back,              0},
-    {"forward",         hist_forward,           0},
-    {lm_toString_str,   hist_toString,         1},
+    {"go",              hist_go,                1, 0, 0},
+    {"back",            hist_back,              0, 0, 0},
+    {"forward",         hist_forward,           0, 0, 0},
+    {lm_toString_str,   hist_toString,         1, 0, 0},
     {0}
 };
 

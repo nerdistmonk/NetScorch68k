@@ -82,8 +82,8 @@ enum component_slot
 
 static JSPropertySpec component_props[] =
 {
-    {"name",        COMPONENT_NAME,	JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"active",	    COMPONENT_ACTIVE,	JSPROP_ENUMERATE | JSPROP_READONLY},
+    {"name",        COMPONENT_NAME,	JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"active",	    COMPONENT_ACTIVE,	JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -303,7 +303,8 @@ JSClass lm_component_class =
     "Component", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     component_getProperty, component_getProperty, JS_EnumerateStub,
-    component_resolve_name, JS_ConvertStub, component_finalize
+    component_resolve_name, JS_ConvertStub, component_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -323,7 +324,7 @@ component_activate(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *
 
 static JSFunctionSpec component_methods[] =
 {
-    {"activate", component_activate, 0},
+    {"activate", component_activate, 0, 0, 0},
     {0}
 };
 
@@ -480,7 +481,7 @@ enum componentarray_slot
 
 static JSPropertySpec componentarray_props[] =
 {
-    {"length",  COMPONENTLIST_ARRAY_LENGTH,    JSPROP_READONLY},
+    {"length",  COMPONENTLIST_ARRAY_LENGTH,    JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -617,7 +618,8 @@ JSClass lm_component_array_class =
     "ComponentArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     componentarray_getProperty, componentarray_getProperty, JS_EnumerateStub,
-    JS_ResolveStub, JS_ConvertStub, componentarray_finalize
+    JS_ResolveStub, JS_ConvertStub, componentarray_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 

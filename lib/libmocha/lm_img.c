@@ -37,7 +37,7 @@ enum image_array_slot {
 
 static JSPropertySpec image_array_props[] = {
     {lm_length_str, IMAGE_ARRAY_LENGTH,
-		    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT},
+		    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT, NULL, NULL},
     {0}
 };
 
@@ -114,7 +114,8 @@ JSClass lm_image_array_class = {
     "ImageArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     image_array_getProperty, image_array_getProperty, JS_EnumerateStub,
-    JS_ResolveStub, JS_ConvertStub, image_array_finalize
+    JS_ResolveStub, JS_ConvertStub, image_array_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 enum image_slot {
@@ -132,17 +133,17 @@ enum image_slot {
 };
 
 static JSPropertySpec image_props[] = {
-    {"name",                IMAGE_NAME,         JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"src",                 IMAGE_SRC,          JSPROP_ENUMERATE},
-    {"lowsrc",              IMAGE_LOWSRC,       JSPROP_ENUMERATE},
-    {"x",                   IMAGE_X,            JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"y",                   IMAGE_Y,            JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"height",              IMAGE_HEIGHT,       JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"width",               IMAGE_WIDTH,        JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"border",              IMAGE_BORDER,       JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"vspace",              IMAGE_VSPACE,       JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"hspace",              IMAGE_HSPACE,       JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"complete",            IMAGE_COMPLETE,     JSPROP_ENUMERATE | JSPROP_READONLY},
+    {"name",                IMAGE_NAME,         JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"src",                 IMAGE_SRC,          JSPROP_ENUMERATE, NULL, NULL},
+    {"lowsrc",              IMAGE_LOWSRC,       JSPROP_ENUMERATE, NULL, NULL},
+    {"x",                   IMAGE_X,            JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"y",                   IMAGE_Y,            JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"height",              IMAGE_HEIGHT,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"width",               IMAGE_WIDTH,        JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"border",              IMAGE_BORDER,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"vspace",              IMAGE_VSPACE,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"hspace",              IMAGE_HSPACE,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"complete",            IMAGE_COMPLETE,     JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -423,7 +424,8 @@ image_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_image_class = {
     "Image", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, image_getProperty, image_setProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, image_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, image_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 /* Fill in native, private part of JS image */

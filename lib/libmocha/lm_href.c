@@ -30,7 +30,7 @@ enum anchor_array_slot {
 
 static JSPropertySpec anchor_array_props[] = {
     {lm_length_str, ANCHOR_ARRAY_LENGTH,
-		    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT},
+		    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT, NULL, NULL},
     {0}
 };
 
@@ -105,7 +105,8 @@ JSClass lm_link_array_class = {
     "LinkArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     link_array_getProperty, link_array_getProperty, JS_EnumerateStub,
-    JS_ResolveStub, JS_ConvertStub, anchor_array_finalize
+    JS_ResolveStub, JS_ConvertStub, anchor_array_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -171,7 +172,8 @@ JSClass lm_anchor_array_class = {
     "AnchorArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     anchor_array_getProperty, anchor_array_getProperty, JS_EnumerateStub,
-    JS_ResolveStub, JS_ConvertStub, anchor_array_finalize
+    JS_ResolveStub, JS_ConvertStub, anchor_array_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -430,10 +432,10 @@ enum anchor_slot {
 
 /* Static anchor properties. */
 static JSPropertySpec anchor_props[] = {
-    {"text",        ANCHOR_TEXT,         JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"name",        ANCHOR_NAME,         JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"x",           ANCHOR_X,            JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"y",           ANCHOR_Y,            JSPROP_ENUMERATE | JSPROP_READONLY},
+    {"text",        ANCHOR_TEXT,         JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"name",        ANCHOR_NAME,         JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"x",           ANCHOR_X,            JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"y",           ANCHOR_Y,            JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -536,7 +538,8 @@ anchor_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_anchor_class = {
     "Anchor", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, anchor_getProperty, anchor_getProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, anchor_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, anchor_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)

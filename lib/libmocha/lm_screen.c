@@ -38,14 +38,14 @@ enum screen_tinyid {
 };
 
 static JSPropertySpec screen_props[] = {
-    {"width",		SCREEN_WIDTH,		JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"height",		SCREEN_HEIGHT,		JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"pixelDepth",      SCREEN_PIXEL_DEPTH,     JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"colorDepth",      SCREEN_COLOR_DEPTH,     JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"availWidth",      SCREEN_AVAIL_WIDTH,     JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"availHeight",     SCREEN_AVAIL_HEIGHT,    JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"availLeft",       SCREEN_AVAIL_LEFT,      JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"availTop",        SCREEN_AVAIL_TOP,       JSPROP_ENUMERATE | JSPROP_READONLY},
+    {"width",		SCREEN_WIDTH,		JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"height",		SCREEN_HEIGHT,		JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"pixelDepth",      SCREEN_PIXEL_DEPTH,     JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"colorDepth",      SCREEN_COLOR_DEPTH,     JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"availWidth",      SCREEN_AVAIL_WIDTH,     JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"availHeight",     SCREEN_AVAIL_HEIGHT,    JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"availLeft",       SCREEN_AVAIL_LEFT,      JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"availTop",        SCREEN_AVAIL_TOP,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -126,7 +126,8 @@ screen_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_screen_class = {
     "Screen", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, screen_getProperty, screen_getProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, screen_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, screen_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)

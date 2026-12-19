@@ -377,6 +377,9 @@ struct JSClass {
     prword              spare[2];
 };
 
+/* Initializer for the optional JSClass members, for classes that set none. */
+#define JSCLASS_NO_OPTIONAL_MEMBERS     0, 0, 0, 0, 0, 0, {0, 0}
+
 #define JSCLASS_HAS_PRIVATE     0x01    /* class instances have private slot */
 #define JSCLASS_NEW_ENUMERATE   0x02    /* class has JSNewEnumerateOp method */
 #define JSCLASS_NEW_RESOLVE     0x04    /* class has JSNewResolveOp method */

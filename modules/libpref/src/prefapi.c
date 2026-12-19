@@ -170,7 +170,8 @@ extern JSBool pref_InitInitialObjects(void);
 PRIVATE JSClass global_class = {
     "global", 0,
     JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 JSBool PR_CALLBACK pref_NativeDefaultPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
@@ -189,18 +190,18 @@ JSBool PR_CALLBACK pref_NativeLIDefPref(JSContext *cx, JSObject *obj, unsigned i
 
 /* LI_STUFF added localPref	pref_NativeLILocalPref,	1 */
 PRIVATE JSFunctionSpec autoconf_methods[] = {
-    { "pref",				pref_NativeDefaultPref,	2 },
-    { "defaultPref",		pref_NativeDefaultPref,	2 },
-    { "user_pref",			pref_NativeUserPref,	2 },
-    { "lockPref",			pref_NativeLockPref,	2 },
-    { "unlockPref",			pref_NativeUnlockPref,	1 },
-    { "config",				pref_NativeSetConfig,	2 },
-    { "getPref",			pref_NativeGetPref,		1 },
-    { "getLDAPAttributes",	pref_NativeGetLDAPAttr, 4 },
-    { "localPref",			pref_NativeLILocalPref,	1 },
-    { "localUserPref",		pref_NativeLIUserPref,	2 },
-    { "localDefPref",		pref_NativeLIDefPref,	2 },
-    { NULL,                 NULL,                   0 }
+    { "pref",				pref_NativeDefaultPref,	2, 0, 0 },
+    { "defaultPref",		pref_NativeDefaultPref,	2, 0, 0 },
+    { "user_pref",			pref_NativeUserPref,	2, 0, 0 },
+    { "lockPref",			pref_NativeLockPref,	2, 0, 0 },
+    { "unlockPref",			pref_NativeUnlockPref,	1, 0, 0 },
+    { "config",				pref_NativeSetConfig,	2, 0, 0 },
+    { "getPref",			pref_NativeGetPref,		1, 0, 0 },
+    { "getLDAPAttributes",	pref_NativeGetLDAPAttr, 4, 0, 0 },
+    { "localPref",			pref_NativeLILocalPref,	1, 0, 0 },
+    { "localUserPref",		pref_NativeLIUserPref,	2, 0, 0 },
+    { "localDefPref",		pref_NativeLIDefPref,	2, 0, 0 },
+    { NULL,                 NULL,                   0, 0, 0 }
 };
 
 PRIVATE JSPropertySpec autoconf_props[] = {
@@ -210,7 +211,8 @@ PRIVATE JSPropertySpec autoconf_props[] = {
 PRIVATE JSClass autoconf_class = {
     "PrefConfig", 0,
     JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 int pref_OpenFile(const char* filename, XP_Bool is_error_fatal, XP_Bool verifyHash, XP_Bool bGlobalContext)

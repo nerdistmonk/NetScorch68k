@@ -102,34 +102,34 @@ enum doc_slot {
 #define IS_SECURE_DOC_SLOT(s) (DOC_DOMAIN <= (s) && (s) <= DOC_LENGTH) 
 
 static JSPropertySpec doc_props[] = {
-    {lm_length_str,  DOC_LENGTH,        JSPROP_READONLY},
-    {"elements",     DOC_ELEMENTS,      JSPROP_READONLY},
-    {lm_forms_str,   DOC_FORMS,         JSPROP_ENUMERATE|JSPROP_READONLY},
-    {lm_links_str,   DOC_LINKS,         JSPROP_ENUMERATE|JSPROP_READONLY},
-    {lm_anchors_str, DOC_ANCHORS,       JSPROP_ENUMERATE|JSPROP_READONLY},
-    {lm_applets_str, DOC_APPLETS,       JSPROP_ENUMERATE|JSPROP_READONLY},
-    {lm_embeds_str,  DOC_EMBEDS,        JSPROP_ENUMERATE|JSPROP_READONLY},
-    {lm_plugins_str, DOC_EMBEDS,        JSPROP_READONLY},
-    {lm_images_str,  DOC_IMAGES,        JSPROP_ENUMERATE|JSPROP_READONLY},
-    {lm_layers_str,  DOC_LAYERS,        JSPROP_ENUMERATE|JSPROP_READONLY},
+    {lm_length_str,  DOC_LENGTH,        JSPROP_READONLY, NULL, NULL},
+    {"elements",     DOC_ELEMENTS,      JSPROP_READONLY, NULL, NULL},
+    {lm_forms_str,   DOC_FORMS,         JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {lm_links_str,   DOC_LINKS,         JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {lm_anchors_str, DOC_ANCHORS,       JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {lm_applets_str, DOC_APPLETS,       JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {lm_embeds_str,  DOC_EMBEDS,        JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {lm_plugins_str, DOC_EMBEDS,        JSPROP_READONLY, NULL, NULL},
+    {lm_images_str,  DOC_IMAGES,        JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {lm_layers_str,  DOC_LAYERS,        JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
 #ifdef DOM
 	{lm_spans_str,   DOC_SPANS,         JSPROP_ENUMERATE|JSPROP_READONLY},
 	{lm_transclusions_str,   DOC_TRANSCLUSIONS,         JSPROP_ENUMERATE|JSPROP_READONLY},
 #endif
-    {"title",        DOC_TITLE,         JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"URL",          DOC_URL,           JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"referrer",     DOC_REFERRER,      JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"lastModified", DOC_LAST_MODIFIED, JSPROP_ENUMERATE|JSPROP_READONLY},
-    {"loadedDate",   DOC_LOADED_DATE,   JSPROP_READONLY},
-    {"cookie",       DOC_COOKIE,        JSPROP_ENUMERATE},
-    {"domain",       DOC_DOMAIN,        JSPROP_ENUMERATE},
-    {"bgColor",      DOC_BG_COLOR,      JSPROP_ENUMERATE},
-    {"fgColor",      DOC_FG_COLOR,      JSPROP_ENUMERATE},
-    {"linkColor",    DOC_LINK_COLOR,    JSPROP_ENUMERATE},
-    {"vlinkColor",   DOC_VLINK_COLOR,   JSPROP_ENUMERATE},
-    {"alinkColor",   DOC_ALINK_COLOR,   JSPROP_ENUMERATE},
-    {"width",        DOC_WIDTH,         JSPROP_ENUMERATE},
-    {"height",       DOC_HEIGHT,        JSPROP_ENUMERATE},
+    {"title",        DOC_TITLE,         JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"URL",          DOC_URL,           JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"referrer",     DOC_REFERRER,      JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"lastModified", DOC_LAST_MODIFIED, JSPROP_ENUMERATE|JSPROP_READONLY, NULL, NULL},
+    {"loadedDate",   DOC_LOADED_DATE,   JSPROP_READONLY, NULL, NULL},
+    {"cookie",       DOC_COOKIE,        JSPROP_ENUMERATE, NULL, NULL},
+    {"domain",       DOC_DOMAIN,        JSPROP_ENUMERATE, NULL, NULL},
+    {"bgColor",      DOC_BG_COLOR,      JSPROP_ENUMERATE, NULL, NULL},
+    {"fgColor",      DOC_FG_COLOR,      JSPROP_ENUMERATE, NULL, NULL},
+    {"linkColor",    DOC_LINK_COLOR,    JSPROP_ENUMERATE, NULL, NULL},
+    {"vlinkColor",   DOC_VLINK_COLOR,   JSPROP_ENUMERATE, NULL, NULL},
+    {"alinkColor",   DOC_ALINK_COLOR,   JSPROP_ENUMERATE, NULL, NULL},
+    {"width",        DOC_WIDTH,         JSPROP_ENUMERATE, NULL, NULL},
+    {"height",       DOC_HEIGHT,        JSPROP_ENUMERATE, NULL, NULL},
     {0}
 };
 
@@ -785,7 +785,8 @@ doc_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_document_class = {
     "Document", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, doc_getProperty, doc_setProperty,
-    doc_list_properties, doc_resolve_name, JS_ConvertStub, doc_finalize
+    doc_list_properties, doc_resolve_name, JS_ConvertStub, doc_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -1587,16 +1588,16 @@ doc_get_object_at(JSContext *cx, JSObject *obj,
 }
 
 static JSFunctionSpec doc_methods[] = {
-    {"clear",           doc_clear,              0},
-    {"close",           doc_close,              0},
-    {"open",            doc_open,               1},
-    {lm_toString_str,   doc_toString,           0},
-    {"write",           doc_write,              0},
-    {"writeln",         doc_writeln,            0},
-    {"captureEvents",   doc_capture_events,     1}, 
-    {"releaseEvents",   doc_release_events,     1},
-    {"getSelection",    doc_get_selection,      0},
-    {"getObjectAt",     doc_get_object_at,      0},
+    {"clear",           doc_clear,              0, 0, 0},
+    {"close",           doc_close,              0, 0, 0},
+    {"open",            doc_open,               1, 0, 0},
+    {lm_toString_str,   doc_toString,           0, 0, 0},
+    {"write",           doc_write,              0, 0, 0},
+    {"writeln",         doc_writeln,            0, 0, 0},
+    {"captureEvents",   doc_capture_events,     1, 0, 0}, 
+    {"releaseEvents",   doc_release_events,     1, 0, 0},
+    {"getSelection",    doc_get_selection,      0, 0, 0},
+    {"getObjectAt",     doc_get_object_at,      0, 0, 0},
     {0}
 };
 

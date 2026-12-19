@@ -144,7 +144,8 @@ extern LJ_JSJ_Init(void);
 static JSClass lm_dummy_class = {
     "Dummy", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 JSObject *lm_DummyObject;
 
@@ -204,9 +205,9 @@ lm_tracing(JSContext *cx, JSObject *obj,
 #endif /* DEBUG */
 
 static JSFunctionSpec lm_global_functions[] = {
-    {"alert",           lm_alert,       0},
+    {"alert",           lm_alert,       0, 0, 0},
 #ifdef DEBUG
-    {"tracing",         lm_tracing,     0},
+    {"tracing",         lm_tracing,     0, 0, 0},
 #endif
     {0}
 };

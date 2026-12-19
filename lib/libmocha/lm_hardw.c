@@ -34,9 +34,9 @@ enum hardware_tinyid {
 };
 
 static JSPropertySpec hardware_props[] = {
-    {"architecture",	HARDWARE_ARCHITECTURE,	JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"clockSpeed",	HARDWARE_CLOCK_SPEED,	JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"ram",		HARDWARE_RAM	,	JSPROP_ENUMERATE | JSPROP_READONLY},
+    {"architecture",	HARDWARE_ARCHITECTURE,	JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"clockSpeed",	HARDWARE_CLOCK_SPEED,	JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"ram",		HARDWARE_RAM	,	JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -107,7 +107,8 @@ hardware_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_hardware_class = {
     "Hardware", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, hardware_getProperty, hardware_getProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, hardware_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, hardware_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)

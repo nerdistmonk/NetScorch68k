@@ -46,18 +46,18 @@ enum url_slot {
 };
 
 static JSPropertySpec url_props[] = {
-    {"href",            URL_HREF,       JSPROP_ENUMERATE},
-    {"protocol",        URL_PROTOCOL,   JSPROP_ENUMERATE},
-    {"host",            URL_HOST,       JSPROP_ENUMERATE},
-    {"hostname",        URL_HOSTNAME,   JSPROP_ENUMERATE},
-    {"port",            URL_PORT,       JSPROP_ENUMERATE},
-    {"pathname",        URL_PATHNAME,   JSPROP_ENUMERATE},
-    {"hash",            URL_HASH,       JSPROP_ENUMERATE},
-    {"search",          URL_SEARCH,     JSPROP_ENUMERATE},
-    {"target",          URL_TARGET,     JSPROP_ENUMERATE},
-    {"text",            URL_TEXT,       JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"x",               URL_X,          JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"y",               URL_Y,          JSPROP_ENUMERATE | JSPROP_READONLY},
+    {"href",            URL_HREF,       JSPROP_ENUMERATE, NULL, NULL},
+    {"protocol",        URL_PROTOCOL,   JSPROP_ENUMERATE, NULL, NULL},
+    {"host",            URL_HOST,       JSPROP_ENUMERATE, NULL, NULL},
+    {"hostname",        URL_HOSTNAME,   JSPROP_ENUMERATE, NULL, NULL},
+    {"port",            URL_PORT,       JSPROP_ENUMERATE, NULL, NULL},
+    {"pathname",        URL_PATHNAME,   JSPROP_ENUMERATE, NULL, NULL},
+    {"hash",            URL_HASH,       JSPROP_ENUMERATE, NULL, NULL},
+    {"search",          URL_SEARCH,     JSPROP_ENUMERATE, NULL, NULL},
+    {"target",          URL_TARGET,     JSPROP_ENUMERATE, NULL, NULL},
+    {"text",            URL_TEXT,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"x",               URL_X,          JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"y",               URL_Y,          JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
     {0}
 };
 
@@ -410,7 +410,8 @@ url_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_url_class = {
     "Url", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, url_getProperty, url_setProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, url_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, url_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -430,7 +431,7 @@ url_toString(JSContext *cx, JSObject *obj,
 }
 
 static JSFunctionSpec url_methods[] = {
-    {lm_toString_str,	url_toString,	0},
+    {lm_toString_str,	url_toString,	0, 0, 0},
     {0}
 };
 
@@ -814,7 +815,8 @@ loc_setProperty(JSContext *cx, JSObject *obj, jsval id,	jsval *vp)
 JSClass lm_location_class = {
     "Location", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, loc_getProperty, loc_setProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, url_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, url_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)
@@ -891,9 +893,9 @@ loc_replace(JSContext *cx, JSObject *obj,
 }
 
 static JSFunctionSpec loc_methods[] = {
-    {lm_toString_str,   loc_toString,  0},
-    {lm_reload_str,     loc_reload,     1},
-    {lm_replace_str,    loc_replace,    1},
+    {lm_toString_str,   loc_toString,  0, 0, 0},
+    {lm_reload_str,     loc_reload,     1, 0, 0},
+    {lm_replace_str,    loc_replace,    1, 0, 0},
     {0}
 };
 

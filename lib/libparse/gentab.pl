@@ -17,7 +17,7 @@
 
 # 
 open(PA_TAGS, "<pa_tags.h");
-open(HASH, "|gperf -T -t -l -Npa_LookupTag -p -k1,\$,2,3,4 > gperf.out.$$");
+open(HASH, "|gperf -T -t -l -F \", 0\" -Npa_LookupTag -p -k1,\$,2,3,4 > gperf.out.$$");
 print HASH 'struct pa_TagTable { char *name; int id; };
 %%
 ';

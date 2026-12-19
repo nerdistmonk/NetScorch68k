@@ -2770,10 +2770,10 @@ enum regexp_tinyid {
 };
 
 static JSPropertySpec regexp_props[] = {
-    {"source",      REGEXP_SOURCE,      JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"global",      REGEXP_GLOBAL,      JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"ignoreCase",  REGEXP_IGNORE_CASE, JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"lastIndex",   REGEXP_LAST_INDEX,  JSPROP_ENUMERATE},
+    {"source",      REGEXP_SOURCE,      JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"global",      REGEXP_GLOBAL,      JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"ignoreCase",  REGEXP_IGNORE_CASE, JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"lastIndex",   REGEXP_LAST_INDEX,  JSPROP_ENUMERATE, NULL, NULL},
     {0}
 };
 
@@ -3051,6 +3051,7 @@ JSClass js_RegExpClass = {
     JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,     regexp_finalize,
     NULL,             NULL,             regexp_call,        NULL,
     regexp_xdrObject,
+    NULL, {0}
 };
 
 static JSBool
@@ -3221,12 +3222,12 @@ regexp_test(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 
 static JSFunctionSpec regexp_methods[] = {
 #if JS_HAS_TOSOURCE
-    {js_toSource_str,   regexp_toString,        0},
+    {js_toSource_str,   regexp_toString,        0, 0, 0},
 #endif
-    {js_toString_str,   regexp_toString,        0},
-    {"compile",         regexp_compile,         1},
-    {"exec",            regexp_exec,            0},
-    {"test",            regexp_test,            0},
+    {js_toString_str,   regexp_toString,        0, 0, 0},
+    {"compile",         regexp_compile,         1, 0, 0},
+    {"exec",            regexp_exec,            0, 0, 0},
+    {"test",            regexp_test,            0, 0, 0},
     {0}
 };
 

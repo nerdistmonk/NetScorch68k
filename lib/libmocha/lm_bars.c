@@ -46,7 +46,7 @@ enum bar_tinyid {
 };
 
 static JSPropertySpec bar_props[] = {
-    {"visible"		, BAR_VISIBLE,	    JSPROP_ENUMERATE},
+    {"visible"		, BAR_VISIBLE,	    JSPROP_ENUMERATE, NULL, NULL},
     {0}
 };
 
@@ -180,7 +180,8 @@ bar_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_bar_class = {
     "Bar", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub,  JS_PropertyStub,    bar_getProperty,     bar_setProperty,
-    JS_EnumerateStub, JS_ResolveStub,     JS_ConvertStub,      bar_finalize
+    JS_EnumerateStub, JS_ResolveStub,     JS_ConvertStub,      bar_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)

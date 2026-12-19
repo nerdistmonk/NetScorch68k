@@ -176,12 +176,13 @@ JSClass lm_layer_array_class = {
     "LayerArray", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub,
     layer_array_getProperty, layer_array_getProperty, JS_EnumerateStub,
-    layer_array_resolve_name, JS_ConvertStub, layer_array_finalize
+    layer_array_resolve_name, JS_ConvertStub, layer_array_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 static JSPropertySpec layer_array_props[] = {
     {lm_length_str, LAYER_ARRAY_LENGTH,
-                    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT},
+                    JSPROP_ENUMERATE | JSPROP_READONLY | JSPROP_PERMANENT, NULL, NULL},
     {0}
 };
 
@@ -412,26 +413,26 @@ char lm_clip_str[] = "clip";
 
 /* Static compositor layer properties */
 static JSPropertySpec layer_props[] = {
-    {"window",              LAYER_WINDOW,       JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"id",                  LAYER_NAME,         JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"name",                LAYER_NAME,         JSPROP_ENUMERATE},
-    {lm_left_str,           LAYER_LEFT,         JSPROP_ENUMERATE},
-    {"x",                   LAYER_LEFT,         JSPROP_ENUMERATE}, /* Synonym for left */
-    {lm_top_str,            LAYER_TOP,          JSPROP_ENUMERATE},
-    {"y",                   LAYER_TOP,          JSPROP_ENUMERATE}, /* Synonym for top */
-    {"pageX",               LAYER_X,            JSPROP_ENUMERATE},
-    {"pageY",               LAYER_Y,            JSPROP_ENUMERATE},
-    {"hidden",              LAYER_HIDDEN,       JSPROP_ENUMERATE},
-    {"layers",              LAYER_CHILDREN,     JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"siblingAbove",        LAYER_SIB_ABOVE,    JSPROP_ENUMERATE | JSPROP_READONLY}, /* FIXME - should be writeable */
-    {"siblingBelow",        LAYER_SIB_BELOW,    JSPROP_ENUMERATE | JSPROP_READONLY}, /* FIXME - should be writeable */
-    {lm_parentLayer_str,    LAYER_PARENT,       JSPROP_ENUMERATE | JSPROP_READONLY},
-    {lm_src_str,            LAYER_SRC,          JSPROP_ENUMERATE},
-    {lm_visibility_str,     LAYER_VISIBILITY,   JSPROP_ENUMERATE},
-    {"above",               LAYER_ABOVE,        JSPROP_ENUMERATE | JSPROP_READONLY},
-    {"below",               LAYER_BELOW,        JSPROP_ENUMERATE | JSPROP_READONLY},
-    {lm_zindex_str,         LAYER_ZINDEX,       JSPROP_ENUMERATE},
-    {lm_bgcolor_str,        LAYER_BGCOLOR,      JSPROP_ENUMERATE},
+    {"window",              LAYER_WINDOW,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"id",                  LAYER_NAME,         JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"name",                LAYER_NAME,         JSPROP_ENUMERATE, NULL, NULL},
+    {lm_left_str,           LAYER_LEFT,         JSPROP_ENUMERATE, NULL, NULL},
+    {"x",                   LAYER_LEFT,         JSPROP_ENUMERATE, NULL, NULL}, /* Synonym for left */
+    {lm_top_str,            LAYER_TOP,          JSPROP_ENUMERATE, NULL, NULL},
+    {"y",                   LAYER_TOP,          JSPROP_ENUMERATE, NULL, NULL}, /* Synonym for top */
+    {"pageX",               LAYER_X,            JSPROP_ENUMERATE, NULL, NULL},
+    {"pageY",               LAYER_Y,            JSPROP_ENUMERATE, NULL, NULL},
+    {"hidden",              LAYER_HIDDEN,       JSPROP_ENUMERATE, NULL, NULL},
+    {"layers",              LAYER_CHILDREN,     JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"siblingAbove",        LAYER_SIB_ABOVE,    JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL}, /* FIXME - should be writeable */
+    {"siblingBelow",        LAYER_SIB_BELOW,    JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL}, /* FIXME - should be writeable */
+    {lm_parentLayer_str,    LAYER_PARENT,       JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {lm_src_str,            LAYER_SRC,          JSPROP_ENUMERATE, NULL, NULL},
+    {lm_visibility_str,     LAYER_VISIBILITY,   JSPROP_ENUMERATE, NULL, NULL},
+    {"above",               LAYER_ABOVE,        JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {"below",               LAYER_BELOW,        JSPROP_ENUMERATE | JSPROP_READONLY, NULL, NULL},
+    {lm_zindex_str,         LAYER_ZINDEX,       JSPROP_ENUMERATE, NULL, NULL},
+    {lm_bgcolor_str,        LAYER_BGCOLOR,      JSPROP_ENUMERATE, NULL, NULL},
     {0}
 };
 
@@ -1045,7 +1046,8 @@ JSClass lm_layer_class = {
     "Layer", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, layer_getProperty, layer_setProperty,
     JS_EnumerateStub, layer_resolve_name, JS_ConvertStub, layer_finalize,
-    NULL, layer_check_access
+    NULL, layer_check_access,
+    NULL, NULL, NULL, NULL, {0}
 };
 
 /* JS native method:
@@ -1755,23 +1757,23 @@ layer_initStandardObjects(JSContext *cx, JSObject *obj, uint argc, jsval *argv,
    table is set to zero, so that argc is the actual number of arguments
    passed by the user. */
 static JSFunctionSpec layer_methods[] = {
-    {"offset",         offset_layer,    0},
-    {"moveBy",         offset_layer,    0},
-    {"moveTo",         move_layer_rel,  0},
-    {"moveToAbsolute", move_layer_abs,  0},
-    {"resize",         resize_layer_to, 0},
-    {"resizeTo",       resize_layer_to, 0},
-    {"resizeBy",       resize_layer_by, 0},
-    {"moveAbove",      move_above,      0},
-    {"moveBelow",      move_below,      0},
-    {"load",           load_layer,      0},
-    {"captureEvents",  layer_capture,   0},
-    {"releaseEvents",  layer_release,   0},
-    {"enableExternalCapture",   layer_enable_external_capture,  0 },
-    {"disableExternalCapture",  layer_disable_external_capture, 0 },
-    {"compromisePrincipals",    layer_compromise_principals,    0 },
-    {"downgradePrincipals",     layer_downgrade_principals,     0 },
-    {"initStandardObjects", layer_initStandardObjects, 0},
+    {"offset",         offset_layer,    0, 0, 0},
+    {"moveBy",         offset_layer,    0, 0, 0},
+    {"moveTo",         move_layer_rel,  0, 0, 0},
+    {"moveToAbsolute", move_layer_abs,  0, 0, 0},
+    {"resize",         resize_layer_to, 0, 0, 0},
+    {"resizeTo",       resize_layer_to, 0, 0, 0},
+    {"resizeBy",       resize_layer_by, 0, 0, 0},
+    {"moveAbove",      move_above,      0, 0, 0},
+    {"moveBelow",      move_below,      0, 0, 0},
+    {"load",           load_layer,      0, 0, 0},
+    {"captureEvents",  layer_capture,   0, 0, 0},
+    {"releaseEvents",  layer_release,   0, 0, 0},
+    {"enableExternalCapture",   layer_enable_external_capture,  0, 0, 0 },
+    {"disableExternalCapture",  layer_disable_external_capture, 0, 0, 0 },
+    {"compromisePrincipals",    layer_compromise_principals,    0, 0, 0 },
+    {"downgradePrincipals",     layer_downgrade_principals,     0, 0, 0 },
+    {"initStandardObjects", layer_initStandardObjects, 0, 0, 0},
     {0}
 };
 
@@ -2562,12 +2564,12 @@ typedef struct JSRect {
 
 /* Static compositor rect properties */
 static JSPropertySpec rect_props[] = {
-    {lm_left_str,           RECT_LEFT,         JSPROP_ENUMERATE},
-    {lm_top_str,            RECT_TOP,          JSPROP_ENUMERATE},
-    {lm_right_str,          RECT_RIGHT,        JSPROP_ENUMERATE},
-    {lm_bottom_str,         RECT_BOTTOM,       JSPROP_ENUMERATE},
-    {"height",              RECT_HEIGHT,       JSPROP_ENUMERATE},
-    {"width",               RECT_WIDTH,        JSPROP_ENUMERATE},
+    {lm_left_str,           RECT_LEFT,         JSPROP_ENUMERATE, NULL, NULL},
+    {lm_top_str,            RECT_TOP,          JSPROP_ENUMERATE, NULL, NULL},
+    {lm_right_str,          RECT_RIGHT,        JSPROP_ENUMERATE, NULL, NULL},
+    {lm_bottom_str,         RECT_BOTTOM,       JSPROP_ENUMERATE, NULL, NULL},
+    {"height",              RECT_HEIGHT,       JSPROP_ENUMERATE, NULL, NULL},
+    {"width",               RECT_WIDTH,        JSPROP_ENUMERATE, NULL, NULL},
     {0}
 };
 
@@ -2790,7 +2792,8 @@ rect_finalize(JSContext *cx, JSObject *obj)
 static JSClass rect_class = {
     "Rect", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, rect_getProperty, rect_setProperty,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, rect_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, rect_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 PR_STATIC_CALLBACK(JSBool)

@@ -1223,3 +1223,15 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - `jslock.c`: the SPARC asm used old multi-line string literals;
     now joined string literals.
   - No object file changed; host harness passes.
+- missing-field-initializers in the 1998 code (931 warnings, now 0).
+  Static tables now spell out every field:
+  - JSFunctionSpec, JSPropertySpec, JSConstDoubleSpec, JSObjectOps,
+    jsscan `struct keyword`, libi18n `csname2id_t` and the three
+    `XP_AllocStructInfo` initializers get explicit zeros.
+  - JSClass: new `JSCLASS_NO_OPTIONAL_MEMBERS` in `jsapi.h` (as in later
+    SpiderMonkey) for classes that set no optional hooks; explicit zeros
+    for the rest.
+  - `lib/libparse/gentab.pl` passes gperf `-F ", 0"`, and `pa_hash.c` is
+    regenerated so its empty slots are `{"", 0}`.
+  - Data sections are byte-identical; code differs only in `__LINE__`
+    constants. Host harness passes.

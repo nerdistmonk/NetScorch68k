@@ -75,14 +75,16 @@ JS_FRIEND_DATA(JSObjectOps) js_ObjectOps = {
     js_Enumerate,       js_CheckAccess,
     NULL,               NATIVE_DROP_PROPERTY,
     js_Call,            js_Construct,
-    NULL,               js_HasInstance
+    NULL,               js_HasInstance,
+    {0}
 };
 
 JSClass js_ObjectClass = {
     js_Object_str,
     0,
     JS_PropertyStub,  JS_PropertyStub,  JS_PropertyStub,  JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,   JS_FinalizeStub
+    JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,   JS_FinalizeStub,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 #if JS_HAS_OBJ_PROTO_PROP
@@ -721,11 +723,11 @@ static JSFunctionSpec object_methods[] = {
     {js_toSource_str,   js_obj_toSource,        0, 0, OBJ_TOSTRING_EXTRA},
 #endif
     {js_toString_str,	js_obj_toString,	0, 0, OBJ_TOSTRING_EXTRA},
-    {js_valueOf_str,	obj_valueOf,		0},
+    {js_valueOf_str,	obj_valueOf,		0, 0, 0},
     {js_eval_str,	obj_eval,		1, 0, 1},
 #if JS_HAS_OBJ_WATCHPOINT
-    {"watch",           obj_watch,              2},
-    {"unwatch",         obj_unwatch,            1},
+    {"watch",           obj_watch,              2, 0, 0},
+    {"unwatch",         obj_unwatch,            1, 0, 0},
 #endif
     {0}
 };
@@ -862,7 +864,8 @@ static JSObjectOps with_object_ops = {
     with_GetAttributes,     with_SetAttributes,
     with_DeleteProperty,    with_DefaultValue,
     with_Enumerate,         with_CheckAccess,
-    with_ThisObject,        NATIVE_DROP_PROPERTY
+    with_ThisObject,        NATIVE_DROP_PROPERTY,
+    NULL, NULL, NULL, NULL, {0}
 };
 
 static JSObjectOps *
@@ -877,7 +880,8 @@ JSClass js_WithClass = {
     0,
     JS_PropertyStub,  JS_PropertyStub,  JS_PropertyStub,  JS_PropertyStub,
     JS_EnumerateStub, JS_ResolveStub,   JS_ConvertStub,   JS_FinalizeStub,
-    with_getObjectOps
+    with_getObjectOps,
+    NULL, NULL, NULL, NULL, NULL, {0}
 };
 
 #if JS_HAS_OBJ_PROTO_PROP

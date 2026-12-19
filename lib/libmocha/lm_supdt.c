@@ -42,9 +42,9 @@ enum su_slot {
 };
 
 static JSPropertySpec su_props[] = {
-    { "src",	SU_SRC,	JSPROP_READONLY },
-    { "silent",	SU_SILENT,	JSPROP_READONLY },
-    { "force",	SU_FORCE,	JSPROP_READONLY },
+    { "src",	SU_SRC,	JSPROP_READONLY, NULL, NULL },
+    { "silent",	SU_SILENT,	JSPROP_READONLY, NULL, NULL },
+    { "force",	SU_FORCE,	JSPROP_READONLY, NULL, NULL },
 	{0}
 };
 
@@ -120,7 +120,8 @@ su_finalize(JSContext *cx, JSObject *obj)
 JSClass lm_softup_class = {
     "SoftUpdate", JSCLASS_HAS_PRIVATE,
     JS_PropertyStub, JS_PropertyStub, su_getProperty, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, su_finalize
+    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, su_finalize,
+    JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
 /*
