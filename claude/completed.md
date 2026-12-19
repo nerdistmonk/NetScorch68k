@@ -1037,3 +1037,7 @@ the plan, and open issues found along the way are listed in `plan.md`.
   `PL_strcat` with three arguments for `PL_strncat` (unreached code).
   Path parameters are `const`, as NSPR declares them. Pages, images and
   revisits checked in the emulator.
+- Netscape's 1998 site crawler (`network/main/crawler.c`, `pagescan.c`,
+  `robotxt.c`, `htmparse.c`) is left out of the app and the host harness
+  (`list(FILTER ...)` in both `CMakeLists.txt`): nothing calls it. The
+  sources stay as reference.

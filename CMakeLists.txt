@@ -63,6 +63,8 @@ foreach(d ${ENGINE_DIRS})
 	file(GLOB F ${S}/${d}/*.c)
 	list(APPEND ENGINE_SRC ${F})
 endforeach()
+# Netscape's 1998 site crawler: nothing calls it.
+list(FILTER ENGINE_SRC EXCLUDE REGEX "/network/main/(crawler|pagescan|robotxt|htmparse)\\.c$")
 add_library(engine STATIC ${ENGINE_SRC}
 	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/mochastubs.c
 	${FE}/posix68k.c ${FE}/prefs68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c

@@ -38,6 +38,8 @@ endforeach()
 # mkinit.c is the Unix front end's converter setup; nethost.c does the Mac
 # one instead.
 list(REMOVE_ITEM NET_SRC ${S}/network/main/mkinit.c)
+# Netscape's 1998 site crawler: nothing calls it.
+list(FILTER NET_SRC EXCLUDE REGEX "/network/main/(crawler|pagescan|robotxt|htmparse)\\.c$")
 file(GLOB DS_SRC ${S}/nsprpub/lib/ds/*.c ${S}/nsprpub/lib/libc/src/*.c)
 # plevent.c needs NSPR internals (event queues); netlib doesn't use it.
 list(REMOVE_ITEM DS_SRC ${S}/nsprpub/lib/ds/plevent.c)
