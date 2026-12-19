@@ -93,8 +93,8 @@ Left:
   milestone 3: characters Mac Roman lacks (`&euro;`, `&alpha;`,
   `&rarr;`) show as `?` until the character-set work, and `IFRAME`
   shows its fallback content until frames exist. ACCESSKEY is left
-  out on purpose; see `unimplemented.md`. CSS is separate
-  (Netscape 4's CSS1 is partial).
+  out on purpose; see `unimplemented.md`. CSS is separate (milestone
+  3, "CSS").
 
 Open issues found along the way:
 
@@ -220,9 +220,101 @@ are sent over HTTPS only.
   fallback content.
 - Bookmarks menu.
 - `gophers://` once HTTPS is in.
+- Native CSS1 (see "CSS" below).
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.
+
+#### CSS
+
+**Today no CSS applies at all.** Netscape 4 turned each style sheet into
+JavaScript Style Sheets source (`csstojs.c`), ran it in mocha to fill
+`document.tags`/`classes`/`ids`, and looked those up per element
+(`jss_GetStyleForTopTag`, `libstyle.c`). With JavaScript off,
+`lo_ProcessStyleAttribute` and the `<STYLE>` end tag (`layscrip.c`) drop
+the sheet at `LM_CanDoJS`, and external sheets are converted in the
+mocha thread (`et_mocha.c`). Seen in the guest: seven CSS1 test pages
+(selectors, fonts, colour and background, text, box, layout, units)
+draw as plain HTML, `style="color:green"` included.
+
+**Goal:** CSS1 (W3C Recommendation, 2008 errata) done properly and
+without JavaScript. Where CSS1 is vague, follow CSS 2.2, which defines
+the same features precisely. JSSS (`<STYLE type="text/javascript">`,
+`document.tags`) is dropped, as KEYGEN was: no site uses it.
+
+**Keep the layout interface.** Layout reads styles only through the
+style stack (`STYLESTACK_PushTag`/`GetStyleByIndex`, `stystack.c`) and
+the per-element `StyleStruct` (`STYLESTRUCT_GetString`/`GetNumber`,
+`stystruc.c`), keyed by the JSSS names in `laystyle.h` (`fontSize`,
+`marginLeft`). Each element's struct holds only its own declared
+values; layout does inheritance through its own font and margin stacks.
+A struct keeps a declaration if its priority is at least the old one's,
+so applying matching rules in source order with priority =
+importance + specificity gives the CSS cascade. The native code fills
+the same structs, so `laytags.c` needs no change to start with.
+
+**Stage 1: parser and cascade** (new `lib/libstyle/css1*.c`, replacing
+`csstojs.c`, the generated `csslex.c`/`csstab.c` with no sources,
+`jssrules.c` and the JSSS half of `libstyle.c`):
+- Tokenizer and parser following CSS 2.2 section 4 (core syntax and
+  error recovery; CSS1 section 7.1 is the same rule): unknown
+  properties, bad values and unknown at-rules are skipped, comments,
+  escapes and `<!--`/`-->` handled.
+- Selectors: type, `.class`, `#id`, descendant, `:link`/`:visited`/
+  `:active`, `:first-line`/`:first-letter`, grouping. A selector with
+  anything else (`>`, `[attr]`, `*`) is dropped whole, as CSS 2.2
+  requires, until a later stage adds it.
+- Declarations: `!important`; shorthands (`font`, `margin`, `padding`,
+  `border*`, `background`, `list-style`) expanded at parse time into
+  the longhand names layout reads; values checked against each
+  property's CSS1 grammar and stored as layout expects (strings, or
+  `SS_Number` with units).
+- `@import` (before any rule) and `@media` (apply `all` and `screen`,
+  skip the rest). `@media` is CSS2, but modern sites put much of their
+  CSS in it.
+- Rules indexed by the rightmost simple selector (id, class, tag), so
+  an element only tests the rules that could match it. Descendant
+  parts are matched against the tag stack. Class lists
+  (`class="a b"`) are matched word by word.
+- Cascade: user-agent (layout's built-in HTML rendering), then author
+  sheets in document order, then `!important`. The `style` attribute
+  is parsed as a declaration list straight into the element's struct
+  at ID-beating priority, replacing today's hack of renaming the
+  attribute, cloning the tag and blocking layout on a script.
+- `<STYLE>` (`type` absent or `text/css`, `media` honoured) is parsed
+  when its end tag arrives, with no layout block. `<LINK
+  rel=stylesheet>` and `@import` are fetched through netlib into a
+  small collecting stream; layout blocks until they arrive (as now),
+  then parses them. A failed fetch unblocks without a sheet. Each
+  sheet's URLs resolve against the sheet's own URL.
+- The `browser.enable_style_sheets` pref still turns CSS off.
+
+Host tests: the parser and cascade build into the host harness with a
+fake tag stack, so tokenizing, error recovery, shorthands, specificity
+and matching are tested there under ASan/UBSan. The guest is only for
+drawing.
+
+**Stage 2: layout gaps**, found with the CSS1 test pages (to be kept in
+`claude/tests/css1/`, one page per area, green = pass). Ordered by how
+much real pages need them: `display:none`; colour, fonts and text
+properties; margins and padding on blocks; `background-color` and
+`background-image` on blocks (today faked by wrapping the block in a
+table, `use_table_for_box`); borders; `width`/`height`; `float` on any
+element (today only images and tables) and `clear` on blocks (`<div
+style="clear:left">` sits beside the float); list styles;
+`white-space`; `:first-line`/`:first-letter`; `background-position`
+and `background-attachment` (`fixed` may draw as `scroll`, which CSS1
+allows). Each property's inheritance is checked against the spec,
+since layout's stacks may pop some too early.
+
+**Later, case by case:** cheap, common CSS 2.1 parts once CSS1 is done
+(`*`, `>`, attribute selectors, `display:inline-block`, `position:
+relative`). Not planned: flexbox, grid, transitions, web fonts.
+
+**Measure on the IIci:** parse time and memory for a large modern sheet
+(100 KB or more, mostly rules that match nothing). If it's too slow,
+skip rules whose selectors can't match HTML 4 elements at parse time,
+or cap sheet size.
 
 ### 4. JavaScript
 
