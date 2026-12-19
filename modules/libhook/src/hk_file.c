@@ -156,7 +156,6 @@ void
 HK_JSErrorReporter(JSContext *cx, const char *message, JSErrorReport *report)
 {
 	char *last;
-	int i, j, k, n;
 	const char *s, *t;
 
 	last = PR_sprintf_append(0, "An error occurred reading the HTML hook file.");

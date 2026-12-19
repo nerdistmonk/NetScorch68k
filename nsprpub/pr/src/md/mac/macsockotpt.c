@@ -1426,7 +1426,6 @@ PRInt32 _MD_poll(PRPollDesc *pds, PRIntn npds, PRIntervalTime timeout)
 {
     PRPollDesc *pd, *epd;
     PRInt32 n = 0;
-	PRThread *me = _PR_MD_CURRENT_THREAD();
 	PRIntervalTime sleepTime;
     PRIntervalTime timein = PR_IntervalNow();
 	

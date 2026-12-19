@@ -124,7 +124,6 @@ PR_IMPLEMENT(PRStatus) PR_NewThreadPrivateIndex(
     else
     {
         PRThreadPrivateDTOR *old = NULL;
-		PRIntn _is;
 
         _PR_LOCK_TPINDEX();
         if (_pr_tpd_highwater >= _pr_tpd_length)
@@ -191,7 +190,6 @@ PR_IMPLEMENT(PRStatus) PR_SetThreadPrivate(PRUintn index, void *priv)
     }
     else
     {
-		PRIntn _is;
 
         _PR_LOCK_TPINDEX();
         if ((NULL == self->privateData) || (self->tpdLength <= index))

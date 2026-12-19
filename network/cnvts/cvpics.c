@@ -344,7 +344,6 @@ net_PICSLabelFinderStream (int         format_out,
 {
     DataObject* obj;
 	NET_StreamClass *new_stream;
-	PRBool is_html_stream = PR_FALSE;
 
     TRACEMSG(("Setting up PICSLabelFinder stream. Have URL: %s\n", URL_s->address));
 

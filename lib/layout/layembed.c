@@ -271,9 +271,11 @@ lo_FormatEmbedObject(MWContext* context, lo_DocState* state,
 					 PA_Tag* tag , LO_EmbedStruct* embed, Bool streamStarted,
 					 uint32 param_count, char** param_names, char** param_values)
 {
+#ifndef OJI
 	uint32 count;
 	int32 typeIndex = -1;
 	int32 classidIndex = -1;
+#endif
 
 #ifdef OJI
     LO_NVList_Init(&embed->attributes);
@@ -358,7 +360,6 @@ lo_FormatEmbedObject(MWContext* context, lo_DocState* state,
 	if (param_count > 0)
 	{
 #ifdef OJI
-        int i;
 
         /* Add all <PARAM> tag parameters to the parameters list */
         embed->parameters.names = (char**) PA_ALLOC(param_count*sizeof(char*));

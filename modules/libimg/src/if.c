@@ -1195,7 +1195,6 @@ void
 il_image_complete(il_container *ic)
 {
     NI_PixmapHeader *src_header = ic->src_header;
-    IL_GroupContext *img_cx = ic->img_cx;
     IL_DisplayType display_type = ic->display_type;
 
 	if (ic->state == IC_ABORT_PENDING) {

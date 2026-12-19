@@ -3633,7 +3633,6 @@ XP_Bool LO_IsEmptyCell(LO_CellStruct *cell)
         /* Unlikely, but if nothing inside cell, we're empty! */
         if(element)
         {
-            LO_Element *pNext = element->lo_any.next;
             while(element)
             {
                 /* Any non-text element except linefeed is not "empty"

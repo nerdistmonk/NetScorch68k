@@ -1050,6 +1050,7 @@ PR_IMPLEMENT(PRThread*) _PR_CreateThread(PRThreadType type,
 				     PRUint32 stackSize,
                      PRUint32 flags)
 {
+    PRThread *me;
     PRThread *thread = NULL;
     PRThreadStack *stack;
     char *top;
@@ -1299,6 +1300,7 @@ PR_IMPLEMENT(PRThread*) _PR_CreateThread(PRThreadType type,
 	 */
         PR_Unlock(_pr_activeLock);
 
+        me = _PR_MD_CURRENT_THREAD();    /* the creating thread */
         if ( (thread->flags & _PR_IDLE_THREAD) || _PR_IS_NATIVE_THREAD(me) )
             thread->cpu = _PR_GetPrimordialCPU();
         else

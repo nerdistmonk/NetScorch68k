@@ -1142,3 +1142,19 @@ the plan, and open issues found along the way are listed in `plan.md`.
     old type and cast back before the call (a defined round trip);
     the cast now goes through `void (*)(void)`.
   - Host harness and emulator pages pass.
+- unused-variable in the 1998 code (55 warnings, now 0). Most are
+  removed; those used only under `IDCT_SCALING_SUPPORTED`, `OJI`,
+  `DOM`, `XP_WIN`, `ALLOW_IMPORT`, `HAVE_SOCKET_REUSEADDR` or
+  `HAVE_SOCKET_KEEPALIVE` are now declared under the same condition.
+  - `jsautocf.c`: the `PREF_EvaluateJSBuffer` call is kept, without
+    its unused result.
+  - `bkmks.c` `bm_SortSilent_1`: `(void)GETFRAME(context)` keeps its
+    DEBUG assertion.
+  - `mkaccess.c`: the outer `date` was shadowed by an inner one.
+  - NSPR `_PR_IS_NATIVE_THREAD(t)` now evaluates `t` as `(void)`.
+    That exposed `_PR_CreateThread` passing an undeclared `me`, which
+    the old macro had dropped. `me` is now declared as the creating
+    thread, as in later NSPR.
+  - Where a removed local was a parameter's only use (5 stream
+    callbacks), the parameter is marked `(void)`.
+  - Host harness and emulator pages pass.

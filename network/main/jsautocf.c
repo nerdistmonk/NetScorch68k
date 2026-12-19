@@ -159,7 +159,7 @@ PRIVATE int jsacf_read_config(void)
  */
 PRIVATE int jsacf_write(NET_StreamClass *stream, CONST char *buf, int32 len)
 {
-	JSACF_Object *obj=stream->data_object;	
+    (void)stream;
     if (len > 0) {
 	if (!jsacf_src_buf)
 	    jsacf_src_buf = (char*)PR_Malloc(len + 1);
@@ -189,8 +189,8 @@ extern int PREF_EvaluateJSBuffer(char * js_buffer, size_t length);
  
 PRIVATE void jsacf_complete(NET_StreamClass *stream)
 {
-	JSACF_Object *obj=stream->data_object;
-	int err = PREF_EvaluateJSBuffer(jsacf_src_buf,jsacf_src_len);	
+	(void)stream;
+	PREF_EvaluateJSBuffer(jsacf_src_buf,jsacf_src_len);
 	if (jsacf_src_buf) PR_Free(jsacf_src_buf);
 }
 

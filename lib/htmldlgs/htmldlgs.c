@@ -342,7 +342,6 @@ XP_PutDialogStringsToStream(HTMLDialogStream *stream, XPDialogStrings *strs,
     SECStatus rv;
     char *src, *token, *junk;
     int argnum;
-    void *proto_win = stream->stream->window_id;    
     src = strs->contents;
     
     while ((token = PORT_Strchr(src, '%'))) {
@@ -1223,7 +1222,6 @@ XP_MakeHTMLDialogWithChrome(void *proto_win, XPDialogInfo *dialogInfo,
 			    int titlenum, XPDialogStrings *strings,
 			    Chrome *chrome, void *arg, PRBool utf8CharSet)
 {
-    void *cx;
     SECStatus rv;
     XPDialogState *state;
     PRArenaPool *arena = NULL;

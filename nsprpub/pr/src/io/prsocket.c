@@ -396,7 +396,9 @@ PRIntervalTime timeout)
 static PRStatus PR_CALLBACK SocketBind(PRFileDesc *fd, const PRNetAddr *addr)
 {
 	PRInt32 result;
+#ifdef HAVE_SOCKET_REUSEADDR
 	int one = 1;
+#endif
 
 	PR_ASSERT(IsValidNetAddr(addr) == PR_TRUE);
 
@@ -1040,7 +1042,9 @@ PR_IMPLEMENT(const PRIOMethods*) PR_GetUDPMethods()
 PR_IMPLEMENT(PRFileDesc*) PR_Socket(PRInt32 domain, PRInt32 type, PRInt32 proto)
 {
 	PRInt32 osfd;
+#ifdef HAVE_SOCKET_KEEPALIVE
 	int one = 1;
+#endif
 	PRFileDesc *fd;
 
 	if (!_pr_initialized) _PR_ImplicitInitialization();

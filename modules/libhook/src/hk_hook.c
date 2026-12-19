@@ -91,7 +91,6 @@ HK_CallHook(int32 hook_id, void *extra, int32 window_id,
 		char *hook_str, char **hook_ret)
 {
 	const char *hook_func;
-	intn ok;
 	jsval tmp_val;
 	jsval argv[2];
 	JSContext *j_context;

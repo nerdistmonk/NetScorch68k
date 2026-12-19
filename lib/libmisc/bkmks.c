@@ -6721,7 +6721,6 @@ bm_SortSelected_1(MWContext* context, BM_Entry* header, BM_SortType enSortType )
 static void
 bm_SortSilent_1(MWContext* context, BM_Entry* header, BM_SortType enSortType )
 {
-  BM_Frame* f = GETFRAME(context);
   BM_Entry** list = NULL;
   int numlist;
   BM_Entry* entry;
@@ -6734,6 +6733,7 @@ bm_SortSilent_1(MWContext* context, BM_Entry* header, BM_SortType enSortType )
   int (*pfSort)(const void *, const void *);
 #endif
 
+  (void)GETFRAME(context);    /* asserts this is a bookmarks context */
   XP_ASSERT(BM_ISHEADER(header));
   
   switch( enSortType )

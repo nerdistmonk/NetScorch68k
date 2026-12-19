@@ -325,7 +325,6 @@ lo_parse_style_RGB_functional_notation(char *rgb,
 
 	while(value && index < 3)
 	{
-		XP_Bool is_percentage = FALSE;
 		int scaled_value;
 
 		value = XP_StripLine(value);
@@ -2940,7 +2939,6 @@ static void
 lo_internal_image(MWContext *context, LO_ImageStruct *lo_image, int icon_number,
                   int icon_width, int icon_height)
 {
-    int bw = lo_image->border_width;
     XP_Bool had_size = lo_image->width && lo_image->height;
 
 

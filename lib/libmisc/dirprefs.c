@@ -727,7 +727,6 @@ int DIR_GetComposeNameCompletionAddressBook (XP_List *wholeList, DIR_Server **ca
 
 static char *DIR_GetStringPref (const char *prefRoot, const char *prefLeaf, char *scratch, const char *defaultValue)
 {
-	int valueLength = 0;
 	char *value = NULL;
 	XP_STRCPY(scratch, prefRoot);
 	XP_STRCAT (scratch, prefLeaf);
@@ -1267,7 +1266,6 @@ static int DIR_GetPrefsFromBranch (XP_List **list, const char *pabFile, const ch
 	int result = 0;
 	XP_Bool hasPAB = FALSE;
 	DIR_Server *pNewServer = NULL;
-	char *newfilename = NULL;
 
 	if (*list)
 		DIR_DeleteServerList(*list);
@@ -2165,7 +2163,6 @@ XP_Bool DIR_IsAttributeExcludedFromHtml (DIR_Server *s, const char *attrib)
 
 static void dir_PushStringToPrefs (DIR_Server *s, char **curVal, const char *newVal, const char *name)
 {
-	XP_List *servers = NULL;
 	XP_List *walkList = NULL;
 	DIR_Server *walkServer = NULL;
 	XP_Bool found = FALSE;

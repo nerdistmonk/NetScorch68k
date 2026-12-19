@@ -1661,9 +1661,7 @@ JSBool PR_CALLBACK pref_NativeSetConfig
 JSBool PR_CALLBACK pref_NativeGetPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
-	void* value = NULL;
 	PrefNode* pref;
-	XP_Bool prefExists = TRUE;
 	
     if (argc >= 1 && JSVAL_IS_STRING(argv[0]))
     {
@@ -2048,7 +2046,6 @@ pref_ErrorReporter(JSContext *cx, const char *message,
 {
 	char *last;
 
-	int i, j, k, n;
 	const char *s, *t;
 
 	last = PR_sprintf_append(0, "An error occurred reading the startup configuration file.  "

@@ -141,7 +141,7 @@ typedef struct ScanStream_ {
 static void 
 xpm_scan_literal (OutputStream * o, char c)
 {
-	ScanStream * s = (ScanStream *) o;
+    (void)o;
 }
 
 static void

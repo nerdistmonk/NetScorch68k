@@ -2615,7 +2615,7 @@ NET_SetCookieStringFromHttp(FO_Present_Types outputFormat,
 	*  the cookie being set is defined as inline so we need to do what the user wants us
 	*  to based on his preference to deal with foreign cookies. If it's not inline, just set
 	*  the cookie. */
-	char *ptr=NULL, *date=NULL;
+	char *ptr=NULL;
 	time_t gmtCookieExpires=0, expires=0;
 
 	if(CLEAR_CACHE_BIT(outputFormat) != FO_PRESENT && CLEAR_CACHE_BIT(outputFormat) != FO_SAVE_AS)

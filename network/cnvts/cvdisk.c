@@ -42,7 +42,7 @@ PRIVATE int net_SaveToDiskWrite (NET_StreamClass *stream, CONST char* s, int32 l
  */
 PRIVATE unsigned int net_SaveToDiskWriteReady (NET_StreamClass * stream)
 {
-   DataObject *obj=stream->data_object;
+   (void)stream;
    return(MAX_WRITE_READY);  /* always ready for writing */ 
 }
 

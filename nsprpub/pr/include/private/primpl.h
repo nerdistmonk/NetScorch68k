@@ -332,7 +332,7 @@ PR_EXTERN(PRInt32)                      _pr_intsOff;
 
 #define _PR_THREAD_SWITCH_CPU(_thread, _newCPU)
 
-#define _PR_IS_NATIVE_THREAD(thread) 1
+#define _PR_IS_NATIVE_THREAD(thread) ((void)(thread), 1)
 #define _PR_IS_NATIVE_THREAD_SUPPORTED() 1
 
 #else
@@ -362,7 +362,7 @@ PR_EXTERN(PRInt32)                      _pr_intsOff;
 
 #ifdef _PR_LOCAL_THREADS_ONLY 
 
-#define _PR_IS_NATIVE_THREAD(thread) 0
+#define _PR_IS_NATIVE_THREAD(thread) ((void)(thread), 0)
 #define _PR_THREAD_LOCK(_thread)
 #define _PR_THREAD_UNLOCK(_thread)
 #define _PR_RUNQ_LOCK(cpu)

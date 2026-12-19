@@ -315,7 +315,9 @@ static XP_Bool ConvertStyleSheet(css_node stylesheet, StyleBuffer sb)
 {
 
 #if (ALLOW_IMPORT || ALLOW_FONTDEF)
+#if ALLOW_IMPORT
     XP_Bool translate_rules = 1;
+#endif
 
     /* CSS1 requires @import productions occurring after
      * ruleset productions to be ignored.  This is implemented
@@ -808,8 +810,6 @@ static void ConvertToLink(css_node rule, int rel_type, StyleBuffer sb)
 {
     int len;
     char * ptr;
-    char ch;
-    char hexbuf[4];
 
     if (rule && rule->string) {
         if ((NODE_IMPORT_URL == rule->node_id) || 

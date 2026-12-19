@@ -1895,8 +1895,6 @@ PA_HasMocha(PA_Tag *tag)
 	char *param_ptr;
 	char tchar;
 	int32 len;
-	PA_Block buff;
-	char *locked_buff;
 
 	/*
 	 * Punt on obvious error
@@ -2138,7 +2136,6 @@ PA_HasMocha(PA_Tag *tag)
                 pa_TagEqual(PARAM_ONRESIZE, param_ptr))
 
 			{
-				char *vend_ptr;
 
 				/*
 				 * Restore character after parameter name

@@ -1519,7 +1519,6 @@ doc_get_object_at(JSContext *cx, JSObject *obj,
     MochaDecoder *decoder;
     LO_Element *pElement;
     CL_Layer *layer;
-    JSObject *xy_obj = 0;
     LO_AnchorData *anchor;
     int32 x, y;
     int16 type;

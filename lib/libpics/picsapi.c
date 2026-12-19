@@ -72,7 +72,6 @@ target_callback(CSLabel_t *pCSLabel,
 	else if(target ==  CSLLTC_RATING)
 	{
     	PICS_RatingsStruct *rating_struct = cd->rs;
-        LabelOptions_t * lo = CSLabel_getLabelOptions(pCSLabel);
 
 		ratingname =  CSLabel_getRatingName(pCSLabel);
 

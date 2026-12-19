@@ -48,7 +48,9 @@ hardware_getProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
     MWContext *context;
     JSHardware *hardware;
     jsint slot;
+#ifdef XP_WIN
     char * arch;
+#endif
 
     if (!JSVAL_IS_INT(id))
 	return JS_TRUE;
