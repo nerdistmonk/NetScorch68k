@@ -16,6 +16,9 @@
 #include <Files.h>
 #include <ToolUtils.h>
 #include <Events.h>
+#include <Processes.h>
+#include <AppleEvents.h>
+#include <Aliases.h>
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
@@ -41,6 +44,8 @@ typedef struct download {
 	unsigned long drawn; /* TickCount of the last progress drawn */
 	int finished; /* netlib has called the exit routine */
 	int alerted; /* an error has been shown for it */
+	int saved; /* the whole file was written and kept */
+	uint32 open_with; /* the creator of the app to open it with, or 0 */
 	Str255 status;
 } download;
 
@@ -237,6 +242,7 @@ static void close_file(download *d, int keep)
 		return;
 	FSClose(d->ref);
 	d->ref = 0;
+	d->saved = keep;
 	if (keep)
 		FlushVol(NULL, d->spec.vRefNum);
 	else
@@ -261,6 +267,155 @@ static void file_alert(const StringPtr name, const char *what, OSErr err)
 	else
 		sprintf(msg, "Couldn't %s \322%s\323 (error %d).", what, cname,
 			(int)err);
+	fe_note(msg);
+}
+
+/* Opening a downloaded file with its helper app (a load action of
+ * Launch), as the Finder would: an odoc event to the app if it is
+ * running, else the app launched with the event. */
+
+static OSErr find_running(OSType sig, ProcessSerialNumber *psn)
+{
+	ProcessInfoRec info;
+
+	psn->highLongOfPSN = 0;
+	psn->lowLongOfPSN = kNoProcess;
+	while (GetNextProcess(psn) == noErr) {
+		memset(&info, 0, sizeof info);
+		info.processInfoLength = sizeof info;
+		if (GetProcessInformation(psn, &info) == noErr &&
+		    info.processSignature == sig)
+			return noErr;
+	}
+	return procNotFound;
+}
+
+/* The app with creator sig, from the desktop database of each volume. */
+static OSErr find_app(OSType sig, FSSpec *app)
+{
+	HParamBlockRec vol;
+	DTPBRec dt;
+	Str255 name;
+	short i;
+
+	for (i = 1;; i++) {
+		memset(&vol, 0, sizeof vol);
+		vol.volumeParam.ioVolIndex = i;
+		if (PBHGetVInfoSync(&vol) != noErr)
+			return fnfErr;
+		memset(&dt, 0, sizeof dt);
+		dt.ioVRefNum = vol.volumeParam.ioVRefNum;
+		if (PBDTGetPath(&dt) != noErr)
+			continue;
+		dt.ioIndex = 0;
+		dt.ioFileCreator = sig;
+		dt.ioNamePtr = name;
+		if (PBDTGetAPPLSync(&dt) == noErr &&
+		    FSMakeFSSpec(vol.volumeParam.ioVRefNum, dt.ioAPPLParID,
+				 name, app) == noErr)
+			return noErr;
+	}
+}
+
+static OSErr make_odoc(OSType sig, const FSSpec *file, AppleEvent *ev)
+{
+	AEAddressDesc target;
+	AEDescList list;
+	AliasHandle alias;
+	OSErr err;
+
+	err = AECreateDesc(typeApplSignature, &sig, sizeof sig, &target);
+	if (err != noErr)
+		return err;
+	err = AECreateAppleEvent(kCoreEventClass, kAEOpenDocuments, &target,
+				 kAutoGenerateReturnID, kAnyTransactionID,
+				 ev);
+	AEDisposeDesc(&target);
+	if (err != noErr)
+		return err;
+	err = NewAlias(NULL, file, &alias);
+	if (err == noErr) {
+		err = AECreateList(NULL, 0, false, &list);
+		if (err == noErr) {
+			HLock((Handle)alias);
+			err = AEPutPtr(&list, 1, typeAlias, *alias,
+				       GetHandleSize((Handle)alias));
+			if (err == noErr)
+				err = AEPutParamDesc(ev, keyDirectObject,
+						     &list);
+			AEDisposeDesc(&list);
+		}
+		DisposeHandle((Handle)alias);
+	}
+	if (err != noErr)
+		AEDisposeDesc(ev);
+	return err;
+}
+
+static OSErr open_with_app(OSType sig, const FSSpec *file)
+{
+	ProcessSerialNumber psn;
+	LaunchParamBlockRec launch;
+	AppleEvent ev, reply;
+	AEDesc params;
+	FSSpec app;
+	OSErr err;
+
+	if (find_running(sig, &psn) == noErr) {
+		err = make_odoc(sig, file, &ev);
+		if (err != noErr)
+			return err;
+		reply.descriptorType = typeNull;
+		reply.dataHandle = NULL;
+		err = AESend(&ev, &reply, kAENoReply, kAENormalPriority,
+			     kAEDefaultTimeout, NULL, NULL);
+		AEDisposeDesc(&ev);
+		if (err == noErr)
+			SetFrontProcess(&psn);
+		return err;
+	}
+	err = find_app(sig, &app);
+	if (err != noErr)
+		return err;
+	err = make_odoc(sig, file, &ev);
+	if (err != noErr)
+		return err;
+	err = AECoerceDesc(&ev, typeAppParameters, &params);
+	AEDisposeDesc(&ev);
+	if (err != noErr)
+		return err;
+	memset(&launch, 0, sizeof launch);
+	HLock(params.dataHandle);
+	launch.launchBlockID = extendedBlock;
+	launch.launchEPBLength = extendedBlockLen;
+	launch.launchControlFlags = launchContinue | launchNoFileFlags;
+	launch.launchAppSpec = &app;
+	launch.launchAppParameters = (AppParametersPtr)*params.dataHandle;
+	err = LaunchApplication(&launch);
+	AEDisposeDesc(&params);
+	return err;
+}
+
+static void open_download(download *d, OSType sig)
+{
+	char msg[160];
+	char cname[64];
+	OSErr err;
+
+	err = open_with_app(sig, &d->spec);
+	if (err == noErr)
+		return;
+	memcpy(cname, d->spec.name + 1, d->spec.name[0]);
+	cname[d->spec.name[0]] = '\0';
+	if (err == fnfErr)
+		sprintf(msg, "\322%s\323 was saved, but the application to "
+			"open it with couldn't be found.", cname);
+	else if (err == memFullErr || err == memFragErr)
+		sprintf(msg, "\322%s\323 was saved, but there isn't enough "
+			"memory to open the application for it.", cname);
+	else
+		sprintf(msg, "\322%s\323 was saved, but couldn't be opened "
+			"(error %d).", cname, (int)err);
 	fe_note(msg);
 }
 
@@ -315,6 +470,12 @@ static void dl_exit(URL_Struct *url, int status, MWContext *cx)
 			fe_note(url->error_msg);
 		}
 		d->finished = 1;
+		if (d->saved && status >= 0 && !d->alerted && d->open_with) {
+			uint32 sig = d->open_with;
+
+			d->open_with = 0;
+			open_download(d, (OSType)sig);
+		}
 	}
 	NET_FreeURLStruct(url);
 }
@@ -483,6 +644,7 @@ NET_StreamClass *DL_NewStream(URL_Struct *url, MWContext *cx)
 	char *utf8;
 	Str63 name;
 	uint32 type, creator;
+	int32 action;
 	Point where;
 	OSErr err;
 	GrafPtr old;
@@ -491,7 +653,7 @@ NET_StreamClass *DL_NewStream(URL_Struct *url, MWContext *cx)
 	utf8 = DL_SuggestName(url);
 	if (!utf8)
 		return NULL;
-	DL_FileTypes(url, utf8, &type, &creator);
+	action = DL_FileTypes(url, utf8, &type, &creator);
 	suggest_name(url, utf8, name);
 	XP_FREE(utf8);
 
@@ -511,6 +673,8 @@ NET_StreamClass *DL_NewStream(URL_Struct *url, MWContext *cx)
 	if (!d)
 		return NULL;
 	d->spec = reply.sfFile;
+	if (action == DL_ACTION_OPEN && creator != 0x3F3F3F3FUL)
+		d->open_with = creator;
 	/* Replacing: delete the old file, so the new one has none of its
 	 * resource fork or Finder information. */
 	if (reply.sfReplacing && (err = FSpDelete(&d->spec)) != noErr) {

@@ -103,14 +103,38 @@ static void fill_rect(const Rect *r, const LO_Color *c)
 		 y >= 48 ? &qd.dkGray : &qd.black);
 }
 
+/* The user's fonts, and sizes for HTML's default size 3 (Preferences). */
+static short font_prop = 20, font_fixed = 22; /* Times, Courier */
+static short size_prop = 14, size_fixed = 14;
+static LO_Color default_bg = { 255, 255, 255 };
+
+void qdfe_set_fonts(short prop, short prop_size, short fixed,
+		    short fixed_size)
+{
+	font_prop = prop;
+	size_prop = prop_size;
+	font_fixed = fixed;
+	size_fixed = fixed_size;
+}
+
+void qdfe_set_bg(unsigned char r, unsigned char g, unsigned char b)
+{
+	default_bg.red = r;
+	default_bg.green = g;
+	default_bg.blue = b;
+}
+
 static void set_font(const LO_TextAttr *a)
 {
-	short face = 0, size;
+	short face = 0, size, base;
 
-	if (a->fontmask & LO_FONT_FIXED)
-		TextFont(22); /* Courier */
-	else
-		TextFont(20); /* Times */
+	if (a->fontmask & LO_FONT_FIXED) {
+		TextFont(font_fixed);
+		base = size_fixed;
+	} else {
+		TextFont(font_prop);
+		base = size_prop;
+	}
 	if (a->fontmask & LO_FONT_BOLD)
 		face |= bold;
 	if (a->fontmask & LO_FONT_ITALIC)
@@ -121,7 +145,9 @@ static void set_font(const LO_TextAttr *a)
 	if (a->point_size >= 1.0)
 		size = (short)(a->point_size + 0.5);
 	else
-		size = (short)(8 + 2 * (a->size > 0 ? a->size : 3));
+		size = (short)(base + 2 * ((a->size > 0 ? a->size : 3) - 3));
+	if (size < 6)
+		size = 6;
 	TextSize(size);
 }
 
@@ -285,7 +311,7 @@ static void qdfe_LayoutNewDocument(MWContext *cx, URL_Struct *url, int32 *w,
 	V->tab_from = NULL;
 	V->tab_from_anchor = NULL;
 	/* Layout doesn't clear the view for a new document. */
-	V->bg.red = V->bg.green = V->bg.blue = 255;
+	V->bg = default_bg;
 	SetPort(V->port);
 	fill_rect(&r, &V->bg);
 }
@@ -2889,7 +2915,7 @@ MWContext *qdfe_new_context(GrafPtr port)
 		return NULL;
 	}
 	v->port = port;
-	v->bg.red = v->bg.green = v->bg.blue = 255;
+	v->bg = default_bg;
 	cx->fe.view = v;
 	/* All contexts share the table, which the application may change
 	 * further, so it is filled in once. */

@@ -221,7 +221,7 @@ static XP_Bool dl_ext_in(const char *list, const char *ext, XP_Bool exact)
 /* Look the mime.* helper table up by MIME type (ext NULL) or extension.
  * The child list is walked by hand: PREF_NextChild uses strtok. */
 static XP_Bool dl_lookup(const char *mime, const char *ext, XP_Bool exact,
-			 uint32 *type, uint32 *creator)
+			 uint32 *type, uint32 *creator, int32 *action)
 {
 	char *list = NULL, *p;
 	XP_Bool found = FALSE;
@@ -239,9 +239,17 @@ static XP_Bool dl_lookup(const char *mime, const char *ext, XP_Bool exact,
 			uint32 t, c;
 
 			if (dl_ostype(ft, &t) && dl_ostype(cr, &c)) {
+				char *key2 = PR_smprintf("%.*s.load_action",
+							 (int)n, p);
+
 				/* SimpleText's read-only type, for text/plain */
 				*type = t == 0x7474726FUL ? 0x54455854UL : t;
 				*creator = c;
+				*action = DL_ACTION_SAVE;
+				if (key2) {
+					PREF_GetIntPref(key2, action);
+					XP_FREE(key2);
+				}
 				found = TRUE;
 			}
 			XP_FREEIF(ft);
@@ -256,23 +264,24 @@ static XP_Bool dl_lookup(const char *mime, const char *ext, XP_Bool exact,
 	return found;
 }
 
-void DL_FileTypes(URL_Struct *url, const char *name,
-		  uint32 *type, uint32 *creator)
+int32 DL_FileTypes(URL_Struct *url, const char *name,
+		   uint32 *type, uint32 *creator)
 {
 	const char *dot = name ? strrchr(name, '.') : NULL;
 	const char *content_type = url->content_type;
+	int32 action = DL_ACTION_SAVE;
 
 	if (url->content_encoding && *url->content_encoding)
 		content_type = NULL;
 
 	if (content_type && *content_type
 	    && strcasecomp(content_type, APPLICATION_OCTET_STREAM)
-	    && dl_lookup(content_type, NULL, FALSE, type, creator))
-		return;
+	    && dl_lookup(content_type, NULL, FALSE, type, creator, &action))
+		return action;
 	if (dot && dot[1]
-	    && (dl_lookup(NULL, dot + 1, TRUE, type, creator)
-		|| dl_lookup(NULL, dot + 1, FALSE, type, creator)))
-		return;
+	    && (dl_lookup(NULL, dot + 1, TRUE, type, creator, &action)
+		|| dl_lookup(NULL, dot + 1, FALSE, type, creator, &action)))
+		return action;
 	if (content_type && !strcasecomp(content_type, TEXT_HTML)) {
 		*type = 0x54455854UL;		/* 'TEXT' */
 		*creator = 0x4E535243UL;	/* 'NSRC', NetScorch */
@@ -283,4 +292,5 @@ void DL_FileTypes(URL_Struct *url, const char *name,
 		*type = 0x3F3F3F3FUL;		/* '????' */
 		*creator = 0x3F3F3F3FUL;
 	}
+	return DL_ACTION_SAVE;
 }

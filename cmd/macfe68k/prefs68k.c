@@ -119,6 +119,16 @@ int pref_InitInitialObjects(void)
 		if (!read_resource(ids[i]))
 			return 0;
 	}
+	/* NetScorch's own defaults: the test server as home page until the
+	 * browser has its own; a white page background as browsers now use;
+	 * the fonts and sizes pages were drawn with before they were prefs. */
+	PREF_SetDefaultCharPref("browser.startup.homepage",
+				"http://10.0.2.2:8000/");
+	PREF_SetDefaultColorPref("browser.background_color", 255, 255, 255);
+	PREF_SetDefaultCharPref("browser.font.proportional", "Times");
+	PREF_SetDefaultIntPref("browser.font.proportional_size", 14);
+	PREF_SetDefaultCharPref("browser.font.fixed", "Courier");
+	PREF_SetDefaultIntPref("browser.font.fixed_size", 14);
 	/* PREF_Init then reads the user's prefs and runs the JS garbage
 	 * collector without a break. */
 	fe68k_Yield();

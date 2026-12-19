@@ -144,6 +144,22 @@ no warnings under `-Wall -Wextra`. To check it:
 - `cellspace.html`: table, row and cell colours and a table `BACKGROUND`
   with `CELLSPACING`; the gaps must show the table's backdrop. Needs the
   Quadra setting (the IIci screen is black and white).
+- `cookieask.html`: sets a cookie; with Cookies set to "Ask me" in
+  Preferences, the prompt must appear and Accept/Decline must hold.
+- `prefsappear.html`: page colours, fonts and links, for the
+  Appearance panel (fonts, sizes, "Always use my colours").
+- `prefsimg.html`: images, for the Images panel (autoload off shows
+  placeholders).
+- `helper.nst`: plain text served as `application/octet-stream`. Add a
+  helper in Preferences > Helpers (type `application/x-nst`, extension
+  `nst`, Open with SimpleText); downloading it must save it and open it
+  in SimpleText, both when SimpleText is running (Apple Event) and when
+  it isn't (launch).
+- `loadimages.html` and `loadimages2.html`: View > Load Images. Turn
+  "Load images automatically" off and clear the disk cache first. Page 1's
+  image is a placeholder until Load Images, which is then greyed; page 2's
+  image stays a placeholder, and the server log shows no fetch of
+  `test.gif?loadimg2`.
 - `http://10.0.2.2:1/`: port 1 is blocked by netlib, so it should show the
   "access to the port number given has been disabled" alert.
 
@@ -361,6 +377,12 @@ A behaviour found with it is still confirmed on the Mac before a fix.
   (below), in about a second. The emulator is for what only the Mac
   shows (drawing, the front end, Open Transport, memory) and for
   timings.
+- **Screenshots and clicks:** the emulator window can open at a
+  different place each run (the guest origin has been +320+133 and
+  +320+153 on the X screen), so take a full shot and recalibrate before
+  clicking by coordinate. The `view` tool may not see new files in
+  `/tmp` and can show a stale image, so save shots under the session's
+  `files/` folder with unique names, and delete them afterwards.
 - **Keep tests short.** The user waits on every test, so a small change
   should take minutes to check, not hours. Use the harness, then
   `prefs-ab-fast`. Run the speed-limited settings (`prefs-ab`,
@@ -383,7 +405,10 @@ A behaviour found with it is still confirmed on the Mac before a fix.
     too: at 16 MB, NetScorch's 16 MB partition leaves the system too
     little memory, and Open Transport fails (`OTOpenEndpoint failed!`).
 
-  Boot with `DISPLAY=:99 basilisk68k --config <file>` from `/root/work`.
+  Boot with `DISPLAY=:99 basilisk68k --config <file>` from `/root/work`
+  (the binary is `/root/work/basilisk68k/build/release/basilisk68k`; it
+  may not be on `PATH`). Start the AppleBridge host first with
+  `python3 host_server.py` in `/root/work/AppleBridge/host`.
   On a new machine, make `prefs-ab` from `prefs-iici-ab` with `rom
   /root/work/Q650.rom`, `ramsize 67108864`, `modelid 30`, `cpu 4` and
   `cpuspeed 33`, and `prefs-ab-fast` from `prefs-ab` with `cpulimit

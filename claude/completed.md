@@ -947,3 +947,43 @@ the plan, and open issues found along the way are listed in `plan.md`.
       the same name group only within one implicit form, so a FORM
       between two splits them. KEYGEN still needs a real FORM. Test
       page: `html4formless.html`.
+- Preferences (Edit > Preferences…, `prefsdlg.c`, `prefsdlg.r`): a
+  movable modal dialog, a popup choosing among seven panels, saved to
+  the prefs file on OK and discarded on Cancel.
+  - Navigator: start with a blank page or the home page, and the home
+    page URL, with Use Current Page (no longer hardcoded). Appearance:
+    proportional and fixed fonts and sizes, text, background and link
+    colours (Color Picker), link underlining, "Always use my colours".
+    Images: load automatically. Cookies: accept all, only from the
+    page's own server, or none, and "Ask me" (the prompt runs from an
+    event queue in `browser.c`, so it can come up mid-load). Cache:
+    memory and disk sizes with Clear buttons, and when to check a
+    cached page (once per session, every time, never). Proxies: direct
+    or a manual HTTP proxy and port, with a no-proxy list.
+  - Helpers (`helpersdlg.c`): the `mime.*` table in a two-column List
+    Manager list (type, and "Shown by NetScorch", "Open with app" or
+    "Save to disk"), with New, Edit (or double-click) and Delete. The
+    edit dialog takes the type, extensions, file type and the action;
+    Choose… picks the application. Deleted defaults are blanked in the
+    user's prefs; deleted user entries are removed.
+  - Downloads honour "Open with": once saved, the file goes to the
+    application by an Open Documents event if it's running, or by
+    launching it (found through the Desktop Database on any volume).
+    If it can't be found, an alert says the file was saved anyway.
+  - Long alert text grows the alert to fit (`fit_alert`). Rez asserts
+    on an empty `dctb` array, so the dialog colour tables are raw.
+  - Test pages: `cookieask.html`, `prefsappear.html`, `prefsimg.html`,
+    `helper.nst`.
+- A View menu: Reload (Command-R), Stop Loading (Command-.) and Load
+  Images. With "Load images automatically" off, Load Images lays the page
+  out again from the cache, this time fetching its images. It is per
+  window (a `loadImages` flag on the context, which also covers frames,
+  checked in `lo_GetImage`), unlike Netscape's global
+  `LO_SetForceLoadImage`, which another window finishing could cancel. It
+  lasts until the window goes to a different page, so reloading or
+  resizing keeps the images. Test pages: `loadimages.html`,
+  `loadimages2.html`.
+- Home: Go > Home (Command-H; System 7 menus can't show a Shift
+  shortcut) and a Home button right of Stop, with a 16x16 house drawn
+  after Communicator's (`toolbar.py`). It goes to the home page even when
+  new windows open blank, and both are greyed when no home page is set.

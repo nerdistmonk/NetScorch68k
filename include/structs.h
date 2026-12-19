@@ -159,6 +159,9 @@ struct MWContext_ {
                  /* separate document handled through an external stream/viewer */
     PRPackedBool          reSize;   /* the user wants to resize the window once the */
                  /* current transfer is over */
+    PRPackedBool          loadImages; /* load this page's images even when */
+                 /* general.always_load_images is off (View > Load Images); */
+                 /* also covers its frames. Set and cleared by the front end. */
     int          fileSort;  /* file sorting method */
     char       * save_as_name;	/* name to save current file as */
     char       * title;		/* title (if supplied) of current document */

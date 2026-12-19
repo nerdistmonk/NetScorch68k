@@ -112,16 +112,37 @@ def stop():
                  "....XXXXXXX"])
 
 
+def home():
+    return grid(["............KK",
+                 ".....KKKKKKKDK",
+                 "....KLKPPPPPK",
+                 "...KLLLKPPPPPK",
+                 "..KLLLLLKBBBBBK",
+                 ".KLLLLLLLKBBBBBK",
+                 "KKKKKKKKKKKKKKKK",
+                 ".KLLLLLLLKBBBBBK",
+                 ".KLDDLLLLKBDDBBK",
+                 ".KLDDLDDLKBDDBBK",
+                 ".KLLLLDDLKBBBBBK",
+                 ".KLLLLDDLKBBBBBK",
+                 "dKKKKKKKKKKKKKKd",
+                 "gdgdgdgdgdgdgdgd"])
+
+
 # (name, art, kind for one_bit), in button order
 BUTTONS = [("Back", lambda: arrow(True), "arrow"),
            ("Forward", lambda: arrow(False), "arrow"),
            ("Reload", reload, "reload"),
-           ("Stop", stop, "stop")]
+           ("Stop", stop, "stop"),
+           ("Home", home, "home")]
 
 
 def one_bit(g, kind):
     if kind == "stop":
         return [[0 if c in ".RpA" else 1 for c in r] for r in g]
+    if kind == "home":
+        return [[1 if c in "KDdg" or (c == "S" and (x + y) % 2 == 0) else 0
+                 for x, c in enumerate(r)] for y, r in enumerate(g)]
     o = [[0] * 16 for _ in range(16)]
     for y in range(16):
         for x in range(16):

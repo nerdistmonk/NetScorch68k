@@ -26,6 +26,7 @@
 #include <Files.h>
 #include <Icons.h>
 #include <Scrap.h>
+#include <Resources.h>
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
@@ -36,6 +37,7 @@
 #include "gui.h"
 #include "prefapi.h"
 #include "libmocha.h"
+#include "plevent.h"
 #include "glhist.h"
 #include "shist.h"
 #include "il_strm.h"
@@ -48,11 +50,15 @@
 #include "netcache.h"
 #include "malloc68k.h"
 #include "download.h"
+#include "prefsdlg.h"
 #include "xp_thrmo.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
+/* The thread netlib and layout run on and its event queue (defined in
+ * mochastubs.c; libevent.h redefines SIZE_MAX). */
+extern PRThread *mozilla_thread;
+extern PREventQueue *mozilla_event_queue;
 
-#define HOME_URL "http://10.0.2.2:8000/"
 #define BAR_W 16
 #define LINE_H 16
 #define ARROW_STEP (3 * LINE_H) /* an up or down arrow key scrolls this far */
@@ -66,17 +72,19 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define STAGGER 20 /* a new window is this far down and right of the last */
 #define PSTR(s) ((ConstStr255Param)(s))
 
-enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO };
+enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO, MENU_VIEW };
 enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_QUIT = 5 };
-enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL };
-enum { GO_BACK = 1, GO_FORWARD, GO_FIRST_PAGE = 4 };
+enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
+       EDIT_PREFS = 9 };
+enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
+enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
        DLOG_LOGIN = 131 };
 enum { OPEN_FIELD = 4 };
 enum { LOGIN_NAME = 5, LOGIN_PASS = 7 };
 
 /* Toolbar buttons; each has a 16x16 icon family, ID 130 + its index. */
-enum { BTN_BACK, BTN_FORWARD, BTN_RELOAD, BTN_STOP, BTN_N };
+enum { BTN_BACK, BTN_FORWARD, BTN_RELOAD, BTN_STOP, BTN_HOME, BTN_N };
 #define BTN_ICON 130
 
 /* A browser window and its page's context. */
@@ -281,6 +289,17 @@ static void track_hover(void)
 	page_state();
 }
 
+static int have_home; /* a home page is set: Home is enabled */
+
+/* Brings have_home up to date with the prefs. */
+static void check_home(void)
+{
+	char *url = PrefsDlg_HomePage();
+
+	have_home = url != NULL;
+	XP_FREEIF(url);
+}
+
 static int btn_enabled(int i)
 {
 	switch (i) {
@@ -290,6 +309,8 @@ static int btn_enabled(int i)
 		return B->cx && SHIST_CanGoForward(B->cx);
 	case BTN_RELOAD:
 		return B->cx && SHIST_GetCurrent(&B->cx->hist);
+	case BTN_HOME:
+		return have_home;
 	default:
 		return B->cx && NET_AreThereActiveConnectionsForWindow(B->cx);
 	}
@@ -574,7 +595,7 @@ void fe_hold_update(WindowPtr w)
 }
 
 /* Download progress windows draw nothing of the page, so they are drawn. */
-static pascal Boolean modal_filter(DialogPtr d, EventRecord *ev, short *item)
+pascal Boolean fe_modal_filter(DialogPtr d, EventRecord *ev, short *item)
 {
 	ModalFilterUPP std;
 	WindowPtr w;
@@ -613,6 +634,67 @@ void fe_modal_done(void)
 	SetPort(old);
 }
 
+/* Alerts 128 and 129 (browser.r) are 130 high with an 80-high message
+ * at 70..388 across and buttons 98..118 down. */
+enum { ALERT_TEXT_H = 80, ALERT_TEXT_W = 318, ALERT_BOTTOM = 190,
+       ALERT_BTN_TOP = 98 };
+
+/* Grows alert id's window, message box and buttons so the whole message
+ * in p fits; the resources are reset from the base sizes every time. */
+static void fit_alert(short id, ConstStr255Param p)
+{
+	Handle alrt = GetResource('ALRT', id);
+	Handle ditl = GetResource('DITL', id);
+	GrafPtr port;
+	short font, size, extra, n, k, max;
+	Rect r;
+	TEHandle te;
+	unsigned char *q;
+
+	if (!alrt || !ditl)
+		return;
+	GetPort(&port);
+	font = port->txFont;
+	size = port->txSize;
+	TextFont(systemFont);
+	TextSize(0);
+	SetRect(&r, 0, 0, ALERT_TEXT_W, ALERT_TEXT_H);
+	extra = 0;
+	te = TENew(&r, &r);
+	if (te) {
+		TESetText(p + 1, p[0], te);
+		extra = (short)((**te).nLines * (**te).lineHeight - ALERT_TEXT_H);
+		TEDispose(te);
+	}
+	TextFont(font);
+	TextSize(size);
+	max = (short)(qd.screenBits.bounds.bottom - ALERT_BOTTOM - 20);
+	if (extra < 0)
+		extra = 0;
+	if (extra > max)
+		extra = max;
+
+	HNoPurge(alrt);
+	HNoPurge(ditl);
+	((Rect *)*alrt)->bottom = (short)(ALERT_BOTTOM + extra);
+	/* DITL: item count - 1, then per item a 4-byte handle, its Rect, a
+	 * type byte, a data length byte and the data padded to even. */
+	n = (short)(*(short *)*ditl + 1);
+	q = (unsigned char *)*ditl + 2;
+	for (k = 0; k < n; k++) {
+		Rect *ir = (Rect *)(q + 4);
+		unsigned char type = q[12] & 0x7F;
+
+		if (type == statText) {
+			ir->bottom = (short)(ir->top + ALERT_TEXT_H + extra);
+		} else {
+			ir->bottom = (short)(ALERT_BTN_TOP + 20 + extra);
+			ir->top = (short)(ALERT_BTN_TOP + extra);
+		}
+		q += 14 + ((q[13] + 1) & ~1);
+	}
+}
+
 static void show_alert(short id, const char *msg, short *item)
 {
 	Str255 p;
@@ -624,10 +706,11 @@ static void show_alert(short id, const char *msg, short *item)
 		if (p[i] == '\n')
 			p[i] = '\r';
 	ParamText(p, PSTR("\p"), PSTR("\p"), PSTR("\p"));
+	fit_alert(id, p);
 	InitCursor();
 	i = id == ALERT_CONFIRM ?
-		CautionAlert(id, (ModalFilterUPP)modal_filter) :
-		NoteAlert(id, (ModalFilterUPP)modal_filter);
+		CautionAlert(id, (ModalFilterUPP)fe_modal_filter) :
+		NoteAlert(id, (ModalFilterUPP)fe_modal_filter);
 	fe_modal_done();
 	if (item)
 		*item = i;
@@ -679,7 +762,7 @@ static pascal Boolean login_filter(DialogPtr d, EventRecord *ev, short *item)
 	    (ev->modifiers & cmdKey) ||
 	    ((DialogPeek)d)->editField + 1 != LOGIN_PASS || !te ||
 	    ch == '\t' || ch == '\r' || ch == 3 || (ch >= 0x1C && ch <= 0x1F))
-		return modal_filter(d, ev, item);
+		return fe_modal_filter(d, ev, item);
 	s = (size_t)(*te)->selStart;
 	e = (size_t)(*te)->selEnd;
 	if (e > login_pass_len)
@@ -700,7 +783,7 @@ static pascal Boolean login_filter(DialogPtr d, EventRecord *ev, short *item)
 		login_pass_len -= e - s - 1;
 		ev->message = (ev->message & ~charCodeMask) | 0xA5;
 	}
-	return modal_filter(d, ev, item);
+	return fe_modal_filter(d, ev, item);
 }
 
 /* HTTP login: msg names the realm and host. *user, if set, is offered as
@@ -961,6 +1044,12 @@ static void save_position(void)
 
 static void load_url(URL_Struct *url)
 {
+	History_entry *h = SHIST_GetCurrent(&B->cx->hist);
+
+	/* Load Images lasts until the window goes to another page. */
+	if (!h || !h->address || !url->address ||
+	    strcmp(h->address, url->address))
+		B->cx->loadImages = FALSE;
 	if (B->loading)
 		NET_InterruptWindow(B->cx);
 	B->stopped = 0;
@@ -1033,6 +1122,22 @@ static void resize_reload(void)
 		return;
 	url->force_reload = NET_RESIZE_RELOAD;
 	load_url(url);
+}
+
+/* View > Load Images: lays the page out again from the cache, this time
+ * fetching its images, though general.always_load_images is off. */
+static void load_images(void)
+{
+	B->cx->loadImages = TRUE;
+	resize_reload();
+}
+
+static int autoload_images(void)
+{
+	XP_Bool on = TRUE;
+
+	PREF_GetBoolPref("general.always_load_images", &on);
+	return on;
 }
 
 /* Relays out the chrome after a size change and, if the width changed,
@@ -1180,12 +1285,18 @@ static OSErr load_later(const char *url)
 static pascal OSErr ae_open_app(const AppleEvent *ae, AppleEvent *reply, long refcon)
 {
 	OSErr err = got_required_params(ae);
+	char *url;
 
 	(void)reply;
 	(void)refcon;
 	if (err != noErr)
 		return err;
-	return load_later(HOME_URL);
+	url = PrefsDlg_StartPage();
+	if (!url)
+		return noErr;
+	err = load_later(url);
+	XP_FREE(url);
+	return err;
 }
 
 /* Only the first document is shown, in the front window. */
@@ -1292,6 +1403,18 @@ static void go_forward(void)
 		go_entry(B->cx->hist.cur_doc + 1);
 }
 
+/* Go > Home and the Home button: the home page, even when new windows
+ * open blank. */
+static void go_home(void)
+{
+	char *url = PrefsDlg_HomePage();
+
+	if (!url)
+		return;
+	go(url, NULL);
+	XP_FREE(url);
+}
+
 static void loc_key(char c)
 {
 	char addr[256];
@@ -1328,6 +1451,9 @@ static void button_action(int i)
 		break;
 	case BTN_STOP:
 		stop_load();
+		break;
+	case BTN_HOME:
+		go_home();
 		break;
 	default:
 		break;
@@ -1405,7 +1531,7 @@ static void open_location(void)
 	SetDialogDefaultItem(d, ok);
 	SetDialogCancelItem(d, cancel);
 	do
-		ModalDialog((ModalFilterUPP)modal_filter, &item);
+		ModalDialog((ModalFilterUPP)fe_modal_filter, &item);
 	while (item != ok && item != cancel);
 	GetDialogItemText(h, p);
 	DisposeDialog(d);
@@ -1427,6 +1553,39 @@ static void open_location(void)
 		return;
 	}
 	go_typed(addr);
+}
+
+/* Edit > Preferences; open pages are laid out again for new fonts or
+ * colours. */
+static void preferences(void)
+{
+	History_entry *h = B ? SHIST_GetCurrent(&B->cx->hist) : NULL;
+	bwin *front = B, *b;
+	GrafPtr wm;
+	int relayout;
+
+	relayout = PrefsDlg_Run(h ? h->address : NULL);
+	fe_modal_done();
+	if (relayout) {
+		for (b = windows; b; b = b->next) {
+			B = b;
+			page_state();
+			resize_reload();
+		}
+		B = front;
+	}
+	check_home();
+	for (b = windows; b; b = b->next) {
+		B = b;
+		update_buttons();
+	}
+	B = front;
+	if (B) {
+		page_state();
+	} else {
+		GetWMgrPort(&wm);
+		SetPort(wm);
+	}
 }
 
 static void enable(MenuHandle m, short item, int on)
@@ -1453,6 +1612,7 @@ static void update_go_menu(void)
 		DeleteMenuItem(m, GO_FIRST_PAGE - 1);
 	enable(m, GO_BACK, B && SHIST_CanGoBack(B->cx));
 	enable(m, GO_FORWARD, B && SHIST_CanGoForward(B->cx));
+	enable(m, GO_HOME, B && have_home);
 	if (!n)
 		return;
 	AppendMenu(m, PSTR("\p(-"));
@@ -1861,6 +2021,16 @@ static void update_edit_menu(void)
 	enable(m, EDIT_ALL, f.te && (**f.te).teLength > 0);
 }
 
+static void update_view_menu(void)
+{
+	MenuHandle m = GetMenuHandle(MENU_VIEW);
+
+	enable(m, VIEW_RELOAD, B && btn_enabled(BTN_RELOAD));
+	enable(m, VIEW_STOP, B && btn_enabled(BTN_STOP));
+	enable(m, VIEW_IMAGES, B && SHIST_GetCurrent(&B->cx->hist) &&
+	       !B->cx->loadImages && !autoload_images());
+}
+
 /* Brings the menus up to date for the front window, which becomes B. */
 static void update_menus(void)
 {
@@ -1868,6 +2038,7 @@ static void update_menus(void)
 	enable(GetMenuHandle(MENU_FILE), FILE_CLOSE,
 	       B != NULL || DL_IsWindow(FrontWindow()));
 	update_edit_menu();
+	update_view_menu();
 	update_go_menu();
 }
 
@@ -1901,8 +2072,20 @@ static void do_menu(long choice)
 			close_window(B);
 		break;
 	case MENU_EDIT:
-		if (!SystemEdit((short)(item - 1)) && B)
+		if (item == EDIT_PREFS)
+			preferences();
+		else if (!SystemEdit((short)(item - 1)) && B)
 			edit_command(item);
+		break;
+	case MENU_VIEW:
+		if (!B)
+			break;
+		if (item == VIEW_RELOAD)
+			reload();
+		else if (item == VIEW_STOP)
+			stop_load();
+		else if (item == VIEW_IMAGES)
+			load_images();
 		break;
 	case MENU_GO:
 		if (!B)
@@ -1911,6 +2094,8 @@ static void do_menu(long choice)
 			go_back();
 		else if (item == GO_FORWARD)
 			go_forward();
+		else if (item == GO_HOME)
+			go_home();
 		else if (item >= GO_FIRST_PAGE)
 			go_entry(go_first + item - GO_FIRST_PAGE);
 		break;
@@ -2149,10 +2334,13 @@ static void make_menus(void)
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_EDIT, PSTR("\pEdit"));
 	AppendMenu(m, PSTR("\pUndo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;"
-			   "Select All/A"));
+			   "Select All/A;(-;Preferences\311"));
+	InsertMenu(m, 0);
+	m = NewMenu(MENU_VIEW, PSTR("\pView"));
+	AppendMenu(m, PSTR("\pReload/R;Stop Loading/.;(-;Load Images"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_GO, PSTR("\pGo"));
-	AppendMenu(m, PSTR("\pBack/[;Forward/]"));
+	AppendMenu(m, PSTR("\pBack/[;Forward/];Home/H"));
 	InsertMenu(m, 0);
 	DrawMenuBar();
 }
@@ -2310,13 +2498,21 @@ static bwin *new_window(void)
 	return b;
 }
 
-/* File > New Window: a window showing the home page. */
+/* File > New Window: a window showing the home page, or blank if the
+ * prefs say so. */
 static void new_window_home(void)
 {
-	if (new_window())
-		go(HOME_URL, NULL);
-	else
+	char *url;
+
+	if (!new_window()) {
 		SysBeep(10);
+		return;
+	}
+	url = PrefsDlg_StartPage();
+	if (url) {
+		go(url, NULL);
+		XP_FREE(url);
+	}
 }
 
 /* Cache flushers for the allocator: each frees the least recently used
@@ -2361,6 +2557,12 @@ static int start_engine(void)
 	XP_AppLanguage = "EN";
 	XP_AppPlatform = "Mac68k";
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
+	/* Netlib asks about a cookie (Preferences: "Ask me before accepting a
+	 * cookie") with ET_PostMessageBox, which shows the dialog at once on
+	 * this thread but refuses the cookie if there's no queue. */
+	mozilla_thread = PR_CurrentThread();
+	mozilla_event_queue = PR_CreateEventQueue("Mozilla Event Queue",
+						  mozilla_thread);
 	/* Loads the defaults, then the user's prefs from the app's folder if
 	 * the file exists; PREF_SavePrefFile writes them back at quit. */
 	/* The built-in file extension table (mktypes.h), before prefs are
@@ -2370,6 +2572,7 @@ static int start_engine(void)
 	/* With JavaScript off, ET_SendEvent runs form event closures (e.g.
 	 * Reset) at once. */
 	PREF_SetBoolPref("javascript.enabled", FALSE);
+	PrefsDlg_Apply();
 	LM_InitMocha();
 	funcs.mem_allocate = pa_alloc;
 	funcs.mem_free = pa_free;
@@ -2459,6 +2662,7 @@ int main(void)
 		SysBeep(10);
 		return 1;
 	}
+	check_home();
 	while (!quit) {
 		/* Inline images may still be loading after the page itself. */
 		busy = NET_PollSockets();
@@ -2476,6 +2680,8 @@ int main(void)
 			XP_FREE(u);
 		}
 		DL_Idle();
+		if (mozilla_event_queue)
+			PR_ProcessPendingEvents(mozilla_event_queue);
 		fe68k_FireTimeouts();
 		track_memory();
 		for (b = windows; b; b = b->next) {

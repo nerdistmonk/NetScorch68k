@@ -82,15 +82,9 @@ Finished work is in `claude/completed.md`. Not planned: HTTP pipelining
 
 Left:
 
-- The home page is hardcoded to the test server (`HOME_URL`,
-  `http://10.0.2.2:8000/`, in `browser.c`), so the release opens on a
-  refused-connection error away from the emulator. Kept on purpose while
-  releases are only for torture testing (user's call); make it a pref
-  once the preferences GUI exists.
-- A preferences window, as Netscape's: the home page (above), and a
-  Helpers panel to edit the `mime.*` table (`macprefsNav.js`) that
-  gives downloaded files their type and creator. Until then the table
-  can only be changed in the prefs file.
+- Preferences follow-ups: the Proxies panel has no SSL proxy field
+  (add it with HTTPS in milestone 2), and "Always use my colours"
+  still draws table-cell background images.
 - **Full HTML 4.01** (the user's requirement): every element and
   attribute in the W3C HTML 4.01 spec (Strict, Transitional and
   Frameset), all 252 named character entities and hex references,

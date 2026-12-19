@@ -3252,6 +3252,7 @@ void lo_GetImage(MWContext *context, IL_GroupContext *img_cx,
     IL_IRGB *trans_pixel;
     char *image_url, *lowres_image_url, *url_to_fetch;
 	IL_ImageReq *dummy_ireq;
+    MWContext *cx;
 
     /* Safety checks. */
     if (!context || !lo_image)
@@ -3297,7 +3298,10 @@ void lo_GetImage(MWContext *context, IL_GroupContext *img_cx,
     }
     
     /* Determine whether we are willing to load the image from the Network. */
-    if ((context->type == MWContextPostScript) ||
+    for (cx = context; cx && !cx->loadImages; cx = cx->grid_parent)
+        ;
+    if (cx ||
+        (context->type == MWContextPostScript) ||
         (context->type == MWContextPrint) ||
 		(context->type == MWContextDialog) ||
         autoload_images ||

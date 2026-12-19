@@ -17,6 +17,13 @@ void qdfe_use_port(MWContext *cx);
  * activation. */
 void qdfe_activate(MWContext *cx, int on);
 
+/* The fonts for proportional and fixed text, each with its size in points
+ * for HTML's default size 3, and the background of pages that set none.
+ * They apply to pages laid out after the call. */
+void qdfe_set_fonts(short prop, short prop_size, short fixed,
+		    short fixed_size);
+void qdfe_set_bg(unsigned char r, unsigned char g, unsigned char b);
+
 /* Bits per pixel of the current port (1 for a black-and-white port). */
 short qdfe_depth(void);
 

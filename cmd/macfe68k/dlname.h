@@ -16,11 +16,16 @@ char *DL_SuggestName(URL_Struct *url);
  * two; pass FALSE for a MacRoman name. */
 void DL_FitName(char *name, size_t max, XP_Bool utf8);
 
+/* A helper's mime.*.load_action: what to do with a file downloaded. */
+enum { DL_ACTION_SAVE = 0, DL_ACTION_OPEN = 1, DL_ACTION_INTERNAL = 2,
+       DL_ACTION_UNKNOWN = 3 };
+
 /* The Finder type and creator for url's file, saved under name, from the
  * mime.* preferences (Netscape's helper table, macprefsNav.js): by MIME
  * type, else by extension. A file saved still encoded (a .tar.gz sent
- * with Content-Encoding: gzip) goes by its extension only. */
-void DL_FileTypes(URL_Struct *url, const char *name,
-		  uint32 *type, uint32 *creator);
+ * with Content-Encoding: gzip) goes by its extension only. Returns the
+ * matching helper's load action, DL_ACTION_SAVE if none matched. */
+int32 DL_FileTypes(URL_Struct *url, const char *name,
+		   uint32 *type, uint32 *creator);
 
 #endif
