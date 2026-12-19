@@ -1,5 +1,6 @@
-# The loads check.sh runs, one nethost argument per line; @ is modsrv's
-# host:port, %% http.server's, $TP the test pages' directory. See
+# The loads check.sh runs, one nethost argument per line; //@ (or a line
+# of just @) is modsrv's host:port, %% http.server's, {G} gophersrv's, {F}
+# ftpsrv's, $TP the test pages' directory. See
 # claude/tools/modsrv.py for ?enc= and &cl.
 
 # Plain pages: Content-Length, chunked, a 404, a file: URL
@@ -226,3 +227,57 @@ view-source:http://@/test.gif
 -s
 100
 view-source:http://@/ranged/bg.html
+
+# Gopher (claude/tools/gophersrv.py): the main menu, text with and without
+# the "." end, a search's prompt and its answer (both ways of sending the
+# words), HTML, an image, a download, an empty item, long lines, a menu
+# sent slowly, a selector with odd characters, CR LF smuggled into a
+# selector, and a blocked port
+gopher://{G}/
+gopher://{G}/0/text
+gopher://{G}/0/raw
+gopher://{G}/7/search
+gopher://{G}/7/search?two+words
+gopher://{G}/7/search%09tab%20words
+gopher://{G}/h/page.html
+gopher://{G}/I/pic.gif
+gopher://{G}/9/blob.bin
+gopher://{G}/0/empty
+gopher://{G}/1/long
+gopher://{G}/1/slow
+gopher://{G}/0/a%20b%3Fc%23d
+gopher://{G}/0/text%0D%0Ax
+gopher://127.0.0.1:9/
+
+# FTP (claude/tools/ftpsrv.py): MLSD listings, a directory named without
+# its slash (reloaded with one), ;type=d; files by extension, by a look at
+# the start, empty, ;type=a, an absolute path, a name that needs escaping;
+# Unix and DOS LIST over PASV; not found; logins (none to give, a wrong
+# one put right, wrong every time); CR LF smuggled into a path
+ftp://{F}/
+ftp://{F}/pub
+ftp://{F}/pub;type=d
+ftp://{F}/readme.txt
+ftp://{F}/pic.gif
+ftp://{F}/blob.bin
+ftp://{F}/big.bin
+ftp://{F}/notype
+ftp://{F}/empty.txt
+ftp://{F}/readme.txt;type=a
+ftp://{F}/%2Fpub/inner.txt
+ftp://{F}/a%20b%20%3C%26%3E%22.txt
+ftp://old@{F}/
+ftp://dos@{F}/pub/
+ftp://{F}/nosuch
+ftp://{F}/nosuch/
+ftp://{F}/private/
+ftp://bob@{F}/private/
+-l
+bob:secret
+ftp://bob:wrong@{F}/private/secret.txt
+-l
+bob:bad
+ftp://bob:x@{F}/
+-l
+-
+ftp://{F}/a%0D%0AQUIT

@@ -219,16 +219,7 @@ are sent over HTTPS only.
   windows yet (`FE_MakeGridWindow` is a stub), so IFRAME shows its
   fallback content.
 - Bookmarks menu.
-- Gopher (RFC 1436), written new as `network/protocol/gopher`: menus
-  become the folder listing netlib already draws (with the gopher icons
-  in use for local folders), text and HTML items show as pages, images
-  display, binaries download, and type 7 asks for a search string.
-  `gophers://` once HTTPS is in.
-- FTP (RFC 959), written new as `network/protocol/ftp`: anonymous or
-  `user:password@` login, passive mode only (`EPSV`, then `PASV`),
-  folder listings from `MLSD` with `LIST` as the fallback (parse the
-  Unix and DOS formats), downloads through the existing Save path, and
-  the FTP proxy preference. Read-only: no uploads.
+- `gophers://` once HTTPS is in.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.

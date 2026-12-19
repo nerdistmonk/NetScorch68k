@@ -60,6 +60,7 @@ MODULE_PRIVATE void NET_FreeEntryInfoStruct(NET_FileEntryInfo *entry_info)
     if(entry_info) 
       {
         FREEIF(entry_info->filename);
+        FREEIF(entry_info->content_type);
         /* free the struct */
         PR_Free(entry_info);
       }

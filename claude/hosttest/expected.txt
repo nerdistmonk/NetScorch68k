@@ -168,3 +168,58 @@ url=view-source:http://@/nope.html status=1 http=404 type=internal/parser enc=- 
 url=view-source:http://@/plain.txt status=1 http=0 type=internal/parser enc=- len=111 bytes=201 sum=a62aea94
 url=view-source:http://@/test.gif status=1 http=200 type=internal/parser enc=- len=508 bytes=597 sum=d51f5704
 url=view-source:http://@/ranged/bg.html status=-201 http=200 type=internal/parser enc=- len=467 bytes=639 sum=b3429cb2
+url=gopher://{G}/ status=1 http=0 type=text/html enc=- len=0 bytes=1590 sum=55e8d4cf
+url=gopher://{G}/0/text status=1 http=0 type=text/plain enc=- len=0 bytes=35 sum=d76bb072
+url=gopher://{G}/0/raw status=1 http=0 type=text/plain enc=- len=0 bytes=23 sum=84bf0ef4
+url=gopher://{G}/7/search status=1 http=0 type=text/html enc=- len=0 bytes=184 sum=2e6c73ed
+url=gopher://{G}/7/search?two+words status=1 http=0 type=text/html enc=- len=0 bytes=90 sum=c71c629c
+url=gopher://{G}/7/search%09tab%20words status=1 http=0 type=text/html enc=- len=0 bytes=90 sum=8cf1c348
+url=gopher://{G}/h/page.html status=1 http=0 type=text/html enc=- len=0 bytes=59 sum=2bdb688e
+save: name="pic.gif" fit="pic.gif" type=GIFf creator=JVWR
+url=gopher://{G}/I/pic.gif status=1 http=0 type=image/gif enc=- len=0 bytes=508 sum=c95c0375
+save: name="blob.bin" fit="blob.bin" type=TEXT creator=SITx
+url=gopher://{G}/9/blob.bin status=1 http=0 type=application/octet-stream enc=- len=0 bytes=4000 sum=2d665e45
+alert: Document contains no data
+url=gopher://{G}/0/empty status=-251 http=0 type=text/plain enc=- len=0 bytes=0 sum=811c9dc5
+url=gopher://{G}/1/long status=1 http=0 type=text/html enc=- len=0 bytes=9270 sum=ec1a6ec2
+url=gopher://{G}/1/slow status=1 http=0 type=text/html enc=- len=0 bytes=1596 sum=6b85e147
+url=gopher://{G}/0/a%20b%3Fc%23d status=1 http=0 type=text/plain enc=- len=0 bytes=16 sum=2dd37087
+alert: This Location (URL) is not recognized:   gopher://{G}/0/text%0D%0Ax  Check the Location and try again.
+url=gopher://{G}/0/text%0D%0Ax status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+alert: Sorry, access to the port number given has been disabled for security reasons
+url=gopher://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=ftp://{F}/ status=1 http=0 type=text/html enc=- len=0 bytes=1651 sum=7f6a0e17
+url=ftp://{F}/pub/ status=1 http=0 type=text/html enc=- len=0 bytes=587 sum=c6c2efe4
+url=ftp://{F}/pub;type=d status=1 http=0 type=text/html enc=- len=0 bytes=587 sum=c6c2efe4
+url=ftp://{F}/readme.txt status=1 http=0 type=text/plain enc=- len=34 bytes=34 sum=3021ebea
+save: name="pic.gif" fit="pic.gif" type=GIFf creator=JVWR
+url=ftp://{F}/pic.gif status=1 http=0 type=image/gif enc=- len=508 bytes=508 sum=c95c0375
+save: name="blob.bin" fit="blob.bin" type=TEXT creator=SITx
+url=ftp://{F}/blob.bin status=1 http=0 type=application/octet-stream enc=- len=1024 bytes=1024 sum=840389c5
+save: name="big.bin" fit="big.bin" type=TEXT creator=SITx
+url=ftp://{F}/big.bin status=1 http=0 type=application/octet-stream enc=- len=300000 bytes=300000 sum=c4220b05
+url=ftp://{F}/notype status=1 http=0 type=text/plain enc=- len=29 bytes=29 sum=552e2fba
+url=ftp://{F}/empty.txt status=1 http=0 type=text/plain enc=- len=0 bytes=0 sum=811c9dc5
+url=ftp://{F}/readme.txt;type=a status=1 http=0 type=text/plain enc=- len=0 bytes=34 sum=3021ebea
+url=ftp://{F}/%2Fpub/inner.txt status=1 http=0 type=text/plain enc=- len=6 bytes=6 sum=932124d7
+url=ftp://{F}/a%20b%20%3C%26%3E%22.txt status=1 http=0 type=text/plain enc=- len=9 bytes=9 sum=275420f1
+url=ftp://old@{F}/ status=1 http=0 type=text/html enc=- len=0 bytes=1651 sum=041ea372
+url=ftp://dos@{F}/pub/ status=1 http=0 type=text/html enc=- len=0 bytes=587 sum=c6c2efe4
+alert: NetScorch is unable to find the file or directory named:   nosuch  Check the name and try again.  550 No such directory
+url=ftp://{F}/nosuch status=-215 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+alert: The FTP server couldn't open this directory.  550 No such directory
+url=ftp://{F}/nosuch/ status=-215 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+alert: The FTP server couldn't open this directory.  550 No such directory
+url=ftp://{F}/private/ status=-215 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+login: Enter your name and password for the FTP server at 127.0.0.1. (cancel)
+alert: Could not login to FTP server  331 Password please
+url=ftp://bob@{F}/private/ status=-210 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+login: Enter your name and password for the FTP server at 127.0.0.1. (bob:secret)
+url=ftp://bob:wrong@{F}/private/secret.txt status=1 http=0 type=text/plain enc=- len=8 bytes=8 sum=0f9fcfa3
+login: Enter your name and password for the FTP server at 127.0.0.1. (bob:bad)
+login: Enter your name and password for the FTP server at 127.0.0.1. (bob:bad)
+login: Enter your name and password for the FTP server at 127.0.0.1. (bob:bad)
+alert: Could not login to FTP server  530 Login incorrect
+url=ftp://bob:x@{F}/ status=-210 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+alert: This Location (URL) is not recognized:   ftp://{F}/a%0D%0AQUIT  Check the Location and try again.
+url=ftp://{F}/a%0D%0AQUIT status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5

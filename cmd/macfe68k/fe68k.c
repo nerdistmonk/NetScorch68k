@@ -58,14 +58,19 @@ void FE_MochaImageGroupObserver(P /*observable*/, int /*msg*/, P /*data*/, P /*c
 void FE_Trace(const char *msg) { fputs(msg, stderr); }
 char **FE_GetSingleByteTable(short /*from*/, short /*to*/, long /*resid*/) { return NULL; }
 void FE_FreeSingleByteTable(char ** /*table*/) { }
-/* Only HTTP, local files and the memory cache are built so far. */
+/* The protocols NetScorch has: HTTP, local files, Gopher, FTP and the
+ * memory cache. */
 void NET_InitHTTPProtocol(void);
 void NET_InitFileProtocol(void);
+void NET_InitGopherProtocol(void);
+void NET_InitFTPProtocol(void);
 void NET_InitMemCacProtocol(void);
 void NET_ClientProtocolInitialize(void)
 {
 	NET_InitHTTPProtocol();
 	NET_InitFileProtocol();
+	NET_InitGopherProtocol();
+	NET_InitFTPProtocol();
 	NET_InitMemCacProtocol();
 }
 P NET_CreateMochaConverter(int /*fmt*/, P /*data*/, P /*url*/, P /*cx*/) { return NULL; }

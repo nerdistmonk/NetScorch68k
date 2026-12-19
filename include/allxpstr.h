@@ -5349,8 +5349,7 @@ ResDef( XP_POSTING_FILE,	XP_MSG_BASE + 377,
 
 ResDef(XP_TITLE_DIRECTORY_OF_ETC ,	XP_MSG_BASE + 378,
  "<TITLE>Directory of %.512s</TITLE>\n\
- <H2>Current directory is %.512s</H2>\n\
- <PRE>")
+ <H2>Current directory is %.512s</H2>\n")
 
 ResDef( XP_URLS_WAITING_FOR_AN_OPEN_SOCKET,	XP_MSG_BASE + 379,
  "%d URL's waiting for an open socket (limit %d)\n" )

@@ -213,7 +213,7 @@ static void register_converters(void)
 	NET_RegisterContentTypeConverter(TEXT_PLAIN, FO_PRESENT, NULL,
 					 sink_converter);
 	NET_RegisterContentTypeConverter(APPLICATION_HTTP_INDEX, FO_PRESENT,
-					 NULL, sink_converter);
+					 NULL, NET_HTTPIndexFormatToHTMLConverter);
 	NET_RegisterContentTypeConverter("*", FO_SAVE_AS, NULL,
 					 save_converter);
 	NET_RegisterContentTypeConverter("*", FO_INTERNAL_IMAGE, NULL,

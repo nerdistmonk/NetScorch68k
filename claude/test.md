@@ -295,6 +295,19 @@ Testing section) and find its clone through `$AB_DIR` (default
   extra ones. Run after `make -C build`.
 - `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
   an odd offset (the cause of the -192 launch failure).
+- `gophersrv.py [PORT] [TESTPAGES] [NAME]`: a Gopher server (port 7070 by
+  default) with every kind of item, info lines, hostile names, text with
+  and without the `.` end, a search, an image, a download, an empty
+  item, over-long lines and a menu sent slowly; the docstring lists the
+  selectors. Menus name the server as NAME: give `10.0.2.2` for the
+  emulator.
+- `ftpsrv.py [PORT] [TESTPAGES]`: an FTP server (port 2121 by default)
+  over a fixed tree with fixed dates. The login picks how it behaves:
+  `anonymous` gets `MLSD` and `EPSV`, `bob`/`secret` also sees
+  `/private`, and `old` and `dos` (no password) get only `PASV` and
+  `LIST` in the Unix or DOS format. `PASV` names a bogus address, so a
+  client that doesn't use the control connection's host fails.
+  `slow.bin` comes at 1 KB a second, to press Stop during.
 - `modsrv.py DIR [PORT]`: a modern HTTP/1.1 server (port 8001 by
   default): kept-open connections, chunked HTML with each CR and LF sent
   separately, `?gz` for gzip, `?enc=` for any content coding (gzip,
@@ -357,10 +370,13 @@ A netlib change can be checked in a second, before any Mac build.
     claude/hosttest/check.sh        # build, run cases.txt, diff with expected.txt
     claude/hosttest/check.sh -u     # accept this run as the new expected.txt
 
-`check.sh` starts its own `modsrv.py` (port 8011) and `http.server`
-(8012, for the cache cases), with a fresh cache, and prints `nethost: all
+`check.sh` starts its own `modsrv.py` (port 8011), `http.server`
+(8012, for the cache cases), `gophersrv.py` (8013) and `ftpsrv.py`
+(8014), with a fresh cache, and prints `nethost: all
 N loads as expected` or a diff. Add a case to `cases.txt`, run `-u`, and
-read the new line in `expected.txt` before committing it. By hand:
+read the new line in `expected.txt` before committing it. In
+`cases.txt`, `//@` (or a line of just `@`) is modsrv's host:port, `%%`
+http.server's, `{G}` gophersrv's and `{F}` ftpsrv's. By hand:
 
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \

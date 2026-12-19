@@ -1742,15 +1742,23 @@ NET_HTTPIndexParserPut(HTTPIndexParserData *obj, char *data, int32 len)
 	BlockAllocCat(obj->line_buffer, obj->line_buffer_size, data, len);
 	obj->line_buffer_size += len;
 	
-	/* see if we have a line */
-	while(((new_line = strchr_in_buf(obj->line_buffer, 
-									obj->line_buffer_size, 
-									CR)) != NULL)
-		  || ((new_line = strchr_in_buf(obj->line_buffer, 
-									obj->line_buffer_size, 
-									LF)) != NULL) )
+	/* see if we have a line: up to the first CR or LF */
+	for(;;)
 	  {
-		if(new_line[0] == CR && new_line[1] == LF)
+		int32 i;
+
+		new_line = NULL;
+		for(i = 0; i < obj->line_buffer_size; i++)
+			if(obj->line_buffer[i] == CR || obj->line_buffer[i] == LF)
+			{
+				new_line = obj->line_buffer + i;
+				break;
+			}
+		if(!new_line)
+			break;
+
+		if(new_line[0] == CR && i + 1 < obj->line_buffer_size
+		   && new_line[1] == LF)
 		{
 			*new_line = '\0'; /* get rid of the LF too */
 			new_line++;
@@ -1815,7 +1823,7 @@ NET_HTTPIndexParserPut(HTTPIndexParserData *obj, char *data, int32 len)
 end_of_line:
 		/* remove the parsed line from obj->line_buffer */
 		string_len = (new_line - obj->line_buffer) + 1;
-		memcpy(obj->line_buffer, 
+		memmove(obj->line_buffer, 
 				  new_line+1, 
 				  obj->line_buffer_size-string_len);
 		obj->line_buffer_size -= string_len;
@@ -1882,6 +1890,7 @@ NET_HTTPIndexParserFree(HTTPIndexParserData *obj)
 	FREEIF(obj->line_buffer);
 	FREEIF(obj->text_user_message);
 	FREEIF(obj->html_user_message);
+	FREEIF(obj->base_url);
 	FREE(obj);
 }
 

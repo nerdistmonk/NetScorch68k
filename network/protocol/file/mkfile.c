@@ -1366,6 +1366,24 @@ if(status > -1) \
         status = (*stream->put_block)(stream, s, PL_strlen(s)); \
 } while(0)
 
+/* Writes name, URL-escaped as a path and then HTML-escaped, for an HREF
+ * attribute; directories get a slash so their links resolve inside them. */
+PRIVATE void net_idx_put_href(NET_StreamClass *stream, const char *name,
+							  Bool is_dir, int32 *status)
+{
+	char *esc = NET_Escape(name, URL_PATH);
+	char *html = esc ? NET_EscapeHTML(esc) : NULL;
+
+	if(!html)
+		*status = MK_OUT_OF_MEMORY;
+	if(*status >= 0)
+		*status = (*stream->put_block)(stream, html, PL_strlen(html));
+	if(*status >= 0 && is_dir)
+		*status = (*stream->put_block)(stream, "/", 1);
+	PR_FREEIF(html);
+	PR_FREEIF(esc);
+}
+
 /* take the parsed data and generate HTML */
 PRIVATE void net_IdxConvComplete(NET_StreamClass *inputStream)
 {
@@ -1376,7 +1394,7 @@ PRIVATE void net_IdxConvComplete(NET_StreamClass *inputStream)
 	char   out_buf[3096], *name, *date, *ptr;
 	NET_StreamClass *stream;
 	NET_cinfo * cinfo;
-	char *base_url=NULL, *path=NULL;
+	char *base_url=NULL, *path=NULL, *html;
 
 	/* direct the stream to the html parser */
 	StrAllocCopy(obj->URL_s->content_type, TEXT_HTML);
@@ -1422,10 +1440,16 @@ PRIVATE void net_IdxConvComplete(NET_StreamClass *inputStream)
           	}
 
 			/* output "directory of ..." message */
-			PR_snprintf(out_buf, sizeof(out_buf),
-                        XP_GetString( XP_TITLE_DIRECTORY_OF_ETC ),
-                        *path ? path : "/", *path ? path : "/");
-			PD_PUTS(out_buf);
+			/* NetScorch: names come from the server (FTP), so escape them */
+			html = NET_EscapeHTML(*path ? path : "/");
+			if(html)
+			  {
+				PR_snprintf(out_buf, sizeof(out_buf),
+	                        XP_GetString( XP_TITLE_DIRECTORY_OF_ETC ),
+	                        html, html);
+				PD_PUTS(out_buf);
+				PR_Free(html);
+			  }
 		}
 	}
 
@@ -1475,10 +1499,8 @@ PRIVATE void net_IdxConvComplete(NET_StreamClass *inputStream)
         if(cp)
         {
             *cp = '\0';
-            PD_PUTS(path);
+			net_idx_put_href(stream, path, TRUE, &status);
             *cp = '/';
-            PL_strcpy(out_buf, "/");
-			PD_PUTS(out_buf);
         }
         PL_strncpyz(out_buf, 
                     XP_GetString(XP_UPTO_HIGHER_LEVEL_DIRECTORY), 
@@ -1488,153 +1510,176 @@ PRIVATE void net_IdxConvComplete(NET_StreamClass *inputStream)
 
     for(i=0; i < num_files; i++)
       {
+		int max_size_for_this_name;
+		Bool is_dir;
 
 		file_entry = NET_HTTPIndexParserGetFileNum(obj->parse_data, i);
 
 		if(!file_entry)
 			continue;
 
+		/* The parser has unescaped the name: escape it again for the
+		 * link, and HTML-escape both the link and the text. */
+		is_dir = file_entry->special_type == NET_DIRECTORY
+				 || file_entry->special_type == NET_SYM_LINK_TO_DIR;
+		name = file_entry->filename;
+
+		PD_PUTS(" <A HREF=\"");
+		net_idx_put_href(stream, name, is_dir, &status);
+		PD_PUTS("\">");
+
         if(!file_entry->date)
           {
-            PR_snprintf(out_buf, sizeof(out_buf), " <A HREF=\"%s\">",
-                       file_entry->filename);
-            PD_PUTS(out_buf); /* output the line */
-
-            PR_snprintf(out_buf, sizeof(out_buf), "%s</A>\n",
-                       NET_UnEscape(file_entry->filename));
-            PD_PUTS(out_buf); /* output the line */
-          }
-		else
-		  {
-			int max_size_for_this_name;
-
-            date = ctime(&file_entry->date);
-            if(date)
-                date[24] = '\0';  /* strip return */
-            else
-                date = "";
-    
-            PR_snprintf(out_buf, sizeof(out_buf), " <A HREF=\"%s\">", 
-					   file_entry->filename);
-       		PD_PUTS(out_buf); /* output the line */
-    
-			/* do content_type icon stuff here */
-			cinfo = NET_cinfo_find_info_by_type(file_entry->content_type);
-
-            if(file_entry->special_type == NET_DIRECTORY 
-		    		|| file_entry->special_type == NET_SYM_LINK
-		    		|| file_entry->special_type == NET_SYM_LINK_TO_DIR
-		    		|| file_entry->special_type == NET_SYM_LINK_TO_FILE)
-              {
-				PR_snprintf(out_buf, 
-							sizeof(out_buf), 
-							"<IMG ALIGN=absbottom "
-							"BORDER=0 SRC=\"internal-gopher-menu\">");
+			html = NET_EscapeHTML(name);
+			if(html)
+			  {
+				PD_PUTS(html);
+				PR_Free(html);
 			  }
-            else if(cinfo && cinfo->icon)
-              {
-                PR_snprintf(out_buf, sizeof(out_buf),
-						   "<IMG ALIGN=absbottom BORDER=0 SRC=\"%.512s\">",
-						   cinfo->icon);
-              }
-            else 
-              {
-                PR_snprintf(out_buf, 
-							sizeof(out_buf), 
-							"<IMG ALIGN=absbottom BORDER=0 "
-						   	"SRC=\"internal-gopher-unknown\">");
-		      }
+			PD_PUTS("</A>\n");
+			continue;
+          }
 
-       		PD_PUTS(out_buf); /* output the line */
-    
+        date = ctime(&file_entry->date);
+        if(date && PL_strlen(date) >= 24)
+            date[24] = '\0';  /* strip return */
+        else
+            date = "    ";
+
+		/* do content_type icon stuff here */
+		cinfo = NET_cinfo_find_info_by_type(file_entry->content_type);
+
+        if(file_entry->special_type == NET_DIRECTORY 
+	    		|| file_entry->special_type == NET_SYM_LINK
+	    		|| file_entry->special_type == NET_SYM_LINK_TO_DIR
+	    		|| file_entry->special_type == NET_SYM_LINK_TO_FILE)
+          {
+			PR_snprintf(out_buf, 
+						sizeof(out_buf), 
+						"<IMG ALIGN=absbottom "
+						"BORDER=0 SRC=\"internal-gopher-menu\">");
+		  }
+        else if(cinfo && cinfo->icon)
+          {
+            PR_snprintf(out_buf, sizeof(out_buf),
+					   "<IMG ALIGN=absbottom BORDER=0 SRC=\"%.512s\">",
+					   cinfo->icon);
+          }
+        else 
+          {
+            PR_snprintf(out_buf, 
+						sizeof(out_buf), 
+						"<IMG ALIGN=absbottom BORDER=0 "
+					   	"SRC=\"internal-gopher-unknown\">");
+	      }
+
+   		PD_PUTS(out_buf); /* output the line */
+
 #define SIZE_LISTING_OVERHEAD 9
 
-			/* print the filename
-			 */
-			name = NET_UnEscape (file_entry->filename);
-			len = PL_strlen (name);
-			max_size_for_this_name = max_name_length;
-			if(!file_entry->size)
-				max_size_for_this_name += SIZE_LISTING_OVERHEAD;
+		/* print the filename, cut to fit before it is escaped */
+		len = PL_strlen (name);
+		max_size_for_this_name = max_name_length;
+		if(!file_entry->size)
+			max_size_for_this_name += SIZE_LISTING_OVERHEAD;
 
-			if(len > max_size_for_this_name)
-			  {
-				  PL_strcpy (out_buf, " ");
-				  memcpy (out_buf + 1, name, max_name_length - 3);
-				  PL_strcpy (out_buf + 1 + max_name_length - 3, "...</A>");
-				}
-			  else
-				{
-				  PL_strcpy (out_buf, " ");
-				  PL_strcat (out_buf, name);
-				  PL_strcat (out_buf, "</A>");
-				}
-       		PD_PUTS(out_buf); /* output the line */
-			
-			/* put a standard number of spaces between the name and date
-			 */
-			for(ptr = out_buf; len < max_size_for_this_name; len++)
-			  {
-				*ptr++ = ' ';
-			  }
-			*ptr = '\0';
+		PD_PUTS(" ");
+		if(len > max_size_for_this_name)
+		  {
+			char saved = name[max_name_length - 3];
 
-			/* start from the end of out_buf
-			 *
-			 * note: add 4 to the date to get rid of the day of the week
-			 */
-            if(file_entry->size)
-              {
-                 PR_snprintf(&out_buf[PL_strlen(out_buf)], 
-						sizeof(out_buf) - PL_strlen(out_buf), 
-						" %5ld %s %s ",
-						file_entry->size > 1024 ?
-							file_entry->size/1024 : file_entry->size,
-						file_entry->size > 1024 ? "Kb" : " b",
-                        date+4);
-			  }
-			else
+			name[max_name_length - 3] = '\0';
+			html = NET_EscapeHTML(name);
+			name[max_name_length - 3] = saved;
+			if(html)
 			  {
-				PR_snprintf(&out_buf[PL_strlen(out_buf)],
-						   sizeof(out_buf) - PL_strlen(out_buf), 
-						   " %s ", date+4);
+				PD_PUTS(html);
+				PR_Free(html);
 			  }
-
-			PD_PUTS(out_buf); /* output the line */
-    
-            if(file_entry->special_type == NET_SYM_LINK
-            	|| file_entry->special_type == NET_SYM_LINK_TO_DIR
-            	|| file_entry->special_type == NET_SYM_LINK_TO_FILE)
-		      {
-                PR_snprintf(out_buf, sizeof(out_buf), "Symbolic link\n");
-		      }
-            else if(file_entry->special_type == NET_DIRECTORY)
-		      {
-                PR_snprintf(out_buf, sizeof(out_buf), "Directory\n");
-		      }
-            else if(cinfo && cinfo->desc)
-		      {
-                PR_snprintf(out_buf, 
-							sizeof(out_buf)-1, 
-							"%s", 
-							cinfo->desc);
-                PL_strcat(out_buf, "\n");
-		      }
-		    else
-		      {
-                PL_strcpy(out_buf, "\n");
-		      }
-		    	
-		    PD_PUTS(out_buf);
+			PD_PUTS("...</A>");
 		  }
+		else
+		  {
+			html = NET_EscapeHTML(name);
+			if(html)
+			  {
+				PD_PUTS(html);
+				PR_Free(html);
+			  }
+			PD_PUTS("</A>");
+		  }
+		
+		/* put a standard number of spaces between the name and date
+		 */
+		for(ptr = out_buf; len < max_size_for_this_name; len++)
+		  {
+			*ptr++ = ' ';
+		  }
+		*ptr = '\0';
+
+		/* start from the end of out_buf
+		 *
+		 * note: add 4 to the date to get rid of the day of the week
+		 */
+        if(file_entry->size)
+          {
+             PR_snprintf(&out_buf[PL_strlen(out_buf)], 
+					sizeof(out_buf) - PL_strlen(out_buf), 
+					" %5ld %s %s ",
+					file_entry->size > 1024 ?
+						file_entry->size/1024 : file_entry->size,
+					file_entry->size > 1024 ? "Kb" : " b",
+                    date+4);
+		  }
+		else
+		  {
+			PR_snprintf(&out_buf[PL_strlen(out_buf)],
+					   sizeof(out_buf) - PL_strlen(out_buf), 
+					   " %s ", date+4);
+		  }
+
+		PD_PUTS(out_buf); /* output the line */
+
+        if(file_entry->special_type == NET_SYM_LINK
+        	|| file_entry->special_type == NET_SYM_LINK_TO_DIR
+        	|| file_entry->special_type == NET_SYM_LINK_TO_FILE)
+	      {
+            PR_snprintf(out_buf, sizeof(out_buf), "Symbolic link\n");
+	      }
+        else if(file_entry->special_type == NET_DIRECTORY)
+	      {
+            PR_snprintf(out_buf, sizeof(out_buf), "Directory\n");
+	      }
+        else if(cinfo && cinfo->desc)
+	      {
+            PR_snprintf(out_buf, 
+						sizeof(out_buf)-1, 
+						"%s", 
+						cinfo->desc);
+            PL_strcat(out_buf, "\n");
+	      }
+	    else
+	      {
+            PL_strcpy(out_buf, "\n");
+	      }
+	    	
+	    PD_PUTS(out_buf);
       }
 
     PL_strcpy(out_buf, "\n</PRE>");
     PD_PUTS(out_buf);
 
+	/* NetScorch: finish the page; this used to leave it open */
+	if(status < 0)
+		(*stream->abort)(stream, status);
+	else
+		(*stream->complete)(stream);
+	PR_Free(stream);
+
 cleanup:
 	NET_HTTPIndexParserFree(obj->parse_data);
 	PR_FREEIF(path);
+	PR_Free(obj);
 }
 
 PRIVATE void net_IdxConvAbort(NET_StreamClass *stream, int32 status)
@@ -1642,6 +1687,7 @@ PRIVATE void net_IdxConvAbort(NET_StreamClass *stream, int32 status)
 	index_format_conv_data_object *obj=stream->data_object;	
 	(void)status;
 	NET_HTTPIndexParserFree(obj->parse_data);
+	PR_Free(obj);
 }
 
 PUBLIC NET_StreamClass *

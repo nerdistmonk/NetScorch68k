@@ -25,6 +25,11 @@ Spec features NetScorch68k leaves out on purpose, and why.
   and the W3C retired it, so the code (`lib/libpics`) is removed and the
   labels are ignored like any other unknown META.
 
+- **FTP uploads and active mode** (RFC 959 `STOR`, `PORT`/`EPRT`):
+  `ftp:` is read-only, as in current browsers, and uses passive mode
+  only; active mode needs the server to connect in, which NAT and
+  firewalls block.
+
 ## Preferences
 
 - **`mime.table.allow_*`** (Netscape's locks on editing, adding and

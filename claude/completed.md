@@ -1448,3 +1448,38 @@ the plan, and open issues found along the way are listed in `plan.md`.
   SECNAV key-choice stubs and the `challenge`/`keytype`/`pqg`
   attributes are gone; form type 16 stays unused so the type-name
   tables keep their order. See `unimplemented.md`.
+- Gopher and FTP, written new (none of the 1998 code):
+  - Gopher (RFC 1436), `network/protocol/gopher/mkgopher.c`. Menus are
+    drawn straight to HTML in the folder listing's style (not through
+    the http-index format), so info lines and links to other servers
+    keep their place. Text, HTML, images and downloads load by item
+    type; type 7 asks for words with `<ISINDEX>` (or takes `?words` or
+    `%09words`); `h` items with `URL:` link out (http, https, ftp,
+    gopher, mailto, news only); telnet and tn3270 items become links.
+    Bad hosts and ports show as plain text, CR or LF in a selector is a
+    malformed URL, and lines are cut at 4 KB.
+  - FTP (RFC 959), `network/protocol/ftp/mkftp.c`. Read-only, passive
+    only: `EPSV`, else `PASV`, always to the control connection's host
+    (a server can't aim the data connection anywhere else). Anonymous,
+    or `user:password@` with a login prompt for what's missing or
+    refused (three tries). Paths are relative to the login folder
+    (RFC 1738; `%2F` for absolute), `;type=a|i|d` works. A file's type
+    comes from its extension, else a look at its start (text or binary);
+    `SIZE` gives the progress bar its length. A name that is a folder
+    is reloaded with a slash. Listings use `MLSD`, falling back to
+    `LIST` in the Unix or DOS format (with the year guessed for recent
+    Unix dates), and draw as the folder listing.
+  - Bugs fixed on the way, confirmed with ASan: the http-index to HTML
+    converter (folder listings) never completed or freed its output
+    stream, so the page never finished; it leaked its object, each
+    entry's type and the parser's base URL, wrote server-supplied names
+    into the HTML unescaped, unescaped links twice, and could read past
+    a short date. The http-index parser shifted its buffer with an
+    overlapping `memcpy`, read a byte past it after a closing CR, and
+    took a whole buffer of LF-ended lines as one line. The "Directory of"
+    string opened a second `<PRE>`.
+  - Tests: `claude/tools/gophersrv.py` and `ftpsrv.py`, run by
+    `check.sh`; 155 loads as expected in every harness build. Emulator:
+    a Gopher menu, text, search, image; FTP listings over MLSD and Unix
+    LIST, a redirect to a folder, a link from a listing, and a 300 KB
+    download saved byte for byte.

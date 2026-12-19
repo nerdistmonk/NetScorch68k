@@ -26,6 +26,8 @@
 #include "xp_ncent.h"
 #include "httpurl.h"
 #include "fileurl.h"
+#include "mkgopher.h"
+#include "mkftp.h"
 #include "netcache.h"
 #include "libevent.h"
 #include "il_strm.h"
@@ -460,6 +462,8 @@ void NET_ClientProtocolInitialize(void)
 {
 	NET_InitHTTPProtocol();
 	NET_InitFileProtocol();
+	NET_InitGopherProtocol();
+	NET_InitFTPProtocol();
 	NET_InitMemCacProtocol();
 }
 
