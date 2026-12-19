@@ -2143,7 +2143,7 @@ lm_reflect_layer_using_existing_obj(MWContext *context,
     char *name = NULL;    
     uint flags = JSPROP_READONLY;
     JSBool bFreeName = JS_FALSE;
-    static fake_layer_count = 0;
+    static int fake_layer_count = 0;
     CL_Layer *layer;
     lo_TopState *top_state;
     PRHashTable *map;

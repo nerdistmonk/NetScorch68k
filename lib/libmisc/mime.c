@@ -196,14 +196,20 @@ MISC_ValidateReturnAddress (MWContext *context, const char *addr)
 
 FAIL:
   {
+	char shortAddr[address_max_length + 1];
 	char *buf = (char *)XP_ALLOC (XP_STRLEN (addr) + XP_STRLEN (fmt) + 20);
 	if (!buf) return MK_OUT_OF_MEMORY;
 	
+	/* Truncate a copy: addr belongs to the caller. */
 	if ( ( XP_STRLEN (addr) > address_max_length ) && ( context != NULL ) )
-	 	INTL_MidTruncateString( default_csid, addr, addr, address_max_length );
+	{
+	 	INTL_MidTruncateString( default_csid, addr, shortAddr, address_max_length );
+	 	addr = shortAddr;
+	}
 	 	
 	XP_SPRINTF (buf, fmt, addr);
 	FE_Alert (context, buf);
+	XP_FREE (buf);
 	return -1;
   }
 }

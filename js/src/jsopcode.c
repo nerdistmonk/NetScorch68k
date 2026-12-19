@@ -168,11 +168,11 @@ js_Disassemble1(JSContext *cx, JSScript *script, jsbytecode *pc, uintN loc,
 	pc2 += JUMP_OFFSET_LEN;
 	high = GET_JUMP_OFFSET(pc2);
 	pc2 += JUMP_OFFSET_LEN;
-	fprintf(fp, " defaultOffset %d low %d high %d", off, low, high);
+	fprintf(fp, " defaultOffset %d low %ld high %ld", off, (long)low, (long)high);
 	if (pc2 + 1 < end) {
 	    for (i = low; i <= high; i++) {
 		off = GET_JUMP_OFFSET(pc2);
-		fprintf(fp, "\n\t%d: %d", i, off);
+		fprintf(fp, "\n\t%ld: %d", (long)i, off);
 		pc2 += JUMP_OFFSET_LEN;
 	    }
 	}
@@ -683,7 +683,7 @@ Decompile(SprintStack *ss, jsbytecode *pc, intN nb)
 	lastop = op;
 	op = saveop = *pc;
 	if (op >= JSOP_LIMIT) {
-	    switch (op) {
+	    switch ((uintN)op) {
 	      case JSOP_GETPROP2:
 		saveop = JSOP_GETPROP;
 		break;
@@ -725,7 +725,7 @@ Decompile(SprintStack *ss, jsbytecode *pc, intN nb)
 		break;
 	    }
 	} else {
-	    switch (op) {
+	    switch ((uintN)op) {
 	      case JSOP_NOP:
 		/*
 		 * Check for extra user parenthesization, a do-while loop,

@@ -1931,7 +1931,7 @@ IL_SetDisplayMode(IL_GroupContext *img_cx, uint32 display_flags,
     if (display_flags & IL_PROGRESSIVE_DISPLAY)
         img_cx->progressive_display = display_data->progressive_display;
 
-    if (display_flags & IL_DITHER_MODE)
+    if (display_flags & IL_DITHER_MODE) {
         if (img_cx->color_space && img_cx->color_space->pixmap_depth == 1) {
             /* Dithering always on in monochrome mode. */
             img_cx->dither_mode = IL_Dither;
@@ -1939,6 +1939,7 @@ IL_SetDisplayMode(IL_GroupContext *img_cx, uint32 display_flags,
         else {
             img_cx->dither_mode = display_data->dither_mode;
         }
+    }
 }
 
 

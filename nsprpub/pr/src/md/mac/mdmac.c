@@ -555,7 +555,7 @@ void CStrFromPStr(ConstStr255Param pString, char **cString)
 	
 	if (*cString != NULL) {
 		strncpy(*cString, (char *)&pString[1], len);
-		(*cString)[len] = NULL;
+		(*cString)[len] = '\0';
 	}
 }
 
@@ -670,9 +670,9 @@ void *memcpy(void *to, const void *from, size_t size)
 	if (size != 0) {
 #if DEBUG
 		if ((UInt32)to < 0x1000)
-			DebugStr("\pmemcpy has illegal to argument");
+			DebugStr((ConstStr255Param)"\pmemcpy has illegal to argument");
 		if ((UInt32)from < 0x1000)
-			DebugStr("\pmemcpy has illegal from argument");
+			DebugStr((ConstStr255Param)"\pmemcpy has illegal from argument");
 #endif
 		BlockMoveData(from, to, size);
 	}

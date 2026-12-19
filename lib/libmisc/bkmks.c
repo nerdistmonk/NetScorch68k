@@ -2864,7 +2864,7 @@ bm_write_html_header(MWContext* context, XP_File fp, BM_Entry* item,
 	  if (context->type == MWContextBookmarks) {
 		/* write addition date */
 		WRITE(" ADD_DATE=\"", -1, fp);
-		XP_SPRINTF(buffer, "%ld\"", item->addition_date);
+		XP_SPRINTF(buffer, "%ld\"", (long)item->addition_date);
 		WRITE(buffer, XP_STRLEN(buffer), fp);
 	  }
 	  WRITE(">", -1, fp);
@@ -3046,18 +3046,18 @@ bm_write_url_or_address(MWContext* context, XP_File fp, BM_Entry* item,
 	if (BM_ISURL(item)) {
 	  /* write the addition date  */
 	  WRITE(" ADD_DATE=\"", -1, fp);
-	  XP_SPRINTF(buffer, "%ld", item->addition_date);
+	  XP_SPRINTF(buffer, "%ld", (long)item->addition_date);
 	  WRITE(buffer, -1, fp);
 	  WRITE("\"", -1, fp);
 
 	  /* write the last visited date */
 	  WRITE(" LAST_VISIT=\"", -1, fp);
-	  XP_SPRINTF(buffer, "%ld\"", item->d.url.last_visit);
+	  XP_SPRINTF(buffer, "%ld\"", (long)item->d.url.last_visit);
 	  WRITE(buffer, -1, fp);
 
 	  /* write the last modified date */
 	  WRITE(" LAST_MODIFIED=\"", -1, fp);
-	  XP_SPRINTF(buffer, "%ld\"", item->d.url.last_modified);
+	  XP_SPRINTF(buffer, "%ld\"", (long)item->d.url.last_modified);
 	  WRITE(buffer, -1, fp);
 	}
 	WRITE(">", -1, fp);

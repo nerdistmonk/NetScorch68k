@@ -355,7 +355,7 @@ mz_utf82ucs(	CCCDataObject		obj,
 		/* Check to make sure there's space to write onechar */
 		if((tobufp+2) >= tobufendp) break;
 
-		*((uint16 *) tobufp) = (onechar <= MAX_UCS2 ? onechar :  DEFAULT_CHAR);
+		*((uint16 *) tobufp) = onechar;
 			
 		tobufp +=2;
 	
@@ -491,7 +491,7 @@ PRIVATE	int16 rfc1642_fromb64[128] =
 	/* 110 */  39,  40,  41,  42,  43,  44,  45,  46,  47,  48,
 	/* 120 */  49,  50,  51,  -1,  -1,  -1,  -1,  -1
 };
-PRIVATE	unsigned char rfc1642_tob64[64] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+PRIVATE	unsigned char rfc1642_tob64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 PRIVATE	unsigned char rfc1642_shift[128] = {
 /*			0		1		2		3		4		5		6		7	*/
 /*			8		9		A		B		C		D		E		F	*/
@@ -541,7 +541,7 @@ PRIVATE	int16 rfc2060_fromb64[128] =
 	/* 110 */  39,  40,  41,  42,  43,  44,  45,  46,  47,  48,
 	/* 120 */  49,  50,  51,  -1,  -1,  -1,  -1,  -1
 };
-PRIVATE	unsigned char rfc2060_tob64[64] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+,";
+PRIVATE	unsigned char rfc2060_tob64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+,";
 PRIVATE	unsigned char rfc2060_shift[128] = {
 /*			0		1		2		3		4		5		6		7	*/
 /*			8		9		A		B		C		D		E		F	*/
@@ -1117,9 +1117,7 @@ PRIVATE int16 one_ucs2_to_utf8_char(unsigned char *tobufp,
 
 	 	if (onechar < 0x80) {				numUTF8bytes = 1;
 		} else if (onechar < 0x800) {		numUTF8bytes = 2;
-		} else if (onechar <= MAX_UCS2) {	numUTF8bytes = 3;
-		} else { numUTF8bytes = 2;
-				 onechar = DEFAULT_CHAR;
+		} else {							numUTF8bytes = 3;
 		} 
                 
 		tobufp += numUTF8bytes;

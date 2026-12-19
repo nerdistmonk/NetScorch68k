@@ -111,8 +111,11 @@ Open issues found along the way:
   3,723 in 233 files. Fix them class by class, likely bugs first
   (int-conversion, format, incompatible-pointer-types, and so on), then
   the mechanical ones (unused-parameter, missing-field-initializers),
-  then drop `-w`. Done so far: implicit declarations (see `completed.md`);
-  3,571 left.
+  then drop `-w`. Done so far: implicit declarations, int-conversion,
+  format and the other small classes (see `completed.md`); 3,468 left:
+  unused-parameter, missing-field-initializers, unused-but-set-variable,
+  cast-function-type, char-subscripts, misleading-indentation,
+  sign-compare, unused-variable, unused-function and comment.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.

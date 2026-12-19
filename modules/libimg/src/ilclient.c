@@ -863,13 +863,14 @@ IL_DisplayMemCacheInfoAsHTML(FO_Present_Types format_out, IL_URL *urls,
 	 * and handle errors
 	 */
 #define PUT_PART(part)														\
-{                                                                           \
+do {                                                                        \
+    const char *part_ = (part);                                             \
     status = (*stream->put_block)(stream,						\
-                                  part ? part : "Unknown",					\
-                                  part ? XP_STRLEN(part) : 7);				\
+                                  part_ ? part_ : "Unknown",				\
+                                  part_ ? XP_STRLEN(part_) : 7);			\
     if (status < 0)															\
         goto END;                                                           \
-}
+} while (0)
 
     /* Send something to the screen immediately.  This will force all
      * the images on the page to enter the cache now. Otherwise,

@@ -293,7 +293,7 @@ PR_EXTERN(void) ll_udivmod(PRUint64 *qp, PRUint64 *rp, PRUint64 a, PRUint64 b);
         _a = a; \
         if ((b) < 32) { \
         (r).lo = _a.lo << ((b) & 31); \
-        (r).hi = (_a.hi << ((b) & 31)) | (_a.lo >> (32 - (b))); \
+        (r).hi = (_a.hi << ((b) & 31)) | (_a.lo >> ((32 - (b)) & 31)); \
     } else { \
         (r).lo = 0; \
         (r).hi = _a.lo << ((b) & 31); \
@@ -311,7 +311,7 @@ PR_EXTERN(void) ll_udivmod(PRUint64 *qp, PRUint64 *rp, PRUint64 a, PRUint64 b);
     _a.hi = 0; \
         if ((b) < 32) { \
         (r).lo = (a) << ((b) & 31); \
-        (r).hi = ((a) >> (32 - (b))); \
+        (r).hi = ((a) >> ((32 - (b)) & 31)); \
     } else { \
         (r).lo = 0; \
         (r).hi = (a) << ((b) & 31); \
@@ -327,7 +327,7 @@ PR_EXTERN(void) ll_udivmod(PRUint64 *qp, PRUint64 *rp, PRUint64 a, PRUint64 b);
     PRInt64 _a; \
         _a = a; \
     if ((b) < 32) { \
-        (r).lo = (_a.hi << (32 - (b))) | (_a.lo >> ((b) & 31)); \
+        (r).lo = (_a.hi << ((32 - (b)) & 31)) | (_a.lo >> ((b) & 31)); \
         (r).hi = (PRInt32)_a.hi >> ((b) & 31); \
     } else { \
         (r).lo = (PRInt32)_a.hi >> ((b) & 31); \
@@ -343,7 +343,7 @@ PR_EXTERN(void) ll_udivmod(PRUint64 *qp, PRUint64 *rp, PRUint64 a, PRUint64 b);
     PRInt64 _a; \
         _a = a; \
     if ((b) < 32) { \
-        (r).lo = (_a.hi << (32 - (b))) | (_a.lo >> ((b) & 31)); \
+        (r).lo = (_a.hi << ((32 - (b)) & 31)) | (_a.lo >> ((b) & 31)); \
         (r).hi = _a.hi >> ((b) & 31); \
     } else { \
         (r).lo = _a.hi >> ((b) & 31); \

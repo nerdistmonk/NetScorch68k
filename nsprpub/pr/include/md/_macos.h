@@ -224,9 +224,8 @@ extern PRStatus _MD_InitThread(PRThread *thread);
     PR_BEGIN_MACRO				      					\
  	unsigned char *sp;									\
  	unsigned long *tvect;								\
-	long **jb = (_thread)->md.jb;		      			\
     *((PRBool *)_status) = PR_TRUE;              		\
-	(void) setjmp(jb);			      					\
+	(void) setjmp((_thread)->md.jb);			      					\
     sp = INIT_STACKPTR(_sp);							\
     (_MD_GET_SP(_thread)) = (long) sp;   				\
 	tvect = (unsigned long *)_main;						\
@@ -238,9 +237,8 @@ extern PRStatus _MD_InitThread(PRThread *thread);
 #define _MD_INIT_CONTEXT(_thread, _sp, _main, _status)	\
     PR_BEGIN_MACRO				      					\
  	unsigned char *sp;									\
-	long **jb = (_thread)->md.jb;		      			\
     *((PRBool *)_status) = PR_TRUE;              		\
-	(void) setjmp(jb);			      					\
+	(void) setjmp((_thread)->md.jb);			      					\
     sp = INIT_STACKPTR(_sp);							\
     (_MD_GET_SP(_thread)) = (long) sp;   				\
     (_MD_GET_PC(_thread)) = (int) _main;   				\
@@ -272,10 +270,9 @@ extern PRStatus _MD_InitThread(PRThread *thread);
 */
 #define _MD_RESTORE_CONTEXT(_newThread)	    \
     PR_BEGIN_MACRO			    			\
-	long **jb = (_newThread)->md.jb;	    \
 	_MD_SET_CURRENT_THREAD(_newThread); 	\
     _newThread->no_sched = 1;		        \
-	longjmp(jb, 1);			    			\
+	longjmp((_newThread)->md.jb, 1);			    			\
     PR_END_MACRO
 
 
@@ -345,8 +342,8 @@ extern long _MD_MacCloseFile(long refNum);
 #define _MD_CLOSE_FILE 				FSClose
 #endif
 #define _MD_READ(fd,buf,amount) 	ReadWriteProc(fd,buf,amount,READ_ASYNC)
-#define _MD_WRITE(fd,buf,amount) 	ReadWriteProc(fd,buf,amount,WRITE_ASYNC)
-#define _MD_WRITE_SYNC(fd,buf,amount) WriteSyncProc(fd,buf,amount)
+#define _MD_WRITE(fd,buf,amount) 	ReadWriteProc(fd,(void *)(buf),amount,WRITE_ASYNC)
+#define _MD_WRITE_SYNC(fd,buf,amount) WriteSyncProc(fd,(void *)(buf),amount)
 #define _MD_GET_FILE_ERROR() 		_PR_MD_CURRENT_THREAD()->md.osErrCode
 #define _MD_LSEEK 					_MD_LSeek
 #define _MD_FSYNC 					_MD_FSync
@@ -400,16 +397,16 @@ extern char* _MD_ReadDir(struct _MDDir *md,PRIntn flags);
 */
 
 extern PRInt32 _MD_socket(int domain, int type, int protocol);
-extern PRInt32 _MD_bind(PRFileDesc *fd, PRNetAddr *addr, PRUint32 addrlen);
+extern PRInt32 _MD_bind(PRFileDesc *fd, const PRNetAddr *addr, PRUint32 addrlen);
 extern PRInt32 _MD_listen(PRFileDesc *fd, PRIntn backlog);
 extern PRInt32 _MD_getsockname(PRFileDesc *fd, PRNetAddr *addr, PRUint32 *addrlen);
 extern PRInt32 _MD_socketavailable(PRFileDesc *fd);
 extern PRInt32 _MD_accept(PRFileDesc *fd, PRNetAddr *addr, PRUint32 *addrlen, PRIntervalTime timeout);
-extern PRInt32 _MD_connect(PRFileDesc *fd, PRNetAddr *addr, PRUint32 addrlen, PRIntervalTime timeout);
+extern PRInt32 _MD_connect(PRFileDesc *fd, const PRNetAddr *addr, PRUint32 addrlen, PRIntervalTime timeout);
 extern PRInt32 _MD_send(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, PRIntervalTime timeout);
 extern PRInt32 _MD_recv(PRFileDesc *fd, void *buf, PRInt32 amount, PRIntn flags, PRIntervalTime timeout);
 extern PRInt32 _MD_closesocket(PRInt32 osfd);
-extern PRInt32 _MD_sendto(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, PRNetAddr *addr, PRUint32 addrlen, PRIntervalTime timeout);
+extern PRInt32 _MD_sendto(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, const PRNetAddr *addr, PRUint32 addrlen, PRIntervalTime timeout);
 extern PRInt32 _MD_recvfrom(PRFileDesc *fd, void *buf, PRInt32 amount, PRIntn flags, PRNetAddr *addr, PRUint32 *addrlen, PRIntervalTime timeout);
 extern PRInt32 _MD_poll(PRPollDesc *pds, PRIntn npds, PRIntervalTime timeout);
 extern void _MD_makenonblock(PRFileDesc *fd);

@@ -673,7 +673,7 @@ static NowIn_t lastRet = NowIn_END;
         if (pStateToken->command & Command_CLOSE && pTargetObject->pClose)
             ret = (*pTargetObject->pClose)(pCSParse, token, demark);
 
-        if (pStateToken->pPrep && ret != NowIn_ERROR)
+        if (pStateToken->pPrep && ret != StateRet_ERROR)
             ret = (*pStateToken->pPrep)(pCSParse, token, demark);
         if (pStateToken->pNextTargetObject)
             pCSParse->pTargetObject = pStateToken->pNextTargetObject;

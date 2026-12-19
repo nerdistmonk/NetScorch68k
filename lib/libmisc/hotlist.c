@@ -1275,7 +1275,7 @@ hot_PrintList(XP_File fp, HotlistStruct * item, int level)
 				if(item->is_folded)
 					XP_FileWrite("FOLDED ", -1, fp);
 				XP_FileWrite("ADD_DATE=\"", -1, fp);
-				XP_SPRINTF(buffer, "%ld\">", item->addition_date);
+				XP_SPRINTF(buffer, "%ld\">", (long)item->addition_date);
 			    XP_FileWrite(buffer, XP_STRLEN(buffer), fp);
 			    XP_FileWrite(item->name, XP_STRLEN(item->name), fp);
 			    XP_FileWrite("</H3>", -1, fp);
@@ -1307,12 +1307,12 @@ hot_PrintList(XP_File fp, HotlistStruct * item, int level)
 		XP_FileWrite(item->address, XP_STRLEN(item->address), fp);
 	    XP_FileWrite("\" ADD_DATE=\"", -1, fp);
 
-		XP_SPRINTF(buffer, "%ld", item->addition_date);
+		XP_SPRINTF(buffer, "%ld", (long)item->addition_date);
 		XP_FileWrite(buffer, XP_STRLEN(buffer), fp);
 			
 	    XP_FileWrite("\" LAST_VISIT=\"", -1, fp);
 
-		XP_SPRINTF(buffer, "%ld\">", item->last_visit);
+		XP_SPRINTF(buffer, "%ld\">", (long)item->last_visit);
 		XP_FileWrite(buffer, XP_STRLEN(buffer), fp);
 
 		if(item->name)

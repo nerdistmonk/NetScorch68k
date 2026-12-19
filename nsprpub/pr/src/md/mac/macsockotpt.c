@@ -97,7 +97,7 @@ void _MD_InitNetAccess()
 	errOT = InitOpenTransport();
 	PR_ASSERT(err == kOTNoError);
 
-	sSvcRef = OTOpenInternetServices(kDefaultInternetServicesPath, NULL, &errOT);
+	sSvcRef = OTOpenInternetServices(kDefaultInternetServicesPath, 0, &errOT);
 	if (errOT != kOTNoError) return;	/* no network -- oh well */
 	PR_ASSERT((sSvcRef != NULL) && (errOT == kOTNoError));
 
@@ -444,7 +444,7 @@ ErrorExit:
 // Errors:
 // EBADF -- bad socket id
 // EFAULT -- bad address format
-PRInt32 _MD_bind(PRFileDesc *fd, PRNetAddr *addr, PRUint32 addrlen)
+PRInt32 _MD_bind(PRFileDesc *fd, const PRNetAddr *addr, PRUint32 addrlen)
 {
 	PRInt32 osfd = fd->secret->md.osfd;
 	OSStatus err;
@@ -500,7 +500,7 @@ TryAgain:
 
 ErrorExit:
 	if ((err == kOTNoAddressErr) && (++retryCount <= 4)) {
-		long finalTicks;
+		unsigned long finalTicks;
 	
 	    Delay(100,&finalTicks);
 		goto TryAgain;
@@ -901,7 +901,7 @@ PRInt32 _MD_socketavailable(PRFileDesc *fd)
 	PRInt32 osfd = fd->secret->md.osfd;
 	OSStatus err;
 	EndpointRef endpoint = (EndpointRef) osfd;
-	size_t bytes;
+	OTByteCount bytes;
 
 	if (endpoint == NULL) {
 		err = kEBADFErr;
@@ -1027,7 +1027,7 @@ ErrorExit:
     return -1;
 }
 
-PRInt32 _MD_connect(PRFileDesc *fd, PRNetAddr *addr, PRUint32 addrlen, PRIntervalTime timeout)
+PRInt32 _MD_connect(PRFileDesc *fd, const PRNetAddr *addr, PRUint32 addrlen, PRIntervalTime timeout)
 {
 	PRInt32 osfd = fd->secret->md.osfd;
 	OSStatus err;
@@ -1140,7 +1140,7 @@ static PRInt32 SendReceiveStream(PRFileDesc *fd, void *buf, PRInt32 amount,
 		PrepareThreadForAsyncIO(me, endpoint, osfd);    
 
 		if (opCode == kSTREAM_SEND)
-			result = OTSnd(endpoint, buf, bytesLeft, NULL);
+			result = OTSnd(endpoint, buf, bytesLeft, 0);
 		else if (opCode == kSTREAM_RECEIVE)
 			result = OTRcv(endpoint, buf, bytesLeft, NULL);
 		else {
@@ -1285,10 +1285,10 @@ PRInt32 _MD_recvfrom(PRFileDesc *fd, void *buf, PRInt32 amount,
 }                               
 
 PRInt32 _MD_sendto(PRFileDesc *fd,const void *buf, PRInt32 amount, 
-                               PRIntn flags, PRNetAddr *addr, PRUint32 addrlen,
+                               PRIntn flags, const PRNetAddr *addr, PRUint32 addrlen,
                                PRIntervalTime timeout)
 {
-	return (SendReceiveDgram(fd, (void *)buf, amount, flags, addr, &addrlen,
+	return (SendReceiveDgram(fd, (void *)buf, amount, flags, (PRNetAddr *)addr, &addrlen,
 							timeout, kDGRAM_SEND));
 }                               
 
@@ -1536,7 +1536,7 @@ PR_IMPLEMENT(struct hostent *) gethostbyname(const char * name)
 	PRUint32 index;
 	PRThread *me = _PR_MD_CURRENT_THREAD();
 
-	PrepareThreadForAsyncIO(me, sSvcRef, NULL);    
+	PrepareThreadForAsyncIO(me, sSvcRef, 0);    
 
     err = OTInetStringToAddress(sSvcRef, (char *)name, &sHostInfo);
 	if (err != kOTNoError)
@@ -1630,7 +1630,6 @@ PR_IMPLEMENT(struct protoent *) getprotobyname(const char * name)
     if (strcmp(name, kUDPName) == 0)
     	return (&sUDPProto);
     	
-ErrorExit:
 	macsock_map_error(kEINVALErr);
     return NULL;
 }
@@ -1647,7 +1646,6 @@ PR_IMPLEMENT(struct protoent *) getprotobynumber(int number)
     if (number == INET_UDP)
     	return (&sUDPProto);
     	
-ErrorExit:
 	macsock_map_error(kEINVALErr);
     return NULL;
 }

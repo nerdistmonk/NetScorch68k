@@ -193,12 +193,12 @@ typedef unsigned char * XP_Block;
 
 #ifdef XP_MAC
 
-typedef float*						XP_Block;
+typedef unsigned char*				XP_Block;
 #define XP_ALLOC_BLOCK( s )			((XP_Block)malloc( s ) )
 #define XP_FREE_BLOCK( b )			free( b )
 #define	XP_REALLOC_BLOCK( b, s )	((XP_Block)realloc( b, s ) )
 #define XP_LOCK_BLOCK( p, t, b )	(p = ( t )( b ))
-#define	XP_UNLOCK_BLOCK( b )
+#define	XP_UNLOCK_BLOCK( b )		((void)0)
 
 #endif /* XP_MAC */
 

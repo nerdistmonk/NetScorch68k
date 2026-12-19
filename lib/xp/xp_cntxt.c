@@ -490,7 +490,7 @@ void XP_InterruptContext(MWContext * context)
 	 *  list is freed off....
 	 * Bug fix 58770
 	 */
-	while(child = (MWContext *)XP_ListGetObjectNum(context->grid_children, i++))
+	while((child = (MWContext *)XP_ListGetObjectNum(context->grid_children, i++)) != NULL)
 		XP_InterruptContext(child);
 
 	NET_InterruptWindow(context);

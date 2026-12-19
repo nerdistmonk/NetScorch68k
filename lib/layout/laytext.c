@@ -5847,6 +5847,7 @@ static uint8 gParseTable[ kNumCharTypes ][ kNumCharTypes ] =
 	/*	current char			next char					operations */
 	
 /* Unprohibited two byte text */
+	{
 	/*	kUnprohibited,			kUnprohibited,			*/	INC_RUN_LENGTH,
 	/*	kUnprohibited,			kBeginProhibited,		*/	SET_MULTI_BREAKABLE + CARRY_LAST_CHAR,
 	/*	kUnprohibited,			kEndProhibited,			*/	SET_MULTI_BREAKABLE,
@@ -5855,7 +5856,9 @@ static uint8 gParseTable[ kNumCharTypes ][ kNumCharTypes ] =
 	/*	kUnprohibited,			kBreakableSpace,		*/	SET_MULTI_BREAKABLE + INSERT_WHITESPACE + SKIP_CHAR,
 	/*	kUnprohibited,			kFlushFinalRun,			*/	SET_MULTI_BREAKABLE,
 	
+	},
 /* Begin Line Prohibited two byte text */
+	{
 	/*	kBeginProhibited,		kUnprohibited,			*/	SET_BREAKABLE,
 	/*	kBeginProhibited,		kBeginProhibited,		*/	INC_RUN_LENGTH,
 	/*	kBeginProhibited,		kEndProhibited,			*/	SET_BREAKABLE,
@@ -5864,7 +5867,9 @@ static uint8 gParseTable[ kNumCharTypes ][ kNumCharTypes ] =
 	/*	kBeginProhibited,		kBreakableSpace,		*/	SET_BREAKABLE + INSERT_WHITESPACE + SKIP_CHAR,
 	/*	kBeginProhibited,		kFlushFinalRun,			*/	DUMP_TEXT_AND_BREAK,
 	
+	},
 /* End Line Prohibited two byte text */
+	{
 	/*	kEndProhibited,			kUnprohibited,			*/	INC_RUN_LENGTH + SET_BREAKABLE,
 	/*	kEndProhibited,			kBeginProhibited,		*/	INC_RUN_LENGTH + SET_BREAKABLE,
 	/*	kEndProhibited,			kEndProhibited,			*/	INC_RUN_LENGTH,
@@ -5873,7 +5878,9 @@ static uint8 gParseTable[ kNumCharTypes ][ kNumCharTypes ] =
 	/*	kEndProhibited,			kBreakableSpace,		*/	INC_RUN_LENGTH + MAINTAIN_CHAR_TYPE,	/* BIZZARE CASE! */
 	/*	kEndProhibited,			kFlushFinalRun,			*/	DUMP_TEXT_AND_BREAK,					/* not much we can do here */
 	
+	},
 /* Word Break Prohibited two byte text */
+	{
 	/*	kWordBreakProhibited,	kUnprohibited,			*/	SET_BREAKABLE,
 	/*	kWordBreakProhibited,	kBeginProhibited,		*/	INC_RUN_LENGTH,
 	/*	kWordBreakProhibited,	kEndProhibited,			*/	SET_BREAKABLE,
@@ -5882,7 +5889,9 @@ static uint8 gParseTable[ kNumCharTypes ][ kNumCharTypes ] =
 	/*	kWordBreakProhibited,	kBreakableSpace,		*/	SET_BREAKABLE + INSERT_WHITESPACE + SKIP_CHAR,
 	/*	kWordBreakProhibited,	kFlushFinalRun,			*/	DUMP_TEXT_AND_BREAK,
 	
+	},
 /* Single byte text */
+	{
 	/*	kSingleByte,			kUnprohibited,			*/	SET_BREAKABLE,
 	/*	kSingleByte,			kBeginProhibited,		*/	INC_RUN_LENGTH,
 	/*	kSingleByte,			kEndProhibited,			*/	SET_BREAKABLE,
@@ -5891,7 +5900,9 @@ static uint8 gParseTable[ kNumCharTypes ][ kNumCharTypes ] =
 	/*	kSingleByte,			kBreakableSpace,		*/	SET_BREAKABLE + INSERT_WHITESPACE + SKIP_CHAR,
 	/*	kSingleByte,			kFlushFinalRun,			*/	DUMP_TEXT_AND_BREAK,
 	
+	},
 /* Single byte breakable space */
+	{
 	/*	kBreakableSpace,		kUnprohibited,			*/	0,
 	/*	kBreakableSpace,		kBeginProhibited,		*/	0,
 	/*	kBreakableSpace,		kEndProhibited,			*/	0,
@@ -5900,7 +5911,9 @@ static uint8 gParseTable[ kNumCharTypes ][ kNumCharTypes ] =
 	/*	kBreakableSpace,		kBreakableSpace,		*/	SKIP_CHAR,
 	/*	kBreakableSpace,		kFlushFinalRun,			*/	0,
 	
+	},
 /* These are never hit */
+	{
 	/*	kFlushFinalRun,			kUnprohibited,			*/	0,
 	/*	kFlushFinalRun,			kBeginProhibited,		*/	0,
 	/*	kFlushFinalRun,			kEndProhibited,			*/	0,
@@ -5908,6 +5921,7 @@ static uint8 gParseTable[ kNumCharTypes ][ kNumCharTypes ] =
 	/*	kFlushFinalRun,			kSingleByte,			*/	0,
 	/*	kFlushFinalRun,			kBreakableSpace,		*/	0,
 	/*	kFlushFinalRun,			kFlushFinalRun,			*/	0,
+	},
 };
 
 static void
@@ -7753,8 +7767,8 @@ lo_SetBreakPosition ( LO_TextBlock * block )
 	Bool		success;
 	
 	/* how many characters were added for this run */
+	XP_ASSERT ( block->buffer_write_index >= block->last_buffer_write_index );
 	w_length = block->buffer_write_index - block->last_buffer_write_index;
-	XP_ASSERT ( w_length >= 0 );
 	
 	if ( w_length <= MAX_NATURAL_LENGTH )
 		{
@@ -7800,8 +7814,8 @@ lo_SetMultiByteRun ( LO_TextBlock * block, int32 charSize, Bool breakable, Bool 
 	Bool		success;
 	
 	/* how many characters were added for this run */
+	XP_ASSERT ( block->buffer_write_index >= block->last_buffer_write_index );
 	w_length = block->buffer_write_index - block->last_buffer_write_index;
-	XP_ASSERT ( w_length >= 0 );
 	
 	/* * There are two cases where we can use a normal simple break
 	 *	entry: 1. We are not breakable on every char and the text is

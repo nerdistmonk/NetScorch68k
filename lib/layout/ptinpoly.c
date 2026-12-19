@@ -40,13 +40,14 @@ lo_is_location_in_poly(int32 x, int32 y, int32 *coords, int32 coord_cnt)
 
     pointer = coords + 1;
 
-    if ((yval >= wherey) != (*pointer >= wherey)) 
+    if ((yval >= wherey) != (*pointer >= wherey)) {
         if ((xval >= wherex) == (*coords >= wherex)) 
 	    intersects += (xval >= wherex);
         else 
             intersects += (xval - (yval - wherey) * 
                           (*coords - xval) /
                           (*pointer - yval)) >= wherex;
+    }
 
     while(pointer < end)  {
         yval = *pointer;

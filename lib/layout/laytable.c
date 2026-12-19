@@ -3834,7 +3834,7 @@ lo_free_table_columns(lo_TableRec *table)
 
 /* A column or section's ALIGN or VALIGN, or LO_ALIGN_DEFAULT. */
 static intn
-lo_align_attr(MWContext *context, PA_Tag *tag, int param, Bool vertical)
+lo_align_attr(MWContext *context, PA_Tag *tag, char *param, Bool vertical)
 {
 	PA_Block buff;
 	intn align = LO_ALIGN_DEFAULT;

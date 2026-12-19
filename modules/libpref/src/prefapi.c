@@ -885,7 +885,7 @@ PREF_SavePrefFileWith(const char *filename, PRHashEnumerator heSaveProc) {
 #endif
 		return PREF_NOERROR;
 
-	valueArray = (char**) XP_CALLOC(sizeof(char*), m_HashTable->nentries);
+	valueArray = (char**) XP_CALLOC(m_HashTable->nentries, sizeof(char*));
 	if (!valueArray)
 		return PREF_OUT_OF_MEMORY;
 
@@ -1289,7 +1289,13 @@ PREF_GetDefaultRectPref(const char *pref_name, int16 *left, int16 *top, int16 *r
 	int result = PREF_GetDefaultCharPref(pref_name, (char *)&rectstr, &iLen);
 	
 	if (result == PREF_NOERROR) {
-		sscanf(rectstr, "%d,%d,%d,%d", left, top, right, bottom);
+		int l, t, r, b;
+		if (sscanf(rectstr, "%d,%d,%d,%d", &l, &t, &r, &b) == 4) {
+			*left = (int16)l;
+			*top = (int16)t;
+			*right = (int16)r;
+			*bottom = (int16)b;
+		}
 	}
 	return result;
 }
@@ -1454,6 +1460,9 @@ static XP_Bool pref_ValueChanged(PrefValue oldValue, PrefValue newValue, PrefTyp
 		case PREF_BOOL:
 			changed = oldValue.boolVal != newValue.boolVal;
 			break;
+
+		default:
+			break;
 	}
 	return changed;
 }
@@ -1482,7 +1491,7 @@ int pref_HashPref(const char *key, PrefValue value, PrefType type, PrefAction ac
 
 	pref = (PrefNode*) PR_HashTableLookup(m_HashTable, key);
 	if (!pref) {
-    	pref = (PrefNode*) calloc(sizeof(PrefNode), 1);
+    	pref = (PrefNode*) calloc(1, sizeof(PrefNode));
     	if (!pref)	
     		return PREF_OUT_OF_MEMORY;
     	pref->flags = type;

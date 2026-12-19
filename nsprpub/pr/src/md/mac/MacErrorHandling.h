@@ -78,7 +78,7 @@ CONSTANTS AND CONTROL
 
 #ifndef	DEBUGLEVEL
 #define	DEBUGLEVEL	DEBUGOFF
-#endif	DEBUGLEVEL
+#endif	/* DEBUGLEVEL */
 
 /*
 	resumeLabel is used to control the insertion of labels for use with

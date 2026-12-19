@@ -121,7 +121,7 @@ et_HandleEvent_MessageBox(MozillaEvent_MessageBox* e)
     pRet = (void *)JSTYPE_BOOLEAN;
     
     if( e->bConfirm )
-        pRet = (void *)FE_Confirm(e->ce.context, e->szMessage);
+        pRet = (void *)(long)FE_Confirm(e->ce.context, e->szMessage);
     else
         FE_Alert(e->ce.context, e->szMessage);
 
@@ -1083,7 +1083,7 @@ typedef struct {
 PR_STATIC_CALLBACK(void*)
 et_HandleEvent_FindCommand(MozillaEvent_FindCommand* e)
 {
-    return(void *)FE_FindCommand(e->ce.context, e->szName, e->matchCase, e->searchBackward, FALSE);    
+    return(void *)(long)FE_FindCommand(e->ce.context, e->szName, e->matchCase, e->searchBackward, FALSE);    
 }
 
 PR_STATIC_CALLBACK(void)
@@ -1736,7 +1736,7 @@ ET_lo_PrepareLayerForWriting(MWContext *pContext, int32 layer_id,
     pEvent->ce.doc_id = XP_DOCID(pContext);
     pEvent->data = referer ? XP_STRDUP(referer) : NULL;
 
-    return (Bool)et_PostEvent(&pEvent->ce, TRUE);
+    return (Bool)(long)et_PostEvent(&pEvent->ce, TRUE);
 }
 
 
@@ -2542,7 +2542,7 @@ ET_TweakLayer(MWContext * context, CL_Layer* layer, int32 x, int32 y,
     MozillaEvent_TweakLayer * event;
     event = PR_NEW(MozillaEvent_TweakLayer);
     if (event == NULL) 
-        return NULL;
+        return 0;
 
     PR_InitEvent(&event->ce.event, context,
 		 (PRHandleEventProc)et_HandleEvent_TweakLayer,
@@ -2570,7 +2570,7 @@ typedef struct {
 PR_STATIC_CALLBACK(void*)
 et_HandleEvent_RefreshPlugins(MozillaEvent_RefreshPlugins* e)
 {
-    return ((void*) NPL_RefreshPluginList(e->refreshInstances));
+    return ((void*)(long) NPL_RefreshPluginList(e->refreshInstances));
 }
 
 int32

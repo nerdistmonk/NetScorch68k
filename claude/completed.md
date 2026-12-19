@@ -1041,3 +1041,33 @@ the plan, and open issues found along the way are listed in `plan.md`.
   `robotxt.c`, `htmparse.c`) is left out of the app and the host harness
   (`list(FILTER ...)` in both `CMakeLists.txt`): nothing calls it. The
   sources stay as reference.
+- `-Wint-conversion` in the 1998 code: all 9 gone. Eight were `NULL`
+  used as a number or character (`et_moz.c`, `macio.c`, `mdmac.c`,
+  `macsockotpt.c`); the object code is unchanged. The ninth was ours:
+  `lo_align_attr` (`laytable.c`) took the attribute name as an `int`,
+  which only worked because pointers are 32 bits on the 68k. Table
+  pages checked in the emulator.
+- The small warning classes in the 1998 code are gone (3,562 to 3,468):
+  format, parentheses, dangling else, empty bodies, implicit int,
+  pointer-sign, calloc argument order, unused labels, always-true or
+  always-false tests, address tests in macros, shift counts, enum
+  mismatches and the like. The object code was diffed before and after;
+  only these changed:
+  - `mkformat.c`: `for (...; !failed, i < n; ...)` ignored `failed`, so
+    it went on writing after a failed write. Now `&&`.
+  - `mime.c` `MISC_ValidateReturnAddress` wrote into the caller's
+    `const` string and leaked a buffer (no callers).
+  - `PREF_GetDefaultRectPref` scanned `%d` into `int16`s, writing 4
+    bytes into each 2-byte value (no callers).
+  - Bookmark, history and hotlist files printed 64-bit `time_t` dates
+    with `%ld`, which on the 68k prints the high half (no callers yet;
+    they now cast to `long`). `DIR_SaveServerPreferences` printed a
+    buffer's address as `end_of_directories`; now the directory count.
+  - `XP_Block` is `unsigned char *` on the Mac, as on Unix (it was
+    `float *`, so `pa_parse.c` cleared a 4-byte float where it meant a
+    string terminator).
+  - PICS close callbacks returned `NowIn_ERROR` (6) as a `StateRet_t`;
+    they now return `StateRet_ERROR`, which the caller checks for. The
+    result maps to `NowIn_ENGINE` either way, so behaviour is the same.
+  - The rest are register and stack layout, assert line numbers and the
+    narrower `printf` arguments. Host harness and emulator pages pass.

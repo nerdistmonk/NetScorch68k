@@ -49,10 +49,10 @@ void  _PR_InitCPUs()
     PRThread *me = _PR_MD_CURRENT_THREAD();
 
     _pr_cpuID = 0;
-    _MD_NEW_LOCK( &_pr_cpuLock);
+    (void)_MD_NEW_LOCK( &_pr_cpuLock);
 #if !defined(_PR_LOCAL_THREADS_ONLY) && !defined(_PR_GLOBAL_THREADS_ONLY)
 #ifndef _PR_HAVE_ATOMIC_OPS
-    _MD_NEW_LOCK(&_pr_md_idle_cpus_lock);
+    (void)_MD_NEW_LOCK(&_pr_md_idle_cpus_lock);
 #endif
 #endif
 
@@ -81,9 +81,9 @@ static _PRCPUQueue *_PR_CreateCPUQueue(void)
     _PRCPUQueue *cpuQueue;
     cpuQueue = PR_NEWZAP(_PRCPUQueue);
  
-    _MD_NEW_LOCK( &cpuQueue->runQLock );
-    _MD_NEW_LOCK( &cpuQueue->sleepQLock );
-    _MD_NEW_LOCK( &cpuQueue->miscQLock );
+    (void)_MD_NEW_LOCK( &cpuQueue->runQLock );
+    (void)_MD_NEW_LOCK( &cpuQueue->sleepQLock );
+    (void)_MD_NEW_LOCK( &cpuQueue->miscQLock );
 
     for (index = 0; index < PR_PRIORITY_LAST + 1; index++)
         PR_INIT_CLIST( &(cpuQueue->runQ[index]) );

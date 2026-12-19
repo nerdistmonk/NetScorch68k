@@ -930,11 +930,14 @@ NET_DisplayGlobalHistoryInfoAsHTML(MWContext *context,
 	 * and handle errors
 	 */
 #define PUT_PART(part)													\
-status = (*stream->put_block)(stream,			\
-										part ? part : XP_GetString(XP_GLHIST_UNKNOWN),	 \
-										part ? XP_STRLEN(part) : 7);	\
-if(status < 0)												\
-  goto END;
+do {																	\
+  const char *part_ = (part);										\
+  status = (*stream->put_block)(stream,								\
+										part_ ? part_ : XP_GetString(XP_GLHIST_UNKNOWN),	 \
+										part_ ? XP_STRLEN(part_) : 7);	\
+  if(status < 0)													\
+    goto END;														\
+} while (0)
 
 	XP_SPRINTF(buffer, XP_GetString(XP_GLHIST_INFO_HTML));
 
@@ -2423,18 +2426,18 @@ GH_WriteURL( XP_File fp, gh_HistEntry *item )
 
    /* write the addition date  */
    WRITE( " FIRST_VISIT=\"", -1, fp );
-   XP_SPRINTF( buffer, "%ld", item->first_accessed );
+   XP_SPRINTF( buffer, "%ld", (long)item->first_accessed );
    WRITE( buffer, -1, fp );
    WRITE( "\"", -1, fp );
 
    /* write the last visited date */
    WRITE( " LAST_VISIT=\"", -1, fp );
-   XP_SPRINTF( buffer, "%ld\"", item->last_accessed );
+   XP_SPRINTF( buffer, "%ld\"", (long)item->last_accessed );
    WRITE( buffer, -1, fp );
 
    /* write the last modified date */
    WRITE( " VISIT_COUNT=\"", -1, fp );
-   XP_SPRINTF( buffer, "%i\"", item->iCount );
+   XP_SPRINTF( buffer, "%ld\"", (long)item->iCount );
    WRITE( buffer, -1, fp );
 
    WRITE( ">", -1, fp );

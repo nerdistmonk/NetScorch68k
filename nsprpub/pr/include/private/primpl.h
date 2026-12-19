@@ -208,8 +208,8 @@ PR_EXTERN(void) PT_FPrintStats(PRFileDesc *fd, const char *msg);
  */
 #ifdef _PR_LOCAL_THREADS_ONLY
 
-#define        _PR_MD_SUSPEND_THREAD(thread)        
-#define        _PR_MD_RESUME_THREAD(thread)        
+#define        _PR_MD_SUSPEND_THREAD(thread)        ((void)0)
+#define        _PR_MD_RESUME_THREAD(thread)        ((void)0)
 #define        _PR_MD_SUSPEND_CPU(cpu)        
 #define        _PR_MD_RESUME_CPU(cpu)        
 #define        _PR_MD_BEGIN_SUSPEND_ALL()        

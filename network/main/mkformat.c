@@ -1069,7 +1069,7 @@ Do not delete the above line. It is used to identify the file type.\n#\n");
 			  if (len != (int) strlen(buffer))
 				failed = TRUE;
 
-			  for(i=1; !failed, i<cdata->num_exts; i++)
+			  for(i=1; !failed && i<cdata->num_exts; i++)
 				{
 				  PR_snprintf(buffer, sizeof(buffer), ",%.500s",
 							  cdata->exts[i]);

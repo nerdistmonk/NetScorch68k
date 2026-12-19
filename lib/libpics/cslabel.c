@@ -1414,7 +1414,7 @@ PRIVATE StateRet_t SingleLabel_doClose(CSParse_t * pCSParse, char * token, char 
 {
     if (pCSParse->pParseContext->pTargetChangeCallback && 
        	(*pCSParse->pParseContext->pTargetChangeCallback)(pCSParse, &SingleLabel_targetObject, CSLLTC_SINGLE, 2, 0) == StateRet_ERROR) /* !!! - pVoid */
-			return NowIn_ERROR;
+			return StateRet_ERROR;
 	return SingleLabel_close(pCSParse, token, demark);
 }
 #if 0
@@ -1422,7 +1422,7 @@ PRIVATE StateRet_t LabelTree_doClose(CSParse_t * pCSParse, char * token, char de
 {
     if (pCSParse->pParseContext->pTargetChangeCallback && 
 		(*pCSParse->pParseContext->pTargetChangeCallback)(pCSParse, &LabelTree_targetObject, CSLLTC_LABTREE, 2) == StateRet_ERROR)
-			return NowIn_ERROR;
+			return StateRet_ERROR;
 	return LabelTree_close(pCSParse, token, demark);
 }
 #endif
@@ -1430,7 +1430,7 @@ PRIVATE StateRet_t Label_doClose(CSParse_t * pCSParse, char * token, char demark
 {
     if (pCSParse->pParseContext->pTargetChangeCallback && 
        	(*pCSParse->pParseContext->pTargetChangeCallback)(pCSParse, &Label_targetObject, CSLLTC_LABEL, 2, 0) == StateRet_ERROR) /* !!! - pVoid */
-			return NowIn_ERROR;
+			return StateRet_ERROR;
 	return Label_close(pCSParse, token, demark);
 }
 #if 0

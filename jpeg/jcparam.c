@@ -70,7 +70,7 @@ jpeg_set_linear_quality (j_compress_ptr cinfo, int scale_factor,
    * The spec says that the values given produce "good" quality, and
    * when divided by 2, "very good" quality.
    */
-  static const uint32 std_luminance_quant_tbl[DCTSIZE2] = {
+  static const unsigned int std_luminance_quant_tbl[DCTSIZE2] = {
     16,  11,  12,  14,  12,  10,  16,  14,
     13,  14,  18,  17,  16,  19,  24,  40,
     26,  24,  22,  22,  24,  49,  35,  37,
@@ -80,7 +80,7 @@ jpeg_set_linear_quality (j_compress_ptr cinfo, int scale_factor,
     95,  98, 103, 104, 103,  62,  77, 113,
     121, 112, 100, 120,  92, 101, 103,  99
     };
-  static const uint32 std_chrominance_quant_tbl[DCTSIZE2] = {
+  static const unsigned int std_chrominance_quant_tbl[DCTSIZE2] = {
     17,  18,  18,  24,  21,  24,  47,  26,
     26,  47,  99,  66,  56,  66,  99,  99,
     99,  99,  99,  99,  99,  99,  99,  99,

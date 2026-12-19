@@ -227,7 +227,7 @@ static int dir_CopyTokenList (char **inList, int inCount, char ***outList, int *
 
 static DIR_ReplicationInfo *dir_CopyReplicationInfo (DIR_ReplicationInfo *inInfo)
 {
-	DIR_ReplicationInfo *outInfo = (DIR_ReplicationInfo*) XP_CALLOC (sizeof(DIR_ReplicationInfo), 1);
+	DIR_ReplicationInfo *outInfo = (DIR_ReplicationInfo*) XP_CALLOC (1, sizeof(DIR_ReplicationInfo));
 	if (outInfo)
 	{
 		outInfo->lastChangeNumber = inInfo->lastChangeNumber;
@@ -647,7 +647,7 @@ int	DIR_ReorderLdapServers (XP_List *wholeList)
 	char *prefValue = NULL;
 
 	XP_List *walkList = wholeList;
-	while (s = (DIR_Server*) XP_ListNextObject (walkList))
+	while ((s = (DIR_Server*) XP_ListNextObject (walkList)) != NULL)
 	{
 		length += XP_STRLEN (s->prefId) + 2; /* +2 for ", " */
 	}
@@ -657,7 +657,7 @@ int	DIR_ReorderLdapServers (XP_List *wholeList)
 	{
 		*prefValue = '\0';
 		walkList = wholeList;
-		while (s = (DIR_Server*) XP_ListNextObject (walkList))
+		while ((s = (DIR_Server*) XP_ListNextObject (walkList)) != NULL)
 		{
 			XP_STRCAT (prefValue, s->prefId);
 			XP_STRCAT (prefValue, ", ");
@@ -988,7 +988,7 @@ static void dir_GetReplicationInfo (const char *prefName, DIR_Server *server, ch
 		XP_ASSERT (server->replInfo == NULL);
 		if (childList && childList[0])
 		{
-			server->replInfo = (DIR_ReplicationInfo *) XP_CALLOC (sizeof (DIR_ReplicationInfo), 1);
+			server->replInfo = (DIR_ReplicationInfo *) XP_CALLOC (1, sizeof (DIR_ReplicationInfo));
 			if (server->replInfo)
 			{
 				char *child = NULL;
@@ -1223,7 +1223,7 @@ void DIR_SetServerFileName(DIR_Server* pServer, const char* leafName)
 void DIR_GetServerFileName(char** filename, const char* leafName)
 {
 #ifdef XP_MAC
-	char* realLeafName;
+	const char* realLeafName;
 	char* nativeName;
 	char* urlName;
 	if (XP_STRCHR(leafName, ':') != NULL)
@@ -1887,7 +1887,7 @@ int DIR_SaveServerPreferences (XP_List *wholeList)
 					DIR_SetStringPref (prefstring, "customDisplayUrl", tempString, s->customDisplayUrl, "");
 				}
 			}
-			XP_SPRINTF(tempString, "%i", tempString);
+			XP_SPRINTF(tempString, "%i", XP_ListCount(wholeList));
 			PREF_SetCharPref("ldap_1.end_of_directories", tempString);
 		} 
 

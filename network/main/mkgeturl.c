@@ -258,7 +258,7 @@ PRIVATE void net_FreeURLAllHeaders(URL_Struct * URL_s);
 PRIVATE void NET_InitAboutProtocol(void);
 PRIVATE void NET_InitSecurityProtocol(void);
 
-PRIVATE NET_TimeBombActive = FALSE;
+PRIVATE int NET_TimeBombActive = FALSE;
 
 typedef struct _WaitingURLStruct {
 	int                 type;
@@ -384,7 +384,7 @@ NET_UpdateManualProxyInfo(const char * prefChanged) {
 		PREF_CopyCharPref("network.proxy.ftp",&proxy);
 		if(proxy && *proxy) {
 			PREF_GetIntPref("network.proxy.ftp_port",&iPort);
-			sprintf(text,"%s:%d", proxy, iPort);
+			sprintf(text,"%s:%ld", proxy, (long)iPort);
 		    StrAllocCopy(MKftp_proxy, text);
 			iPort=0;
 		}
@@ -398,7 +398,7 @@ NET_UpdateManualProxyInfo(const char * prefChanged) {
 		PREF_CopyCharPref("network.proxy.gopher",&proxy);
 		if(proxy && *proxy) {
 			PREF_GetIntPref("network.proxy.gopher_port",&iPort);
-			sprintf(text,"%s:%d", proxy, iPort);  
+			sprintf(text,"%s:%ld", proxy, (long)iPort);  
 		    StrAllocCopy(MKgopher_proxy, text);
 			iPort=0;
 		}
@@ -412,7 +412,7 @@ NET_UpdateManualProxyInfo(const char * prefChanged) {
 		PREF_CopyCharPref("network.proxy.http",&proxy);
 		if(proxy && *proxy) {
 			PREF_GetIntPref("network.proxy.http_port",&iPort);
-			sprintf(text,"%s:%d", proxy, iPort);  
+			sprintf(text,"%s:%ld", proxy, (long)iPort);  
 		    StrAllocCopy(MKhttp_proxy, text);
 			iPort=0;
 		}
@@ -426,7 +426,7 @@ NET_UpdateManualProxyInfo(const char * prefChanged) {
 		PREF_CopyCharPref("network.proxy.ssl",&proxy);
 		if(proxy && *proxy) {
 			PREF_GetIntPref("network.proxy.ssl_port",&iPort);
-			sprintf(text,"%s:%d", proxy, iPort);  
+			sprintf(text,"%s:%ld", proxy, (long)iPort);  
 		    StrAllocCopy(MKhttps_proxy, text);
 			iPort=0;
 		}
@@ -440,7 +440,7 @@ NET_UpdateManualProxyInfo(const char * prefChanged) {
 		PREF_CopyCharPref("network.proxy.news",&proxy);
 		if(proxy && *proxy) {
 			PREF_GetIntPref("network.proxy.news_port",&iPort);
-			sprintf(text,"%s:%d", proxy, iPort);  
+			sprintf(text,"%s:%ld", proxy, (long)iPort);  
 		    StrAllocCopy(MKnews_proxy, text);
 			iPort=0;
 		}
@@ -454,7 +454,7 @@ NET_UpdateManualProxyInfo(const char * prefChanged) {
 		PREF_CopyCharPref("network.proxy.wais",&proxy);
 		if(proxy && *proxy) {
 			PREF_GetIntPref("network.proxy.wais_port",&iPort);
-			sprintf(text,"%s:%d", proxy, iPort);  
+			sprintf(text,"%s:%ld", proxy, (long)iPort);  
 		    StrAllocCopy(MKwais_proxy, text);
 			iPort=0;
 		}
@@ -1739,7 +1739,7 @@ typedef struct {
 } net_ProtoImplAndTypeAssoc;
 
 PRIVATE net_ProtoImplAndTypeAssoc net_proto_impls[MAX_NUMBER_OF_PROTOCOL_IMPLS];
-PRIVATE net_number_of_proto_impls = 0;
+PRIVATE int net_number_of_proto_impls = 0;
 
 /* registers a protocol impelementation for a particular url_type
  * see NET_URL_Type() for types

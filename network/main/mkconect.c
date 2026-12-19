@@ -111,7 +111,7 @@ extern int MK_PORT_ACCESS_NOT_ALLOWED;
  * We don't want to be setting up the socks host/port (a call to gethostbyname) 
  * until we've gone all the way through the netscape initialization.
  */
-static setupSocks=FALSE;
+static int setupSocks=FALSE;
 
 typedef enum {
 	NET_TCP_FINISH_DNS_LOOKUP,

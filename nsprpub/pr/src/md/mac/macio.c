@@ -309,9 +309,9 @@ PRInt32 ReadWriteProc(PRFileDesc *fd, void *buf, PRUint32 bytes, IOOperation op)
 	    me->io_fd = refNum;
 		me->md.osErrCode = noErr;
 		if (op == READ_ASYNC)
-			(void) PBReadAsync(&pbAsync);
+			(void) PBReadAsync(&pbAsync.pb);
 		else
-			(void) PBWriteAsync(&pbAsync);
+			(void) PBWriteAsync(&pbAsync.pb);
 
 		WaitOnThisThread(me, PR_INTERVAL_NO_TIMEOUT);
 	}
@@ -1687,7 +1687,7 @@ static OSErr CreateMacPathFromUnixPath(const char *unixPath, char **macPath)
 			*(tgt++) = *(src++);
 	}
 	
-	*tgt = NULL;							// make sure it’s null terminated.
+	*tgt = '\0';							// make sure it’s null terminated.
 
 exit:
 	return err;

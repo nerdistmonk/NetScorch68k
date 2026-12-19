@@ -65,7 +65,7 @@ PRStatus _MD_AllocSegment(PRSegment *seg, PRUint32 size, void *vaddr)
 	if (seg->vaddr == NULL) {
 
 #if DEBUG
-		DebugStr("\p_MD_AllocSegment failed.");
+		DebugStr((ConstStr255Param)"\p_MD_AllocSegment failed.");
 #endif
 
 		return PR_FAILURE;

@@ -1107,7 +1107,7 @@ PR_IMPLEMENT(PRFileDesc*) PR_NewUDPSocket(void)
 	return PR_Socket(domain, SOCK_DGRAM, 0);
 }
 
-PR_IMPLEMENT(PRStatus) PR_NewTCPSocketPair(PRFileDesc *f[])
+PR_IMPLEMENT(PRStatus) PR_NewTCPSocketPair(PRFileDesc *f[2])
 {
 #ifdef XP_UNIX
 	PRInt32 rv, osfd[2];

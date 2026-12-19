@@ -590,15 +590,7 @@ CACHE_GetCache(ExtCacheDBInfo *db)
 
 
 	/* Set up the max size for the cache */
-	if (db->MaxSize < 0) {
-		maxSize = NET_GetDiskCacheSize();
-
-		if (maxSize < MIN_MAX_SIZE)
-			maxSize = MIN_MAX_SIZE;
-	}
-	else {
-		maxSize = db->MaxSize;
-	}
+	maxSize = db->MaxSize;
 
 	/* Kludge to prevent NULL writes to the Cache Index */
 	if ( db->path == NULL || *(db->path) == '\0' || *(db->path) == ' ')

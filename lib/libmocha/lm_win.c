@@ -1338,11 +1338,11 @@ win_close(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
         return JS_TRUE;
     running_decoder = JS_GetPrivate(cx, JS_GetGlobalObject(cx));
     /* Bypass close window check if script is signed */
-    if (context->type != MWContextBrowser && context->type != MWContextPane ||
-        (!decoder->opener &&
-         (XP_ListCount(SHIST_GetList(context)) > 1 ||
-          decoder != running_decoder)) &&
-          !lm_CanAccessTarget(cx, JSTARGET_UNIVERSAL_BROWSER_WRITE)) {
+    if ((context->type != MWContextBrowser && context->type != MWContextPane) ||
+        ((!decoder->opener &&
+          (XP_ListCount(SHIST_GetList(context)) > 1 ||
+           decoder != running_decoder)) &&
+         !lm_CanAccessTarget(cx, JSTARGET_UNIVERSAL_BROWSER_WRITE))) {
         /*
          * Prevent this window.close() call if this window
          * - is not a browser window, or
@@ -1752,7 +1752,7 @@ lm_RestoreWindowTimeouts(MochaDecoder *decoder)
     }
 }
 
-static timeout_public_id_counter = 0;
+static int timeout_public_id_counter = 0;
 
 static const char setTimeout_str[]  = "setTimeout";
 static const char setInterval_str[] = "setInterval";

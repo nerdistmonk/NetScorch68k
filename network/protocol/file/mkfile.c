@@ -1134,7 +1134,7 @@ net_FileLoad (ActiveEntry * cur_entry)
 
 	/* all non-cache filenames must begin with slash
 	 */
-	if(!CD_IS_CACHE_FILE == TRUE && *CD_FILENAME != '/')
+	if(!CD_IS_CACHE_FILE && *CD_FILENAME != '/')
 	  {
 		CE_URL_S->error_msg = NET_ExplainErrorDetails(
 											MK_UNABLE_TO_LOCATE_FILE,

@@ -48,7 +48,7 @@ with copyright holders.
    
  */
 #ifndef CSLLST_H
-#define CSLLST
+#define CSLLST_H
 /*
 
 LABEL ERROR

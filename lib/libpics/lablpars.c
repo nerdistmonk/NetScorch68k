@@ -54,7 +54,7 @@ PRIVATE
 CSError_t spit(char* text, CSLabel_t * pCSMR, BOOL closed)
 {
     printf("%s %s\n", text, closed ? "closed" : "opened");
-    return CSDoMore_more;
+    return CSError_OK;
 }
 
 LabelTargetCallback_t targetCallback;

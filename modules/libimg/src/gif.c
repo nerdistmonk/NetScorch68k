@@ -822,11 +822,11 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
             gs->datum = gs->bits = 0;
 
 			if (!gs->prefix)		
-                gs->prefix = (uint16 *)XP_CALLOC(sizeof(uint16), MAX_BITS);
+                gs->prefix = (uint16 *)XP_CALLOC(MAX_BITS, sizeof(uint16));
             if (!gs->suffix)
-                gs->suffix = ( uint8 *)XP_CALLOC(sizeof(uint8),  MAX_BITS);
+                gs->suffix = ( uint8 *)XP_CALLOC(MAX_BITS, sizeof(uint8));
             if (!gs->stack)
-                gs->stack  = ( uint8 *)XP_CALLOC(sizeof(uint8),  MAX_BITS);
+                gs->stack  = ( uint8 *)XP_CALLOC(MAX_BITS, sizeof(uint8));
 					
             if( !gs->prefix || !gs->suffix || !gs->stack)
             {
