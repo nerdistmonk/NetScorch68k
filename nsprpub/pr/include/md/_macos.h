@@ -168,8 +168,8 @@ extern void _MD_ClearStack(PRThreadStack *ts);
 #define _MD_INIT_LOCKS()
 #define _MD_NEW_LOCK(lock) (PR_SUCCESS)
 #define _MD_FREE_LOCK(lock)
-#define _MD_LOCK(lock)
-#define _MD_UNLOCK(lock)
+#define _MD_LOCK(lock) ((void)(lock))
+#define _MD_UNLOCK(lock) ((void)(lock))
 
 /*
 ** Thread Related definitions

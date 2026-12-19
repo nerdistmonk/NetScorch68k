@@ -880,7 +880,6 @@ lo_process_title_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	     */
 	    if (state->line_buf_len != 0)
 	    {
-		int32 len;
 		char *tptr2;
 
 		PA_LOCK(tptr2, char *, state->line_buf);
@@ -888,7 +887,7 @@ lo_process_title_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		 * Title text is cleaned up before passing
 		 * to the front-end.
 		 */
-		len = lo_CleanTextWhitespace(tptr2, state->line_buf_len);
+		lo_CleanTextWhitespace(tptr2, state->line_buf_len);
 		/*
 		 * Subdocs can't have titles.
 		 */
@@ -1328,9 +1327,7 @@ lo_process_header_tag(MWContext *context, lo_DocState *state, PA_Tag *tag, int t
 	}
 	else
 	{
-		LO_TextAttr *attr;
-
-		attr = lo_PopFont(state, tag->type);
+		lo_PopFont(state, tag->type);
 
 		lo_CloseHeader(context, state);
 		/* lo_SetSoftLineBreakState(context, state, FALSE, 2); */
@@ -1343,9 +1340,11 @@ lo_process_span_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
   LO_SpanStruct *span;
   PA_Block buff;
+#ifdef DOM
   lo_DocLists *doc_lists;
-  
+
   doc_lists = lo_GetCurrentDocLists(state);
+#endif
 
   span = (LO_SpanStruct*)lo_NewElement(context, state, LO_SPAN, NULL, 0);
   XP_ASSERT(span);
@@ -1551,9 +1550,7 @@ lo_process_anchor_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		    PA_LOCK(url, char *, anchor);
 		    if (url != NULL)
 		    {
-			int32 len;
-
-			len = lo_StripTextWhitespace(url, XP_STRLEN(url));
+			lo_StripTextWhitespace(url, XP_STRLEN(url));
 		    }
 		    url = NET_MakeAbsoluteURL(state->top_state->base_url, url);
 		    if (url == NULL)
@@ -1593,10 +1590,8 @@ lo_process_anchor_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			targ_buff = lo_FetchParamValue(context, tag, PARAM_TARGET);
 			if (targ_buff != NULL)
 			{
-			    int32 len;
-
 			    PA_LOCK(target, char *, targ_buff);
-			    len = lo_StripTextWhitespace(target,
+			    lo_StripTextWhitespace(target,
 					XP_STRLEN(target));
 			    if ((*target == '\0')||
 				    (lo_IsValidTarget(target) == FALSE))
@@ -4495,9 +4490,7 @@ static void lo_ProcessFontTag( lo_DocState *state, PA_Tag *tag, int32 fontSpecif
 	}
 	else
 	{
-		LO_TextAttr *attr;
-
-		attr = lo_PopFont(state, tag->type);
+		lo_PopFont(state, tag->type);
 	}
 }
 
@@ -5043,7 +5036,6 @@ lo_LayoutTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 #endif
 	LO_TextAttr tmp_attr;
 	StyleStruct *style_struct=NULL;
-	XP_Bool has_ss_bottom_margin=FALSE;
     XP_Bool started_in_head=FALSE;
 	INTL_CharSetInfo c = LO_GetDocumentCharacterSetInfo(context);
 
@@ -5113,27 +5105,12 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 	} 
 	else
 	{
-		/* get has_bottom_margin flag for use in end P */
-		char *prop;
-
         /* don't pop on unknown or empty tags.
          * we have already pop'd empty tags.
          */
 		if((tag->type != P_UNKNOWN || state->in_relayout)
             && !lo_IsEmptyTag(tag->type))
 		{
-			if(state->top_state->style_stack)
-				style_struct = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
-			else 
-				style_struct = NULL;
-
-			if(style_struct
-		   	&& (prop = STYLESTRUCT_GetString(style_struct, BOTTOMMARGIN_STYLE)) != NULL)
-			{
-				has_ss_bottom_margin = TRUE;
-				XP_FREE(prop);
-			}
-			
 			/* pop the previous style tag, since this is an end tag */
 			LO_PopStyleTag(context, &state, tag);
 
@@ -5646,9 +5623,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else
 			{
-				LO_TextAttr *attr;
-
-				attr = lo_PopFont(state, tag->type);
+				lo_PopFont(state, tag->type);
 			}
 			break;
 
@@ -5841,9 +5816,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else
 			{
-				LO_TextAttr *attr;
-
-				attr = lo_PopFont(state, tag->type);
+				lo_PopFont(state, tag->type);
 
 				state->preformat_cols = 0;
 				state->preformatted = PRE_TEXT_NO;
@@ -5883,9 +5856,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else
 			{
-				LO_TextAttr *attr;
-
-				attr = lo_PopFont(state, tag->type);
+				lo_PopFont(state, tag->type);
 
 				state->preformatted = PRE_TEXT_NO;
 				lo_SetSoftLineBreakState(context, state, FALSE, 2);
@@ -5917,9 +5888,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else
 			{
-				LO_TextAttr *attr;
-
-				attr = lo_PopFont(state, tag->type);
+				lo_PopFont(state, tag->type);
 
 				lo_SetSoftLineBreakState(context, state, FALSE, 1);
 			}
@@ -5984,12 +5953,10 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				}
 				else
 				{
-					LO_TextAttr *attr;
-
 					state->baseline -=
 						(text_info.ascent / 2);
 
-					attr = lo_PopFont(state, tag->type);
+					lo_PopFont(state, tag->type);
 				}
 			}
 			break;
@@ -6054,12 +6021,10 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				}
 				else
 				{
-					LO_TextAttr *attr;
-
 					state->baseline +=
 						(text_info.ascent / 2);
 
-					attr = lo_PopFont(state, tag->type);
+					lo_PopFont(state, tag->type);
 				}
 			}
 			break;
@@ -6273,9 +6238,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else
 			{
-				LO_TextAttr *attr;
-
-				attr = lo_PopFont(state, tag->type);
+				lo_PopFont(state, tag->type);
 			}
 			break;
 
@@ -6299,9 +6262,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else
 			{
-				LO_TextAttr *attr;
-
-				attr = lo_PopFont(state, tag->type);
+				lo_PopFont(state, tag->type);
 			}
 			break;
 
@@ -6325,9 +6286,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else
 			{
-				LO_TextAttr *attr;
-
-				attr = lo_PopFont(state, tag->type);
+				lo_PopFont(state, tag->type);
 			}
 			break;
 
@@ -6348,9 +6307,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 					PA_LOCK(url, char *, buff);
 					if (url != NULL)
 					{
-					    int32 len;
-
-					    len = lo_StripTextWhitespace(
+					    lo_StripTextWhitespace(
 							url, XP_STRLEN(url));
 					}
                     lo_SetBaseUrl(state->top_state, url, FALSE);
@@ -6364,9 +6321,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 					PA_LOCK(target, char *, buff);
 					if (target != NULL)
 					{
-					    int32 len;
-
-					    len = lo_StripTextWhitespace(
+					    lo_StripTextWhitespace(
 						target, XP_STRLEN(target));
 					}
 				        if (lo_IsValidTarget(target) == FALSE)
@@ -6688,9 +6643,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 					PA_LOCK(str, char *, buff);
 					if (str != NULL)
 					{
-						int32 len;
-
-						len = lo_StripTextWhitespace(
+						lo_StripTextWhitespace(
 							str, XP_STRLEN(str));
 					}
 					image_url = NET_MakeAbsoluteURL(
@@ -6780,10 +6733,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 						PARAM_CONTENT);
 					if (buff2 != NULL)
 					{
-						Bool ok;
-
 						PA_LOCK(value, char *, buff2);
-						ok = NET_ParseMimeHeader(
+						NET_ParseMimeHeader(
 							FO_PRESENT,
 							context,
 							state->top_state->nurl,

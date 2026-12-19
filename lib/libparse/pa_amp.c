@@ -418,11 +418,9 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 	uint16 outbuflen, uint16 *outlen, Bool force, uint16 win_csid)
 {
 	uint16 unicode;
-	char val;
 	int32 cnt;
 
 	*esc_len = 0;
-	val = 0;
 
 	/* Navigator View->source does not support Unicode yet */
 	if( win_csid == 0 )   win_csid = CS_FE_ASCII;

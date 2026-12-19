@@ -1149,8 +1149,6 @@ PRBool
 il_add_client(IL_GroupContext *img_cx, il_container *ic,
               IL_ImageReq* image_req, int is_view_image)
 {
-    PRBool added_context;
-
     ILTRACE(3, ("il: add_client ic=0x%08x, image_req =0x%08x\n", ic,
                 image_req));
 
@@ -1167,7 +1165,7 @@ il_add_client(IL_GroupContext *img_cx, il_container *ic,
        (if necessary,) and also add the container to the context's list of
        containers.  Note: a FALSE return value could mean that the context
        did not need to be added. */
-    added_context = il_add_client_context(img_cx, ic);
+    il_add_client_context(img_cx, ic);
     
     /* Always return TRUE. */
     return PR_TRUE;
@@ -1221,11 +1219,10 @@ il_delete_client(il_container *ic, IL_ImageReq *image_req)
     }
     if (!current_req) {         /* The given image request's context had no
                                    other requests associated with the image. */
-        PRBool removed_context;
         
         /* Remove the context from the container's list of client contexts.
            Also remove the container from the context's list of containers. */
-        removed_context = il_remove_client_context(img_cx, ic);
+        il_remove_client_context(img_cx, ic);
 
          if (ic->clients) {
             /* If the deleted image request's image context happened to be the

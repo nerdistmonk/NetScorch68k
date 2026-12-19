@@ -1414,7 +1414,7 @@ lm_SendEvent(MWContext *context, JSObject *obj, JSEvent *event, jsval *result)
     JSObject *eventObj;
     MochaDecoder *decoder;
     JSBool ok = JS_TRUE;
-    jsval funval, argv[1];
+    jsval funval;
     MWContext *mwcx;
     uint32 event_capture_bit = 0;
 
@@ -1450,7 +1450,6 @@ lm_SendEvent(MWContext *context, JSObject *obj, JSEvent *event, jsval *result)
         goto out;
     }
 
-    argv[0] = OBJECT_TO_JSVAL(eventObj);
     ok = lm_FindEventHandler(context, obj, eventObj, funval, result);
 
 out:
@@ -1940,7 +1939,7 @@ lm_StrToLocalEncoding(MWContext * context, JSString * str)
 JSString *
 lm_LocalEncodingToStr(MWContext * context, char * bytes)
 {
-    uint32 srclen, destlen;
+    uint32 destlen;
     uint16 charset;
     INTL_Unicode * unicode = NULL;
 
@@ -1948,8 +1947,6 @@ lm_LocalEncodingToStr(MWContext * context, char * bytes)
     /* return NULL or empty string? */
     if (!bytes)
 	return JS_NewStringCopyZ(context->mocha_context, NULL); 
-
-    srclen = XP_STRLEN(bytes);
     charset = INTL_GetCSIWinCSID(LO_GetDocumentCharacterSetInfo(context));
 
     /* find out how many unicode characters we'll end up with */

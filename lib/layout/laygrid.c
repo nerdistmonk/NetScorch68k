@@ -1750,10 +1750,8 @@ lo_BeginGrid(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	buff = lo_FetchParamValue(context, tag, PARAM_ROWS);
 	if (buff != NULL)
 	{
-		int32 len;
-
 		PA_LOCK(str, char *, buff);
-		len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+		lo_StripTextWhitespace(str, XP_STRLEN(str));
 		row_percents = lo_parse_percent_list(context, str, &rows);
 		if ((row_percents == NULL)&&(rows >= 1))
 		{
@@ -1798,10 +1796,8 @@ lo_BeginGrid(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	buff = lo_FetchParamValue(context, tag, PARAM_COLS);
 	if (buff != NULL)
 	{
-		int32 len;
-
 		PA_LOCK(str, char *, buff);
-		len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+		lo_StripTextWhitespace(str, XP_STRLEN(str));
 		col_percents = lo_parse_percent_list(context, str, &cols);
 		if ((col_percents == NULL)&&(cols >= 1))
 		{
@@ -1895,14 +1891,10 @@ lo_BeginGrid(MWContext *context, lo_DocState *state, PA_Tag *tag)
 void
 lo_EndGrid(MWContext *context, lo_DocState *state, lo_GridRec *grid)
 {
-	int32 cell_cnt;
-
 	if (grid == NULL)
 	{
 		return;
 	}
-
-	cell_cnt = grid->rows * grid->cols;
 
 	state->top_state->the_grid = grid;
 
@@ -1970,7 +1962,6 @@ lo_BeginGridCell(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	PA_Block buff;
 	char *str;
 	lo_GridRec *grid;
-	int32 col_cnt, row_cnt;
 	lo_GridCellRec *cell;
 
 	/*
@@ -2006,9 +1997,6 @@ lo_BeginGridCell(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		state->top_state->out_of_memory = TRUE;
 		return;
 	}
-
-	row_cnt = grid->cell_count / grid->cols;
-	col_cnt = grid->cell_count - (row_cnt *  grid->cols);
 
 	cell->x = 0;
 	cell->y = 0;
@@ -2181,9 +2169,7 @@ lo_BeginGridCell(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_LOCK(str, char *, buff);
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		new_str = NET_MakeAbsoluteURL(state->top_state->base_url, str);
 
@@ -2214,9 +2200,7 @@ lo_BeginGridCell(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_LOCK(str, char *, buff);
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		name = (char *)XP_ALLOC(XP_STRLEN(str) + 1);
 		if (name == NULL)
@@ -2297,7 +2281,6 @@ lo_BeginSubgrid(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	PA_Block buff;
 	char *str;
 	lo_GridRec *grid;
-	int32 col_cnt, row_cnt;
 	lo_GridRec *subgrid;
 	int32 rows, cols;
 	lo_GridPercent *row_percents;
@@ -2415,10 +2398,8 @@ lo_BeginSubgrid(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	buff = lo_FetchParamValue(context, tag, PARAM_ROWS);
 	if (buff != NULL)
 	{
-		int32 len;
-
 		PA_LOCK(str, char *, buff);
-		len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+		lo_StripTextWhitespace(str, XP_STRLEN(str));
 		row_percents = lo_parse_percent_list(context, str, &rows);
 		if ((row_percents == NULL)&&(rows >= 1))
 		{
@@ -2463,10 +2444,8 @@ lo_BeginSubgrid(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	buff = lo_FetchParamValue(context, tag, PARAM_COLS);
 	if (buff != NULL)
 	{
-		int32 len;
-
 		PA_LOCK(str, char *, buff);
-		len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+		lo_StripTextWhitespace(str, XP_STRLEN(str));
 		col_percents = lo_parse_percent_list(context, str, &cols);
 		if ((col_percents == NULL)&&(cols >= 1))
 		{
@@ -2569,9 +2548,6 @@ lo_BeginSubgrid(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		state->top_state->out_of_memory = TRUE;
 		return;
 	}
-
-	row_cnt = grid->cell_count / grid->cols;
-	col_cnt = grid->cell_count - (row_cnt *  grid->cols);
 
 	cell->x = 0;
 	cell->y = 0;
@@ -2853,7 +2829,6 @@ LO_MoveGridEdge(MWContext *context, LO_EdgeStruct *fe_edge, int32 x, int32 y)
 {
 	int32 doc_id;
 	lo_TopState *top_state;
-	lo_DocState *state;
 	int32 i;
 	lo_GridEdge *edge;
 
@@ -2867,7 +2842,6 @@ LO_MoveGridEdge(MWContext *context, LO_EdgeStruct *fe_edge, int32 x, int32 y)
 	{
 		return;
 	}
-	state = top_state->doc_state;
 
 	edge = (lo_GridEdge *)fe_edge->lo_edge_info;
 	if (edge == NULL)
@@ -3843,7 +3817,6 @@ lo_MoveGridEdgeForRelayout(MWContext *context, LO_EdgeStruct *fe_edge, int32 x, 
 {
 	int32 doc_id;
 	lo_TopState *top_state;
-	lo_DocState *state;
 	int32 i;
 	lo_GridEdge *edge;
 
@@ -3857,7 +3830,6 @@ lo_MoveGridEdgeForRelayout(MWContext *context, LO_EdgeStruct *fe_edge, int32 x, 
 	{
 		return;
 	}
-	state = top_state->doc_state;
 
 	edge = (lo_GridEdge *)fe_edge->lo_edge_info;
 	if (edge == NULL)

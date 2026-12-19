@@ -486,7 +486,6 @@ SHIST_CopySession(MWContext * new_context, MWContext * old_context)
 {
     XP_List * list_ptr;
     History_entry *new_entry, *old_entry;
-    int x, y;
 
     if(!new_context || !old_context)
 	return;
@@ -495,9 +494,6 @@ SHIST_CopySession(MWContext * new_context, MWContext * old_context)
 	SHIST_InitSession(new_context);
 
     list_ptr = old_context->hist.list_ptr;
-
-    x = XP_ListCount(new_context->hist.list_ptr);
-    y = XP_ListCount(old_context->hist.list_ptr);
 
     while((old_entry = (History_entry *) XP_ListNextObject(list_ptr))!=0) {
 #ifdef EDITOR

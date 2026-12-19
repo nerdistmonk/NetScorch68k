@@ -46,7 +46,6 @@ target_callback(CSLabel_t *pCSLabel,
  		void * pClosure)
 {
 	char * ratingname;
-	char * ratingstr;
 	ClosureData *cd = (ClosureData *)pClosure;
 	
 	/* closed signifies that the parsing is done for that label */
@@ -75,7 +74,6 @@ target_callback(CSLabel_t *pCSLabel,
     	PICS_RatingsStruct *rating_struct = cd->rs;
         LabelOptions_t * lo = CSLabel_getLabelOptions(pCSLabel);
 
-        ratingstr = CSLabel_getRatingStr(pCSLabel);
 		ratingname =  CSLabel_getRatingName(pCSLabel);
 
 		if(ratingname)
@@ -94,11 +92,8 @@ target_callback(CSLabel_t *pCSLabel,
 
 			if(label_rating)
 			{
-                double value;
 				PICS_RatingValue *rating_value = XP_NEW_ZAP(PICS_RatingValue);
 
-                value = label_rating->value.value;
-					
 				if(rating_value)
 				{
 					rating_value->value = label_rating->value.value;

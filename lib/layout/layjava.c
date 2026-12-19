@@ -181,7 +181,6 @@ lo_FormatJavaAppInternal(MWContext *context, lo_DocState *state, PA_Tag *tag, LO
 	PA_Block buff;
 	char *str;
 	int32 val;
-	int32 doc_width;
 	Bool widthSpecified = FALSE;
 	Bool heightSpecified = FALSE;
 	lo_DocLists *doc_lists;
@@ -341,15 +340,11 @@ lo_FormatJavaAppInternal(MWContext *context, lo_DocState *state, PA_Tag *tag, LO
 		PA_LOCK(str, char *, buff);
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		PA_UNLOCK(buff);
 	}
 	java_app->attr_name = buff;
-
-	doc_width = state->right_margin - state->left_margin;
 
 	/*
 	 * Get the width parameter, in absolute or percentage.

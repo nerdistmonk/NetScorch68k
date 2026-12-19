@@ -640,7 +640,6 @@ lo_ProcessStyleAttribute(MWContext *context, lo_DocState *state, PA_Tag *tag, ch
 {
     lo_TopState *top_state;
     char *scope_to = NULL;
-    int32 script_buff_len;
     char *new_id;
     XP_Bool in_double_quote=FALSE, in_single_quote=FALSE;
     char *ptr, *end;
@@ -677,8 +676,6 @@ lo_ProcessStyleAttribute(MWContext *context, lo_DocState *state, PA_Tag *tag, ch
             break;
         }
     }
-
-    script_buff_len = XP_STRLEN(script_buff);
 
     top_state = state->top_state;
 
@@ -734,7 +731,6 @@ lo_ProcessStyleAttribute(MWContext *context, lo_DocState *state, PA_Tag *tag, ch
 	}
 
         script_buff = new_jss_buff;
-        script_buff_len = new_jss_buff_len;
     }
     else {
         /* unknown script type, punt */
@@ -928,7 +924,6 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
 {
     lo_TopState *top_state;
     pa_DocData *doc_data;
-    XP_Bool type_explicitly_set=FALSE;
     XP_Bool saw_archive=FALSE;
 #ifdef DEBUG_ScriptPlugin
 	char * mimebuf = NULL;
@@ -951,7 +946,6 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
             /* in order to get old script behaviour, pretend
              * that the content-type is explicitly set for all scripts
              */
-            type_explicitly_set = TRUE;
             top_state->in_script = SCRIPT_TYPE_MOCHA;
         }
 
@@ -1008,12 +1002,10 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
 		{
 		    top_state->in_script = SCRIPT_TYPE_MOCHA;                    
 		}
-                type_explicitly_set = TRUE;
             } 
             else if ((XP_STRCASECMP(str, TEXT_CSS) == 0)) {
                 top_state->in_script = SCRIPT_TYPE_CSS;
                 top_state->default_style_script_type = SCRIPT_TYPE_CSS;
-                type_explicitly_set = TRUE;
             } 
             else {
                 top_state->in_script = SCRIPT_TYPE_UNKNOWN;

@@ -306,9 +306,6 @@ PR_EXTERN(void) ll_udivmod(PRUint64 *qp, PRUint64 *rp, PRUint64 a, PRUint64 b);
 /* a is an PRInt32, b is PRInt32, r is PRInt64 */
 #define LL_ISHL(r, a, b) { \
     if (b) { \
-    PRInt64 _a; \
-    _a.lo = (a); \
-    _a.hi = 0; \
         if ((b) < 32) { \
         (r).lo = (a) << ((b) & 31); \
         (r).hi = ((a) >> ((32 - (b)) & 31)); \

@@ -96,7 +96,6 @@ lo_return_next_form_element(MWContext *context,
 	int32 doc_id;
 	int i;
     lo_TopState *top_state;
-    lo_DocState *state;
 	lo_FormData *form_list;
 	lo_FormData *prev_form_list=NULL;
 	LO_Element **ele_list;
@@ -112,7 +111,6 @@ lo_return_next_form_element(MWContext *context,
     {
         return(NULL);
     }
-    state = top_state->doc_state;
 
 	/* 
 	 * XXX BUGBUG This and the corresponding routines, only deal
@@ -487,11 +485,10 @@ lo_BeginForm(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	buff = lo_FetchParamValue(context, tag, PARAM_TARGET);
 	if (buff != NULL)
 	{
-		int32 len;
 		char *target;
 
 		PA_LOCK(target, char *, buff);
-		len = lo_StripTextWhitespace(target, XP_STRLEN(target));
+		lo_StripTextWhitespace(target, XP_STRLEN(target));
 		if ((*target == '\0')||
 		    (lo_IsValidTarget(target) == FALSE))
 		{
@@ -2582,9 +2579,7 @@ lo_ProcessInputTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 
 	if (type == FORM_TYPE_HIDDEN)
 	{
-		Bool status;
-
-		status = lo_add_element_to_form_list(context, state,
+		lo_add_element_to_form_list(context, state,
 			form_element);
 	}
 	else

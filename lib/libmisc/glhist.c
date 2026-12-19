@@ -896,7 +896,6 @@ NET_DisplayGlobalHistoryInfoAsHTML(MWContext *context,
 	char *buffer = (char*)XP_ALLOC(256);
    	NET_StreamClass * stream;
 	DBT key, data;
-	Bool long_form = FALSE;
 	int32 entry_date;
 	time_t entry_time;
 	int status = MK_NO_DATA;
@@ -909,9 +908,6 @@ NET_DisplayGlobalHistoryInfoAsHTML(MWContext *context,
 	  {
 		return(MK_UNABLE_TO_CONVERT);
 	  }
-
-	if(strcasestr(URL_s->address, "?long"))
-		long_form = TRUE;
 
 	StrAllocCopy(URL_s->content_type, TEXT_HTML);
 

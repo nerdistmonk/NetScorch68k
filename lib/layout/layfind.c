@@ -800,7 +800,6 @@ lo_child_search(MWContext *context, MWContext **ret_context, char *text,
 {
 	int32 doc_id;
 	lo_TopState *top_state;
-	lo_DocState *state;
 	Bool ret_val;
 
 	/*
@@ -813,7 +812,6 @@ lo_child_search(MWContext *context, MWContext **ret_context, char *text,
 	{
 		return(FALSE);
 	}
-	state = top_state->doc_state;
 	ret_val = FALSE;
 
 	if (top_state->is_grid == FALSE)
@@ -957,7 +955,6 @@ LO_FindGridText(MWContext *context, MWContext **ret_context, char *text,
 {
 	int32 doc_id;
 	lo_TopState *top_state;
-	lo_DocState *state;
 	Bool ret_val;
 	LO_Element *start_ele;
 	LO_Element *end_ele;
@@ -974,7 +971,6 @@ LO_FindGridText(MWContext *context, MWContext **ret_context, char *text,
 	{
 		return(FALSE);
 	}
-	state = top_state->doc_state;
 	ret_val = FALSE;
 	start_ele = *start_ele_loc;
 	end_ele = *end_ele_loc;

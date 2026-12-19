@@ -1038,7 +1038,6 @@ NET_BeginConnect (CONST char   *url,
     CONST char *host; 
     char *althost=0; 
    	int status;
-    PRFileDesc *fd;
     char *host_string=0;
     PRSocketOptionData opt;
 #ifdef MOZ_OFFLINE
@@ -1131,7 +1130,6 @@ HG40252
 
 	/* copy the sock no
 	 */
-    fd = *sock;
 
 HG28879
 	{

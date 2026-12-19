@@ -2049,7 +2049,6 @@ lo_EndCellSubDoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 	LO_SubDocStruct *subdoc;
 	PA_Block buff;
 	char *str;
-	Bool line_break;
 	int32 baseline_inc;
 	int32 line_inc;
 	int32 subdoc_height, subdoc_width;
@@ -2057,8 +2056,6 @@ lo_EndCellSubDoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 	LO_TextStruct tmp_text;
 	LO_TextInfo text_info;
 	LO_Element **line_array;
-	Bool dynamic_width;
-	Bool dynamic_height;
 #ifdef LOCAL_DEBUG
  fprintf(stderr, "lo_EndCellSubDoc called\n");
 #endif /* LOCAL_DEBUG */
@@ -2136,11 +2133,8 @@ lo_EndCellSubDoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 		}
 	}
 	
-	dynamic_width = FALSE;
-	dynamic_height = FALSE;
 	if (subdoc->width == 0)
 	{
-		dynamic_width = TRUE;
 		/*
 		 * Subdocs that were dynamically widthed, and which
 		 * contained right aligned items, must be relaid out
@@ -2180,7 +2174,6 @@ lo_EndCellSubDoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 	doc_height = old_state->y + (2 * subdoc->border_width);
 	if (subdoc->height == 0)
 	{
-		dynamic_height = TRUE;
 		subdoc->height = doc_height;
 	}
 	else if (subdoc->height < doc_height)
@@ -2312,42 +2305,8 @@ lo_EndCellSubDoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 	}
 
 	/*
-	 * Will this subdoc make the line too wide.
+	 * Never break the line before a cell, even if it is too wide.
 	 */
-	if ((state->x + subdoc_width) > state->right_margin)
-	{
-		line_break = TRUE;
-	}
-	else
-	{
-		line_break = FALSE;
-	}
-
-	/*
-	 * if we are at the beginning of the line.  There is
-	 * no point in breaking, we are just too wide.
-	 * Also don't break in unwrappedpreformatted text.
-	 * Also can't break inside a NOBR section.
-	 */
-	if ((state->at_begin_line != FALSE)||
-		(state->preformatted == PRE_TEXT_YES)||
-		(state->breakable == FALSE))
-	{
-		line_break = FALSE;
-	}
-
-	/*
-         * break on the subdoc if we have
-         * a break.
-         */
-/* DOn't break in cell
-        if (line_break != FALSE)
-        {
-                lo_SoftLineBreak(context, state, TRUE);
-                subdoc->x = state->x;
-                subdoc->y = state->y;
-        }
-*/
 
 	/*
 	 * Figure out how to align this subdoc.
@@ -6523,9 +6482,6 @@ lo_percent_width_cells(lo_TableRec *table, lo_cell_data XP_HUGE *cell_array,
 	col_max = table->width_spans;
 	for (x=0; x < table->cols; x++)
 	{
-		int32 current_max;
-
-		current_max = col_max->dim;
 		col_max->dim = 1;
 		row_max = table->height_spans;
 		for (y=0; y < table->rows; y++)
@@ -8100,25 +8056,13 @@ fprintf(stderr, "lo_EndTable called\n");
 			*/
 			{
 				LO_CellStruct *cell_ele;
-				int32 shift_x, shift_y;
 
-
-
-				shift_x = new_x - cell_struct->x -
-					cell_struct->x_offset -
-					cell_struct->border_width;
-				shift_y = new_y - cell_struct->y -
-					cell_struct->y_offset -
-					cell_struct->border_width;
 				cell_struct->x = cell_x;
 				cell_struct->y = cell_y;
 				cell_struct->x_offset = (int16)cell_struct->border_horiz_space;
 				cell_struct->y_offset = (int32)cell_struct->border_vert_space;
 				cell_ele = cell_struct;
 
-/*
-				lo_ShiftCell(cell_ele, shift_x, shift_y);
-*/
 				lo_ShiftCell(cell_ele, new_x, new_y);
 				/*
 				 * Keep element ids sequential.

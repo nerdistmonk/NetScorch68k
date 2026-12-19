@@ -1689,7 +1689,6 @@ IL_GetImage(const char* image_url,
     IL_ImageReq *image_req;
 	il_container *ic = NULL;
     int req_depth = img_cx->color_space->pixmap_depth;
-	int err;
     int is_internal_external_reconnect = FALSE;
     int is_view_image;
 
@@ -1894,7 +1893,7 @@ IL_GetImage(const char* image_url,
 
     /* save away the container */
     urls->fe_data = (void *)ic;
-    err = NET_GetURL(urls, (cache_reload_policy == NET_CACHE_ONLY_RELOAD) ?
+    NET_GetURL(urls, (cache_reload_policy == NET_CACHE_ONLY_RELOAD) ?
                      FO_ONLY_FROM_CACHE_AND_INTERNAL_IMAGE :
                      FO_CACHE_AND_INTERNAL_IMAGE, 
                      ic->net_cx->cx,

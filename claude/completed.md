@@ -1105,3 +1105,21 @@ the plan, and open issues found along the way are listed in `plan.md`.
       before the copy; only a negative one (a caller bug) would
       overflow.
   - Host harness and emulator pages pass.
+- unused-but-set-variable in the 1998 code (149 warnings, now 0). Most
+  were dead stores and are removed; calls with side effects are kept
+  and only their unused result is dropped. Code used only under
+  `XP_UNIX`, `ALLOW_IMPORT` or `DOM` now declares its variables under
+  the same condition. The Mac NSPR `_MD_LOCK`/`_MD_UNLOCK` evaluate
+  their argument as `(void)`, so `cvar` in `prucv.c` counts as used.
+  Removed calls, all checked in the 68k disassembly:
+  - `picsapi.c` `target_callback`: `CSLabel_getRatingStr` leaked its
+    string (160 bytes per rating, host LSan) and dereferenced
+    `CSLabel_getLabelRating()` without a NULL check. Removed.
+  - `layinfo.c` `LO_DocumentInfo`: two leaked `XP_STRDUP`s (no callers
+    yet).
+  - Pure getters, `strlen`, `XP_ListCount`, `strcasecmp` and `strncmp`
+    whose results were unused (`mkgeturl.c` mailto flags that nothing
+    read, `prefapi.c` lock-file hash compare: it still returns TRUE
+    because MD5 is stubbed).
+  - NSPR `_PR_INTSOFF(is)` with `is` unused is now `_PR_SET_INTSOFF(1)`.
+  - Host harness and emulator pages pass.

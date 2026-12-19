@@ -148,9 +148,7 @@ PUBLIC void * HTList_removeFirstObject  (HTList * me)
 PUBLIC void * HTList_firstObject  (HTList * me)
 {
     if (me && me->next) {
-	HTList * prevNode;
 	while (me->next) {
-	    prevNode = me;
 	    me = me->next;
 	}
 	return me->object;

@@ -138,7 +138,6 @@ layer_array_resolve_name(JSContext *cx, JSObject *obj, jsval id)
     JSLayerArray *array;
     MochaDecoder *decoder;
     const char * name;
-    JSObject *layer_obj;
 
     if (!JSVAL_IS_STRING(id))
         return JS_TRUE;
@@ -156,7 +155,7 @@ layer_array_resolve_name(JSContext *cx, JSObject *obj, jsval id)
      * If the layer exists, we don't have to define the property here,
      * since the reflection code will define it for us.
      */
-    layer_obj = lm_GetNamedLayer(decoder, array->parent_layer_id, name);
+    lm_GetNamedLayer(decoder, array->parent_layer_id, name);
 
     return JS_TRUE;
 }
@@ -1371,7 +1370,6 @@ resize_layer_common(JSContext *cx, JSObject *obj, CL_Layer *layer,
                     int32 width, int32 height)
 {
     JSLayer *js_layer;
-    MochaDecoder * decoder;
     JSObject *clip;
     jsval val;
 
@@ -1385,8 +1383,6 @@ resize_layer_common(JSContext *cx, JSObject *obj, CL_Layer *layer,
     if (js_layer->properties_locked)
         return JS_TRUE;
     
-    decoder = js_layer->decoder;
-
     /* If a layer is dynamically changing, it will probably look
        better if it utilizes offscreen compositing. */
     CL_ChangeLayerFlag(layer, CL_PREFER_DRAW_OFFSCREEN, PR_TRUE);

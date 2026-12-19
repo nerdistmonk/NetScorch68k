@@ -1216,13 +1216,11 @@ bm_CopyStringWithUndo(MWContext* context, BM_Entry* entry, char** string,
 					  const char* value)
 {
   BM_Frame* f = GETFRAME(context);
-  int status = 0;
   bm_SetModified(context, TRUE);
   if (f->undo) {
 	bm_copy_string_info* info = XP_NEW_ZAP(bm_copy_string_info);
 	if (!info) {
 	  UNDO_DiscardAll(f->undo);
-	  status = MK_OUT_OF_MEMORY;
 	} else {
 	  info->context = context;
 	  info->entry = entry;
@@ -4135,10 +4133,7 @@ BM_FoldHeader(MWContext* context, BM_Entry* bm, XP_Bool fold, XP_Bool refresh, X
 
 		if (BM_ISFOLDED(bm) != fold)
 		{
-			int32		count;
 			firstChangedCell = BM_GetIndex(context, bm);
-
-			count = firstChangedCell;
 
 			if (bm)
 			{

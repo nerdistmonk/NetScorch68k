@@ -113,10 +113,17 @@ Open issues found along the way:
   the mechanical ones (unused-parameter, missing-field-initializers),
   then drop `-w`. Done so far: implicit declarations, int-conversion,
   format, the other small classes, char-subscripts,
-  misleading-indentation and sign-compare (see `completed.md`); 3,214
-  left: unused-parameter, missing-field-initializers,
-  unused-but-set-variable, cast-function-type, unused-variable,
-  unused-function and comment.
+  misleading-indentation, sign-compare and unused-but-set-variable (see
+  `completed.md`); 3,156 left: unused-parameter,
+  missing-field-initializers, cast-function-type, unknown-pragmas (92
+  `#pragma unused`, missed by earlier counts because GCC gives no
+  column), unused-variable, unused-function and comment.
+- **PICS parser leaks.** Parsing one PICS label still leaks 340 bytes
+  (host LSan): `LabelOptions_new`, `XP_ListNew` in
+  `PICS_ParsePICSLable`, the `XP_STRDUP` in `picsapi.c`
+  `target_callback` and `HTList_new` in `CSLLData_new`. Reachable from
+  a `<META http-equiv="PICS-Label">` tag. Fix with the rest of PICS, or
+  drop PICS (it is obsolete).
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.

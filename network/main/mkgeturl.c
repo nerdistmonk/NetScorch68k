@@ -1348,8 +1348,6 @@ PRIVATE int
 net_AbortWaitingURL(MWContext * window_id, Bool all, XP_List *list)
 {
 	XP_List * list_ptr;                     /* Can't initialize here as list might be null */
-	XP_List * prev_list_ptr = list;
-	XP_List * tmp_list_ptr;
 	WaitingURLStruct * wus;
     int32 cur_win_id=0;
 	int number_killed = 0;
@@ -1381,7 +1379,6 @@ net_AbortWaitingURL(MWContext * window_id, Bool all, XP_List *list)
 
 			number_killed += 1;
 
-			tmp_list_ptr = list_ptr;
 			list_ptr = list_ptr->next;
 
 			/* remove the element from the list
@@ -1395,7 +1392,6 @@ net_AbortWaitingURL(MWContext * window_id, Bool all, XP_List *list)
 		  }
 		else
 		  {
-			prev_list_ptr = list_ptr;
 			list_ptr = list_ptr->next;
 		  }
 	  }
@@ -2867,9 +2863,8 @@ redo_load_switch:   /* come here on file/ftp retry */
 	  {
 		/* this redirect should just call GetURL again
 		 */
-		int status;
 		XP_ListRemoveObject(net_EntryList, this_entry);
-		status =NET_GetURL(this_entry->URL_s, 
+		NET_GetURL(this_entry->URL_s, 
 						   this_entry->format_out,
 						   this_entry->window_id,
 						   this_entry->exit_routine);
@@ -4796,10 +4791,7 @@ int32 net_MailtoLoad (ActiveEntry * cur_entry)
 		char *other_random_headers = 0;		/* unused (for now) */
 		char *priority = 0;
 		char *newshost = 0;					/* internal only */
-		XP_Bool encrypt_p = FALSE;
-		XP_Bool sign_p = FALSE;				/* internal only */
 		char *newspost_url = 0;
-		XP_Bool force_plain_text = FALSE;
 		to = NET_ParseURL (CE_URL_S->address, GET_PATH_PART);
 		if (rest && *rest == '?')
 		  {
@@ -4864,10 +4856,6 @@ int32 net_MailtoLoad (ActiveEntry * cur_entry)
 					  }
 					break;
 				  case 'E': case 'e':
-					if (!PL_strcasecmp (token, "encrypt") ||
-						!PL_strcasecmp (token, "encrypted"))
-					  encrypt_p = (!PL_strcasecmp(value, "true") ||
-								   !PL_strcasecmp(value, "yes"));
 					break;
 				  case 'F': case 'f':
 					if (!PL_strcasecmp (token, "followup-to"))
@@ -4875,9 +4863,6 @@ int32 net_MailtoLoad (ActiveEntry * cur_entry)
 					else if (!PL_strcasecmp (token, "from") &&
 							 CE_URL_S->internal_url)
 					  StrAllocCopy (from, value);
-					else if (!PL_strcasecmp (token, "force-plain-text") &&
-							 CE_URL_S->internal_url)
-						force_plain_text = TRUE;
 					break;
 				  case 'H': case 'h':
 					  if (!PL_strcasecmp(token, "html-part") &&
@@ -4906,11 +4891,6 @@ int32 net_MailtoLoad (ActiveEntry * cur_entry)
 				  case 'S': case 's':
 					if(!PL_strcasecmp (token, "subject"))
 					  StrAllocCopy (subject, value);
-					else if ((!PL_strcasecmp (token, "sign") ||
-							  !PL_strcasecmp (token, "signed")) &&
-							 CE_URL_S->internal_url)
-					  sign_p = (!PL_strcasecmp(value, "true") ||
-								!PL_strcasecmp(value, "yes"));
 					break;
 				  case 'P': case 'p':
 					if (!PL_strcasecmp (token, "priority"))

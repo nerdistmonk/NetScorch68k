@@ -1299,7 +1299,7 @@ PUBLIC UNICVTAPI unsigned char *
 INTL_UCS2ToUTF8(const uint16 *ucs2p, int32 num_chars)
 {
 	unsigned char *utf8_chars;
-	int32 num_utf8_bytes, num_bytes_written, dummy;
+	int32 num_utf8_bytes, dummy;
 	int i;
 
 	/*
@@ -1321,7 +1321,7 @@ INTL_UCS2ToUTF8(const uint16 *ucs2p, int32 num_chars)
 	/*
 	 * Do the conversion
 	 */
-	num_bytes_written = ucs2_to_utf8_buffer(ucs2p, num_chars, utf8_chars,  
+	ucs2_to_utf8_buffer(ucs2p, num_chars, utf8_chars,  
 											num_utf8_bytes, &dummy);
 	/*
 	 * return the result

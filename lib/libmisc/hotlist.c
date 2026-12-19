@@ -859,13 +859,11 @@ HOT_MoveObjectDown(HotlistStruct * item)
          /* find the object in the list
           */
         XP_List *list_ptr = hls->children;
-		XP_List *prev;
 		XP_List *next_ptr;
 		HotlistStruct * next_item;
 
         while (list_ptr->next)
           {
-			prev = list_ptr;
             list_ptr = list_ptr->next;
             if (item == (HotlistStruct *)list_ptr->object)
               {

@@ -1790,7 +1790,6 @@ lo_LayoutPreformattedText(MWContext *context,
 	char tchar1;
 	Bool have_CR;
 	Bool line_break;
-	Bool white_space;
 	LO_TextStruct text_data;
 	char *tmp_buf;
 	PA_Block tmp_block;
@@ -1835,14 +1834,12 @@ lo_LayoutPreformattedText(MWContext *context,
 	{
 		Bool has_nbsp;
 		Bool in_word;
-		Bool wrap_break;
 		Bool pre_wrap_break;
 
 		/*
 		 * white_space is a tag to tell us if the current word
 		 * ends in whitespace.
 		 */
-		white_space = FALSE;
 		line_break = FALSE;
 		has_nbsp = FALSE;
 		if (multi_byte)
@@ -1869,7 +1866,6 @@ lo_LayoutPreformattedText(MWContext *context,
 		have_CR = FALSE;
 
 		in_word = FALSE;
-		wrap_break = FALSE;
 		pre_wrap_break = FALSE;
 		
 #ifdef XP_WIN16
@@ -1904,7 +1900,6 @@ lo_LayoutPreformattedText(MWContext *context,
 						else if ((in_word != FALSE)&&
 							(XP_IS_SPACE(*tptr)))
 						{
-							wrap_break = TRUE;
 							break;
 						}
 					}
@@ -1915,7 +1910,6 @@ lo_LayoutPreformattedText(MWContext *context,
 							(PROHIBIT_BEGIN_OF_LINE != kinsoku_class)
 						  )
 						{
-							wrap_break = TRUE;
 							break;
 						}
 					}
@@ -1929,7 +1923,6 @@ lo_LayoutPreformattedText(MWContext *context,
 					else if ((in_word != FALSE)&&
 						(XP_IS_SPACE(*tptr)))
 					{
-						wrap_break = TRUE;
 						break;
 					}
 				}
@@ -7571,12 +7564,10 @@ lo_GetPrevTextPosition ( LO_TextBlock * block, uint32 * outWordLength, uint32 * 
 	uint32		breakCommand;
 	uint32		lineLength;
 	uint8 *		endTextRun;
-	uint32		totalSkip;
 	Bool		havePrevCommand;
 	Bool		multiByte;
 	
 	*canBreak = FALSE;
-	totalSkip = 0;
 	
 	/*
 	 * Sanity check for already being at the beginning of the line

@@ -103,7 +103,6 @@ void _PR_NotifyLockedThread (PRThread *thread)
 {
     PRThread *me = _PR_MD_CURRENT_THREAD();
     PRCondVar *cvar;
-    PRThreadPriority pri;
 
     if ( !_PR_IS_NATIVE_THREAD(me))
     	PR_ASSERT(_PR_MD_GET_INTSOFF() != 0);
@@ -125,7 +124,6 @@ void _PR_NotifyLockedThread (PRThread *thread)
             _PR_SLEEPQ_UNLOCK(thread->cpu);
 
 	    /* Make thread runnable */
-	    pri = thread->priority;
 	    thread->state = _PR_RUNNABLE;
 
 	    PR_ASSERT(!(thread->flags & _PR_IDLE_THREAD));

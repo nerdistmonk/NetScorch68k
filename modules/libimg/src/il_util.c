@@ -216,10 +216,9 @@ IL_NewCubeColorMap(IL_RGB *reserved_colors, uint16 num_reserved_colors,
     IL_RGB *map;
     IL_ColorMap *cmap;
     int Ncolors[3];             /* Size of the color cube. */
-    int num_cube_colors;
 
     /* Determine the size of the color cube. */
-    num_cube_colors = select_ncolors(Ncolors, 3,
+    select_ncolors(Ncolors, 3,
                                      num_colors - num_reserved_colors);
     
     /* Create the color cube.  */

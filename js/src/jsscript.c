@@ -231,11 +231,9 @@ script_exec(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 static JSBool
 XDRAtom1(JSXDRState *xdr, JSAtomListElement *ale)
 {
-    uint32 type;
     jsval value;
 
     if (xdr->mode == JSXDR_ENCODE) {
-	type = JSVAL_TAG(ATOM_KEY(ale->atom));
 	value = ATOM_KEY(ale->atom);
     }
 

@@ -1836,7 +1836,6 @@ CompileTokenStream(JSContext *cx, JSObject *obj, JSTokenStream *ts,
 {
     JSCodeGenerator cg;
     JSScript *script;
-    uintN lineno;
 
     CHECK_REQUEST(cx);
     if (!js_InitCodeGenerator(cx, &cg, ts->filename, ts->lineno,
@@ -1844,7 +1843,6 @@ CompileTokenStream(JSContext *cx, JSObject *obj, JSTokenStream *ts,
 	script = NULL;
 	goto out;
     }
-    lineno = ts->lineno;
     if (!js_CompileTokenStream(cx, obj, ts, &cg)) {
 	script = NULL;
     	goto out;

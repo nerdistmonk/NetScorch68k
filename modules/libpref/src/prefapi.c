@@ -262,7 +262,6 @@ int pref_OpenFile(const char* filename, XP_Bool is_error_fatal, XP_Bool verifyHa
    where each 'xx' is a hex value. */
 XP_Bool pref_VerifyLockFile(char* buf, long buflen)
 {
-	XP_Bool success = FALSE;
 	const int obscure_value = 7;
 	const long hash_length = 51;		/* len = 48 chars of MD5 + // + EOL */
     unsigned char digest[16];
@@ -296,13 +295,11 @@ XP_Bool pref_VerifyLockFile(char* buf, long buflen)
 	        (int)digest[4],(int)digest[5],(int)digest[6],(int)digest[7],
 	        (int)digest[8],(int)digest[9],(int)digest[10],(int)digest[11],
 	        (int)digest[12],(int)digest[13],(int)digest[14],(int)digest[15]);
-
-		success = ( strncmp((const char*) buf + 3, szHash, hash_length - 4) == 0 );
 	}
 	
 	/*
-	 * Should return 'success', but since the MD5 code is stubbed out,
-	 * just return 'TRUE' until we have a replacement.
+	 * Should compare szHash with buf + 3, but since the MD5 code is
+	 * stubbed out, just return 'TRUE' until we have a replacement.
 	 */
 	return TRUE;
 }

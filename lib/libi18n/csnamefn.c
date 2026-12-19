@@ -32,7 +32,6 @@ PUBLIC int16
 INTL_CharSetNameToID(char	*charset)
 {
 	csname2id_t	*csn2idp;
-	int16			csid;
 
 			/* Parse the URL charset string for the charset ID.
 			 * If no MIME Content-Type charset pararm., default.
@@ -40,7 +39,6 @@ INTL_CharSetNameToID(char	*charset)
 			 * of prior conventions (i.e. Japan).
 			 */
 	csn2idp = csname2id_tbl;
-	csid = csn2idp->cs_id;		/* 1st entry is default codeset ID	*/
 
 	if (charset != NULL) {		/* Linear search for charset string */
 		while (*(csn2idp->cs_name) != '\0') {

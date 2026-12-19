@@ -1287,7 +1287,6 @@ do_doc_write(JSContext *cx, JSObject *obj,
 {
     JSDocument *doc;
     MochaDecoder *decoder;
-    MochaDecoder *running;
     NET_StreamClass *stream;
     uint i;
     int status, total_len, len;
@@ -1335,7 +1334,6 @@ do_doc_write(JSContext *cx, JSObject *obj,
     buf[0] = '\0';
 
     /* cache these so we don't need to look up each iteration */
-    running = JS_GetPrivate(cx, JS_GetGlobalObject(cx));
 
     /* build the string for whatever is on the other end of the stream */
     for (i = 0; i < argc; i++) {

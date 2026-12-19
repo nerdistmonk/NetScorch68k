@@ -2710,7 +2710,6 @@ LO_SetLayerSrc(MWContext *context, int32 layer_id, char *str,
 	lo_DocState *state;
 	char *url;
 	URL_Struct *url_struct;
-	int status;
 	lo_LayerDocState *layer_state;
 
 	/* Get the top state of the document */
@@ -2759,7 +2758,7 @@ LO_SetLayerSrc(MWContext *context, int32 layer_id, char *str,
         lo_SetBaseUrl(state->top_state, url, FALSE);
         XP_FREEIF(top_state->inline_stream_blocked_base_url);
 
-		status = NET_GetURL(url_struct, FO_CACHE_AND_PRESENT_INLINE, context,
+		NET_GetURL(url_struct, FO_CACHE_AND_PRESENT_INLINE, context,
 							lo_block_src_setter_exit_fn);
     }
 

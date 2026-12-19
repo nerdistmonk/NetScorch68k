@@ -258,7 +258,9 @@ PUBLIC
 void CSS_ConvertToJS(char * src, int32 src_count, char ** dst, int32 * dst_count)
 {
     StyleBuffer sb;
+#if ALLOW_IMPORT
     XP_Bool translated;
+#endif
 
     *dst = NULL;
     *dst_count = 0;
@@ -278,7 +280,11 @@ void CSS_ConvertToJS(char * src, int32 src_count, char ** dst, int32 * dst_count
     if (sb == NULL)
         return;
 
+#if ALLOW_IMPORT
     translated = ConvertStyleSheet(css_tree_root, sb);
+#else
+    ConvertStyleSheet(css_tree_root, sb);
+#endif
     css_FreeNode(css_tree_root);
 #if ALLOW_IMPORT
     if (! translated)

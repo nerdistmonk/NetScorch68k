@@ -2448,7 +2448,6 @@ LO_EndSelection(MWContext *context)
 {
 	int32 doc_id;
 	lo_TopState *top_state;
-	lo_DocState *state;
 
 	/*
 	 * Get the unique document ID, and retreive this
@@ -2460,7 +2459,6 @@ LO_EndSelection(MWContext *context)
 	{
 		return;
 	}
-	state = top_state->doc_state;
 }
 
 
@@ -3364,17 +3362,8 @@ lo_SelectionToText(MWContext *context, lo_DocState *state,
 
 			        if (eptr == end)
 			        {
-				    char *string;
-
-				    PA_LOCK(string, char *, eptr->lo_text.text);
-					/*  charset = eptr->lo_text.text_attr->charset;
-				     *	p2 = end_pos + INTL_IsLeadByte(charset, string[end_pos]);
-				     *	
-				     *	p2 already point to the end of the selection
-				     *	calling INTL_IsLeadByte(charset, string[end_pos]) is wrong here.
-				     */
+				    /* p2 already points to the end of the selection. */
 				    p2 = end_pos;
-				    PA_UNLOCK(eptr->lo_text.text);
 				    if (p2 > lo_GetLastCharEndPosition(eptr))
 				    {
 					p2 = lo_GetLastCharEndPosition(eptr);
@@ -3523,17 +3512,8 @@ XP_TRACE(("Selection loop avoidance 3\n"));
 
 			        if (eptr == end)
 			        {
-    				    char *string;
-
-    				    PA_LOCK(string, char *, eptr->lo_text.text);
-				    /*  charset = eptr->lo_text.text_attr->charset;
-				     *	p2 = end_pos + INTL_IsLeadByte(charset, string[end_pos]);
-				     *	
-				     *	p2 already point to the end of the selection
-				     *	calling INTL_IsLeadByte(charset, string[end_pos]) is wrong here.
-				     */
-				    	p2 = end_pos;
-    				    PA_UNLOCK(eptr->lo_text.text);
+    				    /* p2 already points to the end of the selection. */
+    				    p2 = end_pos;
     				    if (p2 > maxPos)
     				    {
     					    p2 = maxPos;
@@ -4683,7 +4663,6 @@ void LO_Hit(MWContext *context, int32 x, int32 y, Bool requireCaret,
 	lo_TopState *top_state;
 	lo_DocState *state;
 	LO_Element *eptr;
-	int32 position;
 	int32 ret_x, ret_y;
     LO_CellStruct *layer_cell;
 
@@ -4754,7 +4733,6 @@ void LO_Hit(MWContext *context, int32 x, int32 y, Bool requireCaret,
      * cross from below the floating element into the floating element will compare and draw wrong.
      */
 
-	position = 0;
 	eptr = lo_XYToDocumentElement2(context, state, x, y, FALSE, TRUE, TRUE, 
         TRUE, &ret_x, &ret_y);
 

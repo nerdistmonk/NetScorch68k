@@ -1002,12 +1002,12 @@ HG29784
 void
 NET_ParseContentTypeHeader(MWContext *context, char *value, URL_Struct *URL_s, PRBool is_http)
 {
-	char *first_arg, *next_arg;
+	char *next_arg;
 
 	if(URL_s->preset_content_type)
 		return;
 
-	first_arg = strtok(value, ";");
+	strtok(value, ";");
 
 	StrAllocCopy(URL_s->content_type, XP_StripLine(value));
 	TRACEMSG(("Found content_type: %s",URL_s->content_type));
@@ -1743,7 +1743,7 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 			  }
             else if(!PL_strncasecmp(name,"REFRESH:",8) && !EDT_IS_EDITOR(context))
               {
-                char *first_arg, *next_arg;
+                char *next_arg;
 
 				found_one = TRUE;
 
@@ -1754,7 +1754,7 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
                     URL_s->refresh_url=0;
                   }
 
-                first_arg = strtok(value, ";");
+                strtok(value, ";");
 
                 URL_s->refresh = atol(value);
                 TRACEMSG(("Found refresh header: %d",URL_s->refresh));
@@ -1911,7 +1911,6 @@ PUBLIC int
 NET_ScanForURLs(MSG_Pane* pane, const char *input, int32 input_size,
 				char *output, int output_size, XP_Bool urls_only)
 {
-  int col = 0;
   const char *cp;
   const char *end = input + input_size;
   char *output_ptr = output;
@@ -2071,8 +2070,6 @@ NET_ScanForURLs(MSG_Pane* pane, const char *input, int32 input_size,
 				  cp2[-1] == '#'))
 			cp2--;
 
-		  col += (cp2 - cp);
-
 		  /* if the url is less than 7 characters then we screwed up
 		   * and got a "news:" url or something which is worthless
 		   * to us.  Exclude the A tag in this case.
@@ -2121,24 +2118,20 @@ NET_ScanForURLs(MSG_Pane* pane, const char *input, int32 input_size,
 			{
 			  PL_strcpy(output_ptr, "&lt;");
 			  output_ptr += 4;
-			  col++;
 			}
 		  else if(*cp == '>')
 			{
 			  PL_strcpy(output_ptr, "&gt;");
 			  output_ptr += 4;
-			  col++;
 			}
 		  else if(*cp == '&')
 			{
 			  PL_strcpy(output_ptr, "&amp;");
 			  output_ptr += 5;
-			  col++;
 			}
 		  else
 			{
 			  *output_ptr++ = *cp;
-			  col++;
 			}
 		}
 	}

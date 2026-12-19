@@ -120,7 +120,6 @@ XP_ProgressText( unsigned long total_bytes,
 	 always is.   Also, this doesn't internationalize very well... */
 	static char*	output = NULL;
 	static char*	scratch = NULL;
-	static unsigned long	last_secs = 0;
 	static unsigned long	last_bytes_received = 0;
 	static unsigned long	last_secs_left = -1;
 	static unsigned long	last_secs_received = 0;
@@ -133,7 +132,6 @@ XP_ProgressText( unsigned long total_bytes,
 #if 0
 	float			fmegs_received = (float)bytes_received / (float)MEGABYTE;
 	unsigned long	delta_received = bytes_received - last_bytes_received;
-	long			delta_time = now_secs - last_secs;
 #endif
 	unsigned long	elapsed_time = now_secs - start_time_secs;
 
@@ -175,7 +173,6 @@ XP_ProgressText( unsigned long total_bytes,
 	/* key off of total_bytes and update statics when it changes */	
 	if ( total_bytes != last_total && total_bytes > 0 )
 	{
-		last_secs = 0;
 		last_bytes_received = 0;
 		last_secs_left = -1;
 		last_secs_received = 0;
@@ -324,13 +321,12 @@ XP_ProgressText( unsigned long total_bytes,
 	XP_TRACE(( "\n" ));
 	XP_TRACE(( "know size:%d\n", size_known ));
 	XP_TRACE(( "total:%d rec:%d last_rec:%d\n", total_bytes, bytes_received, last_bytes_received));
-	XP_TRACE(( "now:%d last:%d lsr:%d\n", now_secs, last_secs, last_secs_received));
+	XP_TRACE(( "now:%d lsr:%d\n", now_secs, last_secs_received));
 	XP_TRACE(( "left:%d last_left:%d\n", secs_left, last_secs_left));
-	XP_TRACE(( "d:%d e:%d bps:%f\n", delta_time, elapsed_time, bytes_per_sec ));
+	XP_TRACE(( "e:%d bps:%f\n", elapsed_time, bytes_per_sec ));
 	XP_TRACE(( "ti:%d\n", how_long_since ));
 #endif
 
-	last_secs = now_secs;
 	last_bytes_received = bytes_received;
 	
 	if ( *output )

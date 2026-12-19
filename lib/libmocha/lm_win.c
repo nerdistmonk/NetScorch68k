@@ -570,7 +570,6 @@ win_list_properties(JSContext *cx, JSObject *obj)
     MochaDecoder *decoder;
     MWContext *context, *kid;
     XP_List *list;
-    uint slot;
 
     decoder = JS_GetPrivate(cx, obj);
     if (!decoder)
@@ -581,9 +580,7 @@ win_list_properties(JSContext *cx, JSObject *obj)
 
     /* xp_cntxt.c puts newer contexts at the front! deal. */
     list = context->grid_children;
-    slot = XP_ListCount(list);
     while ((kid = XP_ListNextObject(list)) != NULL) {
-        slot--;
         if (!JS_DefineProperty(cx, decoder->window_object, kid->name,
                                JSVAL_NULL, NULL, NULL,
                                JSPROP_ENUMERATE|JSPROP_READONLY))
@@ -827,13 +824,11 @@ win_prompt(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
     MWContext *context;
-    jsval arg;
     JSString *str;
     char *retval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
-    arg = argv[0];
 
     context = decoder->window_context;
     if (context) {

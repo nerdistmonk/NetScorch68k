@@ -949,8 +949,6 @@ INTL_DefaultTextAttributeCharSetID(iDocumentContext context)
 void
 INTL_ReportFontCharSets(int16 *charsets)
 {
-	uint16	len;
-
 	if (!charsets)
 	{
 		return;
@@ -984,10 +982,10 @@ INTL_ReportFontCharSets(int16 *charsets)
 #endif
 		charsets++;
 	}
-	len = (charsets - availableFontCharSets);
 
 #ifdef XP_UNIX
-	INTL_SetUnicodeCSIDList(len, availableFontCharSets);
+	INTL_SetUnicodeCSIDList((uint16)(charsets - availableFontCharSets),
+				availableFontCharSets);
 
 #endif
 

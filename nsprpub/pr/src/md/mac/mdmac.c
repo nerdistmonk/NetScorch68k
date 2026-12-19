@@ -784,30 +784,24 @@ unsigned char GarbageCollectorCacheFlusher(PRUint32)
 //
 extern long _MD_GetOSName(char *buf, long count)
 {
-	long	len;
-	
-	len = PR_snprintf(buf, count, "Mac OS");
+	PR_snprintf(buf, count, "Mac OS");
 	
 	return 0;
 }
 
 extern long _MD_GetOSVersion(char *buf, long count)
 {
-	long	len;
-	
-	len = PR_snprintf(buf, count, "7.5");
+	PR_snprintf(buf, count, "7.5");
 
 	return 0;
 }
 
 extern long _MD_GetArchitecture(char *buf, long count)
 {
-	long	len;
-	
 #if defined(GENERATINGPOWERPC) && GENERATINGPOWERPC	
-	len = PR_snprintf(buf, count, "PowerPC");
+	PR_snprintf(buf, count, "PowerPC");
 #else
-	len = PR_snprintf(buf, count, "Motorola68k");
+	PR_snprintf(buf, count, "Motorola68k");
 #endif
 
 	return 0;

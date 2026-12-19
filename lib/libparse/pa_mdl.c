@@ -971,7 +971,6 @@ PA_FetchRequestedNameValues(PA_Tag *tag, char *namesToFind[], int32 numNamesToFi
 		if (*buf == '=')
 		{
 			uint8 quoted; /* 0=none, 1=single, 2=double */
-			char *nptr;
 			char *vend_ptr;
 			char *tmp_value;
 			int32 nlen;
@@ -1127,7 +1126,7 @@ PA_FetchRequestedNameValues(PA_Tag *tag, char *namesToFind[], int32 numNamesToFi
 				 * The last parameter should force no
 				 * partial amperstand escapes here.
 				 */
-				nptr = pa_ExpandEscapes(tmp_value, vlen, &nlen, TRUE, win_csid);
+				pa_ExpandEscapes(tmp_value, vlen, &nlen, TRUE, win_csid);
 				tmp_value[nlen] = '\0';
 
 				/*
@@ -1442,7 +1441,6 @@ PA_FetchParamValue(PA_Tag *tag, char *param_name, uint16 win_csid)
 				buff = PA_ALLOC((vlen + 1) * sizeof(char));
 				if (buff != NULL)
 				{
-					char *nptr;
 					int32 nlen;
 
 					PA_LOCK(locked_buff, char *, buff);
@@ -1454,7 +1452,7 @@ PA_FetchParamValue(PA_Tag *tag, char *param_name, uint16 win_csid)
 					 * The last parameter should force no
 					 * partial amperstand escapes here.
 					 */
-					nptr = pa_ExpandEscapes(locked_buff,
+					pa_ExpandEscapes(locked_buff,
 						vlen, &nlen, TRUE, win_csid);
 					locked_buff[nlen] = '\0';
 
@@ -1681,7 +1679,6 @@ PA_FetchAllNameValues(PA_Tag *tag, char ***names, char ***values, uint16 win_csi
 		if (*buf == '=')
 		{
 			uint8 quoted; /* 0=none, 1=single, 2=double */
-			char *nptr;
 			char *vend_ptr;
 			char *tmp_value;
 			int32 nlen;
@@ -1825,7 +1822,7 @@ PA_FetchAllNameValues(PA_Tag *tag, char ***names, char ***values, uint16 win_csi
 			 * The last parameter should force no
 			 * partial amperstand escapes here.
 			 */
-			nptr = pa_ExpandEscapes(tmp_value, vlen, &nlen, TRUE, win_csid);
+			pa_ExpandEscapes(tmp_value, vlen, &nlen, TRUE, win_csid);
 			tmp_value[nlen] = '\0';
 
 			/*
@@ -1932,7 +1929,6 @@ PA_HasMocha(PA_Tag *tag)
 	{
 		char *tptr;
 		int32 plen;
-		int32 vlen;
 
 		/*
 		 * Skip whitespace before the next possible
@@ -2104,8 +2100,6 @@ PA_HasMocha(PA_Tag *tag)
 			 * may have been changed by the amperstand
 			 * escapes.
 			 */
-
-			vlen = cnt;
 
 			/*
 			 * clip out the paramater name

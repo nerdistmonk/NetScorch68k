@@ -42,7 +42,6 @@ HK_ReadHookFile(char *filename)
 	JSErrorReporter err_reporter;
 	JSContext *j_context;
 	JSObject *hook_obj;
-	JSBool ret;
 	jsval result;
 	XP_File file_ptr;
 	XP_StatStruct stat_info;
@@ -124,7 +123,7 @@ HK_ReadHookFile(char *filename)
 	 * Evaluate the file in the javascript hook object.
 	 */
 	err_reporter = JS_SetErrorReporter(j_context, HK_JSErrorReporter);
-	ret = JS_EvaluateScript(j_context, hook_obj, read_buf, read_len,
+	JS_EvaluateScript(j_context, hook_obj, read_buf, read_len,
 			filename, 0, &result);
 	JS_SetErrorReporter(j_context, err_reporter);
 

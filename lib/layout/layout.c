@@ -2194,9 +2194,7 @@ lo_BlockTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 					PA_LOCK(url, char *, buff);
 					if (url != NULL)
 					{
-					    int32 len;
-
-					    len = lo_StripTextWhitespace(
+					    lo_StripTextWhitespace(
 							url, XP_STRLEN(url));
 					}
                     lo_SetBaseUrl(top_state, url, TRUE);
@@ -3464,7 +3462,7 @@ lo_free_layout_state_data(MWContext *context, lo_DocState *state)
 void
 lo_FreeLayoutData(MWContext *context, lo_DocState *state)
 {
-	int32 i, cnt;
+	int32 i;
 
 	/*
 	 * Clean out the lo_DocState
@@ -3566,11 +3564,11 @@ lo_FreeLayoutData(MWContext *context, lo_DocState *state)
 	 * the layout structures from the previous document so we're throwing
 	 * away unused ones.
 	 */
-	cnt = lo_FreeRecycleList(context, state->top_state->recycle_list);
+	lo_FreeRecycleList(context, state->top_state->recycle_list);
 #ifdef MEMORY_ARENAS
 	if (state->top_state->current_arena != NULL)
 	{
-		cnt = lo_FreeMemoryArena(state->top_state->current_arena->next);
+		lo_FreeMemoryArena(state->top_state->current_arena->next);
 		state->top_state->current_arena->next = NULL;
 	}
 #endif /* MEMORY_ARENAS */
@@ -3921,19 +3919,17 @@ lo_GetRecycleList(MWContext* context, int32 doc_id, pa_DocData* doc_data,
 intn
 lo_ProcessTag_OutOfMemory(MWContext* context, LO_Element* recycle_list, lo_TopState* top_state)
 {
-	int32 cnt;
-	
 	if ((top_state != NULL)&&(top_state->doc_state != NULL))
 	{
 		lo_FinishLayout_OutOfMemory(context, top_state->doc_state);
 	}
 
-	cnt = lo_FreeRecycleList(context, recycle_list);
+	lo_FreeRecycleList(context, recycle_list);
 
 #ifdef MEMORY_ARENAS
 	if ((top_state != NULL)&&(top_state->first_arena != NULL))
 	{
-		cnt = lo_FreeMemoryArena(top_state->first_arena->next);
+		lo_FreeMemoryArena(top_state->first_arena->next);
 		top_state->first_arena->next = NULL;
 	}
 #endif /* MEMORY_ARENAS */
@@ -4337,7 +4333,6 @@ LO_ProcessTag(void *data_object, PA_Tag *tag, intn status)
 			else
 			{
 				LO_Element *recycle_list = NULL;
-				int32 cnt;
 				int32 width, height;
 				int32 margin_width, margin_height;
 #ifdef MEMORY_ARENAS
@@ -4377,9 +4372,9 @@ LO_ProcessTag(void *data_object, PA_Tag *tag, intn status)
                 }
 
 				/* see first lo_FreeRecycleList comment. safe */
-				cnt = lo_FreeRecycleList(context, recycle_list);
+				lo_FreeRecycleList(context, recycle_list);
 #ifdef MEMORY_ARENAS
-				cnt = lo_FreeMemoryArena(old_arena);
+				lo_FreeMemoryArena(old_arena);
 #endif /* MEMORY_ARENAS */
 
 				FE_SetDocPosition(context, FE_VIEW, 0, 0);
@@ -4486,9 +4481,7 @@ XP_TRACE(("Initializing new doc %d\n", doc_id));
 #ifdef MEMORY_ARENAS
 			if (old_arena != NULL)
 			{
-				int32 cnt;
-
-				cnt = lo_FreeMemoryArena(old_arena);
+				lo_FreeMemoryArena(old_arena);
 			}
 #endif /* MEMORY_ARENAS */
 			return lo_ProcessTag_OutOfMemory(context, recycle_list, top_state);
@@ -5128,8 +5121,6 @@ lo_XYToDocumentElement2(MWContext *context, lo_DocState *state,
 	int32 line;
 	LO_Element *tptr, *eptr;
 	LO_Element *end_ptr;
-	LO_Element *tptrTable = NULL;
-	LO_Element *tptrCell = NULL;
 
 	/*
 	 * No document state yet.
@@ -5253,7 +5244,6 @@ XP_TRACE(("lo_PointToLine says line %d\n", line));
                  * Save the table element
                  *  to return if no other element is found
                 */
-                tptrTable = tptr;
 			}
 		}
 		tptr = tptr->lo_any.next;
@@ -5348,7 +5338,6 @@ XP_TRACE(("lo_PointToLine says line %d\n", line));
          * Save the cell element
          *  to return if no other element is found
         */
-        tptrCell = tptr;
 		tptr = lo_XYToCellElement(context, state,
 			(LO_CellStruct *)tptr, x, y, TRUE, into_cells, into_ilayers);
 	}
@@ -5957,7 +5946,6 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 			while (cell_ptr != NULL)
 			{
 				intn cell_status;
-				char *old_url;
 
 				cell_status =
 					lo_GetCurrentGridCellStatus(cell_ptr);
@@ -5970,7 +5958,6 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 				    /*
 				     * free the original url for this cell.
 				     */
-				    old_url = cell_ptr->url;
 				    if (cell_ptr->url != NULL)
 				    {
 						XP_FREE(cell_ptr->url);
@@ -6317,7 +6304,6 @@ LO_DiscardDocument(MWContext *context)
 	lo_TopState *top_state;
 	lo_DocState *state;
 	LO_Element *recycle_list;
-	int32 cnt;
 #ifdef MEMORY_ARENAS
 	lo_arena *old_arena;
 #endif /* MEMORY_ARENAS */
@@ -6368,10 +6354,10 @@ LO_DiscardDocument(MWContext *context)
 	recycle_list =
 		lo_InternalDiscardDocument(context, state, lo_internal_doc_data, TRUE);
 	/* see first lo_FreeRecycleList comment. safe */
-	cnt = lo_FreeRecycleList(context, recycle_list);
+	lo_FreeRecycleList(context, recycle_list);
 #ifdef MEMORY_ARENAS
     if ( ! EDT_IS_EDITOR(context) ) {
-	    cnt = lo_FreeMemoryArena(old_arena);
+	    lo_FreeMemoryArena(old_arena);
     }
 #endif /* MEMORY_ARENAS */
 

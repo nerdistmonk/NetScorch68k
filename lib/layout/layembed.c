@@ -409,7 +409,6 @@ lo_FormatEmbedInternal(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	PA_Block buff;
 	char *str;
 	int32 val;
-	int32 doc_width;
 	XP_Bool widthSpecified = FALSE;
 	XP_Bool heightSpecified = FALSE;
 	lo_DocLists *doc_lists;
@@ -591,8 +590,6 @@ lo_FormatEmbedInternal(MWContext *context, lo_DocState *state, PA_Tag *tag,
 		buff = new_buff;
 	}
 	embed->embed_src = buff;
-
-	doc_width = state->right_margin - state->left_margin;
 
 	/*
 	 * Get the width parameter, in absolute or percentage.
@@ -859,7 +856,6 @@ lo_FinishEmbed(MWContext *context, lo_DocState *state, LO_EmbedStruct *embed)
 {
 	int32 baseline_inc;
 	int32 line_inc;
-	int32 embed_height, embed_width;
 
 	/*
 	 * Eventually this will never happen since we always
@@ -878,11 +874,6 @@ lo_FinishEmbed(MWContext *context, lo_DocState *state, LO_EmbedStruct *embed)
 			embed->objTag.height = EMBED_DEF_DIM;
 		}
 	}
-
-	embed_width = embed->objTag.width + (2 * embed->objTag.border_width) +
-		(2 * embed->objTag.border_horiz_space);
-	embed_height = embed->objTag.height + (2 * embed->objTag.border_width) +
-		(2 * embed->objTag.border_vert_space);
 
 	/*
 	 * SEVERE FLOW BREAK!  This may be a floating embed,

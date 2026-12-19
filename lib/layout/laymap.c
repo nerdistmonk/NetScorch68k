@@ -236,9 +236,7 @@ lo_BeginMap(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_LOCK(str, char *, buff);
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		name = (char *)XP_ALLOC(XP_STRLEN(str) + 1);
 		if (name == NULL)
@@ -512,9 +510,7 @@ lo_BeginMapArea(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_LOCK(str, char *, buff);
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		str = NET_MakeAbsoluteURL(state->top_state->base_url, str);
 		if (str == NULL)
@@ -546,10 +542,8 @@ lo_BeginMapArea(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			targ_buff = lo_FetchParamValue(context, tag, PARAM_TARGET);
 			if (targ_buff != NULL)
 			{
-				int32 len;
-
 				PA_LOCK(target, char *, targ_buff);
-				len = lo_StripTextWhitespace(target,
+				lo_StripTextWhitespace(target,
 						XP_STRLEN(target));
 				if ((*target == '\0')||
 				    (lo_IsValidTarget(target) == FALSE))
@@ -967,14 +961,13 @@ LO_getTabableMapArea(MWContext *context, LO_ImageStruct *image, int32 wantedInde
 {
 	lo_MapRec		*map;	
 	lo_MapAreaRec	*areas;
-	LO_AnchorData	*tempData;
 
 
 	if( image == NULL || image->type != LO_IMAGE )
 		return( NULL );
 
 	/* We don't need the Anchor, but make sure we look up and store the map pointer.*/
-	tempData = LO_MapXYToAreaAnchor( context, image, 0, 0);
+	LO_MapXYToAreaAnchor( context, image, 0, 0);
 
 	if (image->image_attr->usemap_name == NULL)	/* 	not really a USEMAP image. */
 		return(NULL);

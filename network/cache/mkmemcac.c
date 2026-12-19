@@ -1697,7 +1697,6 @@ NET_DisplayMemCacheInfoAsHTML(ActiveEntry * cur_entry)
    	NET_StreamClass * stream;
 	net_CacheObject * cache_obj;
     net_MemoryCacheObject * mem_cache_obj;
-	XP_Bool long_form = FALSE;
 	int32 number_in_memory_cache;
 	XP_List *list_ptr;
 	int i;
@@ -1709,7 +1708,9 @@ NET_DisplayMemCacheInfoAsHTML(ActiveEntry * cur_entry)
 	  }
 
 	if(PL_strcasestr(cur_entry->URL_s->address, "?long"))
-		long_form = TRUE;
+	  {
+		/* no long form */
+	  }
 	else if(PL_strcasestr(cur_entry->URL_s->address, "?traceon"))
 		NET_CacheTraceOn = TRUE;
 	else if(PL_strcasestr(cur_entry->URL_s->address, "?traceoff"))

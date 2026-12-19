@@ -430,9 +430,7 @@ lo_ParseBackgroundAttribute(MWContext *context, lo_DocState *state,
 		PA_LOCK(str, char *, buff);
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		/*
 		 * Do not allow BACKGROUND=""
@@ -974,7 +972,6 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	char *str;
 	int32 val;
 	/* int32 doc_width; */
-	PushTagStatus push_status;
 	char *start, *end;
 	
     XP_ObserverList image_obs_list;   /* List of observers for an image request. */
@@ -984,7 +981,7 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	 * style stack in here as well as in normal layout
 	 * mode so that we can set image widths
 	 */
-	push_status = LO_PushTagOnStyleStack(context, state, tag);
+	LO_PushTagOnStyleStack(context, state, tag);
 
 	/* 
 	 * if there are any entities in this tag don't prefetch
@@ -1035,9 +1032,7 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 		 */
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		/*
 		 * The IETF draft says evaluate #name relative to real,
@@ -1133,9 +1128,7 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 		PA_LOCK(str, char *, buff);
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		new_str = NET_MakeAbsoluteURL(base_url, str);
 		if (new_str != NULL)
@@ -1178,9 +1171,7 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	    PA_LOCK(str, char *, buff);
 	    if (str != NULL)
 	    {
-		int32 len;
-
-		len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+		lo_StripTextWhitespace(str, XP_STRLEN(str));
 	    }
 	    new_str = NET_MakeAbsoluteURL(base_url, str);
 	    if (new_str != NULL)
@@ -1760,9 +1751,7 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		 */
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		/*
 		 * The IETF draft says evaluate #name relative to real,
@@ -1869,9 +1858,7 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_LOCK(str, char *, buff);
 		if (str != NULL)
 		{
-			int32 len;
-
-			len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+			lo_StripTextWhitespace(str, XP_STRLEN(str));
 		}
 		new_str = NET_MakeAbsoluteURL(state->top_state->base_url, str);
 		if (new_str == NULL)
@@ -1935,9 +1922,7 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	    PA_LOCK(str, char *, buff);
 	    if (str != NULL)
 	    {
-		int32 len;
-
-		len = lo_StripTextWhitespace(str, XP_STRLEN(str));
+		lo_StripTextWhitespace(str, XP_STRLEN(str));
 	    }
 	    new_str = NET_MakeAbsoluteURL(state->top_state->base_url, str);
 	    if (new_str == NULL)

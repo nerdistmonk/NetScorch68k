@@ -159,7 +159,10 @@ il_flush_image_data(il_container *ic)
     IL_Pixmap *mask = ic->mask;
     NI_PixmapHeader *img_header = &image->header;
     NI_PixmapHeader *mask_header = mask ? &mask->header : NULL;
-    int row, start_row, end_row, row_interval;
+    int row, start_row, end_row;
+#ifdef XP_UNIX
+    int row_interval;
+#endif
 
     /* If we never called il_size(), we have no data for the FE.  There
        may also be no new data if a previous flush has occurred. */
@@ -168,10 +171,11 @@ il_flush_image_data(il_container *ic)
 
     start_row = ic->update_start_row;
     end_row = ic->update_end_row;
-    row_interval = (2 * OUTPUT_CHUNK_SIZE) / img_header->widthBytes;
     row = start_row;
 
 #ifdef XP_UNIX
+    row_interval = (2 * OUTPUT_CHUNK_SIZE) / img_header->widthBytes;
+
     /* If the amount of image data becomes really large, break it
      * up into chunks to BLT out to the screen.  Otherwise, there
      * can be a noticeable delay as the FE processes a large image.

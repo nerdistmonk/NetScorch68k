@@ -457,7 +457,6 @@ LO_DocumentInfo(MWContext *context, NET_StreamClass *stream)
 	/* stuff we want to return info on */
 	char *backdrop_image_url;
 	char *url;
-	char *base_url;
 	lo_FormData *form_list;
 
 	if (context == NULL)
@@ -511,18 +510,6 @@ LO_DocumentInfo(MWContext *context, NET_StreamClass *stream)
 	}
 
 	/*
-	 * Extract the BASE URL for this document.
-	 */
-	if (top_state->base_url != NULL)
-	{
-		base_url = XP_STRDUP(top_state->base_url);
-	}
-	else
-	{
-		base_url = NULL;
-	}
-
-	/*
 	 * Extract the background image, NULL if none.
 	 */
 	backdrop_image_url = (char*)LO_GetLayerBackdropURL(top_state->doc_layer);
@@ -535,7 +522,6 @@ LO_DocumentInfo(MWContext *context, NET_StreamClass *stream)
 	if (top_state->is_grid != FALSE)
 	{
 		lo_GridRec *the_grid;
-		int32 cell_count;
 		lo_GridCellRec *cell_list;
 		char buf[1024];
 
@@ -547,29 +533,10 @@ LO_DocumentInfo(MWContext *context, NET_StreamClass *stream)
 			return(1);
 		}
 
-		/*
-		 * The number of cells may be less than
-		 * the rows * cols because of blank cells.
-		 */
-		cell_count = the_grid->cell_count;
-
 		cell_list = the_grid->cell_list;
 		while (cell_list != NULL)
 		{
-			char *cell_url;
 			MWContext *cell_context;
-
-			/*
-			 * Extract the cell's URL.
-			 */
-			if (cell_list->url != NULL)
-			{
-				cell_url = XP_STRDUP(cell_list->url);
-			}
-			else
-			{
-				cell_url = NULL;
-			}
 
 			/*
 			 * Extract the cell's window context.

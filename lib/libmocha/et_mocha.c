@@ -383,15 +383,12 @@ PR_STATIC_CALLBACK(void)
 et_load_event_handler(LoadEvent * e)
 {
 
-    ETEventStatus     status = EVENT_OK;
-
     ET_BEGIN_EVENT_HANDLER(e);
 
     LO_LockLayout();
 
     /* verify that this document is still valid */
     if(e->ce.doc_id != XP_DOCID(e->ce.context) && e->type != EVENT_UNLOAD) {
-        status = EVENT_PANIC;
 	LO_UnlockLayout();
         goto done;
     }
@@ -624,7 +621,6 @@ PR_STATIC_CALLBACK(void)
 et_image_event_handler(JSEvent * e)
 {
 
-    ETEventStatus     status = EVENT_OK;
     LO_ImageStruct  * image;
     JSObject	    * obj;
 
@@ -634,7 +630,6 @@ et_image_event_handler(JSEvent * e)
 
     /* verify that this document is still valid */
     if(e->ce.doc_id != XP_DOCID(e->ce.context)) {
-        status = EVENT_PANIC;
 	LO_UnlockLayout();
         goto done;
     }
@@ -668,10 +663,6 @@ et_image_event_handler(JSEvent * e)
 	lm_ProcessImageEvent(e->ce.context, obj, (LM_ImageEvent) e->type);
 
     /* clear the mask */
-
-    /* check again to make sure the document hasn't changed */
-    if(e->ce.doc_id != XP_DOCID(e->ce.context))
-        status = EVENT_PANIC;
 
 done:
     ET_END_EVENT_HANDLER(e);
@@ -733,8 +724,6 @@ typedef struct {
 PR_STATIC_CALLBACK(void)
 et_reflect_handler(Reflect_Event * e)
 {
-    ETEventStatus     status = EVENT_OK;
-
     ET_BEGIN_EVENT_HANDLER(e);
 
     /*
@@ -745,7 +734,6 @@ et_reflect_handler(Reflect_Event * e)
 
     /* verify that this document is still valid */
     if(e->ce.doc_id != XP_DOCID(e->ce.context)) {
-        status = EVENT_PANIC;
         goto done;
     }
 
@@ -1726,13 +1714,10 @@ PR_STATIC_CALLBACK(void)
 et_streamcomplete_handler(StreamEvent * e)
 {
     jsval result;
-    JSContext * cx;
     char *scope = NULL;
     JSNestingUrl * url;
 
     ET_BEGIN_EVENT_HANDLER(e);
-
-    cx = decoder->js_context;
 
     if(e->content_type) {
 	if(!strcasecomp(e->content_type, TEXT_JSSS)) {

@@ -442,7 +442,6 @@ void _PR_NativeRunThread(void *arg)
 static void _PR_UserRunThread(void)
 {
     PRThread *thread = _PR_MD_CURRENT_THREAD();
-    PRIntn is;
 
     if (_MD_LAST_THREAD())
 	_MD_LAST_THREAD()->no_sched = 0;
@@ -501,7 +500,7 @@ static void _PR_UserRunThread(void)
         /* All done, time to go away */
         _PR_CleanupThread(thread);
 
-        _PR_INTSOFF(is);	
+        _PR_SET_INTSOFF(1);
 
         _PR_NotifyJoinWaiters(thread);
 
@@ -521,11 +520,8 @@ static void _PR_UserRunThread(void)
         ** Find another user thread to run. This cpu has finished the
         ** previous threads main and is now ready to run another thread.
         */
-        {
-            PRInt32 is;
-            _PR_INTSOFF(is);
-            _PR_MD_SWITCH_CONTEXT(thread);
-        }
+        _PR_SET_INTSOFF(1);
+        _PR_MD_SWITCH_CONTEXT(thread);
 
         /* Will land here when we get scheduled again if we are recycling... */
     }
@@ -545,10 +541,8 @@ void _PR_SetThreadPriority(PRThread *thread, PRThreadPriority newPri)
 	_PR_INTSOFF(is);
     _PR_THREAD_LOCK(thread);
     if (newPri != thread->priority) {
-	PRUintn oldPri;
         _PRCPU *cpu = thread->cpu;
 
-	oldPri = thread->priority;
 	switch (thread->state) {
 	  case _PR_RUNNING:
 	    /* Change my priority */
@@ -1056,13 +1050,11 @@ PR_IMPLEMENT(PRThread*) _PR_CreateThread(PRThreadType type,
 				     PRUint32 stackSize,
                      PRUint32 flags)
 {
-    PRThread *me;
     PRThread *thread = NULL;
     PRThreadStack *stack;
     char *top;
     PRIntn is;
     PRIntn native = 0;
-    PRIntn useRecycled = 0;
     PRBool status;
 
 	/* 
@@ -1076,9 +1068,6 @@ PR_IMPLEMENT(PRThread*) _PR_CreateThread(PRThreadType type,
     }
 		
     if (!_pr_initialized) _PR_ImplicitInitialization();
-
-    if (! (flags & _PR_IDLE_THREAD))
-    	me = _PR_MD_CURRENT_THREAD();
 
 #if	defined(_PR_GLOBAL_THREADS_ONLY)
     scope = PR_GLOBAL_THREAD;
@@ -1182,7 +1171,6 @@ PR_IMPLEMENT(PRThread*) _PR_CreateThread(PRThreadType type,
 				thread->term = 0;
 			}
 		    }
-                    useRecycled++;
                 }
             }
         } 

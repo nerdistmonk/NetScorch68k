@@ -625,13 +625,6 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	if(!top_style)
 		return;
 
-#ifdef DEBUG
-	{
-		TagStruct * stag = STYLESTACK_GetTagByIndex((*state)->top_state->style_stack, 0);
-		stag = NULL;  /* set breakpoint here for viewing */
-	}
-#endif
-
 	page_break_property = STYLESTRUCT_GetString(top_style, PAGE_BREAK_AFTER_STYLE);
 	if (page_break_property)
 	{

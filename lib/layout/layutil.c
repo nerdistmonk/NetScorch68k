@@ -2885,7 +2885,6 @@ lo_eval_javascript_entities(MWContext *context, char *orig_value,
 	char *tptr;
 	char *str;
 	char *new_str;
-	int32 len;
 	char tchar;
 	Bool has_mocha;
 	char *start, *end;
@@ -2896,7 +2895,6 @@ lo_eval_javascript_entities(MWContext *context, char *orig_value,
 	}
 
 	str = orig_value;
-	len = XP_STRLEN(str);
 
 	new_str = NULL;
 	tptr = str;
@@ -3107,14 +3105,12 @@ lo_ConvertMochaEntities(MWContext * context, lo_DocState *state, PA_Tag * tag)
     	char *tptr;
 	char *str;
 	char *new_str;
-	int32 len;
 	char tchar;
 	Bool has_mocha;
 	char *start, *end;
     int32 cur_layer_id;
 
 	PA_LOCK(str, char *, tag->data);
-	len = tag->data_len;
 
 	if (LM_CanDoJS(context) == FALSE)
 	    return TRUE;
@@ -3309,10 +3305,8 @@ LO_CellStruct *lo_GetParentCell(MWContext * pContext, LO_Element *pElement)
 	int32 doc_id;
 	lo_TopState *top_state;
 	lo_DocState *state;
-	XP_Bool in_table;
 	int32 line;
 	LO_Element *end_ptr;
-	LO_Element *tptrTable;
     int32 x, y, t_width, t_height;
 
 	doc_id = XP_DOCID(pContext);
@@ -3326,8 +3320,6 @@ LO_CellStruct *lo_GetParentCell(MWContext * pContext, LO_Element *pElement)
 		return NULL;
 	
     state = top_state->doc_state;
-	tptrTable = NULL;
-	in_table = FALSE;
     
     /* Find the line that contains the supplied element
      * This defines the top-level table
