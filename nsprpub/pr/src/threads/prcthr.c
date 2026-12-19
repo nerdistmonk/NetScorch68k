@@ -276,9 +276,7 @@ PR_IMPLEMENT(PRInt32) PR_GetThreadAffinityMask(PRThread *thread, PRUint32 *mask)
 #endif        /* !IRIX */
 #else
 
-#if defined(XP_MAC)
-#pragma unused (thread, mask)
-#endif
+    (void)thread; (void)mask;
 
     return 0;
 #endif
@@ -292,9 +290,7 @@ PR_IMPLEMENT(PRInt32) PR_SetThreadAffinityMask(PRThread *thread, PRUint32 mask )
 #endif
 #else
 
-#if defined(XP_MAC)
-#pragma unused (thread, mask)
-#endif
+    (void)thread; (void)mask;
 
     return 0;
 #endif
@@ -323,9 +319,7 @@ PR_IMPLEMENT(PRInt32) PR_SetCPUAffinityMask(PRUint32 mask)
     }
 #endif
 
-#if defined(XP_MAC)
-#pragma unused (mask)
-#endif
+    (void)mask;
 
     return 0;
 }

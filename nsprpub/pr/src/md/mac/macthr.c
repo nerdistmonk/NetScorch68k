@@ -39,8 +39,7 @@ PR_IMPLEMENT(PRThread *) PR_GetPrimaryThread()
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark CREATING MACINTOSH THREAD STACKS
+/* CREATING MACINTOSH THREAD STACKS */
 
 
 /*
@@ -99,7 +98,7 @@ void _MD_FreeSegment(PRSegment *seg)
 */
 void _MD_InitStack(PRThreadStack *ts, int redZoneBytes)
 	{
-#pragma unused (redZoneBytes)
+	(void)redZoneBytes;
 #if DEVELOPER_DEBUG
 	//	Put a cookie at the top of the stack so that we can find 
 	//	it from Macsbug.
@@ -111,7 +110,7 @@ void _MD_InitStack(PRThreadStack *ts, int redZoneBytes)
 	((UInt32 *)ts->stackTop)[-3] = (UInt32)(ts);
 	((UInt32 *)ts->stackBottom)[0] = 0xCAFEBEEF;
 #else
-#pragma unused (ts)
+	(void)ts;
 #endif
 	
 	/*
@@ -135,15 +134,14 @@ extern void _MD_ClearStack(PRThreadStack *ts)
 	((UInt32 *)ts->stackTop)[-3] = 0;
 	((UInt32 *)ts->stackBottom)[0] = 0;
 #else
-#pragma unused (ts)
+	(void)ts;
 #endif
 	}
 
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark TIME MANAGER-BASED CLOCK
+/* TIME MANAGER-BASED CLOCK */
 
 TMTask		gTimeManagerTaskElem;
 
@@ -239,8 +237,6 @@ void _MD_StopInterrupts(void)
 
 void _MD_PauseCPU(PRIntervalTime timeout)
 {
-#pragma unused (timeout)
-
 	unsigned long finalTicks;
 	
 	if (timeout != PR_INTERVAL_NO_WAIT) {
@@ -252,8 +248,7 @@ void _MD_PauseCPU(PRIntervalTime timeout)
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark THREAD SUPPORT FUNCTIONS
+/* THREAD SUPPORT FUNCTIONS */
 
 #include <OpenTransport.h> /* for error codes */
 
@@ -272,7 +267,7 @@ PRStatus _MD_InitThread(PRThread *thread)
 
 PRStatus _MD_wait(PRThread *thread, PRIntervalTime timeout)
 {
-#pragma unused (timeout)
+	(void)timeout;
 
 	_MD_SWITCH_CONTEXT(thread);
 	return PR_SUCCESS;
@@ -318,8 +313,7 @@ void DoneWaitingOnThisThread(PRThread *thread)
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark PROCESS SUPPORT FUNCTIONS
+/* PROCESS SUPPORT FUNCTIONS */
 
 PRProcess * _MD_CreateProcess(
     const char *path,
@@ -327,7 +321,7 @@ PRProcess * _MD_CreateProcess(
     char *const *envp,
     const PRProcessAttr *attr)
 {
-#pragma unused (path, argv, envp, attr)
+	(void)path; (void)argv; (void)envp; (void)attr;
 
 	PR_SetError(PR_NOT_IMPLEMENTED_ERROR, unimpErr);
 	return NULL;
@@ -335,7 +329,7 @@ PRProcess * _MD_CreateProcess(
 
 PRStatus _MD_DetachProcess(PRProcess *process)
 {
-#pragma unused (process)
+	(void)process;
 
 	PR_SetError(PR_NOT_IMPLEMENTED_ERROR, unimpErr);
 	return PR_FAILURE;
@@ -343,7 +337,7 @@ PRStatus _MD_DetachProcess(PRProcess *process)
 
 PRStatus _MD_WaitProcess(PRProcess *process, PRInt32 *exitCode)
 {
-#pragma unused (process, exitCode)
+	(void)process; (void)exitCode;
 
 	PR_SetError(PR_NOT_IMPLEMENTED_ERROR, unimpErr);
 	return PR_FAILURE;
@@ -351,7 +345,7 @@ PRStatus _MD_WaitProcess(PRProcess *process, PRInt32 *exitCode)
 
 PRStatus _MD_KillProcess(PRProcess *process)
 {
-#pragma unused (process)
+	(void)process;
 
 	PR_SetError(PR_NOT_IMPLEMENTED_ERROR, unimpErr);
 	return PR_FAILURE;

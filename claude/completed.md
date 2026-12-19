@@ -1181,3 +1181,19 @@ the plan, and open issues found along the way are listed in `plan.md`.
     `//`.
   - The 68k code is unchanged apart from `__LINE__` constants;
     host harness passes.
+- unknown-pragmas in the 1998 code (92 warnings, now 0; this also
+  cleared 90 unused-parameter warnings). These are Metrowerks pragmas
+  that GCC ignores.
+  - 61 `#pragma unused (a, b)` are now `(void)a; (void)b;`, placed
+    after the declarations. Where an `#if XP_MAC` guard held only the
+    pragma, the guard is gone too. Dropped three casts whose
+    parameter is used anyway (`timeout` in `_MD_PauseCPU`, `queue`
+    in `_pl_destroyEvent` and `PL_DequeueEvent`).
+  - 27 `#pragma mark` editor section markers are now comments.
+  - `dither.c`: removed `#pragma peephole on`/`reset` (a Metrowerks
+    optimiser switch with no GCC equivalent).
+  - `npapi.h`: `#pragma options align=mac68k`/`reset` is now
+    `#pragma pack(push, 2)`/`pack(pop)`. On m68k nothing is aligned
+    above 2 bytes anyway, so struct layout is unchanged.
+  - The 68k code is unchanged apart from `__LINE__` constants;
+    host harness passes.

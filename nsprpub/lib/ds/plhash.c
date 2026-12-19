@@ -46,9 +46,7 @@
 static void * PR_CALLBACK
 DefaultAllocTable(void *pool, PRSize size)
 {
-#if defined(XP_MAC)
-#pragma unused (pool)
-#endif
+    (void)pool;
 
     return PR_MALLOC(size);
 }
@@ -56,9 +54,7 @@ DefaultAllocTable(void *pool, PRSize size)
 static void PR_CALLBACK
 DefaultFreeTable(void *pool, void *item)
 {
-#if defined(XP_MAC)
-#pragma unused (pool)
-#endif
+    (void)pool;
 
     PR_DELETE(item);
 }
@@ -66,9 +62,7 @@ DefaultFreeTable(void *pool, void *item)
 static PLHashEntry * PR_CALLBACK
 DefaultAllocEntry(void *pool, const void *key)
 {
-#if defined(XP_MAC)
-#pragma unused (pool,key)
-#endif
+    (void)pool; (void)key;
 
     return PR_NEW(PLHashEntry);
 }
@@ -76,9 +70,7 @@ DefaultAllocEntry(void *pool, const void *key)
 static void PR_CALLBACK
 DefaultFreeEntry(void *pool, PLHashEntry *he, PRUintn flag)
 {
-#if defined(XP_MAC)
-#pragma unused (pool)
-#endif
+    (void)pool;
 
     if (flag == HT_FREE_ENTRY)
         PR_DELETE(he);

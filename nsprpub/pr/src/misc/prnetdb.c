@@ -130,9 +130,7 @@ void _PR_InitNet(void)
 
 PR_IMPLEMENT(PRStatus) PR_SetIPv6Enable(PRBool itIs)
 {
-#if defined(XP_MAC)
-#pragma unused (itIs)
-#endif
+    (void)itIs;
 
 #if defined(_PR_INET6)
     _pr_ipv6_enabled = itIs;

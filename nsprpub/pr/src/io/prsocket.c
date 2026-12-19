@@ -560,9 +560,7 @@ static PRInt64 PR_CALLBACK SocketAvailable64(PRFileDesc *fd)
 
 static PRStatus PR_CALLBACK SocketSync(PRFileDesc *fd)
 {
-#if defined(XP_MAC)
-#pragma unused (fd)
-#endif
+	(void)fd;
 
 	return PR_SUCCESS;
 }
@@ -1142,7 +1140,7 @@ PR_IMPLEMENT(PRStatus) PR_NewTCPSocketPair(PRFileDesc *f[2])
 
 	/* XXX: this needs to be implemented for MAC and NT */
 #ifdef XP_MAC
-#pragma unused (f)
+	(void)f;
 
 	PR_SetError(PR_NOT_IMPLEMENTED_ERROR, unimpErr);
 	return PR_FAILURE;

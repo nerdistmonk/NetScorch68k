@@ -88,8 +88,7 @@ long StackSpacePatchCallThruGlue(long theAddress);
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark CREATING MACINTOSH THREAD STACKS
+/* CREATING MACINTOSH THREAD STACKS */
 
 
 #if !GENERATINGCFM
@@ -154,8 +153,7 @@ pascal long StackSpacePatch()
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark ENVIRONMENT VARIABLES
+/* ENVIRONMENT VARIABLES */
 
 
 typedef struct EnvVariable EnvVariable;
@@ -245,8 +243,7 @@ _MD_PutEnv(const char *string)
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark MISCELLANEOUS
+/* MISCELLANEOUS */
 
 PRWord *_MD_HomeGCRegisters(PRThread *t, int isCurrent, int *np)
 {
@@ -347,8 +344,7 @@ void PR_InitMemory(void) {
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark TERMINATION
+/* TERMINATION */
 
 typedef pascal void (* ExitToShellProc)(void);  
 
@@ -384,8 +380,7 @@ pascal void ExitToShellPatch(void)
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark STRING OPERATIONS
+/* STRING OPERATIONS */
 
 #if !defined(MAC_NSPR_STANDALONE)
 
@@ -695,7 +690,7 @@ void dprintf(const char *format, ...)
 void
 exit(int result)
 {
-#pragma unused (result)
+	(void)result;
 
 		ExitToShell();
 }
@@ -709,8 +704,7 @@ void abort(void)
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark FLUSHING THE GARBAGE COLLECTOR
+/* FLUSHING THE GARBAGE COLLECTOR */
 
 #if !defined(MAC_NSPR_STANDALONE)
 
@@ -775,8 +769,7 @@ unsigned char GarbageCollectorCacheFlusher(PRUint32)
 
 //##############################################################################
 //##############################################################################
-#pragma mark -
-#pragma mark MISCELLANEOUS-HACKS
+/* MISCELLANEOUS-HACKS */
 
 
 //

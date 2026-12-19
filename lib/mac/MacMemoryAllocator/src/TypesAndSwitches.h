@@ -106,7 +106,7 @@ struct MemoryBlockTrailer {
 
 //##############################################################################
 //##############################################################################
-#pragma mark SUB HEAP ALLOCATOR
+// SUB HEAP ALLOCATOR
 
 struct SubHeapAllocationRoot {
 	SubHeapAllocationChunk *	firstChunk;
@@ -137,7 +137,7 @@ extern void FreeSubHeap ( SubHeapAllocationRoot * root, SubHeapAllocationChunk *
 
 //##############################################################################
 //##############################################################################
-#pragma mark LARGE BLOCK ALLOCATOR
+// LARGE BLOCK ALLOCATOR
 
 typedef struct LargeBlockHeader LargeBlockHeader;
 
@@ -182,7 +182,7 @@ LargeBlockAllocationRoot	gLargeBlockRoot = {  DECLARE_SUBHEAP_ROOT(), basePercen
 
 //##############################################################################
 //##############################################################################
-#pragma mark FIXED SIZED ALLOCATOR DEFINITIONS
+// FIXED SIZED ALLOCATOR DEFINITIONS
 
 typedef struct FixedMemoryFreeBlockHeader FixedMemoryFreeBlockHeader;
 
@@ -227,7 +227,7 @@ FixedSizeAllocationRoot	gFixedSize##blockSize##Root = { DECLARE_SUBHEAP_ROOT(), 
 
 //##############################################################################
 //##############################################################################
-#pragma mark SMALL HEAP ALLOCATOR DEFINITIONS
+// SMALL HEAP ALLOCATOR DEFINITIONS
 
 typedef struct SmallHeapBlock SmallHeapBlock;
 
@@ -286,7 +286,7 @@ void SmallBlockHeapFree(size_t blockSize, FreeMemoryStats * stats, void * refcon
 
 //##############################################################################
 //##############################################################################
-#pragma mark LOW LEVEL ALLOCATORS
+// LOW LEVEL ALLOCATORS
 
 // Client Provides a table to small block allocators
 extern AllocMemoryBlockDescriptor gFastMemSmallSizeAllocators[];

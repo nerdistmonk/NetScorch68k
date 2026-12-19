@@ -374,14 +374,13 @@ ErrorExit:
 PRInt32 _MD_Open(const char *path, PRIntn oflag, int mode)
 {
 // Macintosh doesn¹t really have mode bits, just drop them
-#pragma unused (mode)
-
 	OSErr 				err;
  	ParamBlockRec 		pb;
 	char	 			*macFileName = NULL;
 	Str255				pascalName;
 	PRInt8 				perm;
 	PRInt32				flags = oflag;
+	(void)mode;
 
 	if (flags & PR_RDWR) {
 		oflag = O_RDWR;
@@ -632,7 +631,7 @@ PRInt32 _MD_MkDir(const char *unixPath, PRIntn mode)
 	char			*cMacPath = NULL;
 	OSErr			err;
 
-	#pragma unused (mode)	// Mode is ignored on the Mac
+	(void)mode; // Mode is ignored on the Mac
 
 	if (unixPath) {
     	err = ConvertUnixPathToMacPath(unixPath, &cMacPath);
@@ -1868,7 +1867,7 @@ ConvertUnixPathToFSSpec(const char *unixPath, FSSpec *fileSpec)
 
 PRStatus _MD_CreateFileMap(PRFileMap *fmap, PRInt64 size)
 {
-#pragma unused (fmap, size)
+    (void)fmap; (void)size;
 
     PR_ASSERT(!"Not implemented");
     PR_SetError(PR_NOT_IMPLEMENTED_ERROR, 0);
@@ -1880,7 +1879,7 @@ void * _MD_MemMap(
     PRInt64 offset,
     PRUint32 len)
 {
-#pragma unused (fmap, offset, len)
+    (void)fmap; (void)offset; (void)len;
 
     PR_ASSERT(!"Not implemented");
     PR_SetError(PR_NOT_IMPLEMENTED_ERROR, 0);
@@ -1889,7 +1888,7 @@ void * _MD_MemMap(
 
 PRStatus _MD_MemUnmap(void *addr, PRUint32 len)
 {
-#pragma unused (addr, len)
+    (void)addr; (void)len;
 
     PR_ASSERT(!"Not implemented");
     PR_SetError(PR_NOT_IMPLEMENTED_ERROR, 0);
@@ -1898,7 +1897,7 @@ PRStatus _MD_MemUnmap(void *addr, PRUint32 len)
 
 PRStatus _MD_CloseFileMap(PRFileMap *fmap)
 {
-#pragma unused (fmap)
+    (void)fmap;
 
     PR_ASSERT(!"Not implemented");
     PR_SetError(PR_NOT_IMPLEMENTED_ERROR, 0);

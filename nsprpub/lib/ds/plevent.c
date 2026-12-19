@@ -115,9 +115,7 @@ PL_GetEventQueueMonitor(PLEventQueue* self)
 static void PR_CALLBACK
 _pl_destroyEvent(PLEvent* event, void* data, PLEventQueue* queue)
 {
-#ifdef XP_MAC
-#pragma unused (data, queue)
-#endif
+    (void)data;
     PL_DequeueEvent(event, queue);
     PL_DestroyEvent(event);
 }
@@ -421,9 +419,6 @@ PL_DestroyEvent(PLEvent* self)
 PR_IMPLEMENT(void)
 PL_DequeueEvent(PLEvent* self, PLEventQueue* queue)
 {
-#ifdef XP_MAC
-#pragma unused (queue)
-#endif
     if (self == NULL)
     return;
 
@@ -500,11 +495,8 @@ PL_EventLoop(PLEventQueue* self)
 static PRStatus
 _pl_SetupNativeNotifier(PLEventQueue* self)
 {
-#if defined(XP_MAC)
-#pragma unused (self)
-#endif
-
     PRInt32 err = 0;
+    (void)self;
 #if defined(XP_UNIX)
     err = pipe(self->eventPipe);
 #endif
@@ -514,9 +506,7 @@ _pl_SetupNativeNotifier(PLEventQueue* self)
 static void
 _pl_CleanupNativeNotifier(PLEventQueue* self)
 {
-#if defined(XP_MAC)
-#pragma unused (self)
-#endif
+    (void)self;
 
 #if defined(XP_UNIX)
     close(self->eventPipe[0]);
@@ -551,7 +541,7 @@ _pl_NativeNotify(PLEventQueue* self)
 
 #elif defined(XP_MAC)
 
-#pragma unused (self)
+    (void)self;
     return PR_SUCCESS;    /* XXX can fail? */
 
 #endif
@@ -574,9 +564,7 @@ _pl_AcknowledgeNativeNotify(PLEventQueue* self)
 
 #else
 
-#if defined(XP_MAC)
-#pragma unused (self)
-#endif
+    (void)self;
 
     /* nothing to do on the other platforms */
     return PR_SUCCESS;

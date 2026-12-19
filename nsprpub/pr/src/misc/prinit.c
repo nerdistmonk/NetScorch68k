@@ -193,9 +193,7 @@ PR_IMPLEMENT(void) PR_UnblockClockInterrupts(void)
 PR_IMPLEMENT(void) PR_Init(
     PRThreadType type, PRThreadPriority priority, PRUintn maxPTDs)
 {
-#if defined(XP_MAC)
-#pragma unused (type, priority, maxPTDs)
-#endif
+    (void)type; (void)priority; (void)maxPTDs;
 
     _PR_ImplicitInitialization();
 }
@@ -203,11 +201,8 @@ PR_IMPLEMENT(void) PR_Init(
 PR_IMPLEMENT(PRIntn) PR_Initialize(
     PRPrimordialFn prmain, PRIntn argc, char **argv, PRUintn maxPTDs)
 {
-#if defined(XP_MAC)
-#pragma unused (maxPTDs)
-#endif
-
     PRIntn rv;
+    (void)maxPTDs;
     _PR_ImplicitInitialization();
     rv = prmain(argc, argv);
 	PR_Cleanup();
@@ -513,7 +508,7 @@ PRBool _PR_Obsolete(const char *obsolete, const char *preferred)
         obsolete, (NULL == preferred) ? "something else" : preferred);
     return PR_FALSE;
 #else
-#pragma unused (obsolete, preferred)
+    (void)obsolete; (void)preferred;
     return PR_FALSE;
 #endif
 #endif

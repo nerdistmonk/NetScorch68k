@@ -43,9 +43,7 @@ static PLArenaStats *arena_stats_list;
 PR_IMPLEMENT(void) PL_InitArenaPool(
     PLArenaPool *pool, const char *name, PRUint32 size, PRUint32 align)
 {
-#if defined(XP_MAC)
-#pragma unused (name)
-#endif
+    (void)name;
 
     if (align == 0)
         align = PL_ARENA_DEFAULT_ALIGN;
@@ -203,7 +201,7 @@ PR_IMPLEMENT(void) PL_FinishArenaPool(PLArenaPool *pool)
 PR_IMPLEMENT(void) PL_CompactArenaPool(PLArenaPool *ap)
 {
 #if XP_MAC
-#pragma unused (ap)
+    (void)ap;
 #if 0
     PRArena *curr = &(ap->first);
     while (curr) {

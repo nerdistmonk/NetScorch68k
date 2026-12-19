@@ -173,7 +173,7 @@ typedef char*			NPMIMEType;
 /*----------------------------------------------------------------------*/
 
 #ifdef XP_MAC
-#pragma options align=mac68k
+#pragma pack(push, 2)  /* mac68k alignment */
 #endif
 
 /*
@@ -413,7 +413,7 @@ typedef struct NP_Port
 #define NP_MAXREADY	(((unsigned)(~0)<<1)>>1)
 
 #ifdef XP_MAC
-#pragma options align=reset
+#pragma pack(pop)
 #endif
 
 

@@ -336,7 +336,7 @@ void SetTrackerDataDecoder ( UInt32 tag, DecoderProc proc )
 			}
 		}
 #else
-#pragma unused( tag, proc )
+	(void)tag; (void)proc;
 #endif
 }
 
@@ -511,7 +511,7 @@ void TrackItem ( void * address, size_t blockSize, size_t overhead, UInt32 tag,
 			}
 		}
 #else
-#pragma unused(address, blockSize, overhead, tag, decoderData)
+	(void)address; (void)blockSize; (void)overhead; (void)tag; (void)decoderData;
 #endif
 }
 
@@ -554,7 +554,7 @@ void ReleaseItem ( void * address )
 			}
 		}
 #else
-#pragma unused(address)
+	(void)address;
 #endif
 }
 
@@ -616,7 +616,7 @@ AllocationSite * NewAllocationSite ( void ** stackCrawl, UInt32 tag, UInt32 bloc
 		
 	return site;
 #else
-#pragma unused(stackCrawl,tag, blockSize)
+	(void)stackCrawl; (void)tag; (void)blockSize;
 	return NULL;
 #endif
 }
@@ -669,7 +669,7 @@ static Boolean AllocationSiteHashCompare ( void ** site1, void ** site2 )
 
 AllocationSet * NewAllocationSet ( unsigned long trackingOptions, char * name )
 {
-#pragma unused(trackingOptions)
+	(void)trackingOptions;
 #if BUILD_TRACKER
 	AllocationSet *	set;
 	unsigned long	count;
@@ -708,7 +708,7 @@ AllocationSet * NewAllocationSet ( unsigned long trackingOptions, char * name )
 	
 	return set;
 #else
-#pragma unused(name)
+	(void)name;
 	return NULL;
 #endif
 }
@@ -723,7 +723,7 @@ void EnableAllocationSet ( AllocationSet * set )
 		++gNumEnabledSets;
 		}
 #else
-#pragma unused(set)
+	(void)set;
 #endif
 }
 
@@ -736,7 +736,7 @@ void DisableAllocationSet ( AllocationSet * set )
 	++set->enabledState;
 	--gNumEnabledSets;
 #else
-#pragma unused(set)
+	(void)set;
 #endif
 }
 
@@ -776,7 +776,7 @@ void AddNewBlockToAllocationSet ( AllocationSet * set, Block * block )
 	*blockSetLong |= blockMask;
 	AddBlockReference ( block );
 #else
-#pragma unused(set, block)
+	(void)set; (void)block;
 #endif
 }
 
@@ -805,7 +805,7 @@ void MarkBlockFreeFromSet ( AllocationSet * set, Block * block )
 
 	RemoveBlockReference ( block );
 #else
-#pragma unused(set, block)
+	(void)set; (void)block;
 #endif
 }
 
@@ -891,7 +891,7 @@ void LogAllocationSetState ( AllocationSet * set )
 			}
 		}
 #else
-#pragma unused(set)
+	(void)set;
 #endif
 }
 
@@ -932,7 +932,7 @@ void DisposeAllocationSet ( AllocationSet * set )
 	set->inUse = false;
 	--gNumActiveSets;
 #else
-#pragma unused(set)
+	(void)set;
 #endif
 }
 

@@ -66,12 +66,9 @@ static void _PR_UserRunThread(void);
 void _PR_InitThreads(PRThreadType type, PRThreadPriority priority,
     PRUintn maxPTDs)
 {
-#if defined(XP_MAC)
-#pragma unused (maxPTDs)
-#endif
-
     PRThread *thread;
     PRThreadStack *stack;
+    (void)maxPTDs;
 
     _pr_terminationCVLock = PR_NewLock();
     _pr_activeLock = PR_NewLock();
@@ -935,12 +932,9 @@ static PRThread *
 _PR_AttachThread(PRThreadType type, PRThreadPriority priority,
     PRThreadStack *stack)
 {
-#if defined(XP_MAC)
-#pragma unused (type)
-#endif
-
     PRThread *thread;
     char *mem;
+    (void)type;
 
     if (priority > PR_PRIORITY_LAST) {
         priority = PR_PRIORITY_LAST;
@@ -977,12 +971,9 @@ _PR_NativeCreateThread(PRThreadType type,
 				     PRUint32 stackSize,
                      PRUint32 flags)
 {
-#if defined(XP_MAC)
-#pragma unused (scope)
-#endif
-
     PRThread *thread;
 
+    (void)scope;
     thread = _PR_AttachThread(type, priority, NULL);
 
     if (thread) {

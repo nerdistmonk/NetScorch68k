@@ -583,7 +583,7 @@ ErrorExit:
     return -1;
 #endif
 
-#pragma unused (fd, backlog)	
+	(void)fd; (void)backlog;
 	return kOTNoError;
 
 }
@@ -1361,7 +1361,7 @@ ErrorExit:
 
 PRInt32 _MD_writev(PRFileDesc *fd, struct PRIOVec *iov, PRInt32 iov_size, PRIntervalTime timeout)
 {
-#pragma unused (fd, iov, iov_size, timeout)
+	(void)fd; (void)iov; (void)iov_size; (void)timeout;
 
 	PR_ASSERT(0);
 	_PR_MD_CURRENT_THREAD()->md.osErrCode = unimpErr;
@@ -1494,7 +1494,7 @@ void _MD_makenonblock(PRFileDesc *fd)
 
 PR_IMPLEMENT(PRInt32) _MD_shutdown(PRFileDesc *fd, PRIntn how)
 {
-#pragma unused (fd, how)
+	(void)fd; (void)how;
 
 /* Just succeed silently!!! */
 return (0);
@@ -1502,7 +1502,7 @@ return (0);
 
 PR_IMPLEMENT(PRStatus) _MD_getpeername(PRFileDesc *fd, PRNetAddr *addr, PRUint32 *addrlen)
 {
-#pragma unused (fd, addr, addrlen)
+	(void)fd; (void)addr; (void)addrlen;
 
 	PR_ASSERT(0);
 	_PR_MD_CURRENT_THREAD()->md.osErrCode = unimpErr;

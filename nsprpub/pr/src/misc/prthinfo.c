@@ -157,10 +157,8 @@ typedef struct PRScanStackData {
 static PRStatus PR_CALLBACK
 pr_ScanStack(PRThread* t, int i, void* arg)
 {
-#if defined(XP_MAC)
-#pragma unused (i)
-#endif
     PRScanStackData* data = (PRScanStackData*)arg;
+    (void)i;
     return PR_ThreadScanStackPointers(t, data->scanFun, data->scanClosure);
 }
 

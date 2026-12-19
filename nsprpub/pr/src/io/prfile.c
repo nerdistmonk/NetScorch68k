@@ -323,7 +323,7 @@ PRInt32 PR_SetSysfdTableSize(int table_size)
     PR_SetError(PR_NOT_IMPLEMENTED_ERROR, 0);
     return -1;
 #elif defined (XP_MAC)
-#pragma unused (table_size)
+    (void)table_size;
     PR_SetError(PR_NOT_IMPLEMENTED_ERROR, 0);
    return -1;
 #else
@@ -499,9 +499,7 @@ PR_IMPLEMENT(PRStatus) PR_CreatePipe(
     PRFileDesc **writePipe
 )
 {
-#if defined(XP_MAC)
-#pragma unused (readPipe, writePipe)
-#endif
+    (void)readPipe; (void)writePipe;
 
 #ifdef WIN32
     HANDLE readEnd, writeEnd;

@@ -170,12 +170,6 @@ il_free_quantize(il_container *ic)
 
 /* floyd-steinberg dithering */
 
-#ifdef XP_MAC
-#ifndef powerc
-#pragma peephole on
-#endif
-#endif
-
 void
 il_quantize_fs_dither(il_container *ic, const uint8 *mask,
                       const uint8 *input_buf, int x_offset,
@@ -363,12 +357,6 @@ il_quantize_fs_dither(il_container *ic, const uint8 *mask,
 
     cquantize->on_odd_row = (cquantize->on_odd_row ? FALSE : TRUE);
 }
-
-#ifdef XP_MAC
-#ifndef powerc
-#pragma peephole reset
-#endif
-#endif
 
 /* END code adapted from jpeg library */
 

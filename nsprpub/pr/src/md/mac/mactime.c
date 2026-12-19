@@ -186,10 +186,9 @@ PRTime PR_Now(void)
 
 PRTimeParameters PR_LocalTimeParameters(const PRExplodedTime *gmt)
 {
-#pragma unused (gmt)
-
     PRTimeParameters retVal;
     MachineLocation loc;
+    (void)gmt;
 
     MyReadLocation(&loc);
 
