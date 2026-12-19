@@ -85,9 +85,9 @@ struct _StyleAndTagStackInterface {
 			(StyleAndTagStack *self, int32 index);
 	StyleStruct * 		(*GetStyleByReverseIndex)	
 			(StyleAndTagStack *self, int32 index);
-	StyleStruct * 		(*Delete)	
+	void 				(*Delete)	
 			(StyleAndTagStack *self);
-	StyleStruct * 		(*Purge)	
+	void 				(*Purge)	
 			(StyleAndTagStack *self);
 	void 				(*SetSaveOn)	
 			(StyleAndTagStack *self, XP_Bool on_flag);

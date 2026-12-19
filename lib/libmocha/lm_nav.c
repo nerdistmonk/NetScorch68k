@@ -194,6 +194,13 @@ nav_prefs(JSContext *cx, JSObject *obj,
 
 }
 
+PR_STATIC_CALLBACK(void)
+lm_SavePrefFile(void *data)
+{
+    (void)data;
+    PREF_SavePrefFile();
+}
+
 PR_STATIC_CALLBACK(JSBool)
 nav_save_prefs(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
@@ -205,7 +212,7 @@ nav_save_prefs(JSContext *cx, JSObject *obj,
     if (!ok)
 	return JS_FALSE;
     
-    ET_moz_CallFunctionAsync((ETVoidPtrFunc)PREF_SavePrefFile, NULL);
+    ET_moz_CallFunctionAsync(lm_SavePrefFile, NULL);
     return JS_TRUE;
 }
 

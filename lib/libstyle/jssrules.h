@@ -62,10 +62,10 @@ extern StyleRule *
 jss_LookupRule(JSContext *mc, StyleRule *rules, unsigned nSelectors, jsval *selectors);
 
 /*
- * Callback function for jss_EnumApplicableRules(). Return MOCHA_TRUE to continuing
- * iterating and MOCHA_FALSE to stop
+ * Callback function for jss_EnumApplicableRules(), called once per
+ * applicable rule.
  */
-typedef JSBool (* RULECALLBACK)(StyleTag *tag, void	*data);
+typedef void (* RULECALLBACK)(StyleTag *tag, void	*data);
 
 /*
  * This routine takes as an argument a list of rules, a stack of open HTML

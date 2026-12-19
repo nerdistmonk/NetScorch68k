@@ -581,7 +581,7 @@ JSClass js_CallClass = {
     JSCLASS_HAS_PRIVATE | JSCLASS_NEW_RESOLVE,
     JS_PropertyStub,  JS_PropertyStub,
     call_getProperty, call_setProperty,
-    call_enumerate,   (JSResolveOp)call_resolve,
+    call_enumerate,   (JSResolveOp)(void (*)(void))call_resolve,
     call_convert,     JS_FinalizeStub
 };
 
@@ -1120,7 +1120,7 @@ JSClass js_FunctionClass = {
     JSCLASS_HAS_PRIVATE | JSCLASS_NEW_RESOLVE,
     JS_PropertyStub,  fun_delProperty,
     fun_getProperty,  fun_setProperty,
-    JS_EnumerateStub, (JSResolveOp)fun_resolve,
+    JS_EnumerateStub, (JSResolveOp)(void (*)(void))fun_resolve,
     fun_convert,      fun_finalize,
     NULL,             NULL,
     NULL,             NULL,

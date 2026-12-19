@@ -437,9 +437,9 @@ const StyleAndTagStackInterface StyleAndTagStack_interface = {
 		SML_GetStyleByIndex,
     (StyleStruct * (*)(StyleAndTagStack *self, int32 index))
 		SML_GetStyleByReverseIndex,
-    (StyleStruct * (*)(StyleAndTagStack *self))
+    (void (*)(StyleAndTagStack *self))
 		SML_Delete,
-    (StyleStruct * (*)(StyleAndTagStack *self))
+    (void (*)(StyleAndTagStack *self))
 		SML_Purge,
     (void (*)(StyleAndTagStack *self, XP_Bool on_flag))
 		SML_SetSaveOn,

@@ -1179,10 +1179,28 @@ PR_EXTERN(void *) _PR_MD_GET_SP(PRThread *thread);
 ** when the intended service is inappropriate for the particular
 ** type of file descriptor.
 */
-extern PRIntn _PR_InvalidInt(void);
-extern PRInt64 _PR_InvalidInt64(void);
-extern PRStatus _PR_InvalidStatus(void);
-extern PRFileDesc *_PR_InvalidDesc(void);
+extern PRInt32 PR_CALLBACK _PR_InvalidSeek(PRFileDesc *fd, PRInt32 offset, PRSeekWhence how);
+extern PRInt64 PR_CALLBACK _PR_InvalidSeek64(PRFileDesc *fd, PRInt64 offset, PRSeekWhence how);
+extern PRStatus PR_CALLBACK _PR_InvalidFileInfo(PRFileDesc *fd, PRFileInfo *info);
+extern PRStatus PR_CALLBACK _PR_InvalidFileInfo64(PRFileDesc *fd, PRFileInfo64 *info);
+extern PRInt32 PR_CALLBACK _PR_InvalidWritev(PRFileDesc *fd, PRIOVec *iov, PRInt32 size, PRIntervalTime timeout);
+extern PRStatus PR_CALLBACK _PR_InvalidConnect(PRFileDesc *fd, const PRNetAddr *addr, PRIntervalTime timeout);
+extern PRFileDesc *PR_CALLBACK _PR_InvalidAccept(PRFileDesc *fd, PRNetAddr *addr, PRIntervalTime timeout);
+extern PRStatus PR_CALLBACK _PR_InvalidBind(PRFileDesc *fd, const PRNetAddr *addr);
+extern PRStatus PR_CALLBACK _PR_InvalidListen(PRFileDesc *fd, PRIntn backlog);
+extern PRStatus PR_CALLBACK _PR_InvalidShutdown(PRFileDesc *fd, PRIntn how);
+extern PRInt32 PR_CALLBACK _PR_InvalidRecv(PRFileDesc *fd, void *buf, PRInt32 amount, PRIntn flags, PRIntervalTime timeout);
+extern PRInt32 PR_CALLBACK _PR_InvalidSend(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, PRIntervalTime timeout);
+extern PRInt32 PR_CALLBACK _PR_InvalidRecvfrom(PRFileDesc *fd, void *buf, PRInt32 amount, PRIntn flags, PRNetAddr *addr, PRIntervalTime timeout);
+extern PRInt32 PR_CALLBACK _PR_InvalidSendto(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, const PRNetAddr *addr, PRIntervalTime timeout);
+extern PRInt32 PR_CALLBACK _PR_InvalidAcceptread(PRFileDesc *sd, PRFileDesc **nd, PRNetAddr **raddr, void *buf, PRInt32 amount, PRIntervalTime t);
+extern PRInt32 PR_CALLBACK _PR_InvalidTransmitfile(PRFileDesc *sd, PRFileDesc *fd, const void *headers, PRInt32 hlen, PRTransmitFileFlags flags, PRIntervalTime t);
+extern PRStatus PR_CALLBACK _PR_InvalidGetsockname(PRFileDesc *fd, PRNetAddr *addr);
+extern PRStatus PR_CALLBACK _PR_InvalidGetpeername(PRFileDesc *fd, PRNetAddr *addr);
+extern PRStatus PR_CALLBACK _PR_InvalidGetsockopt(PRFileDesc *fd, PRSockOption optname, void *optval, PRInt32 *optlen);
+extern PRStatus PR_CALLBACK _PR_InvalidSetsockopt(PRFileDesc *fd, PRSockOption optname, const void *optval, PRInt32 optlen);
+extern PRStatus PR_CALLBACK _PR_InvalidGetsocketoption(PRFileDesc *fd, PRSocketOptionData *data);
+extern PRStatus PR_CALLBACK _PR_InvalidSetsocketoption(PRFileDesc *fd, const PRSocketOptionData *data);
 
 extern PRStatus _PR_MapOptionName(
     PRSockOption optname, PRInt32 *level, PRInt32 *name);

@@ -19,41 +19,218 @@
 #include "primpl.h"
 
 /*
- * An invalid method that returns an integer
+ * Invalid methods, one per PRIOMethods slot type, for method tables
+ * whose descriptor type does not support that operation.
  */
 
-PRIntn _PR_InvalidInt()
+PRInt32 PR_CALLBACK _PR_InvalidSeek(PRFileDesc *fd, PRInt32 offset, PRSeekWhence how)
 {
+    (void)fd;
+    (void)offset;
+    (void)how;
     PR_SetError(PR_INVALID_METHOD_ERROR, 0);
     return -1;
-}  /* _PR_InvalidInt */
+}
 
-PRInt64 _PR_InvalidInt64()
+PRInt64 PR_CALLBACK _PR_InvalidSeek64(PRFileDesc *fd, PRInt64 offset, PRSeekWhence how)
 {
     PRInt64 rv = LL_INIT( 0xffffffff, 0xffffffff );
+    (void)fd;
+    (void)offset;
+    (void)how;
     PR_SetError(PR_INVALID_METHOD_ERROR, 0);
     return rv;
-}  /* _PR_InvalidInt */
+}
 
-/*
- * An invalid method that returns PRStatus
- */
-
-PRStatus _PR_InvalidStatus()
+PRStatus PR_CALLBACK _PR_InvalidFileInfo(PRFileDesc *fd, PRFileInfo *info)
 {
+    (void)fd;
+    (void)info;
     PR_SetError(PR_INVALID_METHOD_ERROR, 0);
     return PR_FAILURE;
-}  /* _PR_InvalidDesc */
+}
 
-/*
- * An invalid method that returns a pointer
- */
-
-PRFileDesc *_PR_InvalidDesc()
+PRStatus PR_CALLBACK _PR_InvalidFileInfo64(PRFileDesc *fd, PRFileInfo64 *info)
 {
+    (void)fd;
+    (void)info;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRInt32 PR_CALLBACK _PR_InvalidWritev(PRFileDesc *fd, PRIOVec *iov, PRInt32 size, PRIntervalTime timeout)
+{
+    (void)fd;
+    (void)iov;
+    (void)size;
+    (void)timeout;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return -1;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidConnect(PRFileDesc *fd, const PRNetAddr *addr, PRIntervalTime timeout)
+{
+    (void)fd;
+    (void)addr;
+    (void)timeout;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRFileDesc *PR_CALLBACK _PR_InvalidAccept(PRFileDesc *fd, PRNetAddr *addr, PRIntervalTime timeout)
+{
+    (void)fd;
+    (void)addr;
+    (void)timeout;
     PR_SetError(PR_INVALID_METHOD_ERROR, 0);
     return NULL;
-}  /* _PR_InvalidDesc */
+}
+
+PRStatus PR_CALLBACK _PR_InvalidBind(PRFileDesc *fd, const PRNetAddr *addr)
+{
+    (void)fd;
+    (void)addr;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidListen(PRFileDesc *fd, PRIntn backlog)
+{
+    (void)fd;
+    (void)backlog;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidShutdown(PRFileDesc *fd, PRIntn how)
+{
+    (void)fd;
+    (void)how;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRInt32 PR_CALLBACK _PR_InvalidRecv(PRFileDesc *fd, void *buf, PRInt32 amount, PRIntn flags, PRIntervalTime timeout)
+{
+    (void)fd;
+    (void)buf;
+    (void)amount;
+    (void)flags;
+    (void)timeout;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return -1;
+}
+
+PRInt32 PR_CALLBACK _PR_InvalidSend(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, PRIntervalTime timeout)
+{
+    (void)fd;
+    (void)buf;
+    (void)amount;
+    (void)flags;
+    (void)timeout;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return -1;
+}
+
+PRInt32 PR_CALLBACK _PR_InvalidRecvfrom(PRFileDesc *fd, void *buf, PRInt32 amount, PRIntn flags, PRNetAddr *addr, PRIntervalTime timeout)
+{
+    (void)fd;
+    (void)buf;
+    (void)amount;
+    (void)flags;
+    (void)addr;
+    (void)timeout;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return -1;
+}
+
+PRInt32 PR_CALLBACK _PR_InvalidSendto(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, const PRNetAddr *addr, PRIntervalTime timeout)
+{
+    (void)fd;
+    (void)buf;
+    (void)amount;
+    (void)flags;
+    (void)addr;
+    (void)timeout;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return -1;
+}
+
+PRInt32 PR_CALLBACK _PR_InvalidAcceptread(PRFileDesc *sd, PRFileDesc **nd, PRNetAddr **raddr, void *buf, PRInt32 amount, PRIntervalTime t)
+{
+    (void)sd;
+    (void)nd;
+    (void)raddr;
+    (void)buf;
+    (void)amount;
+    (void)t;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return -1;
+}
+
+PRInt32 PR_CALLBACK _PR_InvalidTransmitfile(PRFileDesc *sd, PRFileDesc *fd, const void *headers, PRInt32 hlen, PRTransmitFileFlags flags, PRIntervalTime t)
+{
+    (void)sd;
+    (void)fd;
+    (void)headers;
+    (void)hlen;
+    (void)flags;
+    (void)t;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return -1;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidGetsockname(PRFileDesc *fd, PRNetAddr *addr)
+{
+    (void)fd;
+    (void)addr;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidGetpeername(PRFileDesc *fd, PRNetAddr *addr)
+{
+    (void)fd;
+    (void)addr;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidGetsockopt(PRFileDesc *fd, PRSockOption optname, void *optval, PRInt32 *optlen)
+{
+    (void)fd;
+    (void)optname;
+    (void)optval;
+    (void)optlen;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidSetsockopt(PRFileDesc *fd, PRSockOption optname, const void *optval, PRInt32 optlen)
+{
+    (void)fd;
+    (void)optname;
+    (void)optval;
+    (void)optlen;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidGetsocketoption(PRFileDesc *fd, PRSocketOptionData *data)
+{
+    (void)fd;
+    (void)data;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
+
+PRStatus PR_CALLBACK _PR_InvalidSetsocketoption(PRFileDesc *fd, const PRSocketOptionData *data)
+{
+    (void)fd;
+    (void)data;
+    PR_SetError(PR_INVALID_METHOD_ERROR, 0);
+    return PR_FAILURE;
+}
 
 PR_IMPLEMENT(PRDescType) PR_GetDescType(PRFileDesc *file)
 {

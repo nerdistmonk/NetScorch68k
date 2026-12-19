@@ -947,6 +947,12 @@ jss_TagAddStyleProperties(StyleTag *tag, StyleStruct *style)
 	}
 }
 
+static void
+jss_RuleAddStyleProperties(StyleTag *tag, void *data)
+{
+	jss_TagAddStyleProperties(tag, (StyleStruct *)data);
+}
+
 /*
  * This routine will find all the selectors that apply and add their
  * properties to the style struct
@@ -959,7 +965,7 @@ jss_AddMatchingSelectors(JSSContext *jc, StyleTag *tag, StyleAndTagStack *styleS
 	 * its properties
 	 */
 	if (tag->rules) {
-		jss_EnumApplicableRules(jc, tag->rules, styleStack, (RULECALLBACK)jss_TagAddStyleProperties,
+		jss_EnumApplicableRules(jc, tag->rules, styleStack, jss_RuleAddStyleProperties,
 			STYLESTACK_GetStyleByIndex(styleStack, 0));
 	}
 }

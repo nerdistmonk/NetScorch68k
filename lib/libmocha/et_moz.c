@@ -165,10 +165,11 @@ typedef struct {
 } MozillaEvent_Progress;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_Progress(MozillaEvent_Progress* e)
 {
     FE_Progress(e->ce.context, e->szMessage);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -204,10 +205,11 @@ typedef struct {
 } MozillaEvent_Void;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_ClearTimeout(MozillaEvent_Void* e)
 {
     FE_ClearTimeout(e->pStuff);
+    return NULL;
 }
 
 void
@@ -314,11 +316,12 @@ ET_PostCreateLayer(MWContext *context, int32 wrap_width, int32 parent_layer_id)
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_DestroyWindow(ETEvent* e)
 {
     e->context->waitingMode = FALSE;
     FE_DestroyWindow(e->context);
+    return NULL;
 }
 
 void
@@ -346,13 +349,13 @@ typedef struct {
 } MozillaEvent_ManipulateForm;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_ManipulateForm(MozillaEvent_ManipulateForm* e)
 {
 
     /* see if the document has changed since this event was sent */
     if(e->docID != XP_DOCID(e->ce.context))
-	return;
+	return NULL;
 
     switch(e->action) {
     case EVENT_BLUR:
@@ -373,6 +376,7 @@ et_HandleEvent_ManipulateForm(MozillaEvent_ManipulateForm* e)
     default:
         XP_ASSERT(0);
     }
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -423,10 +427,11 @@ ET_PostManipulateForm(MWContext * context, LO_Element * pForm, int32 action)
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_ClearView(ETEvent * e)
 {
     FE_ClearView(e->context, FE_VIEW);
+    return NULL;
 }
 
 void
@@ -445,13 +450,14 @@ ET_PostClearView(MWContext * context)
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_FreeImageElement(MozillaEvent_Void* e)
 {
     LO_ImageStruct *lo_image = (LO_ImageStruct *) e->pStuff;
 
     IL_DestroyImage(lo_image->image_req);
     lo_image->image_req = NULL;
+    return NULL;
 }
 
 /*
@@ -478,10 +484,11 @@ ET_PostFreeImageElement(MWContext * context, void * pStuff)
 /****************************************************************************/
 
 /* Free all images in the mocha image context. */
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_FreeAnonImages(MozillaEvent_Void* e)
 {
     IL_DestroyImageGroup((IL_GroupContext *)e->pStuff);
+    return NULL;
 }
 
 void
@@ -506,10 +513,11 @@ ET_PostFreeAnonImages(MWContext *context, IL_GroupContext *img_cx)
  *   its destruction must succeed the actual destruction of 
  *   anonymous images. 
  */
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_FreeImageContext(MozillaEvent_Void* e)
 {
     IL_DestroyGroupContext((IL_GroupContext *)e->pStuff);
+    return NULL;
 }
 
 void
@@ -529,10 +537,11 @@ ET_PostFreeImageContext(MWContext *context, IL_GroupContext *img_cx)
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_GetUrl(MozillaEvent_Void* e)
 {
     FE_GetURL(e->ce.context, (URL_Struct *) e->pStuff);
+    return NULL;
 }
 
 void
@@ -665,10 +674,11 @@ typedef struct {
 } MozillaEvent_UpdateWindow;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_UpdateWindow(MozillaEvent_UpdateWindow* e)
 {
     FE_UpdateChrome(e->ce.context, e->pChrome);
+    return NULL;
 }
 
 void
@@ -695,10 +705,11 @@ typedef struct {
 } MozillaEvent_QueryWindow;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_QueryWindow(MozillaEvent_QueryWindow* e)
 {
     FE_QueryChrome(e->ce.context, e->pChrome);
+    return NULL;
 }
 
 void
@@ -726,10 +737,11 @@ typedef struct {
 } MozillaEvent_GetColorDepth;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_GetColorDepth(MozillaEvent_GetColorDepth* e)
 {
     FE_GetPixelAndColorDepth(e->ce.context, e->pPixel, e->pPallette);
+    return NULL;
 }
 
 void
@@ -778,10 +790,11 @@ typedef struct {
 } MozillaEvent_GetScreenSize;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_GetScreenSize(MozillaEvent_GetScreenSize* e)
 {
     FE_GetScreenSize(e->ce.context, e->pX, e->pY);
+    return NULL;
 }
 
 void
@@ -832,10 +845,11 @@ typedef struct {
 } MozillaEvent_GetAvailScreenRect;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_GetAvailScreenRect(MozillaEvent_GetAvailScreenRect* e)
 {
     FE_GetAvailScreenRect(e->ce.context, e->pX, e->pY, e->pLeft, e->pTop);
+    return NULL;
 }
 
 void
@@ -938,10 +952,11 @@ typedef struct {
 } MozillaEvent_ScrollTo;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_ScrollTo(MozillaEvent_ScrollTo* e)
 {
-    FE_ScrollDocTo(e->ce.context, e->location, e->x, e->y);    
+    FE_ScrollDocTo(e->ce.context, e->location, e->x, e->y);
+    return NULL;
 }
 
 void
@@ -971,10 +986,11 @@ typedef struct {
 } MozillaEvent_ScrollBy;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_ScrollBy(MozillaEvent_ScrollBy* e)
 {
-    FE_ScrollDocBy(e->ce.context, e->location, e->x, e->y);    
+    FE_ScrollDocBy(e->ce.context, e->location, e->x, e->y);
+    return NULL;
 }
 
 void
@@ -998,10 +1014,11 @@ ET_PostScrollDocBy(MWContext* context, int loc, int32 x, int32 y)
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_BackCommand(ETEvent* e)
 {
-    FE_BackCommand(e->context);    
+    FE_BackCommand(e->context);
+    return NULL;
 }
 
 void
@@ -1026,10 +1043,11 @@ typedef struct {
 } MozillaEvent_ForwardCommand;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_ForwardCommand(ETEvent* e)
 {
-    FE_ForwardCommand(e->context);    
+    FE_ForwardCommand(e->context);
+    return NULL;
 }
 
 void
@@ -1049,10 +1067,11 @@ ET_PostForwardCommand(MWContext* context)
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_HomeCommand(ETEvent* e)
 {
-    FE_HomeCommand(e->context);    
+    FE_HomeCommand(e->context);
+    return NULL;
 }
 
 void
@@ -1125,10 +1144,11 @@ typedef struct {
     ETEvent	      ce;
 } MozillaEvent_PrintCommand;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_PrintCommand(ETEvent* e)
 {
-    FE_PrintCommand(e->context);    
+    FE_PrintCommand(e->context);
+    return NULL;
 }
 
 void
@@ -1148,9 +1168,10 @@ ET_PostPrintCommand(MWContext* context)
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_OpenFileCommand(ETEvent* e)
 {
+    return NULL;
 }
 
 void
@@ -1175,10 +1196,11 @@ typedef struct {
     char*	szMessage;	/* message for dialog */
 } MozillaEvent_HtmlAlert;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_HtmlAlert(MozillaEvent_HtmlAlert* e)
 {
     XP_MakeHTMLAlert(e->ce.context, e->szMessage);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -1216,7 +1238,7 @@ typedef struct {
 } MozillaEvent_JsEventAck;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_JsEventAck(MozillaEvent_JsEventAck* e)
 {
     /* make sure we haven't gone away somehow */
@@ -1224,6 +1246,7 @@ et_HandleEvent_JsEventAck(MozillaEvent_JsEventAck* e)
 	e->status = EVENT_PANIC;
 
     (*e->fnClosure) (e->ce.context, e->pEle, e->type, e->pStuff, e->status);
+    return NULL;
 }
 
 void
@@ -1303,10 +1326,11 @@ ET_net_CacheConverter(FO_Present_Types format, void * obj,
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_FindURLInCache(MozillaEvent_GenericNetLib* e)
 {
     NET_FindURLInCache(e->pUrl, e->ce.context);
+    return NULL;
 }
 
 /* NOTE: as far as libmocha is concerned, we just need this routine
@@ -1690,14 +1714,14 @@ ET_lo_DoDocWrite(JSContext *cx, MWContext * context, NET_StreamClass * stream,
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(Bool)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_PrepareLayerForWriting(JSEvent* e)
 {
     CL_Layer *layer;
     Bool rv;
 
     if (e->ce.doc_id != XP_DOCID(e->ce.context))
-	return FALSE;
+	return (void *)(long)(FALSE);
 
     LO_LockLayout();
     layer = LO_GetLayerFromId(e->ce.context, e->layer_id);
@@ -1708,7 +1732,7 @@ et_HandleEvent_PrepareLayerForWriting(JSEvent* e)
                                     LO_GetLayerWrapWidth(layer));
     LO_UnlockLayout();
     
-    return rv;
+    return (void *)(long)(rv);
 }
 
 PR_STATIC_CALLBACK(void)
@@ -1754,7 +1778,7 @@ typedef struct {
 } MozillaEvent_EvalAck;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_EvalAck(MozillaEvent_EvalAck* e)
 {
     if (e->ce.doc_id == XP_DOCID(e->ce.context)) {
@@ -1766,6 +1790,7 @@ et_HandleEvent_EvalAck(MozillaEvent_EvalAck* e)
 	XP_TRACE(("et_HandleEvent_EvalAck failed doc_id"));
 #endif
     }
+    return NULL;
 }
 
 void
@@ -1809,11 +1834,12 @@ typedef struct {
 } MozillaEvent_RestoreAck;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_RestoreAck(MozillaEvent_RestoreAck* e)
 {
     /* XXX Need to do a doc_id check to see if this is still valid */
     (e->fn) (e->data, e->param);
+    return NULL;
 }
 
 void
@@ -1846,12 +1872,13 @@ typedef struct MozillaEvent_DiscardStruct {
     JSBool	processed;
 } MozillaEvent_DiscardStruct;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_DiscardDocument(MozillaEvent_DiscardStruct * e)
 {
     e->processed = JS_TRUE;
     LO_DiscardDocument(e->ce.context);
     ET_DocWriteAck(e->ce.context, 0);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -1905,10 +1932,11 @@ typedef struct {
     void               * data;
 } MozillaEvent_CallFunc;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_CallFunction(MozillaEvent_CallFunc* e)
 {
     (e->fn) (e->data);
+    return NULL;
 }
 
 void
@@ -1949,10 +1977,10 @@ typedef struct {
     void               * data;
 } MozillaEvent_CallFuncBool;
 
-PR_STATIC_CALLBACK(PRBool)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_CallFunctionBool(MozillaEvent_CallFuncBool* e)
 {
-    return (e->fn) (e->data);
+    return (void *)(long)((e->fn) (e->data));
 }
 
 PRBool
@@ -1979,10 +2007,10 @@ typedef struct {
     void               * data;
 } MozillaEvent_CallFuncInt;
 
-PR_STATIC_CALLBACK(int32)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_CallFunctionInt(MozillaEvent_CallFuncInt* e)
 {
-    return (e->fn) (e->data);
+    return (void *)(long)((e->fn) (e->data));
 }
 
 int32
@@ -2064,10 +2092,11 @@ typedef struct {
     int			 status;
 } MozillaEvent_CallAbort;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_Abort(MozillaEvent_CallAbort* e)
 {
     (*e->fn)(e->data, e->status);
+    return NULL;
 }
 
 void
@@ -2098,7 +2127,7 @@ typedef struct {
     NET_ReloadMethod     how;
 } MozillaEvent_GetImage;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_GetImage(MozillaEvent_GetImage* e)
 {
     IL_DisplayData dpy_data;
@@ -2108,17 +2137,18 @@ et_HandleEvent_GetImage(MozillaEvent_GetImage* e)
     const char *url = e->str;
     
     if (e->ce.doc_id != XP_DOCID(pContext))
-	return;
+	return NULL;
 
     XP_ASSERT(pContext->color_space);
     if (!pContext->color_space)
-        return;
+        return NULL;
     dpy_data.color_space = pContext->color_space;
     dpy_data.dither_mode = IL_Auto;
 	IL_SetDisplayMode(img_cx, IL_COLOR_SPACE | IL_DITHER_MODE, &dpy_data);
 	
     LO_SetImageURL(pContext, img_cx, lo_image, url, e->how);
     lo_image->pending_mocha_event = PR_FALSE;
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -2160,7 +2190,7 @@ typedef struct {
     JSBool		bAddObserver;
 } MozillaEvent_GroupObserver;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_SetGroupObserver(MozillaEvent_GroupObserver* e)
 {
     MWContext *pContext = e->ce.context;
@@ -2173,6 +2203,7 @@ et_HandleEvent_SetGroupObserver(MozillaEvent_GroupObserver* e)
 
     dpy_data.display_context = e->pDpyCX;
     IL_SetDisplayMode(e->pImgCX, IL_DISPLAY_CONTEXT, &dpy_data);
+    return NULL;
 }
 
 void
@@ -2202,10 +2233,11 @@ typedef struct {
     LO_Element	    * ele;
 } MozillaEvent_Form;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_ResetForm(MozillaEvent_Form* e)
 {
     LO_ResetForm(e->ce.context, (LO_FormElementStruct *) e->ele);
+    return NULL;
 }
 
 void
@@ -2226,16 +2258,17 @@ ET_lo_ResetForm(MWContext * pContext, LO_Element * ele)
 
 /****************************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_SubmitForm(MozillaEvent_Form* e)
 {
 /* XXX - I think this code should be here, but chouck must 
    have final say - fur
     if (e->ce.doc_id != XP_DOCID(e->ce.context))
-	return;
+	return NULL;
 */
 
     FE_SubmitInputElement(e->ce.context, e->ele);
+    return NULL;
 }
 
 void
@@ -2290,7 +2323,7 @@ typedef struct {
 } MozillaEvent_DocCacheConverter;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_SetWriteStream(MozillaEvent_DocCacheConverter * e)
 {
     lo_TopState *top_state;
@@ -2304,6 +2337,7 @@ et_HandleEvent_SetWriteStream(MozillaEvent_DocCacheConverter * e)
 					e->wysiwyg_url,
 					e->base_href);
     }
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -2491,7 +2525,7 @@ typedef struct {
     char        * referer;
 } MozillaEvent_TweakLayer; 
 
-PR_STATIC_CALLBACK(int)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_TweakLayer(MozillaEvent_TweakLayer* e)
 {
     CL_Layer *layer;
@@ -2499,7 +2533,7 @@ et_HandleEvent_TweakLayer(MozillaEvent_TweakLayer* e)
 
     /* check that the doc_id is valid */
     if(XP_DOCID(e->ce.context) != e->ce.doc_id)
-	return FALSE;
+	return (void *)(long)(FALSE);
 
     switch(e->op) {
     case CL_SetSrcWidth:
@@ -2520,7 +2554,7 @@ et_HandleEvent_TweakLayer(MozillaEvent_TweakLayer* e)
         XP_ASSERT(0);
     }
 
-    return (int)ret;
+    return (void *)(long)((int)ret);
 }
 
 PR_STATIC_CALLBACK(void)
@@ -2603,7 +2637,7 @@ typedef struct {
     char            * string;
 } MozillaEvent_HandlePref; 
 
-PR_STATIC_CALLBACK(JSBool)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_HandlePref(MozillaEvent_HandlePref* e)
 {
     JSString	* str;
@@ -2613,17 +2647,17 @@ et_HandleEvent_HandlePref(MozillaEvent_HandlePref* e)
 
     str = JS_ValueToString(e->cx, e->argv[0]);
     if (!str)
-	return JS_TRUE;
+	return (void *)(long)(JS_TRUE);
 
     cstr = JS_GetStringBytes(str);
 
     PREF_GetConfigContext(&mochaContext);
     if (mochaContext == NULL)	{
-        return JS_FALSE;
+        return (void *)(long)(JS_FALSE);
     }
     PREF_GetGlobalConfigObject(&mochaPrefObject);
     if (mochaPrefObject == NULL)	{
-        return JS_FALSE;
+        return (void *)(long)(JS_FALSE);
     }
 
     switch(e->argc) {
@@ -2681,7 +2715,7 @@ et_HandleEvent_HandlePref(MozillaEvent_HandlePref* e)
 	break;
     }
 
-    return JS_TRUE;
+    return (void *)(long)(JS_TRUE);
 
 }
 
@@ -2725,12 +2759,12 @@ typedef struct {
     ETVoidPtrFunc	   *pStartup_callback;
 } MozillaEvent_VerifyComponentFunc;
 
-PR_STATIC_CALLBACK(PRBool)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_VerifyComponentFunction(MozillaEvent_VerifyComponentFunc* e)
 {
    
-    return (PRBool)(e->fn) ((void**)(e->pActive_callback), 
-			    (void**)(e->pStartup_callback));
+    return (void *)(long)((e->fn) ((void**)(e->pActive_callback), 
+			    (void**)(e->pStartup_callback)));
 }
 
 PRBool
@@ -2802,10 +2836,11 @@ typedef struct {
     void		*data;
 } MozillaEvent_SetterFunc;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_CompSetter(MozillaEvent_SetterFunc* e)
 {
     (e->fn)(e->name, e->data);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -2885,11 +2920,12 @@ typedef struct {
     int isCert;
 } MozillaEvent_signedAppletPrivileges;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_HandleEvent_signedAppletPrivileges(MozillaEvent_signedAppletPrivileges* e)
 {
     SECNAV_signedAppletPrivilegesOnMozillaThread
 	(e->ce.context, e->prin, e->target, e->risk, e->isCert);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)

@@ -1123,3 +1123,22 @@ the plan, and open issues found along the way are listed in `plan.md`.
     because MD5 is stubbed).
   - NSPR `_PR_INTSOFF(is)` with `is` unused is now `_PR_SET_INTSOFF(1)`.
   - Host harness and emulator pages pass.
+- cast-function-type in the 1998 code (111 warnings, now 0). No call
+  read a result its callee didn't return, so nothing changes at run
+  time; the types now match instead of relying on the 68k ABI.
+  - Event handlers in `et_moz.c`/`et_mocha.c` (71): now return
+    `void *` as `PLHandleEventProc` expects; void ones return NULL,
+    value ones return `(void *)(long)value` (callers already cast it
+    back).
+  - NSPR method tables in `prfile.c`/`prsocket.c` (31): the four
+    generic `_PR_Invalid*` stubs called with extra arguments are
+    replaced by one correctly typed stub per slot (`priometh.c`).
+  - `stystack` vtable `Delete`/`Purge` now return void like
+    `SML_Delete`/`SML_Purge`; `RULECALLBACK` returns void (its result
+    was never read) and `libstyle.c` passes a typed wrapper.
+  - `lm_nav.c` passes a `void (*)(void *)` wrapper for
+    `PREF_SavePrefFile`.
+  - JS `JSCLASS_NEW_RESOLVE`/`NEW_ENUMERATE` hooks are stored as the
+    old type and cast back before the call (a defined round trip);
+    the cast now goes through `void (*)(void)`.
+  - Host harness and emulator pages pass.

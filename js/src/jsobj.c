@@ -1331,7 +1331,7 @@ js_LookupProperty(JSContext *cx, JSObject *obj, jsid id, JSObject **objp,
 	    resolve = clasp->resolve;
 	    if (resolve != JS_ResolveStub) {
 		if (clasp->flags & JSCLASS_NEW_RESOLVE) {
-		    newresolve = (JSNewResolveOp)resolve;
+		    newresolve = (JSNewResolveOp)(void (*)(void))resolve;
 		    flags = 0;
 		    if (cx->fp && cx->fp->pc) {
 			format = js_CodeSpec[*cx->fp->pc].format;
@@ -2018,7 +2018,7 @@ js_Enumerate(JSContext *cx, JSObject *obj, JSIterateOp enum_op,
     clasp = OBJ_GET_CLASS(cx, obj);
     enumerate = clasp->enumerate;
     if (clasp->flags & JSCLASS_NEW_ENUMERATE)
-        return ((JSNewEnumerateOp) enumerate)(cx, obj, enum_op, statep, idp);
+        return ((JSNewEnumerateOp)(void (*)(void))enumerate)(cx, obj, enum_op, statep, idp);
         
     switch (enum_op) {
 

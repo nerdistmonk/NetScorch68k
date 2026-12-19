@@ -171,7 +171,7 @@ et_event_destructor(JSEvent * pEvent)
 /*
  * Actual handler routine
  */
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_event_handler(JSEvent * e)
 {
 
@@ -327,6 +327,7 @@ done:
 #endif
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 
@@ -379,7 +380,7 @@ typedef struct {
     JSBool              resize_reload;
 } LoadEvent;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_load_event_handler(LoadEvent * e)
 {
 
@@ -424,6 +425,7 @@ done:
         ET_moz_CallFunctionAsync(e->fnClosure, e->data);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -475,18 +477,19 @@ ET_SendLoadEvent(MWContext * pContext, int32 type, ETVoidPtrFunc fnClosure,
 
 /**********************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_setactiveform_handler(JSEvent * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
 
     /* verify that this document is still valid */
     if(e->ce.doc_id != XP_DOCID(e->ce.context))
-	return;
+	return NULL;
 
     lm_SetActiveForm(e->ce.context, e->type);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 /*
@@ -520,18 +523,19 @@ ET_SetActiveForm(MWContext * pContext, lo_FormData * form)
 
 /**********************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_setactivelayer_handler(JSEvent * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
 
     /* verify that this document is still valid */
     if(e->ce.doc_id != XP_DOCID(e->ce.context))
-	return;
+	return NULL;
 
     LM_SetActiveLayer(e->ce.context, e->layer_id);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 /*
@@ -617,7 +621,7 @@ ET_InterruptContext(MWContext * pContext)
 /*
  * Actual handler routine for image events
  */
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_image_event_handler(JSEvent * e)
 {
 
@@ -667,7 +671,7 @@ et_image_event_handler(JSEvent * e)
 done:
     ET_END_EVENT_HANDLER(e);
 
-    return;
+    return NULL;
 }
 
 
@@ -721,7 +725,7 @@ typedef struct {
  *   thread we run the risk of deadlocking on the LO_LockLayout()
  *   call.
  */
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_reflect_handler(Reflect_Event * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -795,7 +799,7 @@ done:
 
     ET_END_EVENT_HANDLER(e);
 
-    return;
+    return NULL;
 }
 
 /*
@@ -876,7 +880,7 @@ typedef struct {
  *   thread we run the risk of deadlocking on the LO_LockLayout()
  *   call.
  */
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_reflectElement_handler(ReflectForm_Event * e)
 {
 
@@ -903,7 +907,7 @@ done:
 
     LO_UnlockLayout();
     ET_END_EVENT_HANDLER(e);
-
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -970,7 +974,7 @@ typedef struct {
 } EvalStruct;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_evalbuffer_handler(EvalStruct * e)
 {
     JSContext	 * cx;
@@ -1074,6 +1078,7 @@ done:
     if (principals)
         JSPRINCIPALS_DROP(cx, principals);
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -1193,7 +1198,7 @@ ET_EvaluateScript(MWContext * pContext, char * buffer, ETEvalStuff * stuff,
 
 /**********************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_firetimeout_handler(MozillaEvent_Timeout * e)
 {
 /*    ET_BEGIN_EVENT_HANDLER(e);*/	/* since we don't use the MWContext */
@@ -1201,6 +1206,7 @@ et_firetimeout_handler(MozillaEvent_Timeout * e)
     (e->fnCallback) ((void *)e);
 
 /*    ET_END_EVENT_HANDLER(e);*/
+    return NULL;
 }
 
 void
@@ -1234,7 +1240,7 @@ typedef struct {
     JSBool                 free_stream_on_close;
 } DecoderStreamStruct;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_setstream_handler(DecoderStreamStruct * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1247,6 +1253,7 @@ et_setstream_handler(DecoderStreamStruct * e)
     NET_DropURLStruct(e->url_struct);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 /*
@@ -1281,7 +1288,7 @@ ET_SetDecoderStream(MWContext * pContext, NET_StreamClass *stream,
 
 /**********************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_clearstream_handler(DecoderStreamStruct * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1291,6 +1298,7 @@ et_clearstream_handler(DecoderStreamStruct * e)
         XP_FREE(e->old_stream);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 /*
@@ -1324,7 +1332,7 @@ typedef struct {
     JSObject   *layer_obj;
 } DestroyLayerStruct;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_destroylayer_handler(DestroyLayerStruct * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1332,6 +1340,7 @@ et_destroylayer_handler(DestroyLayerStruct * e)
     lm_DestroyLayer(e->ce.context, e->layer_obj);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 void
@@ -1358,7 +1367,7 @@ typedef struct {
     JSBool	resize_reload;
 } ReleaseDocStruct;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_releasedocument_handler(ReleaseDocStruct * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1366,6 +1375,7 @@ et_releasedocument_handler(ReleaseDocStruct * e)
     LM_ReleaseDocument(e->ce.context, e->resize_reload);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 void
@@ -1408,7 +1418,7 @@ et_moz_interruptimgcx_func(void *data)
 }
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_interruptimgcx_handler(InterruptImgCXEvent *e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1417,6 +1427,7 @@ et_interruptimgcx_handler(InterruptImgCXEvent *e)
 	ET_moz_CallFunction(et_moz_interruptimgcx_func, e);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 void
@@ -1442,7 +1453,7 @@ typedef struct {
     char		* szUrl;
 } NestingUrlEvent;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_nestingurl_handler(NestingUrlEvent * e)
 {
     JSNestingUrl * url;
@@ -1467,6 +1478,7 @@ et_nestingurl_handler(NestingUrlEvent * e)
     }
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -1506,7 +1518,7 @@ typedef struct {
     JSVersion             version;
 } VersionEvent;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_version_handler(VersionEvent * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1514,6 +1526,7 @@ et_version_handler(VersionEvent * e)
     JS_SetVersion(decoder->js_context, e->version);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 void
@@ -1561,7 +1574,7 @@ et_moz_removewindow_epilog(void *data)
  *   ET_BEGIN_EVENT_HANDLER() stuff since the decoder
  *   already partially destroyed
  */
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_removewindow_handler(RemoveWindowEvent * e)
 {
     LM_RemoveWindowContext(e->ce.context, e->he);
@@ -1574,6 +1587,7 @@ et_removewindow_handler(RemoveWindowEvent * e)
     et_RevokeEvents(e->ce.context);
 
     ET_moz_CallFunction(et_moz_removewindow_epilog, e);
+    return NULL;
 }
 
 void
@@ -1638,10 +1652,11 @@ typedef struct {
     MochaDecoder        * decoder;
 } PutDecoderEvent;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_putdecoder_handler(PutDecoderEvent * e)
 {
     LM_PutMochaDecoder(e->decoder);
+    return NULL;
 }
 
 /*
@@ -1677,10 +1692,11 @@ et_PutMochaDecoder(MWContext *pContext, MochaDecoder *decoder)
  
  PR_EXTERN(void) NPL_SetPluginWindow(void *);
  
- PR_STATIC_CALLBACK(void)
+ PR_STATIC_CALLBACK(void *)
  et_SetPluginWindow_handler(SetPluginWindowEvent * e)
  {
      NPL_SetPluginWindow(e->app);
+     return NULL;
  }
  
  void
@@ -1710,7 +1726,7 @@ typedef struct {
     Bool	isUnicode;
 } StreamEvent;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_streamcomplete_handler(StreamEvent * e)
 {
     jsval result;
@@ -1775,6 +1791,7 @@ et_streamcomplete_handler(StreamEvent * e)
     }
     
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -1821,7 +1838,7 @@ ET_MochaStreamComplete(MWContext * pContext, void * buf, int len,
 
 /**********************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_streamabort_handler(StreamEvent * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1835,6 +1852,7 @@ et_streamabort_handler(StreamEvent * e)
     }
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 /*
@@ -1861,7 +1879,7 @@ ET_MochaStreamAbort(MWContext * context, int status)
 
 /**********************************************************************/
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_newlayerdoc_handler(JSEvent * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1869,6 +1887,7 @@ et_newlayerdoc_handler(JSEvent * e)
     lm_NewLayerDocument(decoder, e->layer_id);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 /*
@@ -1905,7 +1924,7 @@ typedef struct {
 } RestoreStruct;
 
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_restorelayerstate_handler(RestoreStruct * e)
 {
     ET_BEGIN_EVENT_HANDLER(e);
@@ -1916,6 +1935,7 @@ et_restorelayerstate_handler(RestoreStruct * e)
     ET_PostRestoreAck(e->data, e->param, e->fn);
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 void 
@@ -1963,7 +1983,7 @@ typedef struct {
     int		newline_count;
 } ReflectWindowEvent;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_reflectwindow_handler(ReflectWindowEvent * e)
 {
     JSObject *obj;
@@ -2057,6 +2077,7 @@ et_reflectwindow_handler(ReflectWindowEvent * e)
     }
 
     ET_END_EVENT_HANDLER(e);
+    return NULL;
 }
 
 /*
@@ -2112,7 +2133,7 @@ lm_dump_named_root(const char *name, void *rp, void *data)
 }
 #endif
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_FinishMochaHandler(JSEvent * e)
 {
     MochaDecoder *decoder;
@@ -2132,7 +2153,7 @@ et_FinishMochaHandler(JSEvent * e)
     JS_Finish(lm_runtime);
 
     /* turn off the mocha thread here! */
-
+    return NULL;
 }
 
 void
@@ -2168,12 +2189,13 @@ typedef struct {
     JSBool	processed;
 } DocWriteAckEvent;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_docwriteack_handler(DocWriteAckEvent * e)
 {
     e->processed = JS_TRUE;
     et_TopQueue->done = TRUE;
     et_TopQueue->retval = e->data;
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -2298,10 +2320,11 @@ typedef struct {
     ETVoidPtrFunc   startup_callback;
 } RegComponentStruct;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_registercomponent_handler(RegComponentStruct * e)
 {
     lm_RegisterComponent(e->name, e->active_callback, e->startup_callback);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -2349,11 +2372,12 @@ typedef struct {
     void       *getter;
 } RegComponentPropStruct;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_registercomponentprop_handler(RegComponentPropStruct * e)
 {
     lm_RegisterComponentProp(e->comp, e->name, e->retType, 
-	(ETCompPropSetterFunc)e->setter, (ETCompPropGetterFunc)e->getter); 
+	(ETCompPropSetterFunc)e->setter, (ETCompPropGetterFunc)e->getter);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
@@ -2407,10 +2431,11 @@ typedef struct {
     int32	argc;
 } RegComponentMethodStruct;
 
-PR_STATIC_CALLBACK(void)
+PR_STATIC_CALLBACK(void *)
 et_registercomponentmethod_handler(RegComponentMethodStruct * e)
 {
-    lm_RegisterComponentMethod(e->comp, e->name, e->retType, (ETCompMethodFunc)e->method, e->argc); 
+    lm_RegisterComponentMethod(e->comp, e->name, e->retType, (ETCompMethodFunc)e->method, e->argc);
+    return NULL;
 }
 
 PR_STATIC_CALLBACK(void)
