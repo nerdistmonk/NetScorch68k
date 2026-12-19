@@ -41,7 +41,6 @@
 #pragma profile on
 #endif
 
-extern Bool UserOverride;
 
 static MWContext*
 lo_get_layer_context(CL_Layer* layer)

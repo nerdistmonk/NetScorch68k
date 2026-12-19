@@ -1009,3 +1009,10 @@ the plan, and open issues found along the way are listed in `plan.md`.
   on the closed app and a JPEG on the running one. `mkfile.c` sniffs the
   content, so the file needn't have an extension. `PNGf` waits for PNG
   decoding.
+- "Always use my colours" now covers tables too. Table, row and cell
+  BGCOLOR and BACKGROUND still showed, because without a compositor
+  `laydisp.c` draws them itself and never checked the override. Now
+  `lo_display_backdrop` skips them and `lo_LoadBackdrop` doesn't fetch
+  the images (`LO_USER_OVERRIDE` in `layout.h`; dialogs keep their
+  colours, as for the page). Changing the pref lays the page out again,
+  so turning it off brings them back. Test page: `prefstable.html`.

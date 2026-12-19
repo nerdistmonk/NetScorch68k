@@ -759,7 +759,7 @@ lo_LoadBackdrop(MWContext *context, lo_TopState *top_state,
     LO_ImageStruct *image;
     char *url;
 
-    if (!*backdrop->url)
+    if (!*backdrop->url || LO_USER_OVERRIDE(context))
         return;
     url = NET_MakeAbsoluteURL(top_state->base_url, backdrop->url);
     if (!url)

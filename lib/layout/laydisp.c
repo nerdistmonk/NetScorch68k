@@ -704,7 +704,7 @@ lo_display_backdrop(MWContext *context, LO_Color *bg_color,
 		r = x + width;
 	if (b > (int32)(y + height))
 		b = y + height;
-	if (r <= l || b <= t)
+	if (r <= l || b <= t || LO_USER_OVERRIDE(context))
 		return;
 	if (bg_color != NULL)
 		FE_EraseBackground(context, FE_VIEW, l, t, (uint32)(r - l),

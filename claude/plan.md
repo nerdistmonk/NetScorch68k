@@ -82,9 +82,8 @@ Finished work is in `claude/completed.md`. Not planned: HTTP pipelining
 
 Left:
 
-- Preferences follow-ups: the Proxies panel has no SSL proxy field
-  (add it with HTTPS in milestone 2), and "Always use my colours"
-  still draws table-cell background images.
+- Preferences follow-up: the Proxies panel has no SSL proxy field
+  (add it with HTTPS in milestone 2).
 - **Full HTML 4.01** (the user's requirement): every element and
   attribute in the W3C HTML 4.01 spec (Strict, Transitional and
   Frameset), all 252 named character entities and hex references,

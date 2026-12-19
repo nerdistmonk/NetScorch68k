@@ -125,6 +125,12 @@ extern char* lo_alignStrings[];
 
 extern LO_Color lo_master_colors[];
 
+/* "Always use my colours": the page's colours and backdrops give way to
+   the user's (LO_SetUserOverride). */
+extern Bool UserOverride;
+#define LO_USER_OVERRIDE(context) \
+	(UserOverride && (context)->type != MWContextDialog)
+
 typedef struct lo_NameList_struct {
 	int32 x, y;
 	LO_Element *element;

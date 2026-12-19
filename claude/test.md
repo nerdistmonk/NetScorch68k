@@ -148,6 +148,9 @@ no warnings under `-Wall -Wextra`. To check it:
   Preferences, the prompt must appear and Accept/Decline must hold.
 - `prefsappear.html`: page colours, fonts and links, for the
   Appearance panel (fonts, sizes, "Always use my colours").
+- `prefstable.html`: table, row and cell colours and backdrops. With
+  "Always use my colours" on, none may show and the server log must show
+  no fetch of `test.gif` after the page.
 - `prefsimg.html`: images, for the Images panel (autoload off shows
   placeholders).
 - `helper.nst`: plain text served as `application/octet-stream`. Add a
