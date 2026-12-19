@@ -1202,11 +1202,14 @@ lo_BeginCellSubDoc(MWContext *context,
 			if(property)
 			{
 				uint8 red, green, blue;
+				Bool is_color;
 
-				LO_ParseStyleSheetRGB(property, &red, &green, &blue);
+				/* FALSE for "transparent": no colour, even over BGCOLOR */
+				is_color = LO_ParseStyleSheetRGB(property, &red, &green, &blue);
 
 				XP_FREEIF(subdoc->backdrop.bg_color);
-				subdoc->backdrop.bg_color = XP_NEW(LO_Color);
+				if (is_color)
+					subdoc->backdrop.bg_color = XP_NEW(LO_Color);
 				if (subdoc->backdrop.bg_color != NULL)
 				{
 					subdoc->backdrop.bg_color->red = red;

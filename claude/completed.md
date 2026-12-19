@@ -1576,3 +1576,23 @@ the plan, and open issues found along the way are listed in `plan.md`.
     matches; `rgba()`/`hsl()` rejected; `html` selectors don't match
     (tags before the first sheet aren't pushed); alternate style sheets
     ignored.
+- **CSS Stage 2: block backgrounds and sizes.**
+  - `background-color` on a block (P, DIV, H1–6, ADDRESS, BLOCKQUOTE,
+    PRE, CENTER, or `display:block`) now gets the one-cell table box and
+    fills the full line width less margins (`laytags.c`,
+    `lo_is_block_box`, `lo_style_has_bg_color`).
+  - CSS `width`/`height` on a box are the content size; the table adds
+    padding and borders. Floats without a width still shrink to fit.
+  - `transparent` (set by the `background` shorthand) no longer paints
+    the cell black: the old black bars under `no-repeat`/`repeat-y`
+    images (`laytable.c`).
+  - Inline `background-color` (a SPAN) is drawn (`qdfe.c` draw_text).
+    Two cache bugs hid it: `lo_FetchTextAttr` ignored `no_background`
+    when matching cached attrs, and the box code set `no_background` on
+    a shared cached attr after fetching it.
+  - Cell text no longer paints the cell colour over background images
+    (`laycell.c`).
+  - CSS `width`/`height` size images, beating the HTML attributes; an
+    image's width no longer resets the line to the left edge.
+  - Tests: build and analyzer warning-free, check.sh passes; css1 pages
+    1–7 and index.html checked in the emulator.

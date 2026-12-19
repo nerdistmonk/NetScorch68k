@@ -249,7 +249,8 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 	GetFontInfo(&fi);
 	x = (short)(text->x + text->x_offset + TextWidth(s, 0, (short)start));
 	base = (short)(text->y + text->y_offset + fi.ascent);
-	if (need_bg) {
+	/* !no_background: a CSS background-color on an inline element */
+	if (need_bg || !text->text_attr->no_background) {
 		SetRect(&r, x, (short)(text->y + text->y_offset),
 			(short)(x + TextWidth(s, (short)start,
 					      (short)(end - start + 1))),

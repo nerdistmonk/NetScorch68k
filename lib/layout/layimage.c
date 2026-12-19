@@ -1295,12 +1295,13 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	}
 	
 
-	/* disabled because it is broken by JS threading 
-	 *
-	 * val = LO_GetWidthFromStyleSheet(context, state);
-	 * if(val)
-	 *	image->width = val;
-	 */
+	/* CSS width/height beat the HTML attributes */
+	val = LO_GetWidthFromStyleSheet(context, state);
+	if(val > 0)
+	{
+		image->percent_width = 0;
+		image->width = val;
+	}
 
 	/*
 	 * Get the height parameter, in absolute or percentage.
@@ -1357,12 +1358,13 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 		PA_FREE(buff);
 	}
 
-	/* disabled because it is broken by JS threading 
-	 *
-	 * val = LO_GetHeightFromStyleSheet(context, state);
-	 * if(val)
-	 *	image->height = val;
-	 */
+	/* CSS width/height beat the HTML attributes */
+	val = LO_GetHeightFromStyleSheet(context, state);
+	if(val > 0)
+	{
+		image->percent_height = 0;
+		image->height = val;
+	}
 
 	/*
 	 * Get the border parameter.
@@ -2036,12 +2038,13 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 
 
-	/* disabled because it is broken by JS threading 
-	 *
-	 * val = LO_GetWidthFromStyleSheet(context, state);
-	 * if(val)
-	 *	image->width = val;
-	 */
+	/* CSS width/height beat the HTML attributes */
+	val = LO_GetWidthFromStyleSheet(context, state);
+	if(val > 0)
+	{
+		image->percent_width = 0;
+		image->width = val;
+	}
 
 	/*
 	 * Get the height parameter, in absolute or percentage.
@@ -2097,12 +2100,13 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_FREE(buff);
 	}
 
-	/* disabled because it is broken by JS threading 
-	 *
-	 * val = LO_GetHeightFromStyleSheet(context, state);
-	 * if(val)
-	 *	image->height = val;
-	 */
+	/* CSS width/height beat the HTML attributes */
+	val = LO_GetHeightFromStyleSheet(context, state);
+	if(val > 0)
+	{
+		image->percent_height = 0;
+		image->height = val;
+	}
 
 	/*
 	 * Get the border parameter.

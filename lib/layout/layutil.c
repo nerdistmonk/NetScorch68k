@@ -1288,6 +1288,7 @@ lo_FetchTextAttr(lo_DocState *state, LO_TextAttr *old_attr)
 			(attr_ptr->bg.red == old_attr->bg.red)&&
 			(attr_ptr->bg.green == old_attr->bg.green)&&
 			(attr_ptr->bg.blue == old_attr->bg.blue)&&
+			(attr_ptr->no_background == old_attr->no_background)&&
 			(attr_ptr->font_face == old_attr->font_face)&&
 			(attr_ptr->charset == old_attr->charset)&&
 			(attr_ptr->point_size == old_attr->point_size)&&

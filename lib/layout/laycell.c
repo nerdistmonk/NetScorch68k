@@ -459,13 +459,6 @@ lo_recolor_backgrounds(lo_DocState *state, LO_CellStruct *cell,
         if(tmp_attr.no_background == TRUE)
 		    tmp_attr.bg = *cell->backdrop.bg_color;
 
-		/* removed by Lou 4-3-97 to allow overlapping
-		 * text in tables to work right.  Windows
-		 * never before payed attention to this attr
-		 * so I'm guessing that it won't break anything :)
-		 */
-		tmp_attr.no_background = FALSE;
-
 		attr = lo_FetchTextAttr(state, &tmp_attr);
 	}
 

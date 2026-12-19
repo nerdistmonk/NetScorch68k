@@ -3554,6 +3554,69 @@ lo_get_border_width(MWContext *context, lo_DocState *state, StyleStruct *style_s
 	return(width);
 }
 
+/* TRUE if the element has a background-color other than transparent */
+PRIVATE Bool
+lo_style_has_bg_color(StyleStruct *style_struct)
+{
+	char *property = STYLESTRUCT_GetString(style_struct, BG_COLOR_STYLE);
+	uint8 red, green, blue;
+	Bool rv = FALSE;
+
+	if(property)
+	{
+		rv = LO_ParseStyleSheetRGB(property, &red, &green, &blue);
+		XP_FREE(property);
+	}
+	return rv;
+}
+
+/* TRUE if the element lays out as a block box: display:block, or with
+ * no display set, one of HTML's block elements.
+ * Lists and their items are left out: their bullets and indents don't
+ * survive being wrapped in a table yet.
+ */
+PRIVATE Bool
+lo_is_block_box(StyleStruct *style_struct, PA_Tag *tag)
+{
+	char *display = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE);
+	Bool rv;
+
+	if(display)
+	{
+		rv = !strcasecomp(display, BLOCK_STYLE);
+		XP_FREE(display);
+		return rv;
+	}
+
+	switch(tag->type)
+	{
+		case P_DIVISION:
+		case P_PARAGRAPH:
+		case P_HEADER_1:
+		case P_HEADER_2:
+		case P_HEADER_3:
+		case P_HEADER_4:
+		case P_HEADER_5:
+		case P_HEADER_6:
+		case P_ADDRESS:
+		case P_BLOCKQUOTE:
+		case P_PREFORMAT:
+		case P_CENTER:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
+/* a border width in pixels, 0 if unset */
+PRIVATE int32
+lo_border_px(SS_Number *side, SS_Number *all)
+{
+	SS_Number *n = side ? side : all;
+
+	return (n && n->value > 0) ? (int32)n->value : 0;
+}
+
 PRIVATE
 void
 lo_SetStyleSheetBoxProperties(MWContext *context,
@@ -3733,7 +3796,10 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		   || (bordertopwidth_value && bordertopwidth_value->value > 0)
 		   || (borderbottomwidth_value && borderbottomwidth_value->value > 0)
 		   || (borderrightwidth_value && borderrightwidth_value->value > 0)
-	       || (borderleftwidth_value && borderleftwidth_value->value > 0)))
+	       || (borderleftwidth_value && borderleftwidth_value->value > 0)
+	       || (tag->type != P_BODY
+	           && lo_is_block_box(style_struct, tag)
+	           && lo_style_has_bg_color(style_struct))))
 	{
 		use_table_for_box = TRUE;
 
@@ -3762,7 +3828,11 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		 * TRICKY!: don't set margins for the dummy tag that started
 		 * a table, since a table already has established margins
 		 */
-		if(!is_table_relayout_begin_dummy_tag)
+		/* an image is inline: its width sizes it (layimage.c), and new
+		 * margins would send the line back to the left edge
+		 */
+		if(!is_table_relayout_begin_dummy_tag
+		   && tag->type != P_IMAGE && tag->type != P_NEW_IMAGE)
 		{
 			STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_MARGINS, "1", 0);
 			lo_SetNewMarginsForStyle(state, 
@@ -3965,14 +4035,52 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
          * if right_margin == 5000 then the margin is really unknown and we cant
          * do correct margin calculations
 		 */
-        if(text_width || (state->right_margin != 5000 && (right_margin || left_margin)))
+		/* CSS width and height are the content box's; the table's take in
+		 * the padding and borders too. A block with no width fills the
+		 * line, less its margins (already taken off the state's); a float
+		 * with none shrinks to fit. right_margin 5000 is the min-width
+		 * pass, where the width isn't known.
+		 */
 		{
-			int32 table_width = state->right_margin - state->left_margin;
-			
-			if(text_width && table_width > text_width->value)
-				table_width = (int32)text_width->value;
+			int32 frame_w = 0, frame_h = 0;
+			SS_Number *css_height;
 
-			width_attr = PR_smprintf("%ld", table_width);
+			if(left_padding && left_padding->value > 0)
+				frame_w += (int32)left_padding->value;
+			if(right_padding && right_padding->value > 0)
+				frame_w += (int32)right_padding->value;
+			frame_w += lo_border_px(borderleftwidth_value, borderwidth_value)
+			         + lo_border_px(borderrightwidth_value, borderwidth_value);
+
+			if(text_width && text_width->value >= 0)
+				width_attr = PR_smprintf("%ld",
+					(int32)text_width->value + frame_w);
+			else if(!align_value && state->right_margin != 5000)
+				width_attr = PR_smprintf("%ld",
+					state->right_margin - state->left_margin);
+
+			css_height = STYLESTRUCT_GetNumber(style_struct, HEIGHT_STYLE);
+			LO_AdjustSSUnits(css_height, HEIGHT_STYLE, context, state);
+			if(css_height && css_height->value >= 0)
+			{
+				SS_Number *pad;
+
+				pad = STYLESTRUCT_GetNumber(style_struct, TOPPADDING_STYLE);
+				LO_AdjustSSUnits(pad, TOPPADDING_STYLE, context, state);
+				if(pad && pad->value > 0)
+					frame_h += (int32)pad->value;
+				STYLESTRUCT_FreeSSNumber(style_struct, pad);
+				pad = STYLESTRUCT_GetNumber(style_struct, BOTTOMPADDING_STYLE);
+				LO_AdjustSSUnits(pad, BOTTOMPADDING_STYLE, context, state);
+				if(pad && pad->value > 0)
+					frame_h += (int32)pad->value;
+				STYLESTRUCT_FreeSSNumber(style_struct, pad);
+				frame_h += lo_border_px(bordertopwidth_value, borderwidth_value)
+				         + lo_border_px(borderbottomwidth_value, borderwidth_value);
+				height_attr = PR_smprintf("%ld",
+					(int32)css_height->value + frame_h);
+			}
+			STYLESTRUCT_FreeSSNumber(style_struct, css_height);
 		}
 
 		if(left_padding)
@@ -4046,6 +4154,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
                         cols_attr);
 
 		XP_FREEIF(width_attr);
+		XP_FREEIF(height_attr);
 
 		if(state->sub_state)
 			state = state->sub_state;
@@ -4104,8 +4213,10 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		 */
 
 		lo_CopyTextAttr(prev_state->font_stack->text_attr, &tmp_attr);
+		/* don't inherit text background colors. Set before the fetch:
+		 * fetched attrs are shared through a cache */
+		tmp_attr.no_background = TRUE;
 		attr = lo_FetchTextAttr(state, &tmp_attr);
-        attr->no_background = TRUE; /* don't inherit text background colors */
         
         /* don't use the tag type since the A tag is treated special 
          * and we don't want that special treatment
