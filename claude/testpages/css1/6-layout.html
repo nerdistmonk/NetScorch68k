@@ -1,0 +1,32 @@
+<html><head><title>CSS1 layout</title><style>
+div,p { margin: 0 }
+.w { width: 200px; background: #8f8 } .wp { width: 50%; background: #8f8 }
+.h { height: 50px; background: #8f8 }
+img.iw { width: 60px; height: 20px }
+.fl { float: left; width: 100px; background: #88f } .fr { float: right; width: 100px; background: #88f }
+.fs { float: left; background: #fc8 }
+.cl { clear: left; background: #8f8 } .cb { clear: both }
+.dn { display: none } .db { display: block; background: #8f8 } .di { display: inline; background: #8f8 } .dli { display: list-item; margin-left: 30px }
+.pre { white-space: pre } .nw { white-space: nowrap; width: 100px }
+.c { list-style-type: circle } .sq { list-style-type: square } .ur { list-style-type: upper-roman } .la { list-style-type: lower-alpha } .ln { list-style-type: none }
+.li { list-style-image: url(bul.gif) } .lin { list-style-position: inside } .lsh { list-style: square inside }
+ul,ol { margin-top: 0; margin-bottom: 0 }
+</style></head><body>
+<div class=w>1 width 200px</div><div class=wp>2 width 50%</div>
+<div class=h>3 height 50px</div>
+<div>4 img width 60x20: <img class=iw src=blu.gif></div>
+<div class=fl>5 float left div</div><div class=fr>float right div</div><div>text flows between the floated divs, which should be blue boxes left and right.</div>
+<div class=cl>6 clear:left — must be below float</div>
+<div><span class=fs>7 floated span</span> text beside the floated span.</div>
+<div class=cb></div>
+<div>8 display none: [<span class=dn>FAIL</span>]</div>
+<div>9 <span class=db>display block span</span>after</div>
+<div><p class=di>10 display inline P</p> <p class=di>another P same line</p></div>
+<div class=dli>11 display list-item</div>
+<div class=pre>12 pre:   three   spaces   kept
+second line</div>
+<div class=nw>13 nowrap this long line should not wrap at all here</div>
+<ul><li class=c>14 circle<li class=sq>square<li class=ln>none</ul>
+<ol><li class=ur>15 upper-roman<li class=la>lower-alpha</ol>
+<ul><li class=li>16 image bullet (green square)<li class=lin>inside position<li class=lsh>shorthand square inside</ul>
+</body></html>

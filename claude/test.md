@@ -47,6 +47,14 @@ A new session starts with nothing installed. You need:
    `system7.img`) and `devkit.bz2` (Apple's headers and libraries as an HFS
    image, `devkit.img`). Unpack them into a work folder such as `/root/work`.
    One more upload is only for reference: the Inside Macintosh books.
+   Two more are references for rendering work: `html.tar.bz2` (the HTML
+   3.2 and 4.01 specs plus the HTML 3.2, 4.0 and 5 kitchen-sink test
+   pages; `mkdir /root/work/html && tar xjf html.tar.bz2 -C
+   /root/work/html` gives `/root/work/html/html`) and `CSS1-spec.tar.bz2`
+   (the W3C CSS1 Recommendation; unpacked into `/root/work/css1` it is
+   `CSS1-spec/TR/CSS1/index.html`). The CSS1 test
+   pages are in `claude/testpages/css1/` (green = pass; today nothing
+   passes, see the CSS section of `plan.md`).
    The original June 1998 source drop isn't used any more (see
    `plan.md`).
 2. **Host packages:** `apt install cmake gcc p7zip-full unar hfsutils hfsprogs xvfb

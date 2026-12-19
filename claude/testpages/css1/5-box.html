@@ -1,0 +1,30 @@
+<html><head><title>CSS1 box</title><style>
+body { margin: 8px }
+.box { background: #8f8 }
+.m1 { margin-left: 50px } .m2 { margin: 10px 100px } .m3 { margin-left: 20% } .mn { margin-left: -8px }
+.ma { width: 200px; margin-left: auto; margin-right: auto }
+.p1 { padding: 10px } .p2 { padding-left: 40px }
+.b1 { border: 3px solid black } .b2 { border: 4px dotted red } .b3 { border: 4px dashed blue }
+.b4 { border: 6px double black } .b5 { border: 6px groove #888 } .b6 { border: 6px ridge #888 }
+.b7 { border: 6px inset #888 } .b8 { border: 6px outset #888 }
+.bs { border-top: 4px solid red; border-right: 4px solid green; border-bottom: 4px solid blue; border-left: 4px solid black }
+.bw { border-style: solid; border-width: 1px 4px 8px 12px }
+.bc { border-style: solid; border-width: 4px; border-color: red green blue black }
+.bi { border: 2px solid red; background: #ff8 }
+.col1 { margin-bottom: 20px; background: #8f8 } .col2 { margin-top: 10px; background: #88f }
+</style></head><body>
+<div class="box m1">1 margin-left 50px</div>
+<div class="box m2">2 margin 10px 100px</div>
+<div class="box m3">3 margin-left 20%</div>
+<div class="box mn">4 margin-left -8px (touches window edge)</div>
+<div class="box ma">5 width 200, auto margins (centred)</div>
+<div class="box p1">6 padding 10px</div>
+<div class="box p2">7 padding-left 40px</div>
+<div class=b1>8 solid</div><div class=b2>9 dotted red</div><div class=b3>10 dashed blue</div><div class=b4>11 double</div>
+<div class=b5>12 groove</div><div class=b6>13 ridge</div><div class=b7>14 inset</div><div class=b8>15 outset</div>
+<div class=bs>16 per-side colours r g b k</div>
+<div class=bw>17 widths 1 4 8 12</div>
+<div class=bc>18 border-color 4 values</div>
+<div>19 inline <span class=bi>bordered span</span> after</div>
+<div class=col1>20 margins collapse: gap below = 20px</div><div class=col2>(not 30px)</div>
+</body></html>

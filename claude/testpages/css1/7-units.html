@@ -1,0 +1,11 @@
+<html><head><title>CSS1 units</title><style>
+div { margin: 0; height: 12px; background: #8f8; margin-bottom: 3px; font-size: 9px }
+.px { width: 96px } .in { width: 1in } .cm { width: 2.54cm } .mm { width: 25.4mm } .pt { width: 72pt } .pc { width: 6pc }
+.em { width: 8em; font-size: 12px } .ex { width: 16ex; font-size: 12px } .pct { width: 25% }
+.ref { width: 96px; background: #000 }
+</style></head><body>
+<div class=ref></div>
+<div class=px>px</div><div class=in>in</div><div class=cm>cm</div><div class=mm>mm</div><div class=pt>pt</div><div class=pc>pc</div>
+<div class=em>em</div><div class=ex>ex</div><div class=pct>25%</div>
+<p style="height:auto;background:none;font-size:12px">All bars should match the black 96px bar (in/cm/mm/pt/pc at 96dpi; Mac 72dpi gives 72px). em = 96px; ex roughly.</p>
+</body></html>

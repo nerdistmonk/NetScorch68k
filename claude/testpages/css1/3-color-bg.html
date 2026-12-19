@@ -1,0 +1,27 @@
+<html><head><title>CSS1 color/bg</title><style>
+.n { color: green } .h3 { color: #080 } .h6 { color: #008000 }
+.rgb { color: rgb(0,128,0) } .rgbp { color: rgb(0%,50%,0%) }
+.bgp { background-color: #8f8 }
+.bgs { background-color: #8f8 }
+.bgi { background-image: url(chk.gif); height: 60px }
+.rx { background: url(chk.gif) repeat-x; height: 50px }
+.ry { background: url(chk.gif) repeat-y; height: 50px }
+.nr { background: url(chk.gif) no-repeat; height: 50px }
+.pos { background: url(chk.gif) no-repeat center center; height: 50px; border: 1px solid black }
+.posp { background-image: url(chk.gif); background-repeat: no-repeat; background-position: 100% 0; height: 30px; border: 1px solid black }
+.sh { background: #8f8 url(chk.gif) no-repeat right top; height: 30px }
+.tr { background: transparent }
+</style></head><body>
+<div class=n>1 color: green</div>
+<div class=h3>2 #080</div><div class=h6>3 #008000</div>
+<div class=rgb>4 rgb(0,128,0)</div><div class=rgbp>5 rgb(0%,50%,0%)</div>
+<p class=bgp>6 background-color on P: whole line light green</p>
+<div>7 inline: <span class=bgs>span background</span> after</div>
+<div class=bgi>8 background-image tiled (60px tall)</div>
+<div class=rx>9 repeat-x (one row of checks)</div>
+<div class=ry>10 repeat-y (one column)</div>
+<div class=nr>11 no-repeat (one tile top-left)</div>
+<div class=pos>12 position center center</div>
+<div class=posp>13 position 100% 0 (tile at right)</div>
+<div class=sh>14 shorthand: green bg + tile top right</div>
+</body></html>

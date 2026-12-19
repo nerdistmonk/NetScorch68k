@@ -1,0 +1,46 @@
+<html><head><title>CSS1 selectors</title>
+<style>
+@import url(imp.css);
+em { color: green }
+.cls { color: green }
+#idsel { color: green }
+b { color: red }
+div.ctx b { color: green }
+h5, .grp { color: green }
+div.inh { color: green }
+/* .cm { color: red } */ .cm { color: green }
+.imp { color: green ! important }
+.imp { color: red }
+#sp { color: green }
+.sp { color: red }
+.inl { color: red }
+a:link { color: green }
+p.fl:first-line { color: green }
+p.flt:first-letter { color: green; font-size: 200% }
+.fc { color: green; rotation: 70minutes; color: }
+@foo { .fc2 { color: red } }
+.fc2 { color: green }
+.ci { COLOR: Green }
+</style>
+<link rel=stylesheet href="ext.css">
+</head><body>
+<p style="margin:0">All numbered lines should be <span style="color:green">green</span> (black = fail).</p>
+<div>1 type: <em>em text</em></div>
+<div class=cls>2 class selector</div>
+<div id=idsel>3 ID selector</div>
+<div class=ctx>4 contextual: <b>DIV.ctx B</b></div>
+<div class=grp>5 grouping</div>
+<div class=inh>6 inheritance: <span>span <i>i</i></span></div>
+<div class=cm>7 comments</div>
+<div class=imp>8 ! important beats later rule</div>
+<div id=sp class=sp>9 specificity: ID beats class</div>
+<div class=inl style="color:green">10 STYLE attribute</div>
+<div>11 <a href="/never-visited-xyz">a:link</a></div>
+<p class=fl style="width:300px">12 first-line: this first line only should be green and the remaining lines of this paragraph black.</p>
+<p class=flt>13 first-letter (big green 1)</p>
+<div class=fc>14 forward-compatible: unknown property</div>
+<div class=fc2>15 forward-compatible: unknown @rule</div>
+<div class=ci>16 case-insensitive names</div>
+<div class=ext>17 LINK rel=stylesheet</div>
+<div class=imp2>18 @import</div>
+</body></html>
