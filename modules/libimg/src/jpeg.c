@@ -165,6 +165,7 @@ il_error_exit (j_common_ptr cinfo)
 void PR_CALLBACK
 init_source (j_decompress_ptr jd)
 {
+	(void)jd;
 }
 
 /*-----------------------------------------------------------------------------
@@ -342,6 +343,7 @@ skip_input_data (j_decompress_ptr jd, long num_bytes)
 void PR_CALLBACK
 term_source (j_decompress_ptr jd)
 {
+	(void)jd;
 	/* No work necessary here */
 }
 

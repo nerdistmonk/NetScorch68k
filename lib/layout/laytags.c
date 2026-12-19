@@ -1003,6 +1003,7 @@ lo_ProcessDescTitleElement(MWContext *context,
 						   LO_DescTitleStruct *title,
 						   XP_Bool in_relayout)
 {
+  (void)title;
   /*
    * Undent to the left for a title if necessary.
    */
@@ -1033,6 +1034,7 @@ lo_ProcessDescTextElement(MWContext *context,
 						  LO_DescTextStruct *text,
 						  XP_Bool in_relayout)
 {
+  (void)text;
   /*
    * Indent from the title if necessary.
    */
@@ -1426,6 +1428,7 @@ PRIVATE
 int PR_CALLBACK
 lo_underline_pref_callback(const char *pref_name, void *closure)
 {
+    (void)pref_name; (void)closure;
     PREF_GetBoolPref("browser.underline_anchors", &lo_do_underline);
 
     return PREF_NOERROR;
@@ -2849,6 +2852,7 @@ lo_UpdateStateAfterList(MWContext *context,
   Bool mquote = FALSE;
   int32 mquote_line_num = 0;
   int32 mquote_x = 0;
+  (void)list;
 
   /*
    * Reset fake linefeed state used to
@@ -3114,6 +3118,7 @@ lo_SetNewMarginsForStyle(lo_DocState *state,
 						 int32 left_margin_offset, 
 						 int32 right_margin_offset)
  {
+        (void)style_struct;
 
         /* set left and right margins */
         lo_PushList(state, tag, QUOTE_NONE);
@@ -3193,6 +3198,7 @@ int PR_CALLBACK
 lo_face_attribute_pref_callback(const char *pref_name, void *notUsed)
 {
 	int32	fontPrefValue;
+	(void)notUsed;
     PREF_GetIntPref(pref_name, &fontPrefValue);
 
 	/* We use the face attribute if the pref value is 1 (face attribute only)
@@ -3244,6 +3250,7 @@ lo_ProcessPicsLabel(MWContext *context, lo_DocState *state, char **fail_url)
 	PICS_RatingsStruct *rs = NULL;
     PICS_PassFailReturnVal status = PICS_NO_RATINGS;
     uint i;
+    (void)context;
 
 #define PICS_HEADER "PICS-Label"
 
@@ -4293,6 +4300,7 @@ lo_SetStyleSheetRandomProperties(MWContext *context,
 								PA_Tag *tag)
 {
 	char * property;
+	(void)tag;
 
 	property = STYLESTRUCT_GetString(style_struct, WHITESPACE_STYLE);
 	if (property)

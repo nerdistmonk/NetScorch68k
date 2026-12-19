@@ -48,6 +48,7 @@ jsc_complete(void* bytes, int32 num_bytes)
 MODULE_PRIVATE NET_StreamClass*
 NET_JavascriptConfig(int fmt, void* data_obj, URL_Struct* URL_s, MWContext* w)
 {
+	(void)data_obj;
 	return NET_SimpleStream(fmt, (void*) jsc_complete, URL_s, w);
 }
 

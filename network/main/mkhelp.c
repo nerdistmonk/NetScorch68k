@@ -88,6 +88,7 @@ typedef struct {
 PRIVATE void
 simple_exit(URL_Struct *URL_s, int status, MWContext *window_id)
 {
+	(void)window_id;
 	if(status != MK_CHANGING_CONTEXT)
 		NET_FreeURLStruct(URL_s);
 }
@@ -179,6 +180,7 @@ NET_GetHTMLHelpFileFromMapFile(MWContext *context,
 							   char *search_text)
 {
 	URL_Struct *URL_s;
+	(void)search_text;
 
 	PR_ASSERT(map_file_url && id);
 
@@ -742,6 +744,7 @@ NET_ParseHTMLHelpPut(HTMLHelpParseObj *obj, char *str, int32 len)
 PRIVATE void
 net_HelpPreExitRoutine(URL_Struct *URL_s, int status, MWContext *context)
 {
+	(void)URL_s; (void)status;
 
 	/* @@@@.  I wanted to use the fe_data to pass the URL struct
      * of the frame content URL.  But the fe_data gets cleared
@@ -950,6 +953,7 @@ net_HMFConvPut(NET_StreamClass *stream, char *s, int32 l)
 PRIVATE int
 net_HMFConvWriteReady(NET_StreamClass *stream)
 {	
+	(void)stream;
 	return(MAX_WRITE_READY);
 }
 
@@ -979,6 +983,7 @@ NET_HTMLHelpMapToURL(int         format_out,
 {
     html_help_map_stream* obj;
     NET_StreamClass* stream;
+    (void)format_out; (void)data_object;
 
     TRACEMSG(("Setting up display stream. Have URL: %s\n", URL_s->address));
 

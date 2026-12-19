@@ -613,6 +613,7 @@ PR_IMPLEMENT(PRRecvWait*) PR_CancelWaitGroup(PRWaitGroup *group)
 PR_IMPLEMENT(PRWaitGroup*) PR_CreateWaitGroup(PRInt32 size /* ignored */)
 {
     PRWaitGroup *wg = NULL;
+    (void)size;
     if (PR_FAILURE == MW_Init()) goto failed;
 
     if (NULL == (wg = PR_NEWZAP(PRWaitGroup))) goto failed;

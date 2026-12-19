@@ -281,6 +281,7 @@ lm_RegisterComponentProp(const char *comp, const char *targetName,
 PR_STATIC_CALLBACK(JSBool)
 component_resolve_name(JSContext *cx, JSObject *obj, jsval id)
 {
+    (void)cx; (void)obj; (void)id;
     return JS_TRUE;
 }
 
@@ -309,6 +310,7 @@ PR_STATIC_CALLBACK(JSBool)
 component_activate(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
     JSComponent *component;
+    (void)argc; (void)rval;
 
     component = JS_GetInstancePrivate(cx, obj, &lm_component_class, argv);
     if (!component)
@@ -334,6 +336,7 @@ component_mozilla_method_stub(JSContext *cx, JSObject *obj, uint argc,
     jsval type, native;
     uint i;
     JSCompArg *comp_argv;
+    (void)obj;
 
     func = JS_ValueToFunction(cx, argv[-2]);
     func_obj = JS_GetFunctionObject(func);

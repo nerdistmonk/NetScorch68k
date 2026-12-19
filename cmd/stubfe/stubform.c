@@ -56,6 +56,7 @@ void
 STUBFE_GetFormElementInfo (MWContext * context,
 			   LO_FormElementStruct * form_element)
 {
+	(void)context; (void)form_element;
 }
 
 
@@ -79,6 +80,7 @@ STUBFE_GetFormElementValue (MWContext * context,
 			    LO_FormElementStruct * form_element,
 			    XP_Bool hide)
 {
+	(void)context; (void)form_element; (void)hide;
 }
 
 /*
@@ -89,6 +91,7 @@ void
 STUBFE_ResetFormElement (MWContext * context,
 			 LO_FormElementStruct * form_element)
 {
+	(void)context; (void)form_element;
 }
 
 /* 
@@ -102,6 +105,7 @@ STUBFE_SetFormElementToggle (MWContext * context,
 			     LO_FormElementStruct * form_element,
 			     XP_Bool toggle)
 {
+	(void)context; (void)form_element; (void)toggle;
 }
 
 /*
@@ -112,6 +116,7 @@ void
 FE_FreeFormElement(MWContext *context,
 		   LO_FormElementData *form)
 {
+	(void)context; (void)form;
 }
 
 /*
@@ -122,6 +127,7 @@ void
 FE_BlurInputElement(MWContext *context,
 		    LO_Element *element)
 {
+	(void)context; (void)element;
 }
 
 /*
@@ -132,6 +138,7 @@ void
 FE_FocusInputElement(MWContext *context,
 		     LO_Element *element)
 {
+	(void)context; (void)element;
 }
 
 /*
@@ -146,6 +153,7 @@ void
 FE_SelectInputElement(MWContext *context,
 		      LO_Element *element)
 {
+	(void)context; (void)element;
 }
 
 /*
@@ -159,6 +167,7 @@ void
 FE_ClickInputElement(MWContext *context,
 		     LO_Element *element)
 {
+	(void)context; (void)element;
 }
 
 /*
@@ -173,6 +182,7 @@ void
 FE_ChangeInputElement(MWContext *context,
 		      LO_Element *element)
 {
+	(void)context; (void)element;
 }
 
 /*
@@ -187,6 +197,7 @@ void
 FE_SubmitInputElement(MWContext *context,
 		      LO_Element *element)
 {
+	(void)context; (void)element;
 }
 
 int
@@ -196,5 +207,6 @@ FE_ClickAnyElement(MWContext *context,
 		   int32 xx,
 		   int32 yy)
 {
+	(void)context; (void)element; (void)haveXY; (void)xx; (void)yy;
 	return 0;
 }

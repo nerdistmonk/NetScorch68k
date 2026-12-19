@@ -56,6 +56,7 @@ PR_STATIC_CALLBACK(JSBool)
 hist_forward(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
     jsval plus_one;
+    (void)argc; (void)argv;
 
     plus_one = INT_TO_JSVAL(1);
     return hist_go(cx, obj, 1, &plus_one, rval);
@@ -169,6 +170,7 @@ hist_go(JSContext *cx, JSObject *obj,
     int index, delta;
     XP_List *histlist;
     URL_Struct *url_struct;
+    (void)argc; (void)rval;
 
     if (!JS_InstanceOf(cx, obj, &lm_hist_class, argv))
         return JS_FALSE;
@@ -222,6 +224,7 @@ hist_back(JSContext *cx, JSObject *obj,
 	  unsigned int argc, jsval *argv, jsval *rval)
 {
     jsval minus_one;
+    (void)argc; (void)argv;
 
     minus_one = INT_TO_JSVAL(-1);
     return hist_go(cx, obj, 1, &minus_one, rval);
@@ -238,6 +241,7 @@ hist_toString(JSContext *cx, JSObject *obj,
     History_entry *he;
     char *bytes;
     JSString *str;
+    (void)argc;
 
     if (!JS_InstanceOf(cx, obj, &lm_hist_class, argv))
         return JS_FALSE;
@@ -294,6 +298,7 @@ PR_STATIC_CALLBACK(JSBool)
 History_ctor(JSContext *cx, JSObject *obj,
 	     uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 

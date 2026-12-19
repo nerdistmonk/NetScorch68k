@@ -32,6 +32,7 @@
 
 MODULE_PRIVATE int DetectUCS2(CCCDataObject obj, unsigned char *pSrc, int len)
 {
+	(void)obj;
 	/* need to fix DetectUCS2 to look for UTF8 */
 	if(len < 2) return(CS_DEFAULT);
 

@@ -157,6 +157,7 @@ cl_group_list_destroy(PRHashEntry *he,
                       void *arg)
 {
     XP_List *list = (XP_List *)he->value;
+    (void)i; (void)arg;
     
     XP_ListDestroy(list);
     

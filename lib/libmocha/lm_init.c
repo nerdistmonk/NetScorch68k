@@ -154,6 +154,7 @@ lm_alert(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     MochaDecoder *decoder;
     MWContext *context;
     JSString *arg;
+    (void)argc; (void)rval;
 
     decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv);
     if (!decoder)
@@ -179,6 +180,7 @@ lm_tracing(JSContext *cx, JSObject *obj,
            uint argc, jsval *argv, jsval *rval)
 {
     JSBool bval;
+    (void)obj;
 
     if (argc == 0) {
         *rval = BOOLEAN_TO_JSVAL(cx->tracefp != 0);
@@ -301,6 +303,7 @@ JSBool PR_CALLBACK
 lm_BranchCallback(JSContext *cx, JSScript *script)
 {
     static uint32 count = 0;
+    (void)script;
 
     /*
      * If we have been running for a while yield and see if anyone
@@ -637,6 +640,7 @@ static char lm_jsEnabledCrossOrigin[] = "javascript.allow.crossOrigin";
 PR_STATIC_CALLBACK(int)
 lm_PrefChangedFunc(const char *pref, void *data)
 {
+    (void)pref; (void)data;
     PREF_GetBoolPref(lm_jsEnabled, &lm_enabled);
     PREF_GetBoolPref(lm_jsEnabledMN, &lm_enabledMailNews);
     PREF_GetBoolPref(lm_jsEnabledSigning, &lm_enabledSigning);
@@ -1010,6 +1014,7 @@ LM_ClearAttemptLockJS(JSLockReleaseFunc fn, void * data)
 PR_STATIC_CALLBACK(void)
 lm_MozGotJSLock(void *data)
 {
+    (void)data;
     /* does nothing - signalling is done when the lock
      * is transferred over.  the event that calls this
      * function is only sent to wake up the nested event

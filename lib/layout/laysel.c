@@ -249,6 +249,7 @@ lo_ElementToCharOffset2(MWContext *context, lo_DocState *state,
 	int32 start, end;
 	int16 charset;
     int32 startX;
+    (void)state;
 
 	if ((element == NULL)||(element->type != LO_TEXT))
 	{
@@ -1287,6 +1288,7 @@ Bool
 lo_QuickBumpEditablePosition(MWContext *context, lo_DocState *state,
     LO_Element **pEptr, int32 *pPosition, Bool direction)
 {
+    (void)context; (void)state;
     if ( direction )
     {
         if ( *pPosition < lo_GetMaximumInsertPointPosition(*pEptr) )
@@ -1511,6 +1513,7 @@ void LO_ExtendSelectionFromElement( MWContext *context, LO_Element *eptr,
 	lo_DocState *state;
 	LO_Element *changed_start, *changed_end;
 	int32 changed_start_pos, changed_end_pos;
+	(void)bFromStart;
 
 	/*
 	 * Get the unique document ID, and retreive this
@@ -1831,6 +1834,7 @@ lo_GetExtensionPoint(MWContext *context, lo_DocState * state, LO_Element** pElem
 Bool
 lo_IsEndOfParagraph2(MWContext *context, LO_Element* element, int32 position)
 {
+    (void)position;
     if ( ! element )
     {
         XP_ASSERT( FALSE );
@@ -1858,6 +1862,7 @@ PRIVATE
 Bool
 lo_IsHardBreak2(MWContext *context, LO_Element* element, int32 position)
 {
+    (void)position;
     if ( ! element )
     {
         XP_ASSERT( FALSE );
@@ -1992,6 +1997,7 @@ Bool lo_IsAtStartOfLine(MWContext* context, lo_DocState* state,
     LO_Element* element, int32 position)
 {
     LO_Element* prev;
+    (void)state;
     if ( position != 0 || ! element )
         return FALSE;
     prev = element->lo_any.prev;
@@ -2148,6 +2154,7 @@ lo_NormalizeSelectionPoint(MWContext *context, lo_DocState * state, LO_Element**
 void
 lo_NormalizeSelectionEnd(MWContext *context, lo_DocState * state, LO_Element** pEptr, int32* pPosition)
 {
+    (void)context; (void)state;
     /*
      * If the selection end point is off the end of the element, make it the last position of the element.
      */
@@ -2198,6 +2205,7 @@ lo_FancyCompareSelections(MWContext *context, lo_DocState * state,
 #endif
     int32 startID = 0;
     int32 endID = 0;
+    (void)context; (void)state;
 
     /* Can not perform if no start or end element */
     if(!start || !end)
@@ -3969,6 +3977,7 @@ lo_EnsureEditableSearch2(MWContext *context, lo_DocState* state, LO_Element** ep
 Bool
 lo_IsValidEditableInsertPoint2(MWContext *context, lo_DocState* state, LO_Element* eptr, int32 position)
 {
+    (void)state;
     return lo_ValidEditableElement(context, eptr)
         && position >= 0 && position <= lo_GetMaximumInsertPointPosition(eptr);
 }
@@ -4229,6 +4238,7 @@ void lo_HitElement(MWContext *context, lo_DocState* state, int32 x, int32 y,
     Bool requireCaret,
     LO_Element* eptr, int32 ret_x, int32 ret_y, LO_HitResult* result)
 {
+    (void)y; (void)ret_y;
     /* We hit something */
     result->type = LO_HIT_ELEMENT;
     result->lo_hitElement.position.element = eptr;
@@ -4511,6 +4521,7 @@ void lo_HitLine2(MWContext *context, lo_DocState *state, LO_Element* element,
 {
     LO_Element* begin;
     LO_Element* end;
+    (void)position;
 
     result->type = LO_HIT_UNKNOWN;
 
@@ -4764,6 +4775,7 @@ void LO_Hit(MWContext *context, int32 x, int32 y, Bool requireCaret,
 void
 lo_SetInsertPoint(MWContext *context, lo_TopState *top_state, LO_Element* eptr, int32 position, CL_Layer *layer)
 {
+    (void)top_state;
     if ( EDT_IS_EDITOR(context) )
     {
 #ifdef EDITOR
@@ -4913,6 +4925,7 @@ Bool lo_ProcessClick(MWContext *context, lo_TopState *top_state, lo_DocState *st
 LO_Element * lo_PositionDropCaret(MWContext *pContext, int32 x, int32 y, int32 * pPosition) 
 {
     LO_Element* eptr = NULL;
+    (void)pContext; (void)x; (void)y; (void)pPosition;
 #ifdef EDITOR
     lo_TopState *top_state = lo_FetchTopState(XP_DOCID(pContext));
     int32 position;
@@ -5010,6 +5023,7 @@ LO_Element * lo_PositionDropCaret(MWContext *pContext, int32 x, int32 y, int32 *
 /* Returns TRUE if the result is an anchor. Also selects the entire anchor. */
 Bool lo_ProcessAnchorClick(MWContext *context, lo_TopState *top_state, lo_DocState *state, LO_HitResult* result)
 {
+    (void)top_state;
     switch ( result->type )
     {
     case LO_HIT_LINE:
@@ -5086,6 +5100,7 @@ lo_FindEndOfParagraph(MWContext* context, lo_DocState * state, LO_Position* wher
      * at the end of the document, or before a forced break.
      */
     LO_Element* element;
+    (void)state;
     if ( ! (where && where->element ) )
     {
         XP_ASSERT(FALSE);
@@ -5168,6 +5183,7 @@ lo_FindAnchorEdge(MWContext* context, lo_DocState *state, LO_Position* where, LO
 {
     LO_Element* element = where->element;
     LO_AnchorData* goal = lo_GetAnchorData(element);
+    (void)context; (void)state;
     if ( ! goal ) return FALSE;
     while(1) {
         LO_Element* next = lo_GetNeighbor(element, forward);
@@ -6361,6 +6377,7 @@ Bool lo_FindClosestUpDown(MWContext *pContext, lo_DocState* state, int32 x, int3
  */
 void LO_UpDown( MWContext *pContext, LO_Element *pElement, int32 position, int32 iDesiredX, Bool bSelect, Bool bForward )
 {
+	(void)bForward; (void)pContext; (void)pElement; (void)position; (void)iDesiredX; (void)bSelect;
 #ifdef EDITOR
 	lo_TopState* top_state;
 	lo_DocState *state;
@@ -6558,6 +6575,7 @@ Bool lo_FindClosestUpDown_SubDoc(MWContext *pContext, lo_DocState* state,
 {
     /* Cribbed from the end of lo_XYToDocumentElement2 */
 	int32 new_x, new_y;
+	(void)state;
 
 	new_x = x - (pSubdoc->x + pSubdoc->x_offset +
 		pSubdoc->border_width);
@@ -6638,6 +6656,7 @@ LO_CellStruct* lo_FindBestCellInTable(MWContext *context, lo_DocState* state, LO
     /* Find end of table */
     LO_Element* pClosest = NULL;
     LO_CellStruct* result = NULL;
+    (void)state;
     if ( pTable ) {
         LO_Element* pStart = pTable->next;
         LO_Element* pEnd = pStart;
@@ -6769,6 +6788,7 @@ Bool lo_FindBestPositionOnLine(MWContext *context, lo_DocState* state, int32 iLi
 
 ED_Buffer* LO_GetEDBuffer( MWContext *context)
 {
+	(void)context;
 #ifdef EDITOR
 	int32 doc_id;
 	lo_TopState *top_state;

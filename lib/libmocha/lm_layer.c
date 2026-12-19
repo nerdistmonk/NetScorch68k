@@ -1061,6 +1061,7 @@ move_layer(JSContext *cx, JSObject *obj,
     MochaDecoder *decoder;
     jsval val;
     CL_Layer *layer;
+    (void)rval;
     
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1170,6 +1171,7 @@ change_layer_stacking(JSContext *cx, JSObject *obj,
     MochaDecoder *decoder;
     CL_Layer *layer, *sibling_layer, *parent, *sibling_layer_parent;
     char *new_sibling_name;
+    (void)rval;
 
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1295,6 +1297,7 @@ offset_layer(JSContext *cx, JSObject *obj,
     MochaDecoder *decoder;
     CL_Layer *layer;
     jsval val;
+    (void)rval;
 
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1428,6 +1431,7 @@ resize_layer_to(JSContext *cx, JSObject *obj,
     MochaDecoder * decoder;
     CL_Layer *layer;
     JSBool ret;
+    (void)rval;
 
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1473,6 +1477,7 @@ resize_layer_by(JSContext *cx, JSObject *obj,
     CL_Layer *layer;
     XP_Rect bbox;
     JSBool ret;
+    (void)rval;
     
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1591,6 +1596,7 @@ layer_capture(JSContext *cx, JSObject *obj,
     JSLayer *js_layer;
     MochaDecoder * decoder;
     jsdouble d;
+    (void)rval;
 
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1622,6 +1628,7 @@ layer_release(JSContext *cx, JSObject *obj,
     jsint layer_index;
     jsint max_layer_num;
     JSObject *cap_obj;
+    (void)rval;
 
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1689,6 +1696,7 @@ PR_STATIC_CALLBACK(PRBool)
 layer_enable_external_capture(JSContext *cx, JSObject *obj,
                               uint argc, jsval *argv, jsval *rval)
 {
+    (void)rval;
     return setExternalCapture(cx, obj, argc, argv, JS_TRUE);
 }
 
@@ -1696,6 +1704,7 @@ PR_STATIC_CALLBACK(PRBool)
 layer_disable_external_capture(JSContext *cx, JSObject *obj,
                                uint argc, jsval *argv, jsval *rval)
 {
+    (void)rval;
     return setExternalCapture(cx, obj, argc, argv, JS_FALSE);
 }
 
@@ -1704,6 +1713,7 @@ layer_compromise_principals(JSContext *cx, JSObject *obj,
                             uint argc, jsval *argv, jsval *rval)
 {
     JSLayer *js_layer;
+    (void)argc; (void)rval;
 
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1717,6 +1727,7 @@ layer_downgrade_principals(JSContext *cx, JSObject *obj,
                            uint argc, jsval *argv, jsval *rval)
 {
     JSLayer *js_layer;
+    (void)argc; (void)rval;
 
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1732,6 +1743,7 @@ layer_initStandardObjects(JSContext *cx, JSObject *obj, uint argc, jsval *argv,
                           jsval *rval)
 {
     JSLayer *js_layer;
+    (void)argc; (void)rval;
 
     if (!(js_layer = JS_GetInstancePrivate(cx, obj, &lm_layer_class, argv)))
         return JS_FALSE;
@@ -1780,6 +1792,7 @@ Layer(JSContext *cx, JSObject *obj,
     int32 parent_layer_id, layer_id;
     MochaDecoder *decoder;
     MWContext *context;
+    (void)rval;
 
     XP_ASSERT(JS_InstanceOf(cx, obj, &lm_layer_class, NULL));
 
@@ -2784,6 +2797,7 @@ PR_STATIC_CALLBACK(JSBool)
 RectConstructor(JSContext *cx, JSObject *obj,
      uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 

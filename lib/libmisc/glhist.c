@@ -381,6 +381,7 @@ int PR_CALLBACK gh_link_expiration_changed(const char * newpref, void * data);
 int PR_CALLBACK gh_link_expiration_changed(const char * newpref, void * data)
 {
 	int32 iExp;
+	(void)newpref; (void)data;
 		
 	/* Get the number of days for link expiration */
 	PREF_GetIntPref(pref_link_expiration, &iExp);
@@ -2459,6 +2460,7 @@ GH_WriteHTML( MWContext *context, char *filename, GHHANDLE pContext )
    char *            tmpname = NULL;
    int32             i = 0;  
    gh_HistContext *  hGHContext = (gh_HistContext *)pContext;
+   (void)context;
 
    if( !hGHContext || !filename || (filename[0] == '\0') )
    {
@@ -3042,6 +3044,7 @@ MODULE_PRIVATE int PR_CALLBACK
 NET_EnableUrlMatchPrefChanged(const char *pref, void *data)
 {
 	Bool x;
+	(void)pref; (void)data;
 
 	PREF_GetBoolPref("network.enableUrlMatch", &x);
 	NET_SetEnableUrlMatchPref(x);

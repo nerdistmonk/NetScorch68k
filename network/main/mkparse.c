@@ -1829,6 +1829,7 @@ end_of_line:
 PUBLIC int
 NET_HTTPIndexParserSort(HTTPIndexParserData *data_obj, int sort_method)
 {
+	(void)data_obj; (void)sort_method;
 /* @@@@@@ soon */
 	return(0);
 }

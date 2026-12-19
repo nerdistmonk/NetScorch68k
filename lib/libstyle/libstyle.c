@@ -221,6 +221,7 @@ jss_HashStringNoCase(const void *key)
 int PR_CALLBACK
 jss_DestroyTags(PRHashEntry *he, int i, void *arg)
 {
+	(void)i; (void)arg;
 	XP_ASSERT(he->value);
 	if (he->value)
 		jss_DestroyTag((StyleTag *)he->value);
@@ -259,6 +260,7 @@ jss_FinalizeStyleObject(JSContext *mc, JSObject *obj)
 JSBool PR_CALLBACK
 TagsConstructor (JSContext *mc, JSObject *obj, unsigned argc, jsval *argv, jsval *rval)
 {
+    (void)argv; (void)rval;
     /* Check arguments first */
     XP_ASSERT(JS_InstanceOf(mc, obj, &Tags_class, 0));
 
@@ -372,6 +374,7 @@ Tags_ResolveName(JSContext *mc, JSObject *obj, jsval id)
 JSBool PR_CALLBACK
 ClassesConstructor (JSContext *mc, JSObject *obj, unsigned argc, jsval *argv, jsval *rval)
 {
+    (void)argv; (void)rval;
     /* Check arguments first */
     XP_ASSERT(JS_InstanceOf(mc, obj, &Classes_class, 0));
 
@@ -466,6 +469,7 @@ Classes_ResolveName(JSContext *mc, JSObject *obj, jsval id)
 JSBool PR_CALLBACK
 TagConstructor (JSContext *mc, JSObject *obj, unsigned argc, jsval *argv, jsval *rval)
 {
+    (void)argv; (void)rval;
     /* Check arguments first */
     XP_ASSERT(JS_InstanceOf(mc, obj, &Tag_class, 0));
 
@@ -504,6 +508,7 @@ static JSBool
 jss_PropertySetValue(JSContext *mc, StyleProperty *prop, jsval *vp)
 {
 	JSString *str;
+	(void)mc;
 
 	if (JSVAL_IS_BOOLEAN(*vp)) {
 		prop->u.bVal = JSVAL_TO_BOOLEAN(*vp);
@@ -559,6 +564,7 @@ static StyleProperty *
 jss_TagGetProperty(JSContext *mc, StyleTag *tag, char *propname)
 {
 	StyleProperty *prop;
+	(void)mc;
 
 	/* Look for the property in our list of properties */
 	for (prop = tag->properties; prop; prop = prop->next) {
@@ -683,6 +689,7 @@ JSBool PR_CALLBACK
 Tag_Margin(JSContext *mc, JSObject *obj, unsigned argc, jsval *argv, jsval *rval)
 {
 	StyleTag *tag = JS_GetPrivate(mc, obj);
+	(void)rval;
 	
 	/*
 	 * We expect between 1 and 4 arguments. We'll fail if there isn't at least
@@ -724,6 +731,7 @@ JSBool PR_CALLBACK
 Tag_Padding(JSContext *mc, JSObject *obj, unsigned argc, jsval *argv, jsval *rval)
 {
 	StyleTag *tag = JS_GetPrivate(mc, obj);
+	(void)rval;
 	
 	/*
 	 * We expect between 1 and 4 arguments. We'll fail if there isn't at least
@@ -765,6 +773,7 @@ JSBool PR_CALLBACK
 Tag_BorderWidth(JSContext *mc, JSObject *obj, unsigned argc, jsval *argv, jsval *rval)
 {
 	StyleTag *tag = JS_GetPrivate(mc, obj);
+	(void)rval;
 	
 	/*
 	 * We expect between 1 and 4 arguments. We'll fail if there isn't at least
@@ -839,6 +848,7 @@ jss_DestroyTag(StyleTag *tag)
 JSBool PR_CALLBACK
 jss_Contextual(JSContext *mc, JSObject *obj, unsigned argc, jsval *argv, jsval *rval)
 {
+	(void)obj;
 	/* We expect at least 1 argument */
 	if (argc == 0) {
 		JS_ReportError(mc, "Function contextual() requires at least one argument.");

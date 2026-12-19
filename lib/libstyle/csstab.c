@@ -255,6 +255,7 @@ static trace2(const char *fmt, char *str)
 
 int css_error(const char * diagnostic)
 {
+    (void)diagnostic;
 #ifdef CSS_PARSE_REPORT_ERRORS
     char * identifier = "CSS1 parser message:";
     (void) fprintf(stderr,
@@ -2370,6 +2371,7 @@ static void css_overflow(const char *message, short **yyss1, int yyss1_size,
     short * yyss2;
     YYSTYPE * yyvs2;
     int new_size;
+    (void)message;
 
 
     if (*yystacksize >= YYMAXDEPTH)

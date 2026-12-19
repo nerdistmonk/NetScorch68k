@@ -146,6 +146,7 @@ __hash_open(const char *file, int flags, int mode, const HASHINFO *info, int dfl
 	struct stat statbuf;
 	DB *dbp;
 	int bpages, hdrsize, new_table, nsegs, save_errno;
+	(void)mode; (void)dflags;
 
 	if ((flags & O_ACCMODE) == O_WRONLY) {
 		errno = EINVAL;

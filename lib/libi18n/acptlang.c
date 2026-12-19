@@ -104,6 +104,7 @@ PRIVATE void FilterOutHumanReadableText(char* str)
 
 MODULE_PRIVATE int PR_CALLBACK intl_SetAcceptLanguage(const char * newpref, void * data)
 {
+	(void)newpref; (void)data;
 	if (accept_language) {
 		XP_FREE(accept_language);
 		accept_language = NULL;
@@ -138,6 +139,7 @@ PUBLIC char* INTL_GetAcceptLanguage()
 */
 MODULE_PRIVATE int PR_CALLBACK intl_SetAcceptCharset(const char * newpref, void * data)
 {
+	(void)newpref; (void)data;
 	if (accept_charset) {
 		XP_FREE(accept_charset);
 		accept_charset = NULL;

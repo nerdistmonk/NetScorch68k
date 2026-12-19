@@ -93,18 +93,21 @@ static JSBool pref_HashJSPref(unsigned int argc, jsval *argv, PrefAction action)
 PR_IMPLEMENT(void *)
 pref_AllocTable(void *pool, size_t size)
 {
+    (void)pool;
     return malloc(size);
 }
 
 PR_IMPLEMENT(void) 
 pref_FreeTable(void *pool, void *item)
 {
+    (void)pool;
     free(item);		/* free items? */
 }
 
 PR_IMPLEMENT(PRHashEntry *)
 pref_AllocEntry(void *pool, const void *key)
 {
+    (void)pool; (void)key;
     return malloc(sizeof(PRHashEntry));
 }
 
@@ -112,6 +115,7 @@ PR_IMPLEMENT(void)
 pref_FreeEntry(void *pool, PRHashEntry *he, uint flag)
 {
 	PrefNode *pref = (PrefNode *) he->value;
+	(void)pool;
 	if (pref) {
 		if (pref->flags & PREF_STRING) {
 			XP_FREEIF(pref->defaultPref.stringVal);
@@ -455,6 +459,7 @@ PREF_Cleanup()
 PR_IMPLEMENT(int)
 PREF_ReadLockFile(const char *filename)
 {
+	(void)filename;
 /*
 	return pref_OpenFile(filename, FALSE, FALSE, TRUE);
 
@@ -1231,6 +1236,7 @@ PREF_GetDefaultBoolPref(const char *pref_name, XP_Bool * return_value)
 PR_IMPLEMENT(int)
 PREF_GetDefaultBinaryPref(const char *pref_name, void * return_value, int * length)
 {
+	(void)pref_name; (void)return_value; (void)length;
 #ifdef XP_WIN
 	assert( FALSE );
 #else
@@ -1303,6 +1309,7 @@ pref_DeleteItem(PRHashEntry *he, int i, void *arg)
 {
 	const char *to_delete = (const char *) arg;
 	int len = strlen(to_delete);
+	(void)i;
 	
 	/* note if we're deleting "ldap" then we want to delete "ldap.xxx"
 		and "ldap" (if such a leaf node exists) but not "ldap_1.xxx" */
@@ -1364,6 +1371,7 @@ PR_IMPLEMENT(int)
 PREF_GetConfigString(const char *obj_name, char * return_buffer, int size,
 	int index, const char *field)
 {
+	(void)obj_name; (void)return_buffer; (void)size; (void)index; (void)field;
 #ifdef XP_WIN
 	assert( FALSE );
 #else
@@ -1588,6 +1596,7 @@ PREF_GetPrefType(const char *pref_name)
 JSBool PR_CALLBACK pref_NativeDefaultPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+	(void)cx; (void)obj; (void)rval;
 	return pref_HashJSPref(argc, argv, PREF_SETDEFAULT);
 }
 
@@ -1595,6 +1604,7 @@ JSBool PR_CALLBACK pref_NativeDefaultPref
 JSBool PR_CALLBACK pref_NativeLILocalPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)rval;
     if (argc >= 1 && JSVAL_IS_STRING(argv[0])) {
     	const char *key = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
 		PrefNode* pref = (PrefNode*) PR_HashTableLookup(m_HashTable, key);
@@ -1613,6 +1623,7 @@ JSBool PR_CALLBACK pref_NativeLILocalPref
 JSBool PR_CALLBACK pref_NativeLIUserPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+	(void)cx; (void)obj; (void)rval;
 	return (JSBool)(pref_HashJSPref(argc, argv, PREF_SETUSER) && pref_HashJSPref(argc, argv, PREF_SETLI));
 }
 
@@ -1620,24 +1631,28 @@ JSBool PR_CALLBACK pref_NativeLIUserPref
 JSBool PR_CALLBACK pref_NativeLIDefPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+	(void)cx; (void)obj; (void)rval;
 	return (JSBool)(pref_HashJSPref(argc, argv, PREF_SETDEFAULT) && pref_HashJSPref(argc, argv, PREF_SETLI));
 }
 
 JSBool PR_CALLBACK pref_NativeUserPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+	(void)cx; (void)obj; (void)rval;
 	return pref_HashJSPref(argc, argv, PREF_SETUSER);
 }
 
 JSBool PR_CALLBACK pref_NativeLockPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+	(void)cx; (void)obj; (void)rval;
 	return pref_HashJSPref(argc, argv, PREF_LOCK);
 }
 
 JSBool PR_CALLBACK pref_NativeUnlockPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)rval;
     if (argc >= 1 && JSVAL_IS_STRING(argv[0])) {
     	const char *key = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
 		PrefNode* pref = (PrefNode*) PR_HashTableLookup(m_HashTable, key);
@@ -1655,6 +1670,7 @@ JSBool PR_CALLBACK pref_NativeUnlockPref
 JSBool PR_CALLBACK pref_NativeSetConfig
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+	(void)cx; (void)obj; (void)rval;
 	return pref_HashJSPref(argc, argv, PREF_SETCONFIG);
 }
 
@@ -1662,6 +1678,7 @@ JSBool PR_CALLBACK pref_NativeGetPref
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
 	PrefNode* pref;
+	(void)obj;
 	
     if (argc >= 1 && JSVAL_IS_STRING(argv[0]))
     {
@@ -1881,6 +1898,7 @@ typedef char* (*ldap_func)(char*, char*, char*, char*, char**);
 JSBool PR_CALLBACK pref_NativeGetLDAPAttr
 	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
 {
+	(void)cx; (void)obj; (void)argc; (void)argv;
 #ifdef MOZ_ADMIN_LIB
 	ldap_func get_ldap_attributes = NULL;
 #if (defined (XP_MAC) && defined(powerc)) || defined (XP_WIN) || defined(XP_UNIX)
@@ -1958,6 +1976,7 @@ pref_printDebugInfo(PRHashEntry *he, int i, void *arg)
 	PrefValue val;
 	PrefChildIter* pcs = (PrefChildIter*) arg;
 	PrefNode *pref = (PrefNode *) he->value;
+	(void)i;
 	
 	if (PREF_HAS_USER_VALUE(pref) && !PREF_IS_LOCKED(pref)) {
 		buf1 = PR_smprintf("<font color=\"blue\">%s = ", (char*) he->key);
@@ -2012,6 +2031,7 @@ JSBool PR_CALLBACK
 pref_BranchCallback(JSContext *cx, JSScript *script)
 { 
 	static uint32	count = 0;
+	(void)script;
 	
 	/*
 	 * If we've been running for a long time, then try a GC to 
@@ -2047,6 +2067,7 @@ pref_ErrorReporter(JSContext *cx, const char *message,
 	char *last;
 
 	const char *s, *t;
+	(void)cx;
 
 	last = PR_sprintf_append(0, "An error occurred reading the startup configuration file.  "
 		"Please contact your administrator.");

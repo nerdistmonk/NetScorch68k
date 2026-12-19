@@ -29,15 +29,18 @@ FE_SecurityDialog(MWContext* context,
 		  int message,
 		  XP_Bool* prefs_toggle)
 {
+	(void)context; (void)message; (void)prefs_toggle;
 	return TRUE;
 }
 
 void
 FE_SecurityOptionsChanged(MWContext *context)
 {
+	(void)context;
 }
 
 void
 FE_SetPasswordEnabled(MWContext *context, PRBool usePW)
 {
+	(void)context; (void)usePW;
 }

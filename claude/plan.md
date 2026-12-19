@@ -114,9 +114,14 @@ Open issues found along the way:
   then drop `-w`. Done so far: implicit declarations, int-conversion,
   format, the other small classes, char-subscripts,
   misleading-indentation, sign-compare, unused-but-set-variable,
-  cast-function-type, unused-variable, unused-function, comment and
-  unknown-pragmas (see `completed.md`); 2,762 left: unused-parameter
-  and missing-field-initializers.
+  cast-function-type, unused-variable, unused-function, comment,
+  unknown-pragmas and unused-parameter (see `completed.md`); 931
+  missing-field-initializers left. Also left: 12 warnings GCC prints
+  without a `[-W...]` tag, which earlier counts missed (`struct
+  PRSegment` declared in a parameter list in `_macos.h`, a
+  pointer/integer comparison in `macsockotpt.c`, an unterminated `"`
+  in `jslock.c`, and macro redefinitions in `_macos.h`, `libevent.h`,
+  `mcom_db.h` and `cdefs.h`).
 - **PICS parser leaks.** Parsing one PICS label still leaks 340 bytes
   (host LSan): `LabelOptions_new`, `XP_ListNew` in
   `PICS_ParsePICSLable`, the `XP_STRDUP` in `picsapi.c`

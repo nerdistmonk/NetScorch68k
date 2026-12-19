@@ -592,6 +592,7 @@ NET_WritePostData(MWContext  *context,
 {
 	struct WritePostDataData *data_obj = (struct WritePostDataData *) 
 														*write_post_data_data;
+	(void)context;
 
 	/* init the data object */
 	if(!data_obj)
@@ -1899,6 +1900,7 @@ net_citation_style_changed(const char* name, void* closure);
 int PR_CALLBACK
 net_citation_style_changed(const char* name, void* closure)
 {
+  (void)name; (void)closure;
   CitationDataValid = 0;
   return 0;
 }
@@ -1918,6 +1920,7 @@ NET_ScanForURLs(MSG_Pane* pane, const char *input, int32 input_size,
   Bool line_is_citation = FALSE;
   const char *cite_open1, *cite_close1;
   const char *cite_open2, *cite_close2;
+  (void)pane;
 
   if (urls_only)
 	{
@@ -2321,6 +2324,7 @@ MODULE_PRIVATE int PR_CALLBACK net_use_ssl_for_imap4_changed_func(const char *pr
 																  void *data) 
 {
 	int status = PREF_NOERROR;
+	(void)data;
 
 	if (!PL_strcasecmp(pref,"mail.imap.server_ssl")) {
 		XP_Bool	new_val;
@@ -3507,6 +3511,7 @@ net_URNProtoLoad(ActiveEntry *ce)
 PRIVATE int32
 net_URNProtoStub(ActiveEntry *ce)
 {
+	(void)ce;
 	PR_ASSERT(0);
 	return -1;
 }
@@ -3549,6 +3554,7 @@ net_NFSProtoLoad(ActiveEntry *ce)
 PRIVATE int32
 net_NFSProtoStub(ActiveEntry *ce)
 {
+	(void)ce;
 	PR_ASSERT(0);
 	return -1;
 }
@@ -3589,6 +3595,7 @@ net_WAISProtoLoad(ActiveEntry *ce)
 PRIVATE int32
 net_WAISProtoStub(ActiveEntry *ce)
 {
+	(void)ce;
 	PR_ASSERT(0);
 	return -1;
 }

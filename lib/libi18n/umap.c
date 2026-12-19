@@ -187,6 +187,7 @@ PRIVATE XP_Bool uHitFormate2(uint16 in,uMapCell *cell)
 =================================================================================*/
 PRIVATE uint16 uMapFormate0(uint16 in,uTable *uT,uMapCell *cell)
 {
+	(void)uT;
 	return ((in - cell->fmt.format0.srcBegin) + cell->fmt.format0.destBegin);
 }
 /*=================================================================================
@@ -202,6 +203,7 @@ PRIVATE uint16 uMapFormate1(uint16 in,uTable *uT,uMapCell *cell)
 =================================================================================*/
 PRIVATE uint16 uMapFormate2(uint16 in,uTable *uT,uMapCell *cell)
 {
+	(void)in; (void)uT;
 	return (cell->fmt.format2.destBegin);
 }
 
@@ -212,6 +214,7 @@ PRIVATE void uIterateFormate0(uTable *uT, uMapCell *cell,uMapIterateFunc callbac
 {
 	uint16 ucs2;
 	uint16 med;
+	(void)uT;
 	for(ucs2 = cell->fmt.format0.srcBegin, med = cell->fmt.format0.destBegin;
 				ucs2 <= cell->fmt.format0.srcEnd ; ucs2++,med++)
 		(*callback)(ucs2, med, context);
@@ -232,5 +235,6 @@ PRIVATE void uIterateFormate1(uTable *uT, uMapCell *cell,uMapIterateFunc callbac
 =================================================================================*/
 PRIVATE void uIterateFormate2(uTable *uT, uMapCell *cell,uMapIterateFunc callback, uint16 context)
 {
+	(void)uT;
 	(*callback)(cell->fmt.format2.srcBegin, cell->fmt.format2.destBegin, context);
 }

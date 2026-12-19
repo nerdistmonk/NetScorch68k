@@ -186,6 +186,7 @@ JSClass lm_bar_class = {
 PR_STATIC_CALLBACK(JSBool)
 Bar(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 

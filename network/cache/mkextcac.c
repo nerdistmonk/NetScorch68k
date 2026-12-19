@@ -1052,6 +1052,7 @@ CACHE_FindURLInCache(URL_Struct *URL_s, MWContext *ctxt)
 
 	/* larubbio */
 	XP_FileType fileType;
+	(void)ctxt;
 
 	TRACEMSG(("Checking for URL in external cache"));
 

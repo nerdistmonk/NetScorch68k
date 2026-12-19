@@ -681,6 +681,7 @@ lm_reflect_stuff_eagerly(MWContext * context, int32 layer_id)
 PR_STATIC_CALLBACK(JSBool)
 doc_list_properties(JSContext *cx, JSObject *obj)
 {
+    (void)cx; (void)obj;
 #ifdef JAVA
 
     /* reflect applets eagerly, anything else? */
@@ -791,6 +792,7 @@ PR_STATIC_CALLBACK(JSBool)
 Document(JSContext *cx, JSObject *obj,
          uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -798,6 +800,7 @@ PR_STATIC_CALLBACK(JSBool)
 doc_toString(JSContext *cx, JSObject *obj,
               uint argc, jsval *argv, jsval *rval)
 {
+    (void)obj; (void)argc; (void)argv;
     /* XXX make string of whole doc for trusted scripts */
     *rval = JS_GetEmptyStringValue(cx); 
     return JS_TRUE;
@@ -1206,6 +1209,7 @@ doc_close(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
     JSDocument *doc;
     MochaDecoder *decoder;
+    (void)argc;
 
     if (!JS_InstanceOf(cx, obj, &lm_document_class, argv))
         return JS_FALSE;
@@ -1410,6 +1414,7 @@ doc_capture_events(JSContext *cx, JSObject *obj,
     JSDocument *doc;
     MochaDecoder *decoder;
     jsdouble d;
+    (void)rval;
 
     if (!JS_InstanceOf(cx, obj, &lm_document_class, argv))
         return JS_FALSE;
@@ -1444,6 +1449,7 @@ doc_release_events(JSContext *cx, JSObject *obj,
     jsint layer_index;
     jsint max_layer_num;
     JSObject *cap_obj;
+    (void)rval;
 
     if (!JS_InstanceOf(cx, obj, &lm_document_class, argv))
         return JS_FALSE;
@@ -1492,6 +1498,7 @@ doc_get_selection(JSContext *cx, JSObject *obj,
     MWContext *context;
     JSString *str;
     char *text;
+    (void)argc;
     
     if (!JS_InstanceOf(cx, obj, &lm_document_class, argv))
         return JS_FALSE;

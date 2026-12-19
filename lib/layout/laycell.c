@@ -58,6 +58,7 @@ PRIVATE
 LO_Element *
 lo_search_element_list(MWContext *context, LO_Element *eptr, int32 x, int32 y)
 {
+	(void)context;
 	while (eptr != NULL)
 	{
 		int32 width, height;
@@ -798,6 +799,7 @@ void
 lo_FreePartialCell(MWContext *context, lo_DocState *state,
 	LO_CellStruct *cell)
 {
+	(void)state;
 	if (cell == NULL)
 	{
 		return;
@@ -992,6 +994,7 @@ void lo_CreateCellFromSubDoc( MWContext *context, lo_DocState *state,
 	LO_SubDocStruct *subdoc, LO_CellStruct *cell, int32 *ptr_dx, int32 *ptr_dy )
 {
 	lo_DocState *subdoc_state;
+	(void)context;
 
 	/* Fix this later */
 	if (subdoc == NULL)

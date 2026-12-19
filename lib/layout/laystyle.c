@@ -330,6 +330,7 @@ int PR_CALLBACK
 lo_ss_enabled_changed(const char *domain, void *closure)
 {
     Bool rv;
+    (void)domain; (void)closure;
 
     /* the scaling factor should increase things by 10% */
     if(!PREF_GetBoolPref(SS_ENABLED_PREF, &rv))

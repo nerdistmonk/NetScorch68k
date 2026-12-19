@@ -31,6 +31,7 @@ void
 FE_ReleaseTextAttrFeData(MWContext *context,
 			 LO_TextAttr *attr)
 {
+	(void)context; (void)attr;
 }
 
 PRBool
@@ -38,6 +39,7 @@ FE_HandleLayerEvent(MWContext *context,
 		    CL_Layer *layer, 
 		    CL_Event *event)
 {
+	(void)context; (void)layer; (void)event;
 	return PR_FALSE;
 }
 
@@ -46,6 +48,7 @@ FE_HandleEmbedEvent(MWContext *context,
 		    LO_EmbedStruct *embed,
 		    CL_Event *event)
 {
+	(void)context; (void)embed; (void)event;
 	return PR_FALSE;
 }
 

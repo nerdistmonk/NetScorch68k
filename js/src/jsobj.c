@@ -151,6 +151,7 @@ obj_getCount(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
     jsval iter_state;
     jsid num_properties;
+    (void)id;
 
     iter_state = JSVAL_NULL;
 
@@ -350,6 +351,7 @@ js_obj_toSource(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     jsid id;
     jsval val;
     JSString *idstr, *valstr, *str;
+    (void)argc;
 
     he = js_EnterSharpObject(cx, obj, &ida, &chars);
     if (!he)
@@ -549,6 +551,7 @@ js_obj_toString(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 static JSBool
 obj_valueOf(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)argc; (void)argv;
     *rval = OBJECT_TO_JSVAL(obj);
     return JS_TRUE;
 }
@@ -677,6 +680,7 @@ obj_watch(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     jsid symid;
     JSAtom *atom;
     uintN attrs;
+    (void)argc; (void)rval;
 
     fun = js_ValueToFunction(cx, &argv[1], JS_FALSE);
     if (!fun)
@@ -705,6 +709,7 @@ obj_watch(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 static JSBool
 obj_unwatch(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)rval;
     JS_ClearWatchPoint(cx, obj, argv[0], NULL, NULL);
     return JS_TRUE;
 }
@@ -863,6 +868,7 @@ static JSObjectOps with_object_ops = {
 static JSObjectOps *
 with_getObjectOps(JSContext *cx, JSClass *clasp)
 {
+    (void)cx; (void)clasp;
     return &with_object_ops;
 }
 
@@ -951,6 +957,7 @@ js_DestroyObjectMap(JSContext *cx, JSObjectMap *map)
 JSObjectMap *
 js_HoldObjectMap(JSContext *cx, JSObjectMap *map)
 {
+    (void)cx;
     PR_ASSERT(map->nrefs >= 0);
     JS_ATOMIC_ADDREF(&map->nrefs, 1);
     return map;
@@ -2166,6 +2173,7 @@ JSBool
 js_IsDelegate(JSContext *cx, JSObject *obj, jsval v, JSBool *bp)
 {
     JSObject *obj2;
+    (void)cx;
 
     *bp = JS_FALSE;
     if (JSVAL_IS_PRIMITIVE(v))

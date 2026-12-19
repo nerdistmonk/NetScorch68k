@@ -275,6 +275,7 @@ NET_ChunkedDecoderStream (int         format_out,
 {
     DataObject* obj;
     NET_StreamClass* stream;
+    (void)data_obj;
     
     TRACEMSG(("Setting up display stream. Have URL: %s\n", URL_s->address));
 

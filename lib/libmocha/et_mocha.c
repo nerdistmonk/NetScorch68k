@@ -567,6 +567,7 @@ ET_SetActiveLayer(MWContext * pContext, int32 layer_id)
 JSBool
 ET_ContinueProcessing(MWContext * context)
 {
+    (void)context;
     return (JSBool)(lm_InterruptCurrentOp == JS_FALSE);
 }
 
@@ -1101,6 +1102,7 @@ ET_EvaluateBuffer(MWContext * context, char * buffer, uint buflen,
 		  ETEvalAckFunc fn, void * data,
 		  JSVersion ver, struct JSPrincipals * hi)
 {
+    (void)context; (void)buffer; (void)buflen; (void)line_no; (void)scope_to; (void)want_result; (void)fn; (void)data; (void)ver; (void)hi;
     /* call ET_EvaluateScript(), please */
     XP_ASSERT(0);
 }
@@ -2130,6 +2132,7 @@ ET_ReflectWindow(MWContext * pContext,
 PR_STATIC_CALLBACK(void)
 lm_dump_named_root(const char *name, void *rp, void *data)
 {
+    (void)data;
     XP_TRACE(("Leaked named root \"%s\" at 0x%x", name, rp));
 }
 #endif
@@ -2138,6 +2141,7 @@ PR_STATIC_CALLBACK(void *)
 et_FinishMochaHandler(JSEvent * e)
 {
     MochaDecoder *decoder;
+    (void)e;
 
     decoder = lm_crippled_decoder;
     if (decoder) {
@@ -2278,6 +2282,7 @@ extern PRMonitor *lm_owner_mon;
 void PR_CALLBACK
 lm_wait_for_events(void * pB)
 {
+    (void)pB;
     XP_ASSERT(et_TopQueue);
 
     /*

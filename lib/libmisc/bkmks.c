@@ -641,6 +641,7 @@ BM_EachProperSelectedEntryDo(MWContext* context, EntryFunc func, void* closure,
 static void
 bm_ClearMarkEverywhere_1(MWContext* context, BM_Entry* entry, void* closure)
 {
+  (void)context; (void)closure;
   BM_CLEARFLAG(entry, BM_ATTR_MARKED);
 }
 
@@ -1682,6 +1683,7 @@ bm_GetDepth(BM_Entry* parent, BM_Entry* item)
 {
   int32 rv = 0;
   BM_Entry* next;
+  (void)parent;
 
   if (!item) return -1;
 
@@ -2139,6 +2141,7 @@ bm_target(char* buffer, XP_Bool ismodified)
 	char* start;
 	char* end;
 	char *result = NULL;
+	(void)ismodified;
 
 	ptr = strcasestr(buffer, "TARGET=\"");
 	if (ptr) {
@@ -2206,6 +2209,7 @@ bm_free_alias_info(XP_HashTable table, const void* key, void* value,
 				   void* closure)
 {
   bm_alias_info* info = (bm_alias_info*) value;
+  (void)table; (void)key; (void)closure;
   FREEIF(info->id);
   FREEIF(info->key);
   XP_FREE(info);
@@ -2438,6 +2442,7 @@ bm_read_address(MWContext* context, XP_File fp, char* buffer, char* ptr)
   char* end;
   char* url;
   BM_Entry* new_item = NULL;
+  (void)fp; (void)buffer;
 
   XP_ASSERT(context->type == MWContextAddressBook);
 
@@ -3735,6 +3740,7 @@ static void
 bm_subtract_alias_for(MWContext* context, BM_Entry* entry, void* closure)
 {
   bm_goingaway_info* info = (bm_goingaway_info*) closure;
+  (void)context;
   if (BM_ISALIAS(entry) && entry->d.alias.original == info->entry) {
 	info->count--;
   }
@@ -4340,6 +4346,7 @@ BM_ToggleItem(MWContext* context, BM_Entry* item, XP_Bool refresh, XP_Bool exten
 static XP_Bool
 bm_ConfirmSave(MWContext* context)
 {
+	(void)context;
 /*	XP_Bool		doSave = FALSE;
 	char*		msg = "Save changes to %s?\n";
 
@@ -4368,6 +4375,7 @@ bm_insert_bogus_aliases(XP_HashTable table, const void* key, void* value,
 {
   MWContext* context = (MWContext*) closure;
   bm_alias_info* info = (bm_alias_info*) value;
+  (void)table; (void)key;
   if (info->entry->parent == NULL) {
 	/* This was an alias that was made up and inserted because we never could
 	   find the real entry for it.  So, now we had better insert it into the
@@ -5216,6 +5224,7 @@ PRIVATE int32
 bm_measure_Alias(BM_Entry* item, XP_Bool bLongFormat, int nIndent)
 {
 	int32		iSpace = 0;
+	(void)nIndent;
 
 	XP_ASSERT(BM_ISALIAS(item));
 
@@ -6182,6 +6191,7 @@ bm_make_alias(MWContext* context, BM_Entry* entry, void* closure)
 {
   BM_Entry*		newAlias;
   int32			index;
+  (void)closure;
 
   CHKCONTEXTVOID(context);
 
@@ -6355,6 +6365,7 @@ XP_Bool BM_FindCommandStatus(MWContext* context, BM_CommandType command)
 static void
 bm_open_file(MWContext* context, char* newFile, void* closure)
 {
+  (void)closure;
   if (newFile) {
 #ifdef XP_WIN
 	BMFE_ChangingBookmarksFile();
@@ -6383,6 +6394,7 @@ static void
 bm_import_file(MWContext* context, char* newFile, void* closure)
 {
   BM_Frame* f = GETFRAME(context);
+  (void)closure;
   bm_start_batch(context);
   UNDO_DiscardAll(f->undo);
   if (newFile) {
@@ -6447,6 +6459,7 @@ bm_import_file(MWContext* context, char* newFile, void* closure)
 static void
 bm_save_as_file(MWContext* context, char* saveName, void* closure)
 {
+  (void)closure;
   if (saveName) {
 	BM_SaveBookmarks(context, saveName);
 	XP_FREE(saveName);
@@ -6969,6 +6982,7 @@ BM_ExpandHeaderString(MWContext* context, const char* value,
   char* result = NULL;
   char* pTempStr = NULL;
   int tempBufLen = 0;
+  (void)value;
   CHKCONTEXT(context);
 #ifdef MOZ_MAIL_NEWS
   num = MSG_ParseRFC822Addresses(value, &name, &address);
@@ -7346,6 +7360,7 @@ bm_start_whats_changed_1(MWContext* context, BM_Entry* entry,
 static void
 bm_clear_check_attr(MWContext* context, BM_Entry* entry, void* closure)
 {
+  (void)context; (void)closure;
   BM_CLEARFLAG(entry, BM_ATTR_CHECKING);
 }
 

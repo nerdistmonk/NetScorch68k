@@ -32,12 +32,14 @@ FE_LoadGridCellFromHistory(MWContext *context,
 			   void *hist,
 			   NET_ReloadMethod force_reload)
 {
+	(void)context; (void)hist; (void)force_reload;
 }
 
 void*
 FE_FreeGridWindow(MWContext *context,
 		  XP_Bool save_history)
 {
+	(void)context; (void)save_history;
 	return NULL;
 }
 
@@ -48,6 +50,7 @@ FE_RestructureGridWindow(MWContext *context,
 			 int32 width,
 			 int32 height)
 {
+	(void)context; (void)x; (void)y; (void)width; (void)height;
 }
 
 MWContext *
@@ -64,6 +67,7 @@ FE_MakeGridWindow(MWContext *old_context,
 		  NET_ReloadMethod force_reload,
 		  Bool no_edge)
 {
+	(void)old_context; (void)hist_list; (void)history; (void)x; (void)y; (void)width; (void)height; (void)url_str; (void)window_name; (void)scrolling; (void)force_reload; (void)no_edge;
 	return NULL;
 }
 
@@ -72,10 +76,12 @@ FE_GetFullWindowSize(MWContext *context,
 		     int32 *width,
 		     int32 *height)
 {
+	(void)context; (void)width; (void)height;
 }
 
 void
 FE_GetEdgeMinSize(MWContext *context,
 		  int32 *size)
 {
+	(void)context; (void)size;
 }

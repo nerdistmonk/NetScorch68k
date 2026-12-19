@@ -825,6 +825,7 @@ lo_reuse_current_state(MWContext *context, lo_DocState *state,
 static void
 lo_reuse_current_subdoc(MWContext *context, LO_SubDocStruct *subdoc)
 {
+	(void)context;
 	if (subdoc == NULL)
 	{
 		return;
@@ -1623,6 +1624,7 @@ lo_align_subdoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 	int32 left_inner_pad;
 	int32 right_inner_pad;
 	LO_Element **line_array;
+	(void)state;
 
 	top_inner_pad = FEUNITS_X(table->inner_top_pad, context);
 	bottom_inner_pad = FEUNITS_X(table->inner_bottom_pad, context);
@@ -1843,6 +1845,7 @@ lo_align_cell(MWContext *context, lo_DocState *state, lo_TableCell *cell_ptr,
 	int32 bottom_inner_pad;
 	int32 left_inner_pad;
 	int32 right_inner_pad;
+	(void)state;
 
 	top_inner_pad = FEUNITS_X(table->inner_top_pad, context);
 	bottom_inner_pad = FEUNITS_X(table->inner_bottom_pad, context);
@@ -2629,6 +2632,7 @@ lo_RelayoutCaptionSubdoc(MWContext *context, lo_DocState *state, lo_TableCaption
         int32 hold_applet_list_count;
         int32 hold_embed_list_count;
 	int32 hold_current_layer_num;
+	(void)caption;
 
 	/*
 	 * Relayout is NOT allowed to block on images, so never
@@ -4769,6 +4773,7 @@ lo_BeginTableRowAttributes(MWContext *context,
 	lo_TableRow *table_row;
 	lo_table_span *span_rec;
 	char *bgcolor_from_style=NULL;
+	(void)context;
 #ifdef LOCAL_DEBUG
  fprintf(stderr, "lo_BeginTableRow called\n");
 #endif /* LOCAL_DEBUG */
@@ -4953,6 +4958,7 @@ void
 lo_EndTableRow(MWContext *context, lo_DocState *state, lo_TableRec *table)
 {
 	lo_TableRow *table_row;
+	(void)state;
 #ifdef LOCAL_DEBUG
  fprintf(stderr, "lo_EndTableRow called\n");
 #endif /* LOCAL_DEBUG */
@@ -6987,6 +6993,7 @@ lo_cell_rowspan_pass(MWContext *context, lo_TableRec *table, lo_cell_data XP_HUG
 static void
 lo_free_cell_record(MWContext *context, lo_DocState *state, lo_TableCell *cell)
 {
+	(void)context;
 	if (cell == NULL)
 	{
 		return;
@@ -8977,6 +8984,7 @@ static void lo_UpdateCaptionCellFromSubDoc( MWContext *context, lo_DocState *sta
  */
 static void lo_FreeCaptionCell( MWContext *context, lo_DocState *state, LO_CellStruct *cell_ele)
 {
+	(void)context; (void)state;
 	cell_ele->table_cell = NULL;
 	cell_ele->table_row = NULL;
 	cell_ele->table = NULL;

@@ -56,6 +56,7 @@ static JSBool
 num_isNaN(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -67,6 +68,7 @@ static JSBool
 num_isFinite(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -81,6 +83,7 @@ num_parseFloat(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     JSString *str;
     jsdouble d, *dp;
     jschar *ep;
+    (void)obj; (void)argc;
 
     str = js_ValueToString(cx, argv[0]);
     if (!str)
@@ -110,6 +113,7 @@ num_parseInt(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     jschar digitMax = '9';
     jschar lowerCaseBound = 'a';
     jschar upperCaseBound = 'A';
+    (void)obj;
     
     str = js_ValueToString(cx, argv[0]);
     if (!str)
@@ -323,6 +327,7 @@ num_toString(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 static JSBool
 num_valueOf(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     if (!JS_InstanceOf(cx, obj, &number_class, argv))
 	return JS_FALSE;
     *rval = OBJ_GET_SLOT(cx, obj, JSSLOT_PRIVATE);
@@ -456,6 +461,7 @@ js_NewDouble(JSContext *cx, jsdouble d)
 void
 js_FinalizeDouble(JSContext *cx, jsdouble *dp)
 {
+    (void)cx;
     *dp = NaN;
 }
 
@@ -582,6 +588,7 @@ js_DoubleToECMAInt32(JSContext *cx, jsdouble d, int32 *ip)
 {
     jsdouble two32 = 4294967296.0;
     jsdouble two31 = 2147483648.0;
+    (void)cx;
 
     if (!JSDOUBLE_IS_FINITE(d) || d == 0) {
         *ip = 0;
@@ -611,6 +618,7 @@ js_DoubleToECMAUint32(JSContext *cx, jsdouble d, uint32 *ip)
 {
     JSBool neg;
     jsdouble two32 = 4294967296.0;
+    (void)cx;
 
     if (!JSDOUBLE_IS_FINITE(d) || d == 0) {
         *ip = 0;

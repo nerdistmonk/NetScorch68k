@@ -456,6 +456,7 @@ lo_script_archive_exit_fn(URL_Struct *url_struct, int status, MWContext *context
     JSPrincipals *principals;
 #endif
     ETEvalStuff * stuff;
+    (void)status;
 
     data = (ScriptData *) url_struct->fe_data;
     stuff = (ETEvalStuff *) XP_NEW_ZAP(ETEvalStuff);
@@ -552,6 +553,7 @@ void
 lo_ScriptEvalExitFn(void * data, char * str, size_t len, char * wysiwyg_url, 
                     char * base_href, Bool valid)
 {
+    (void)len; (void)valid;
 
     /* we don't care about the strings here just kill them */
     XP_FREEIF(str);
@@ -572,6 +574,7 @@ void
 lo_StyleEvalExitFn(void * data, char * str, size_t len, char * wysiwyg_url, 
                     char * base_href, Bool valid)
 {
+    (void)len; (void)valid;
 
     /* we don't care about the strings here just kill them */
     XP_FREEIF(str);
@@ -925,6 +928,7 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
     lo_TopState *top_state;
     pa_DocData *doc_data;
     XP_Bool saw_archive=FALSE;
+    (void)obj;
 #ifdef DEBUG_ScriptPlugin
 	char * mimebuf = NULL;
 #endif

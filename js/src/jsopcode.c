@@ -552,6 +552,7 @@ static int
 CompareOffsets(const void *v1, const void *v2, void *arg)
 {
     const TableEntry *te1 = v1, *te2 = v2;
+    (void)arg;
 
     return te1->offset - te2->offset;
 }

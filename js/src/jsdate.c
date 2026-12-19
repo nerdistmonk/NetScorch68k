@@ -501,6 +501,7 @@ date_UTC(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     jsdouble array[MAXARGS];
     uintN loop;
     jsdouble d;
+    (void)obj;
 
     for (loop = 0; loop < MAXARGS; loop++) {
         if (loop < argc) {
@@ -715,6 +716,7 @@ date_parse(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     JSString *str;
     jsdouble result;
+    (void)obj; (void)argc;
 
     str = js_ValueToString(cx, argv[0]);
     if (!str)
@@ -747,6 +749,7 @@ static JSBool
 date_getTime(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
 
@@ -758,6 +761,7 @@ date_getYear(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -776,6 +780,7 @@ date_getFullYear(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -793,6 +798,7 @@ date_getUTCFullYear(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -810,6 +816,7 @@ date_getMonth(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -827,6 +834,7 @@ date_getUTCMonth(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -843,6 +851,7 @@ date_getDate(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -861,6 +870,7 @@ date_getUTCDate(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -877,6 +887,7 @@ date_getDay(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -895,6 +906,7 @@ date_getUTCDay(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -912,6 +924,7 @@ date_getHours(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -929,6 +942,7 @@ date_getUTCHours(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -946,6 +960,7 @@ date_getMinutes(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -963,6 +978,7 @@ date_getUTCMinutes(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -982,6 +998,7 @@ date_getUTCSeconds(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -1001,6 +1018,7 @@ date_getUTCMilliseconds(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -1018,6 +1036,7 @@ date_getTimezoneOffset(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     result = *date;
@@ -1036,6 +1055,7 @@ date_setTime(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble result;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
 
@@ -1315,6 +1335,7 @@ date_setYear(JSContext *cx, JSObject *obj, uintN argc,
     jsdouble result;
 
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
 
@@ -1364,6 +1385,7 @@ date_toGMTString(JSContext *cx, JSObject *obj, uintN argc,
     char buf[100];
     JSString *str;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
 
@@ -1507,6 +1529,7 @@ date_toLocaleString(JSContext *cx, JSObject *obj, uintN argc,
     JSString *str;
     PRMJTime split;
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
 
@@ -1551,6 +1574,7 @@ date_toSource(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     jsdouble *date;
     char buf[32], *bytes;
     JSString *str;
+    (void)argc;
 
     date = date_getProlog(cx, obj, argv);
     if (!date)
@@ -1578,6 +1602,7 @@ date_toString(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 	      jsval *rval)
 {
     jsdouble *date = date_getProlog(cx, obj, argv);
+    (void)argc;
     if (!date)
         return JS_FALSE;
     return date_format(cx, *date, rval);

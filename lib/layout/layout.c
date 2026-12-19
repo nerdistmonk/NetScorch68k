@@ -161,6 +161,7 @@ lo_InitDocLists(MWContext *context, lo_DocLists *doc_lists)
 {
 	LO_AnchorData **anchor_array;
 	int32 i;
+	(void)context;
 
     doc_lists->embed_list = NULL;
     doc_lists->embed_list_count = 0;
@@ -929,6 +930,7 @@ void LO_SetBackgroundImage( MWContext *context, char *pUrl )
 static void
 lo_load_user_backdrop(MWContext *context, lo_DocState *state)
 {
+	(void)state;
 	LO_SetBackgroundImage( context, Master_backdrop_url );
 }
 
@@ -1812,6 +1814,7 @@ lo_AddToUrlList(MWContext *context, lo_DocState *state,
 	XP_Block *ulist_array;
 #endif /* XP_WIN16 */
     lo_DocLists *doc_lists;
+    (void)context;
     
     doc_lists = lo_GetCurrentDocLists(state);
 
@@ -2442,6 +2445,7 @@ void
 lo_SaveSubdocTags(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
 	PA_Tag *tag_ptr;
+	(void)context;
 
 	tag->next = NULL;
 
@@ -2868,6 +2872,7 @@ lo_PointToLine (MWContext *context, lo_DocState *state, int32 x, int32 y)
 {
 	int32 line, start, middle, end;
 	LO_Element **line_array;
+	(void)context;
 #ifdef XP_WIN16
 	int32 line_add;
 #endif /* XP_WIN16 */
@@ -3056,6 +3061,7 @@ lo_RegionToLines (MWContext *context, lo_DocState *state, int32 x, int32 y,
 	int32 y2;
 	int32	topCrop;
 	int32	bottomCrop;
+	(void)width;
 	
 	/*
 		Set drawable lines to -1 (assuming error by default)
@@ -5007,6 +5013,7 @@ lo_GetLineEnds(MWContext *context, lo_DocState *state,
 	int32 line, LO_Element** retBegin, LO_Element** retEnd)
 {
 	LO_Element **line_array;
+	(void)context;
 
 	*retBegin = NULL;
 	*retEnd = NULL;
@@ -5564,6 +5571,7 @@ static void
 lo_process_deferred_image_info(void *closure)
 {
     setImageInfoClosure *c, *next_c;
+    (void)closure;
 
 	/* Don't allow reentrant calls. */
 	if (deferred_list_busy)
@@ -5623,6 +5631,7 @@ LO_SetImageInfo(MWContext *context, int32 ele_id, int32 width, int32 height)
 void
 lo_DeleteDocLists(MWContext *context, lo_DocLists *doc_lists)
 {
+	(void)context;
 	if ( doc_lists->url_list != NULL)
 	{
 		int i;
@@ -7776,6 +7785,7 @@ void lo_AppendLineFeed( MWContext *context, lo_DocState *state, LO_LinefeedStruc
 void lo_AppendLineListToLineArray( MWContext *context, lo_DocState *state, LO_Element *lastElementOnLineList)
 {
 	LO_Element **line_array;
+	(void)context;
 #ifdef XP_WIN16
 	int32 a_size;
 	int32 a_indx;

@@ -251,6 +251,7 @@ INTL_ConvCharCode (int         format_out,
 	INTL_CharSetInfo c = LO_GetDocumentCharacterSetInfo(doc_context);
 	XP_Bool is_metacharset_reload;
 	uint16 default_doc_csid = INTL_DefaultDocCharSetID(mwcontext);
+	(void)data_obj;
 /*
     Should this be ?
 	uint16 default_doc_csid = FE_DefaultDocCharSetID(mwcontext);

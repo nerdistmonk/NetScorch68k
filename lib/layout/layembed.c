@@ -1307,6 +1307,7 @@ lo_UpdateStateAfterEmbedLayout(lo_DocState *state,
 void
 LO_SetEmbedSize( MWContext *context, LO_EmbedStruct *embed, int32 width, int32 height )
 {
+	(void)context;
 	/* For now, just setting the embed's dimensions.  Do we need to lock/unlock layout here? */
 	embed->objTag.width = width;
 	embed->objTag.height = height;

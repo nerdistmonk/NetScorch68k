@@ -257,6 +257,7 @@ il_image_match(il_container *ic,          /* Candidate for match. */
     PRBool ic_sized = (ic->state >= IC_SIZED);
     NI_PixmapHeader *img_header = &ic->image->header;
     IL_IRGB *img_trans_pixel = img_header->transparent_pixel;
+    (void)req_depth;
 
     /* Allowable conditions for there to be a size match.  req_width and
        req_height both zero indicate usage of the image's natural size.
@@ -1142,6 +1143,7 @@ IL_UnCache(IL_Pixmap *pixmap)
 void
 IL_FreeMemory(IL_GroupContext *image_context, uint32 num_bytes)
 {
+    (void)image_context; (void)num_bytes;
     /* XXXM12N Implement me. */
 }
 

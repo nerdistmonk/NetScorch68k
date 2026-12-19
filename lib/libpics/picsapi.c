@@ -47,6 +47,7 @@ target_callback(CSLabel_t *pCSLabel,
 {
 	char * ratingname;
 	ClosureData *cd = (ClosureData *)pClosure;
+	(void)pCSParse;
 	
 	/* closed signifies that the parsing is done for that label */
     if(!cd || !closed)
@@ -121,6 +122,7 @@ parse_error_handler(CSLabel_t * pCSLabel, CSParse_t * pCSParse,
                              const char * token, char demark,
                              StateRet_t errorCode)
 {
+	(void)pCSLabel; (void)pCSParse; (void)token; (void)demark;
 	return errorCode;
 }
 
@@ -221,6 +223,7 @@ int PR_CALLBACK
 pics_pref_change(const char *pref_name, void *closure)
 {
     XP_Bool bool_rv;
+    (void)pref_name; (void)closure;
 
     if(!PREF_GetBoolPref(PICS_ENABLED_PREF, &bool_rv))
         pics_ratings_enabled = bool_rv;

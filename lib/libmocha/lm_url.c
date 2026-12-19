@@ -69,6 +69,7 @@ url_get_coord(JSContext *cx, JSURL *url, jsint slot, jsval *vp)
     int32 coord;
     LO_AnchorData *anchor_data;
     MWContext *context;
+    (void)cx;
 
     LO_LockLayout();
     context = url->url_decoder->window_context;
@@ -416,6 +417,7 @@ PR_STATIC_CALLBACK(JSBool)
 Url(JSContext *cx, JSObject *obj,
     uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -423,6 +425,7 @@ PR_STATIC_CALLBACK(JSBool)
 url_toString(JSContext *cx, JSObject *obj,
 	      uint argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)argv;
     return url_getProperty(cx, obj, INT_TO_JSVAL(URL_HREF), rval);
 }
 
@@ -438,6 +441,7 @@ lm_NewURL(JSContext *cx, MochaDecoder *decoder, LO_AnchorData *anchor_data,
     JSObject *obj;
     JSURL *url;
     JSString *str;
+    (void)document;
 
     if (!decoder->url_prototype) {
 	obj = JS_InitClass(cx, decoder->window_object, 
@@ -594,6 +598,7 @@ JSBool
 lm_GetURL(JSContext *cx, MochaDecoder *decoder, URL_Struct *url_struct)
 {
     MWContext *context;
+    (void)cx;
 
     context = decoder->window_context;
     if (!context) {
@@ -816,6 +821,7 @@ PR_STATIC_CALLBACK(JSBool)
 Location(JSContext *cx, JSObject *obj,
 	 uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -823,6 +829,7 @@ PR_STATIC_CALLBACK(JSBool)
 loc_toString(JSContext *cx, JSObject *obj,
 	      uint argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)argv;
     return loc_getProperty(cx, obj, INT_TO_JSVAL(URL_HREF), rval);
 }
 
@@ -832,6 +839,7 @@ loc_assign(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
     JSURL *url;
     jsval v;
     JSObject *locobj;
+    (void)id;
 
     if (!JS_InstanceOf(cx, obj, &lm_location_class, NULL))  {
         if(!JS_LookupProperty(cx, obj, lm_location_str, &v))  {
@@ -856,6 +864,7 @@ PR_STATIC_CALLBACK(JSBool)
 loc_reload(JSContext *cx, JSObject *obj,
 	   uint argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)rval;
     if (!JS_InstanceOf(cx, obj, &lm_location_class, argv))
         return JS_FALSE;
     return url_load(cx, obj, get_url_string(cx, obj),
@@ -870,6 +879,7 @@ loc_replace(JSContext *cx, JSObject *obj,
 {
     JSURL *url;
     JSBool ans;
+    (void)argc;
 
     if (!(url = JS_GetInstancePrivate(cx, obj, &lm_location_class, argv)))
         return JS_FALSE;

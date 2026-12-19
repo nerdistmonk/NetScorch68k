@@ -182,6 +182,7 @@ PRIVATE int jsacf_write(NET_StreamClass *stream, CONST char *buf, int32 len)
 
 PRIVATE unsigned int jsacf_write_ready(NET_StreamClass *stream)
 {	
+    (void)stream;
     return MAX_WRITE_READY;
 }
 
@@ -198,6 +199,7 @@ PRIVATE void jsacf_complete(NET_StreamClass *stream)
 PRIVATE void jsacf_abort(NET_StreamClass *stream, int status)
 {
 	JSACF_Object *obj=stream->data_object;	
+	(void)status;
     jsacf_loading = FALSE;
 //    FE_Alert(obj->context, CONFIG_LOAD_ABORTED);
     PR_Free(obj);
@@ -214,6 +216,7 @@ NET_JavaScriptAutoConfig(int fmt, void *data_obj, URL_Struct *URL_s, MWContext *
 {
     JSACF_Object		*obj;
     NET_StreamClass	*stream;
+    (void)fmt; (void)data_obj; (void)URL_s;
 
 #ifdef LATER
     if (!jsacf_loading) {
@@ -258,11 +261,12 @@ NET_JavaScriptAutoConfig(int fmt, void *data_obj, URL_Struct *URL_s, MWContext *
 
 
 void jsacf_exit_routine(URL_Struct *URL_s, int status, MWContext *window_id)
-{}
+{ (void)URL_s; (void)status; (void)window_id; }
 
 PRIVATE void
 simple_exit(URL_Struct *URL_s, int status, MWContext *window_id)
 {
+	(void)window_id;
 	if(status != MK_CHANGING_CONTEXT)
 		NET_FreeURLStruct(URL_s);
 }

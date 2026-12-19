@@ -267,6 +267,7 @@ PRMJ_DSTOffset(PRInt64 time)
 #ifdef XP_MAC
     MachineLocation  machineLocation;
     PRInt64 dlsOffset;
+    (void)time;
     /*	Get the information about the local machine, including
      *	its GMT offset and its daylight savings time info.
      *	Convert each into wides that we can add to

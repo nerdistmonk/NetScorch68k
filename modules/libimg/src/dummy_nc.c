@@ -90,6 +90,7 @@ dum_TitleObserver(XP_Observable observerable, XP_ObservableMsg msg,
     IL_MessageData *data = (IL_MessageData*)message_data;
     MWContext *context; 
     dum_TitleObsClosure *title_obs_closure = (dum_TitleObsClosure *)closure;    
+    (void)observerable;
     context = (MWContext *)title_obs_closure->context;
 
     switch(msg){

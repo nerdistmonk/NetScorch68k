@@ -115,6 +115,7 @@ PR_STATIC_CALLBACK(JSBool)
 FormArray(JSContext *cx, JSObject *obj,
 	  uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -503,6 +504,7 @@ PR_STATIC_CALLBACK(JSBool)
 Form(JSContext *cx, JSObject *obj,
      uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -540,6 +542,7 @@ form_reset(JSContext *cx, JSObject *obj,
     JSForm *form;
     lo_FormData *form_data;
     LO_Element **ele_list;
+    (void)argc; (void)rval;
 
     if (!form_native_prolog(cx, obj, argv, &form, &form_data))
         return JS_FALSE;
@@ -562,6 +565,7 @@ form_submit(JSContext *cx, JSObject *obj,
     MochaDecoder *decoder;
     MWContext *context;
     LO_Element **ele_list, *element;
+    (void)argc; (void)rval;
 
     if (!form_native_prolog(cx, obj, argv, &form, &form_data))
         return JS_FALSE;
@@ -611,6 +615,7 @@ form_event(MWContext *context, LO_Element *element, JSEvent *event, char *method
     JSForm *form;
     JSBool ok;
     jsval rval;
+    (void)method;
 
     if (element->type != LO_FORM_ELE &&
 	(element->type != LO_IMAGE || !element->lo_image.image_attr)) {

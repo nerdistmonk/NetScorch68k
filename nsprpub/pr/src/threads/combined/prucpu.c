@@ -270,6 +270,7 @@ static void PR_CALLBACK _PR_CPU_Idle(void *_cpu)
 
 PR_IMPLEMENT(void) PR_SetConcurrency(PRUintn numCPUs)
 {
+    (void)numCPUs;
 #if !defined(_PR_GLOBAL_THREADS_ONLY) && !defined(_PR_LOCAL_THREADS_ONLY)
 
     PRUintn newCPU;

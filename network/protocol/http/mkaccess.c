@@ -606,6 +606,7 @@ NET_BuildAuthString(MWContext * context, URL_Struct *URL_s,
 {
 	char * address = URL_s->address;
 	net_AuthStruct * auth_s = net_CheckForAuthorization(address, FALSE);
+	(void)context;
 
 	if(!auth_s)
 #if defined(XP_WIN) && defined(MOZILLA_CLIENT)
@@ -787,6 +788,7 @@ net_http_password_data_interp(
 	PCNameValueArray * array;
 	char *username, *password;
 	char *address, *realm;
+	(void)module;
 
 	array = PC_CharToNameValueArray(data, data_len);
 
@@ -857,6 +859,7 @@ NET_AskForAuthString(MWContext *context,
 	int32 len=0;
 	int status;
 	PRBool re_authorize=FALSE;
+	(void)prot_template;
 
 	TRACEMSG(("Entering NET_AskForAuthString"));
 
@@ -1722,6 +1725,7 @@ MODULE_PRIVATE int PR_CALLBACK
 NET_CookieBehaviorPrefChanged(const char * newpref, void * data)
 {
 	int32	n;
+	(void)newpref; (void)data;
 	PREF_GetIntPref(pref_cookieBehavior, &n);
 	NET_SetCookieBehaviorPref((NET_CookieBehaviorEnum)n);
 	return PREF_NOERROR;
@@ -1731,6 +1735,7 @@ MODULE_PRIVATE int PR_CALLBACK
 NET_CookieWarningPrefChanged(const char * newpref, void * data)
 {
 	Bool	x;
+	(void)newpref; (void)data;
 	PREF_GetBoolPref(pref_warnAboutCookies, &x);
 	NET_SetCookieWarningPref(x);
 	return PREF_NOERROR;
@@ -1741,6 +1746,7 @@ NET_CookieScriptPrefChanged(const char * newpref, void * data)
 {
     char    s[64];
     int len = sizeof(s);
+    (void)newpref; (void)data;
 	*s='\0';
     PREF_GetCharPref(pref_scriptName, s, &len);
     NET_SetCookieScriptPref(s);
@@ -1815,6 +1821,7 @@ NET_GetCookie(MWContext * context, char * address)
 
 	/* return string to build */
 	char * rv=0;
+	(void)context;
 
 	/* disable cookie's if the user's prefs say so
 	 */
@@ -3193,6 +3200,7 @@ PRIVATE
 char *net_generate_auth_string(URL_Struct *url_s,
 							   net_AuthStruct *auth_s)
 {
+	(void)url_s;
 	if (!auth_s)
 		return NULL;
 
@@ -3317,6 +3325,7 @@ NET_BuildProxyAuthString(MWContext * context,
 						 const char *request, size_t request_len)
 {
 	net_AuthStruct * auth_s = net_CheckForProxyAuth(proxy_addr);
+	(void)context;
 
 	if (auth_s && auth_s->digest) {
 		PR_FREEIF(auth_s->auth_string);
@@ -3936,5 +3945,6 @@ after_stats:
 MODULE_PRIVATE void
 NET_DisplayCookieInfoAsHTML(ActiveEntry * cur_entry)
 {
+	(void)cur_entry;
 }
 #endif

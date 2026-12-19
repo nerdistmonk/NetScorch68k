@@ -334,6 +334,7 @@ PRIVATE PACF_Node * pacf_proxy_is_down(MWContext *context,
 				       short socks_port) {
     XP_List *cur = pacf_all_nodes;
     PACF_Node *node;
+    (void)context;
 
     while ((node = (PACF_Node *)XP_ListNextObject(cur)) != NULL) {
 	if ((proxy_addr && node->addr && !PL_strcmp(node->addr, proxy_addr)) ||
@@ -765,6 +766,7 @@ PRIVATE int pacf_write(NET_StreamClass *stream, CONST char *buf, int32 len) {
 }
 
 PRIVATE unsigned int pacf_write_ready(NET_StreamClass *stream) {	
+    (void)stream;
     return MAX_WRITE_READY;
 }
 
@@ -882,6 +884,7 @@ out:
 
 PRIVATE void pacf_abort(NET_StreamClass *stream, int status) {
 	PACF_Object *obj=stream->data_object;	
+	(void)status;
     pacf_loading = FALSE;
 		FE_Alert(obj->context, XP_GetString(XP_GLOBAL_CONFIG_LOAD_ABORTED));
     PR_Free(obj);
@@ -898,6 +901,7 @@ NET_ProxyAutoConfig(int fmt, void *data_obj, URL_Struct *URL_s,
 #ifdef MOCHA
     PACF_Object         *obj;
     NET_StreamClass     *stream;
+    (void)fmt; (void)data_obj;
 
     if (!pacf_loading) {
 	/*
@@ -951,6 +955,7 @@ NET_ProxyAutoConfig(int fmt, void *data_obj, URL_Struct *URL_s,
 static void pacf_restart_queued(URL_Struct *URL_s, int status,
 				MWContext *window_id) {
     XP_StatStruct st;
+    (void)URL_s;
 
 	/* We want to fail silently if we're loading a pad pac and fail,
 	 * so fall through to bottom and load the queued url. */
@@ -1096,6 +1101,7 @@ MODULE_PRIVATE char *pacf_find_proxies_for_url(MWContext *context,
     char *bad_url = NULL;
     char *result = NULL;
     JSBool ok;
+    (void)context;
 
 	if(!URL_s)
 		return NULL;
@@ -1261,6 +1267,7 @@ out:
 MODULE_PRIVATE JSBool PR_CALLBACK
 proxy_isPlainHostName(JSContext *mc, JSObject *obj, unsigned int argc, 
 					  jsval *argv, jsval *rval) {
+					      (void)mc; (void)obj;
     if (argc >= 1 && JSVAL_IS_STRING(argv[0])) {
 	const char *h = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
 
@@ -1282,6 +1289,7 @@ MODULE_PRIVATE JSBool PR_CALLBACK
 proxy_dnsDomainLevels(JSContext *mc, JSObject *obj, unsigned int argc, 
 					  jsval *argv, jsval *rval) {
     int i = 0;
+    (void)mc; (void)obj;
 
     if (argc >= 1 && JSVAL_IS_STRING(argv[0])) {
 	const char *h = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
@@ -1303,6 +1311,7 @@ proxy_dnsDomainLevels(JSContext *mc, JSObject *obj, unsigned int argc,
 MODULE_PRIVATE JSBool PR_CALLBACK
 proxy_dnsDomainIs(JSContext *mc, JSObject *obj, unsigned int argc, 
 				  jsval *argv, jsval *rval) {
+				      (void)mc; (void)obj;
     if (argc >= 2 && JSVAL_IS_STRING(argv[0]) && JSVAL_IS_STRING(argv[1])) {
 	const char *h = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
 	const char *p = JS_GetStringBytes(JSVAL_TO_STRING(argv[1]));
@@ -1325,6 +1334,7 @@ proxy_dnsDomainIs(JSContext *mc, JSObject *obj, unsigned int argc,
 MODULE_PRIVATE JSBool PR_CALLBACK
 proxy_localHostOrDomainIs(JSContext *mc, JSObject *obj, unsigned int argc, 
 						  jsval *argv, jsval *rval) {
+						      (void)mc; (void)obj;
     if (argc >= 2 && JSVAL_IS_STRING(argv[0]) && JSVAL_IS_STRING(argv[1])) {
 	const char *h = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
 	const char *p = JS_GetStringBytes(JSVAL_TO_STRING(argv[1]));
@@ -1355,6 +1365,7 @@ proxy_localHostOrDomainIs(JSContext *mc, JSObject *obj, unsigned int argc,
 MODULE_PRIVATE JSBool PR_CALLBACK
 proxy_isResolvable(JSContext *mc, JSObject *obj, unsigned int argc, 
 				   jsval *argv, jsval *rval) {
+				       (void)mc; (void)obj;
     if (argc >= 1 && JSVAL_IS_STRING(argv[0])) {
 	const char *h = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
 	PRHostEnt *hp = NULL;
@@ -1471,6 +1482,7 @@ PRIVATE char *proxy_dns_resolve(const char *host) {
 MODULE_PRIVATE JSBool PR_CALLBACK
 proxy_dnsResolve(JSContext *mc, JSObject *obj, unsigned int argc, 
 				 jsval *argv, jsval *rval) {
+				     (void)obj;
     if (argc >= 1 && JSVAL_IS_STRING(argv[0])) {
 	const char *host = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
 	char *ip = proxy_dns_resolve(host);
@@ -1496,6 +1508,7 @@ proxy_myIpAddress(JSContext *mc, JSObject *obj, unsigned int argc,
 				  jsval *argv, jsval *rval) {
     static XP_Bool initialized = FALSE;
     static char *my_address = NULL;
+    (void)obj; (void)argc; (void)argv;
 
     if (!initialized) {
 	char name[100];
@@ -1563,6 +1576,7 @@ PRIVATE unsigned long convert_addr(const char *ip) {
 MODULE_PRIVATE JSBool PR_CALLBACK
 proxy_isInNet(JSContext *mc, JSObject *obj, unsigned int argc, 
 			  jsval *argv, jsval *rval) {
+			      (void)mc; (void)obj;
     if (argc >= 3 &&
 	JSVAL_IS_STRING(argv[0]) &&
 	JSVAL_IS_STRING(argv[1]) &&
@@ -1601,6 +1615,7 @@ proxy_isInNet(JSContext *mc, JSObject *obj, unsigned int argc,
 MODULE_PRIVATE JSBool PR_CALLBACK
 proxy_regExpMatch(JSContext *mc, JSObject *obj, unsigned int argc, 
 				  jsval *argv, jsval *rval) {
+				      (void)mc; (void)obj;
     if (argc >= 2 && JSVAL_IS_STRING(argv[0]) && JSVAL_IS_STRING(argv[1])) {
 	const char *url = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
 	const char *pat = JS_GetStringBytes(JSVAL_TO_STRING(argv[1]));
@@ -1620,6 +1635,7 @@ PRIVATE
 struct tm * get_struct_tm(JSContext *mc,
 			  unsigned int *argc, jsval *argv) {
     time_t now = time(NULL);
+    (void)mc;
 
     if (*argc > 0 &&  JSVAL_IS_STRING(argv[*argc-1])) {
 	const char *laststr = JS_GetStringBytes(JSVAL_TO_STRING(argv[*argc-1]));
@@ -1642,6 +1658,7 @@ PRIVATE int get_no(const char *nam, char *arr) {
 PRIVATE int get_em(JSContext *mc, int argc, jsval *argv,
 		   int *d, int *m, int *y) {
     int i=0;
+    (void)mc;
 
     *m = *d = *y = -1;
 
@@ -1693,6 +1710,7 @@ proxy_dateRange(JSContext *mc, JSObject *obj, unsigned int argc,
 				jsval *argv, jsval *rval) {
     int d1, d2, m1, m2, y1, y2;
     struct tm *tms = get_struct_tm(mc, &argc, argv);
+    (void)obj;
 
     d1 = d2 = m1 = m2 = y1 = y2 = -1;
 
@@ -1722,6 +1740,7 @@ proxy_weekdayRange(JSContext *mc, JSObject *obj, unsigned int argc,
 				   jsval *argv, jsval *rval) {
     struct tm *tms = get_struct_tm(mc, &argc, argv);
     int i=0, j=0;
+    (void)obj;
 
     if (argc >= 1)
 	i = get_no(JS_GetStringBytes(JSVAL_TO_STRING(argv[0])), weekdays);
@@ -1744,6 +1763,7 @@ proxy_timeRange(JSContext *mc, JSObject *obj, unsigned int argc,
 				jsval *argv, jsval *rval) {
 	int32 secondsA=0, secondsB=0, secondsC=0;
     struct tm *tms = get_struct_tm(mc, &argc, argv);
+    (void)obj;
 
 	if(argc == 1) {
 		secondsA = JSVAL_TO_INT(argv[0])*60*60;

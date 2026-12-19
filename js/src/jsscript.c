@@ -359,6 +359,7 @@ script_freeze(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     uint32 len;
     void *buf;
     JSString *str;
+    (void)argc;
 
     if (!JS_InstanceOf(cx, obj, &js_ScriptClass, argv))
 	return JS_FALSE;
@@ -525,6 +526,7 @@ script_finalize(JSContext *cx, JSObject *obj)
 static JSBool
 script_call(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)obj;
     return script_exec(cx, JSVAL_TO_OBJECT(argv[-2]), argc, argv, rval);
 }
 

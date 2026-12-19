@@ -407,6 +407,7 @@ PRIVATE StateRet_t callErrorHandler(CSParse_t * pCSParse,
 				    char demark, StateRet_t errorCode)
 {
     char * token = HTChunk_data(pCSParse->token);
+    (void)errorCode;
     /* --- BEGIN removed compiler warning by mharmsen@netscape.com on 7/9/97 --- */
     pCSParse->pParseContext->pTokenError = (char *)errorLocation;
     /* --- END removed compiler warning by mharmsen@netscape.com on 7/9/97 --- */

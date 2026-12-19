@@ -852,6 +852,7 @@ void
 xp_InitChrome(void *proto_win, Chrome *chrome, int width, int height,
 	      PRBool isModal)
 {
+    (void)isModal;
     PORT_Memset(chrome, 0, sizeof(Chrome));
     chrome->type = MWContextDialog;
     chrome->w_hint = width;

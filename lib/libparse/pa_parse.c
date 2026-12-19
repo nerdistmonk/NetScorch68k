@@ -1799,6 +1799,7 @@ PA_MDLAbort(NET_StreamClass *stream, int status)
 	void *data_object=stream->data_object;
     pa_DocData *doc_data;
     Bool is_main_context_stream;	
+    (void)status;
     /*
      * This MDL document is complete
      */

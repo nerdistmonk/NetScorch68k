@@ -2222,6 +2222,7 @@ void DIR_SetPassword (DIR_Server *s, const char *password)
 
 XP_Bool DIR_IsEscapedAttribute (DIR_Server *s, const char *attrib)
 {
+	(void)s;
 	/* We're not exposing this setting in JS prefs right now, but in case we
 	 * might want to in the future, leave the DIR_Server* in the prototype.
 	 */

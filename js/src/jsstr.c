@@ -104,6 +104,7 @@ str_escape(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     jsdouble d;
     const char digits[] = {'0', '1', '2', '3', '4', '5', '6', '7',
                            '8', '9', 'A', 'B', 'C', 'D', 'E', 'F' };
+    (void)obj;
 
     if (argc > 1) {
         if (!js_ValueToNumber(cx, argv[1], &d))
@@ -183,6 +184,7 @@ str_unescape(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     const jschar *chars;
     jschar *newchars;
     jschar ch;
+    (void)obj; (void)argc;
 
     str = js_ValueToString(cx, argv[0]);
     if (!str)
@@ -246,6 +248,7 @@ static JSPropertySpec string_props[] = {
 static JSBool
 str_delProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
+    (void)obj;
     /* Make delete s.length fail even though length is in s.__proto__. */
     if (id == ATOM_KEY(cx->runtime->atomState.lengthAtom))
 	*vp = JSVAL_FALSE;
@@ -338,6 +341,7 @@ static JSBool
 str_quote(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     JSString *str;
+    (void)argc; (void)argv;
 
     str = js_ValueToString(cx, OBJECT_TO_JSVAL(obj));
     if (!str)
@@ -408,6 +412,7 @@ str_toString(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 static JSBool
 str_valueOf(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     if (!JS_InstanceOf(cx, obj, &string_class, argv))
 	return JS_FALSE;
     *rval = OBJ_GET_SLOT(cx, obj, JSSLOT_PRIVATE);
@@ -478,6 +483,7 @@ str_toLowerCase(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     JSString *str;
     size_t i, n;
     jschar *s, *news;
+    (void)argc; (void)argv;
 
     str = js_ValueToString(cx, OBJECT_TO_JSVAL(obj));
     if (!str)
@@ -506,6 +512,7 @@ str_toUpperCase(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     JSString *str;
     size_t i, n;
     jschar *s, *news;
+    (void)argc; (void)argv;
 
     str = js_ValueToString(cx, OBJECT_TO_JSVAL(obj));
     if (!str)
@@ -534,6 +541,7 @@ str_charAt(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     jsdouble d;
     size_t index;
     jschar buf[2];
+    (void)argc;
 
     str = js_ValueToString(cx, OBJECT_TO_JSVAL(obj));
     if (!str)
@@ -564,6 +572,7 @@ str_charCodeAt(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     JSString *str;
     jsdouble d;
     size_t index;
+    (void)argc;
 
     str = js_ValueToString(cx, OBJECT_TO_JSVAL(obj));
     if (!str)
@@ -1135,6 +1144,7 @@ replace_glob(JSContext *cx, jsint count, GlobData *data)
     size_t leftoff, leftlen, replen, growth;
     const jschar *left;
     jschar *chars;
+    (void)count;
 
     rdata = (ReplaceData *)data;
     str = data->str;
@@ -1803,24 +1813,28 @@ tagify_value(JSContext *cx, JSObject *obj, jsval *argv,
 static JSBool
 str_bold(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "B", NULL, NULL, rval);
 }
 
 static JSBool
 str_italics(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "I", NULL, NULL, rval);
 }
 
 static JSBool
 str_fixed(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "TT", NULL, NULL, rval);
 }
 
 static JSBool
 str_fontsize(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify_value(cx, obj, argv, "FONT SIZE", "FONT", rval);
 }
 
@@ -1828,54 +1842,63 @@ static JSBool
 str_fontcolor(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 	      jsval *rval)
 {
+    (void)argc;
     return tagify_value(cx, obj, argv, "FONT COLOR", "FONT", rval);
 }
 
 static JSBool
 str_link(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify_value(cx, obj, argv, "A HREF", "A", rval);
 }
 
 static JSBool
 str_anchor(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify_value(cx, obj, argv, "A NAME", "A", rval);
 }
 
 static JSBool
 str_strike(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "STRIKE", NULL, NULL, rval);
 }
 
 static JSBool
 str_small(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "SMALL", NULL, NULL, rval);
 }
 
 static JSBool
 str_big(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "BIG", NULL, NULL, rval);
 }
 
 static JSBool
 str_blink(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "BLINK", NULL, NULL, rval);
 }
 
 static JSBool
 str_sup(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "SUP", NULL, NULL, rval);
 }
 
 static JSBool
 str_sub(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     return tagify(cx, obj, argv, "SUB", NULL, NULL, rval);
 }
 
@@ -1957,6 +1980,7 @@ str_fromCharCode(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     uintN i;
     uint16 code;
     JSString *str;
+    (void)obj;
 
     chars = JS_malloc(cx, (argc + 1) * sizeof(jschar));
     if (!chars)

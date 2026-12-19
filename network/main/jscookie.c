@@ -228,6 +228,7 @@ PR_STATIC_CALLBACK(JSBool)
 cookie_accept(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval * rval)
 {
     JSCookieData *data;
+    (void)argc; (void)rval;
 
     if (!(data = (JSCookieData*)JS_GetInstancePrivate(cx, obj, &js_cookie_class, argv)))
         return JS_FALSE;
@@ -245,6 +246,7 @@ PR_STATIC_CALLBACK(JSBool)
 cookie_reject(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval * rval)
 {
     JSCookieData *data;
+    (void)argc; (void)rval;
 
     if (!(data = (JSCookieData*)JS_GetInstancePrivate(cx, obj, &js_cookie_class, argv)))
         return JS_FALSE;
@@ -262,6 +264,7 @@ PR_STATIC_CALLBACK(JSBool)
 cookie_ask(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval * rval)
 {
     JSCookieData *data;
+    (void)argc; (void)rval;
 
     if (!(data = (JSCookieData*)JS_GetInstancePrivate(cx, obj, &js_cookie_class, argv)))
         return JS_FALSE;
@@ -314,6 +317,7 @@ cookie_confirm(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval * rva
 PR_STATIC_CALLBACK(JSBool)
 cookie_filter_trace(JSContext *cx, JSObject * obj, uint argc, jsval *argv, jsval * rval)
 {
+        (void)obj; (void)rval;
 
         if (argc > 0)
                 {
@@ -422,6 +426,7 @@ jscookie_ErrorReporter(JSContext *cx, const char *message, JSErrorReport *report
 {
     char *msg = NULL;
     MWContext *context;
+    (void)cx; (void)message;
     
     context = XP_FindSomeContext();
     if(!context || !report)
@@ -529,6 +534,7 @@ JSCF_Execute(
     jsval filter_arg; /* we will this in with the message object we create. */
     JSObject *cookie_obj;
     JSCookieData *cookie_data;
+    (void)mwcontext;
 
     if (!script_name)
         return JSCF_error;

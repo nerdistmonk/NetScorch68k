@@ -67,6 +67,7 @@ lo_selection_hack_painter_func(void *drawable,
                                FE_Region update_region)
 {
     LO_SelectionHackStruct *hack = (LO_SelectionHackStruct *)CL_GetLayerClientData(layer);
+    (void)update_region;
 
     FE_SetDrawable(hack->context, drawable);
     
@@ -169,6 +170,7 @@ lo_NormalizeStartAndEndOfSelection(LO_TextStruct *text, int32 *start,
 void
 LO_DUMP_RECT(XP_Rect *rect)
 {
+    (void)rect;
     XP_TRACE(("Compositing rectangle: [%3d,%3d]  %d x %d\n", rect->left, rect->top,
               rect->right - rect->left, rect->bottom - rect->top));
 }
@@ -185,6 +187,7 @@ lo_DisplaySubtext(MWContext *context, LO_TextStruct *text,
                   int32 start_pos, int32 end_pos, Bool need_bg,
                   CL_Layer *sel_layer)
 {
+    (void)need_bg;
     lo_NormalizeStartAndEndOfSelection(text, &start_pos, &end_pos);
     /* If we have to draw, go through the compositor */
     if (context->compositor) {
@@ -219,6 +222,7 @@ lo_DisplayText(MWContext *context,
 	int32 p1, p2;
 	LO_TextAttr tmp_attr;
 	LO_TextAttr *hold_attr;
+	(void)need_bg;
 
 	/* Blinking text elements are placed in a separate layer */
     if (context->compositor && text->text_attr->attrmask & LO_ATTR_BLINK)

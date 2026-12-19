@@ -356,6 +356,7 @@ il_alpha_mask(
     int mask_bit;               /* next bit to write in setmask32 */
     
     uint32 *m = ((uint32*)maskp) + (x_offset >> 5);
+    (void)HasAlphaCh;
     mask_bit = ~x_offset & 0x1f;
 
     XP_ASSERT(mask_len);

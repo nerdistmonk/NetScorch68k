@@ -90,6 +90,7 @@ bool_toString(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 static JSBool
 bool_valueOf(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc;
     if (!JS_InstanceOf(cx, obj, &boolean_class, argv))
 	return JS_FALSE;
     *rval = OBJ_GET_SLOT(cx, obj, JSSLOT_PRIVATE);

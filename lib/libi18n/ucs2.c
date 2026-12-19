@@ -479,6 +479,7 @@ PRIVATE void UnloadUCS2Table(uint16 csid, uTable *utblPtr, int from)
 {
 	/* We need to add reference count here */
 	Handle tableHandle;
+	(void)utblPtr;
 	switch(csid)
 	{
 		case CS_ASCII:
@@ -1354,6 +1355,7 @@ PUBLIC uint32    INTL_UnicodeToStrLen(
     uint32 ustrlen
 )
 {
+	(void)ustr;
 	/* for now, put a dump algorithm to caculate the length */
 	return ustrlen * ((encoding & MULTIBYTE) ?  4 : 1) + 1;
 }
@@ -1764,6 +1766,7 @@ PUBLIC uint32    INTL_TextToUnicodeLen(
     uint32			 srclen
 )
 {
+	(void)encoding; (void)src;
 	/* for now, put a dump algorithm to caculate the length */
 	return srclen + 1;
 }

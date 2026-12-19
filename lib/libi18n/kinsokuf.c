@@ -38,6 +38,7 @@ extern const char *ProhibitEnd_CNS[];
 
 PUBLIC const char *INTL_NonBreakingSpace(uint16 win_csid)
 {
+        (void)win_csid;
 
 #ifdef XP_MAC
         return "\07";		/* 0x07 */

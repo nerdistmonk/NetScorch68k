@@ -31,6 +31,7 @@ FE_GetPSIconDimensions(int icon_number,
 		       int *width,
 		       int *height)
 {
+	(void)icon_number; (void)width; (void)height;
 }
 
 /* Fill in the bits of an icon for the PostScript front end. */
@@ -39,5 +40,6 @@ FE_GetPSIconData(int icon_number,
 		 IL_Pixmap *image,
 		 IL_Pixmap *mask)
 {
+	(void)icon_number; (void)image; (void)mask;
 	return FALSE;
 }

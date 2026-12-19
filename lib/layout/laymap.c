@@ -275,6 +275,7 @@ lo_remove_named_map(MWContext *context, lo_DocState *state, char *map_name)
 {
 	lo_MapRec *prev_map;
 	lo_MapRec *map_list;
+	(void)context;
 
 	if (map_name == NULL)
 	{
@@ -673,6 +674,7 @@ lo_MapRec *
 lo_FindNamedMap(MWContext *context, lo_DocState *state, char *map_name)
 {
 	lo_MapRec *map_list;
+	(void)context;
 
 	if (map_name == NULL)
 	{
@@ -830,6 +832,7 @@ lo_MapXYToAnchorData(MWContext *context, lo_DocState *state,
 			lo_MapRec *map, int32 x, int32 y)
 {
 	lo_MapAreaRec *areas;
+	(void)context; (void)state;
 
 	if (map == NULL)
 	{

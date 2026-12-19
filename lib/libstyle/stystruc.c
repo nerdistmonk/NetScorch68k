@@ -63,6 +63,7 @@ static XP_AllocStructInfo SS_StyleStructAlloc =
 void
 SS_freeSSNumber(SS_StyleStruct *self, SS_Number *obj)
 {
+	(void)self;
 	if(!obj)
 		return;
 
@@ -74,6 +75,7 @@ SS_Number *
 SS_newSSNumber(SS_StyleStruct *self, double value, char *units)
 {
     SS_Number *new_num;
+    (void)self;
 
 	if(!units)
 	{

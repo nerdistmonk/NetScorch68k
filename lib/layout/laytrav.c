@@ -54,6 +54,7 @@ LO_Element * lo_tv_GetFirstLayoutElement( lo_DocState *state )
 LO_Element * lo_tv_GetNextLayoutElement( lo_DocState *state, LO_Element *curr_ele, Bool skipContainers )
 {
 	LO_Element *next;
+	(void)state;
 
 	next = curr_ele->lo_any.next;
 	if (skipContainers == FALSE && curr_ele->lo_any.type == LO_CELL) {

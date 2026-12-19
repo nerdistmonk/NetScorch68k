@@ -180,6 +180,7 @@ static JSClass mimetype_class =
 PR_STATIC_CALLBACK(JSBool)
 MimeType(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -397,6 +398,7 @@ static JSClass plugin_class =
 PR_STATIC_CALLBACK(JSBool)
 Plugin(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -676,6 +678,7 @@ PR_STATIC_CALLBACK(JSBool)
 PluginList(JSContext *cx, JSObject *obj,
 	 uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -855,6 +858,7 @@ pluginlist_resolve_name(JSContext *cx, JSObject *obj, jsval id)
 JSBool PR_CALLBACK
 pluginlist_enumerate(JSContext *cx, JSObject *obj)
 {
+    (void)cx; (void)obj;
     return JS_TRUE;
 }
 
@@ -880,6 +884,7 @@ pluginlist_refresh(JSContext *cx, JSObject *obj,
     JSObject* navigator;
     MochaDecoder* decoder;
     NPError error = NPERR_NO_ERROR;
+    (void)rval;
 
     if (!(pluginlist = JS_GetInstancePrivate(cx, obj, &pluginlist_class, argv)))
         return JS_FALSE;

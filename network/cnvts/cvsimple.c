@@ -62,6 +62,7 @@ PRIVATE void
 simple_abort(NET_StreamClass *stream, int status)
 {
 	NET_SimpleStreamData* obj = (NET_SimpleStreamData*) stream->data_object;	
+	(void)status;
 
 	if ( obj && obj->bytes ) PR_Free(obj->bytes);
 	if ( obj ) PR_Free(obj);
@@ -95,6 +96,7 @@ simple_write(NET_StreamClass *stream, const char* str, int32 len)
 PRIVATE unsigned int
 simple_write_ready(NET_StreamClass *stream)
 {	
+	(void)stream;
 	return MAX_WRITE_READY;
 }
 
@@ -107,6 +109,7 @@ MODULE_PRIVATE NET_StreamClass*
 NET_SimpleStream(int fmt, void* data_obj, URL_Struct* URL_s, MWContext* w)
 {
 	NET_SimpleStreamData* obj;
+	(void)fmt; (void)URL_s;
 
 	if ( (obj = PR_NEWZAP(NET_SimpleStreamData)) == NULL ) {
 		return NULL;

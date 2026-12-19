@@ -53,6 +53,7 @@ extern int SEC_ERROR_NO_MEMORY;
 PRIVATE
 CSError_t spit(char* text, CSLabel_t * pCSMR, BOOL closed)
 {
+    (void)pCSMR;
     printf("%s %s\n", text, closed ? "closed" : "opened");
     return CSError_OK;
 }
@@ -61,6 +62,7 @@ LabelTargetCallback_t targetCallback;
 StateRet_t targetCallback(CSLabel_t * pCSMR, CSParse_t * pCSParse, CSLLTC_t target, BOOL closed, void * pVoid)
 {
     int change = closed ? -target : target;
+    (void)pVoid; (void)pCSMR; (void)pCSParse;
 
     Total += change;
     if (!ParseDebug)
@@ -75,6 +77,7 @@ StateRet_t parseErrorHandler(CSLabel_t * pCSLabel, CSParse_t * pCSParse,
 			     StateRet_t errorCode)
 {
     char space[256];
+    (void)pCSLabel;
     printf("%20s - %s:", pCSParse->pTargetObject->note, 
 	   pCSParse->currentSubState == SubState_X ? "SubState_X" : 
 	   pCSParse->currentSubState == SubState_N ? "SubState_N" : 

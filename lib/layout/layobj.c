@@ -1017,6 +1017,7 @@ lo_ProcessObjectTag(MWContext* context, lo_DocState* state, PA_Tag* tag, XP_Bool
 void
 lo_ProcessParamTag(MWContext* context, lo_DocState* state, PA_Tag* tag, XP_Bool blocked)
 {
+	(void)blocked;
 	if (tag->is_end == FALSE)
 	{
 		lo_TopState* top_state = state->top_state;
@@ -1155,6 +1156,7 @@ LO_NewObjectStream(FO_Present_Types format_out, void* type,
 	NET_StreamClass* stream = NULL;
 	lo_ObjectStack* top = (lo_ObjectStack*) urls->fe_data;
 	char* pluginName;
+	(void)format_out; (void)type;
 	
 	if (top != NULL && top->object != NULL &&
 		lo_IsObjectImageType(urls->content_type))

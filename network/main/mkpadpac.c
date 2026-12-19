@@ -75,6 +75,7 @@ MODULE_PRIVATE int PR_CALLBACK
 net_PadPacURLPrefChanged(const char *pref, void *data) {
 	char s[128];
     int len = sizeof(s);
+    (void)pref; (void)data;
 	memset(s, 0, len);
 
     PREF_GetCharPref(pref_padPacURL, s, &len);
@@ -86,6 +87,7 @@ net_PadPacURLPrefChanged(const char *pref, void *data) {
 MODULE_PRIVATE int PR_CALLBACK 
 net_EnablePadPrefChanged(const char *pref, void *data) {
 	XP_Bool x;
+	(void)pref; (void)data;
 	PREF_GetBoolPref(pref_enablePad, &x);
 	MK_PadEnabled=x;
 	return PREF_NOERROR;

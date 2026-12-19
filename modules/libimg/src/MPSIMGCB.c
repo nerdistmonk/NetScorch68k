@@ -22,6 +22,7 @@
 JMC_PUBLIC_API(void*)
 _PSIMGCB_getInterface(struct PSIMGCB* self, jint op, const JMCInterfaceID* iid, JMCException* *exc)
 {
+	(void)op;
 	if (memcmp(iid, &PSIMGCB_ID, sizeof(JMCInterfaceID)) == 0)
 		return PSIMGCBImpl2PSIMGCB(PSIMGCB2PSIMGCBImpl(self));
 	return _PSIMGCB_getBackwardCompatibleInterface(self, iid, exc);
@@ -33,6 +34,7 @@ JMC_PUBLIC_API(void)
 _PSIMGCB_addRef(struct PSIMGCB* self, jint op, JMCException* *exc)
 {
 	PSIMGCBImplHeader* impl = (PSIMGCBImplHeader*)PSIMGCB2PSIMGCBImpl(self);
+	(void)op; (void)exc;
 	impl->refcount++;
 }
 #endif
@@ -42,6 +44,7 @@ JMC_PUBLIC_API(void)
 _PSIMGCB_release(struct PSIMGCB* self, jint op, JMCException* *exc)
 {
 	PSIMGCBImplHeader* impl = (PSIMGCBImplHeader*)PSIMGCB2PSIMGCBImpl(self);
+	(void)op;
 	if (--impl->refcount == 0) {
 		PSIMGCB_finalize(self, exc);
 	}
@@ -52,6 +55,7 @@ _PSIMGCB_release(struct PSIMGCB* self, jint op, JMCException* *exc)
 JMC_PUBLIC_API(jint)
 _PSIMGCB_hashCode(struct PSIMGCB* self, jint op, JMCException* *exc)
 {
+	(void)op; (void)exc;
 	return (jint)self;
 }
 #endif
@@ -60,6 +64,7 @@ _PSIMGCB_hashCode(struct PSIMGCB* self, jint op, JMCException* *exc)
 JMC_PUBLIC_API(jbool)
 _PSIMGCB_equals(struct PSIMGCB* self, jint op, void* obj, JMCException* *exc)
 {
+	(void)op; (void)exc;
 	return self == obj;
 }
 #endif
@@ -70,6 +75,7 @@ _PSIMGCB_clone(struct PSIMGCB* self, jint op, JMCException* *exc)
 {
 	PSIMGCBImpl* impl = PSIMGCB2PSIMGCBImpl(self);
 	PSIMGCBImpl* newImpl = (PSIMGCBImpl*)malloc(sizeof(PSIMGCBImpl));
+	(void)op; (void)exc;
 	if (newImpl == NULL) return NULL;
 	memcpy(newImpl, impl, sizeof(PSIMGCBImpl));
 	((PSIMGCBImplHeader*)newImpl)->refcount = 1;
@@ -81,6 +87,7 @@ _PSIMGCB_clone(struct PSIMGCB* self, jint op, JMCException* *exc)
 JMC_PUBLIC_API(const char*)
 _PSIMGCB_toString(struct PSIMGCB* self, jint op, JMCException* *exc)
 {
+	(void)self; (void)op; (void)exc;
 	return NULL;
 }
 #endif
@@ -89,6 +96,7 @@ _PSIMGCB_toString(struct PSIMGCB* self, jint op, JMCException* *exc)
 JMC_PUBLIC_API(void)
 _PSIMGCB_finalize(struct PSIMGCB* self, jint op, JMCException* *exc)
 {
+	(void)op; (void)exc;
 	/* Override this method and add your own finalization here. */
 	XP_FREEIF(self);
 }

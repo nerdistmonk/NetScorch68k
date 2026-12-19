@@ -247,6 +247,7 @@ PRIVATE XP_Bool uCheckAndGenAlways1Byte(
 		uint16*				outlen
 )
 {
+	(void)shift; (void)state; (void)outbuflen;
 	/*	Don't check inlen. The caller should ensure it is larger than 0 */
 	*outlen = 1;
 	out[0] = in & 0xff;
@@ -265,6 +266,7 @@ PRIVATE XP_Bool uCheckAndGenAlways2Byte(
 		uint16*				outlen
 )
 {
+	(void)shift; (void)state;
 	if(outbuflen < 2)
 		return FALSE;
 	else
@@ -287,6 +289,7 @@ PRIVATE XP_Bool uCheckAndGenAlways2ByteShiftGR(
 		uint16*				outlen
 )
 {
+	(void)shift; (void)state;
 	if(outbuflen < 2)
 		return FALSE;
 	else
@@ -313,6 +316,7 @@ PRIVATE XP_Bool uCheckAndGenByTable(
 	uShiftCell* cell = &(shift->shiftcell[0]);
 	int16 itemnum = shift->numOfItem;
 	unsigned char inH, inL;
+	(void)state;
 	inH =	(in >> 8) & 0xff;
 	inL = (in & 0xff );
 	for(i=0;i<itemnum;i++)
@@ -344,6 +348,7 @@ PRIVATE XP_Bool uCheckAndGen2ByteGRPrefix8F( uShiftTable 			*shift,
 		uint16*				outlen
 )
 {
+	(void)shift; (void)state;
 	if(outbuflen < 3)
 		return FALSE;
 	else
@@ -366,6 +371,7 @@ PRIVATE XP_Bool uCheckAndGen2ByteGRPrefix8EA2( uShiftTable 			*shift,
 		uint16*				outlen
 )
 {
+	(void)shift; (void)state;
 	if(outbuflen < 4)
 		return FALSE;
 	else

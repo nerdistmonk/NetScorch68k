@@ -320,6 +320,7 @@ MODULE_PRIVATE int PR_CALLBACK
 NET_DNSExpirationPrefChanged(const char * newpref, void * data)
 {
 	int32 n;
+	(void)newpref; (void)data;
 	PREF_GetIntPref(pref_dnsExpiration, &n);
 	NET_SetDNSExpirationPref((int32)n);
 	return PREF_NOERROR;
@@ -1040,6 +1041,7 @@ NET_BeginConnect (CONST char   *url,
    	int status;
     char *host_string=0;
     PRSocketOptionData opt;
+    (void)prot_name; (void)socks_host; (void)socks_port;
 #ifdef MOZ_OFFLINE
 	if (NET_IsOffline())	/* if we're offline, ret error - dmb 11/25/96 */
 		return MK_OFFLINE;	

@@ -289,6 +289,7 @@ LO_RelayoutFromElement(MWContext *context, LO_Element *element)
   int32 leftMargin, topMargin;
   int32 width, height;
   lo_TopState *top_state = lo_FetchTopState(XP_DOCID(context));
+  (void)element;
 
   if (!top_state)
     return;
@@ -1079,6 +1080,7 @@ lo_rl_FitTable( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 
 static void lo_rl_ReHookupCellStructs(lo_TableRec *table)
 {
+	(void)table;
 	
 }
 
@@ -1751,6 +1753,7 @@ void lo_rl_ReflowDocState( MWContext *context, lo_DocState *state )
 void lo_PrepareElementForReuse( MWContext *context, lo_DocState *state, LO_Element * eptr,
 		ED_Element *edit_element, intn edit_offset)
 {
+	(void)context; (void)state; (void)eptr; (void)edit_element; (void)edit_offset;
 #ifdef EDITOR
 	eptr->lo_any.edit_element = NULL;
 	eptr->lo_any.edit_offset = 0;

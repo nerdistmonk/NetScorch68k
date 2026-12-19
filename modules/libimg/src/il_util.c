@@ -242,6 +242,7 @@ IL_ColorMap *
 IL_NewOptimalColorMap(IL_RGB *reserved_colors, uint16 num_reserved_colors,
                       uint16 num_colors)
 {
+    (void)reserved_colors; (void)num_reserved_colors; (void)num_colors;
     /* XXXM12N Implement me. */
     return NULL;
 }
@@ -330,6 +331,7 @@ IL_DestroyColorMap (IL_ColorMap *cmap)
 void
 IL_ReorderColorMap(IL_ColorMap *cmap, uint16 *new_order)
 {
+    (void)cmap; (void)new_order;
 }
 
 

@@ -173,6 +173,7 @@ extern JSClass lm_image_class;
 PR_STATIC_CALLBACK(void)
 lm_img_src_sync(void * data)
 {
+	(void)data;
 }
 
 
@@ -473,6 +474,7 @@ Image(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
     jsint width, height;
     LO_ImageStruct *image_data;
+    (void)rval;
 
     XP_ASSERT(JS_InstanceOf(cx, obj, &lm_image_class, NULL));
 

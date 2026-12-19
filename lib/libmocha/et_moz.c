@@ -87,6 +87,7 @@ et_PostEvent(ETEvent * e, Bool sync)
 PR_STATIC_CALLBACK(void)
 et_DestroyEvent_WaitForIt(void * event)
 {
+	(void)event;
 }
 
 /*
@@ -384,6 +385,7 @@ et_check_already_pending(MozillaEvent_ManipulateForm* event,
 			 MozillaEvent_ManipulateForm* data, 
 			 PREventQueue* queue)
 {
+    (void)queue;
     if (event->ce.event.owner == data->ce.event.owner) {
 	if (event->action == data->action)
 	    data->duplicate = TRUE;
@@ -1171,6 +1173,7 @@ ET_PostPrintCommand(MWContext* context)
 PR_STATIC_CALLBACK(void *)
 et_HandleEvent_OpenFileCommand(ETEvent* e)
 {
+    (void)e;
     return NULL;
 }
 
@@ -2483,6 +2486,7 @@ ET_moz_DocCacheConverter(MWContext * pContext, URL_Struct * pUrl,
 PR_STATIC_CALLBACK(void*)
 et_HandleEvent_InitMoja(ETEvent* e)
 {
+    (void)e;
     return (void *) LM_InitMoja();
 }
 

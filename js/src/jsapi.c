@@ -325,6 +325,7 @@ JS_TypeOfValue(JSContext *cx, jsval v)
 {
     JSType type;
     JSObject *obj;
+    (void)cx;
 
     CHECK_REQUEST(cx);
     if (JSVAL_IS_VOID(v)) {
@@ -352,6 +353,7 @@ JS_TypeOfValue(JSContext *cx, jsval v)
 JS_PUBLIC_API(const char *)
 JS_GetTypeName(JSContext *cx, JSType type)
 {
+    (void)cx;
     CHECK_REQUEST(cx);
     if ((uintN)type >= (uintN)JSTYPE_LIMIT)
 	return NULL;
@@ -501,12 +503,14 @@ JS_ResumeRequest(JSContext *cx)
 JS_PUBLIC_API(void)
 JS_Lock(JSRuntime *rt)
 {
+    (void)rt;
     JS_LOCK_RUNTIME(rt);
 }
 
 JS_PUBLIC_API(void)
 JS_Unlock(JSRuntime *rt)
 {
+    (void)rt;
     JS_UNLOCK_RUNTIME(rt);
 }
 
@@ -676,6 +680,7 @@ JS_realloc(JSContext *cx, void *p, size_t nbytes)
 JS_PUBLIC_API(void)
 JS_free(JSContext *cx, void *p)
 {
+    (void)cx;
     if (p)
 	free(p);
 }
@@ -748,6 +753,7 @@ PR_STATIC_CALLBACK(intN)
 js_named_root_dumper(PRHashEntry *he, intN i, void *arg)
 {
     NamedRootDumpArgs *args = arg;
+    (void)i;
 
     if (he->value)
 	args->dump(he->value, (void *)he->key, args->data);
@@ -855,6 +861,7 @@ JS_ValueToId(JSContext *cx, jsval v, jsid *idp)
 JS_PUBLIC_API(JSBool)
 JS_IdToValue(JSContext *cx, jsid id, jsval *vp)
 {
+    (void)cx;
     CHECK_REQUEST(cx);
     *vp = js_IdToValue(id);
     return JS_TRUE;
@@ -863,6 +870,7 @@ JS_IdToValue(JSContext *cx, jsid id, jsval *vp)
 JS_PUBLIC_API(JSBool)
 JS_PropertyStub(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
+    (void)cx; (void)obj; (void)id; (void)vp;
     CHECK_REQUEST(cx);
     return JS_TRUE;
 }
@@ -870,6 +878,7 @@ JS_PropertyStub(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 JS_PUBLIC_API(JSBool)
 JS_EnumerateStub(JSContext *cx, JSObject *obj)
 {
+    (void)cx; (void)obj;
     CHECK_REQUEST(cx);
     return JS_TRUE;
 }
@@ -877,6 +886,7 @@ JS_EnumerateStub(JSContext *cx, JSObject *obj)
 JS_PUBLIC_API(JSBool)
 JS_ResolveStub(JSContext *cx, JSObject *obj, jsval id)
 {
+    (void)cx; (void)obj; (void)id;
     CHECK_REQUEST(cx);
     return JS_TRUE;
 }
@@ -896,6 +906,7 @@ JS_ConvertStub(JSContext *cx, JSObject *obj, JSType type, jsval *vp)
 JS_PUBLIC_API(void)
 JS_FinalizeStub(JSContext *cx, JSObject *obj)
 {
+	(void)cx; (void)obj;
 }
 
 JS_PUBLIC_API(JSObject *)
@@ -1003,6 +1014,7 @@ JS_PUBLIC_API(void *)
 JS_GetPrivate(JSContext *cx, JSObject *obj)
 {
     jsval v;
+    (void)cx;
 
     CHECK_REQUEST(cx);
     PR_ASSERT(OBJ_GET_CLASS(cx, obj)->flags & JSCLASS_HAS_PRIVATE);
@@ -1015,6 +1027,7 @@ JS_GetPrivate(JSContext *cx, JSObject *obj)
 JS_PUBLIC_API(JSBool)
 JS_SetPrivate(JSContext *cx, JSObject *obj, void *data)
 {
+    (void)cx;
     CHECK_REQUEST(cx);
     PR_ASSERT(OBJ_GET_CLASS(cx, obj)->flags & JSCLASS_HAS_PRIVATE);
     OBJ_SET_SLOT(cx, obj, JSSLOT_PRIVATE, PRIVATE_TO_JSVAL(data));
@@ -1035,6 +1048,7 @@ JS_PUBLIC_API(JSObject *)
 JS_GetPrototype(JSContext *cx, JSObject *obj)
 {
     JSObject *proto;
+    (void)cx;
 
     CHECK_REQUEST(cx);
     proto = JSVAL_TO_OBJECT(OBJ_GET_SLOT(cx, obj, JSSLOT_PROTO));
@@ -1046,6 +1060,7 @@ JS_GetPrototype(JSContext *cx, JSObject *obj)
 JS_PUBLIC_API(JSBool)
 JS_SetPrototype(JSContext *cx, JSObject *obj, JSObject *proto)
 {
+    (void)cx;
     CHECK_REQUEST(cx);
     OBJ_SET_SLOT(cx, obj, JSSLOT_PROTO, OBJECT_TO_JSVAL(proto));
     return JS_TRUE;
@@ -1055,6 +1070,7 @@ JS_PUBLIC_API(JSObject *)
 JS_GetParent(JSContext *cx, JSObject *obj)
 {
     JSObject *parent;
+    (void)cx;
 
     CHECK_REQUEST(cx);
     parent = JSVAL_TO_OBJECT(OBJ_GET_SLOT(cx, obj, JSSLOT_PARENT));
@@ -1066,6 +1082,7 @@ JS_GetParent(JSContext *cx, JSObject *obj)
 JS_PUBLIC_API(JSBool)
 JS_SetParent(JSContext *cx, JSObject *obj, JSObject *parent)
 {
+    (void)cx;
     CHECK_REQUEST(cx);
     OBJ_SET_SLOT(cx, obj, JSSLOT_PARENT, OBJECT_TO_JSVAL(parent));
     return JS_TRUE;
@@ -1328,6 +1345,7 @@ LookupResult(JSContext *cx, JSObject *obj, JSObject *obj2, JSProperty *prop)
 {
     JSScopeProperty *sprop;
     jsval rval;
+    (void)obj;
 
     if (!prop) {
 	/* XXX bad API: no way to tell "not defined" from "void value" */
@@ -1566,6 +1584,7 @@ JS_NewArrayObject(JSContext *cx, jsint length, jsval *vector)
 JS_PUBLIC_API(JSBool)
 JS_IsArrayObject(JSContext *cx, JSObject *obj)
 {
+    (void)cx;
     CHECK_REQUEST(cx);
     return OBJ_GET_CLASS(cx, obj) == &js_ArrayClass;
 }
@@ -2504,6 +2523,7 @@ JS_ClearRegExpRoots(JSContext *cx)
 JS_PUBLIC_API(JSBool)
 JS_IsExceptionPending(JSContext *cx)
 {
+    (void)cx;
     CHECK_REQUEST(cx);
 #if JS_HAS_EXCEPTIONS
     return (JSBool) cx->fp->exceptPending;
@@ -2515,6 +2535,7 @@ JS_IsExceptionPending(JSContext *cx)
 JS_PUBLIC_API(JSBool)
 JS_GetPendingException(JSContext *cx, jsval *vp)
 {
+    (void)cx; (void)vp;
     CHECK_REQUEST(cx);
 #if JS_HAS_EXCEPTIONS
     if (!cx->fp->exceptPending)
@@ -2529,6 +2550,7 @@ JS_GetPendingException(JSContext *cx, jsval *vp)
 JS_PUBLIC_API(void)
 JS_SetPendingException(JSContext *cx, jsval v)
 {
+    (void)cx; (void)v;
     CHECK_REQUEST(cx);
 #if JS_HAS_EXCEPTIONS
     cx->fp->exceptPending = JS_TRUE;
@@ -2539,6 +2561,7 @@ JS_SetPendingException(JSContext *cx, jsval v)
 JS_PUBLIC_API(void)
 JS_ClearPendingException(JSContext *cx)
 {
+    (void)cx;
     CHECK_REQUEST(cx);
 #if JS_HAS_EXCEPTIONS
     cx->fp->exceptPending = JS_FALSE;

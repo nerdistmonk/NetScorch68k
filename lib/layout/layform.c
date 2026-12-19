@@ -1553,6 +1553,7 @@ static LO_FormElementStruct *
 lo_form_input_object(MWContext *context, lo_DocState *state,
 	PA_Tag *tag, int32 type)
 {
+	(void)context; (void)state; (void)tag; (void)type;
 #ifdef JAVA
 	LO_FormElementStruct *form_element;
 	lo_FormElementObjectData *form_data;
@@ -1856,6 +1857,7 @@ lo_add_element_to_form_list(MWContext *context, lo_DocState *state,
 	LO_Element **ele_array;
 	PA_Block old_form_elements; /* really a (LO_Element **) */
 	lo_DocLists *doc_lists;
+	(void)context;
 
 	doc_lists = lo_GetCurrentDocLists(state);
 	form_list = doc_lists->form_list;
@@ -2041,6 +2043,7 @@ lo_UpdateStateAfterFormElement(MWContext *context, lo_DocState *state,
 							   LO_FormElementStruct *form_element,
 							   int32 baseline_inc)
 {
+  (void)context;
   state->baseline += (intn) baseline_inc;
   state->line_height += (intn) baseline_inc;
   
@@ -2203,6 +2206,7 @@ lo_EndOptionTag(MWContext *context, lo_DocState *state, PA_Block buff)
 	lo_FormElementSelectData *form_data;
 	lo_FormElementOptionData *options;
 	lo_FormElementOptionData *optr;
+	(void)context;
 #ifdef NEED_ISO_BACK_TRANSLATE
 	char *tptr;
 	int16 charset;
@@ -3432,6 +3436,7 @@ lo_GatherSubmitData(MWContext *context, lo_DocState *state,
 	LO_Element **ele_list;
 	PRBool is_a_image;
 	INTL_CharSetInfo c = LO_GetDocumentCharacterSetInfo(context);
+	(void)state;
 
 	is_a_image = (submit_element->type == LO_IMAGE) ? PR_TRUE : PR_FALSE;
 
@@ -3986,6 +3991,7 @@ form_reset_closure(MWContext * context, LO_Element * ele, int32 event,
 	intn i;
 	LO_Element **ele_list;
 	lo_FormData *form_list = (lo_FormData *) obj;
+	(void)ele; (void)event;
 
         if (status != EVENT_OK)
 	    return;

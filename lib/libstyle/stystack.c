@@ -85,6 +85,7 @@ TagStruct *
 SML_NewTagStruct(SML_StyleAndTagStack *self, char *name, char *class_name, char *id)
 {
 	TagStruct *tag;
+	(void)self;
 
 	if(!name)
 		return NULL;
@@ -110,6 +111,7 @@ SML_NewTagStruct(SML_StyleAndTagStack *self, char *name, char *class_name, char 
 void
 SML_FreeTagStruct(SML_StyleAndTagStack *self, TagStruct *tag)
 {
+	(void)self;
 	if(!tag)
 		return;
 
@@ -135,6 +137,7 @@ TagAndStyleAssoc *
 sml_new_assoc(SML_StyleAndTagStack *self, TagStruct *tag, StyleStruct *style)
 {
 	TagAndStyleAssoc *new_assoc;
+	(void)self;
 
 	if(!tag || !style)
 	{
@@ -289,6 +292,7 @@ SML_PopTagByIndex(SML_StyleAndTagStack *self, char *name, int32 index)
 	TagAndStyleAssoc *assoc;
 	/* index from the top of the stack */
 	int32 real_index = self->tag_stack_first_unused_index - 1 - index;
+	(void)name;
 
 	if(self->tag_stack_first_unused_index < real_index+1 || real_index < 0)
 		return;

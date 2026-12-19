@@ -320,6 +320,7 @@ PRIVATE int
 shist_update_FE(MWContext * ctxt)
 {
     int status = TRUE;
+    (void)ctxt;
 
 #ifdef XP_UNIX
 

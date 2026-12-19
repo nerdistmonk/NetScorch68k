@@ -1601,6 +1601,7 @@ int XP_MakeDirectoryR(const char* name, XP_FileType type)
 */
 XP_Bool XP_FileIsFullPath(const char * name)
 {
+	(void)name;
 #ifdef XP_WIN
 	char drive[_MAX_DRIVE];
 	char dir[_MAX_DIR];

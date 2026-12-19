@@ -50,6 +50,7 @@ static int
 il_view_write(NET_StreamClass *stream, const unsigned char *str, int32 len)
 {
 	void *dobj=stream->data_object;	
+	(void)str; (void)len;
     /* If this assert fires, chances are that the provided URL was malformed.*/
     XP_ASSERT(dobj == (void*)1);
 
@@ -60,11 +61,13 @@ il_view_write(NET_StreamClass *stream, const unsigned char *str, int32 len)
 static void
 il_view_complete(NET_StreamClass *stream)  
 {	
+	(void)stream;
 }
 
 static void 
 il_view_abort(NET_StreamClass *stream, int status)
 {	
+	(void)stream; (void)status;
 }
 
 /* there can be only one, highlander */

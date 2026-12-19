@@ -123,18 +123,21 @@ js_compare_atom_keys(const void *k1, const void *k2)
 PR_STATIC_CALLBACK(int)
 js_compare_stub(const void *v1, const void *v2)
 {
+    (void)v1; (void)v2;
     return 1;
 }
 
 PR_STATIC_CALLBACK(void *)
 js_alloc_atom_space(void *priv, size_t size)
 {
+    (void)priv;
     return malloc(size);
 }
 
 PR_STATIC_CALLBACK(void)
 js_free_atom_space(void *priv, void *item)
 {
+    (void)priv;
     free(item);
 }
 
@@ -161,6 +164,7 @@ js_alloc_atom(void *priv, const void *key)
 PR_STATIC_CALLBACK(void)
 js_free_atom(void *priv, PRHashEntry *he, uintN flag)
 {
+    (void)priv;
     if (flag != HT_FREE_ENTRY)
 	return;
 #ifdef JS_THREADSAFE
@@ -240,6 +244,7 @@ js_InitAtomState(JSContext *cx, JSAtomState *state)
 void
 js_FreeAtomState(JSContext *cx, JSAtomState *state)
 {
+    (void)cx;
     state->runtime = NULL;
     PR_HashTableDestroy(state->table);
     state->table = NULL;
@@ -260,6 +265,7 @@ js_atom_marker(PRHashEntry *he, intN i, void *arg)
     JSAtom *atom;
     jsval key;
     MarkArgs *args;
+    (void)i;
 
     atom = (JSAtom *)he;
     if (atom->flags & ATOM_PINNED) {
@@ -287,6 +293,7 @@ PR_STATIC_CALLBACK(intN)
 js_atom_sweeper(PRHashEntry *he, intN i, void *arg)
 {
     JSAtom *atom;
+    (void)i; (void)arg;
 
     atom = (JSAtom *)he;
     if (atom->flags & ATOM_MARK) {
@@ -309,6 +316,7 @@ PR_STATIC_CALLBACK(intN)
 js_atom_unpinner(PRHashEntry *he, intN i, void *arg)
 {
     JSAtom *atom;
+    (void)i; (void)arg;
 
     atom = (JSAtom *)he;
     atom->flags &= ~ATOM_PINNED;
@@ -646,6 +654,7 @@ js_InitAtomMap(JSContext *cx, JSAtomMap *map, JSAtomList *al)
 JS_FRIEND_API(void)
 js_FreeAtomMap(JSContext *cx, JSAtomMap *map)
 {
+    (void)cx;
     if (map->vector) {
 	free(map->vector);
 	map->vector = NULL;

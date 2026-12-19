@@ -1057,6 +1057,7 @@ lo_baseline_adjust(MWContext *context,
 	int32 new_height;
 	int32 baseline_adjust;
 	LO_TextInfo text_info;
+	(void)state; (void)old_line_height;
 
 	baseline = 0;
 	new_height = 0;
@@ -3801,6 +3802,7 @@ lo_UpdateStateAfterBullet(MWContext * context, lo_DocState *state,
 						  int32 line_height,
 						  int32 baseline)
 {
+	(void)context;
 	state->baseline = baseline;
 	state->line_height = line_height;
 
@@ -3970,6 +3972,7 @@ lo_UpdateStateAfterBulletStr(MWContext *context,
 							 int32 line_height,
 							 int32 baseline)
 {
+	(void)context; (void)bullet_text;
 	state->baseline = baseline;
 	state->line_height = line_height;
 

@@ -132,6 +132,7 @@ JSBool PR_CALLBACK
 SoftUpdate(JSContext *cx, JSObject *obj,
        uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 

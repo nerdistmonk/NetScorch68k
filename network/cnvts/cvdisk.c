@@ -61,6 +61,7 @@ PRIVATE void net_SaveToDiskComplete (NET_StreamClass *stream)
 PRIVATE void net_SaveToDiskAbort (NET_StreamClass *stream, int status)
 {
 	DataObject *obj=stream->data_object;	
+	(void)status;
     fclose(obj->fp);
 
     if(obj->filename)
@@ -84,6 +85,7 @@ fe_MakeSaveAsStream (int         format_out,
     static int count=0;
     char filename[256];
     FILE *fp = stdout;
+    (void)format_out; (void)data_obj;
     
     TRACEMSG(("Setting up display stream. Have URL: %s\n", URL_s->address));
 

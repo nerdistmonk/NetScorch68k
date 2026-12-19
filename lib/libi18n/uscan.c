@@ -242,6 +242,7 @@ PRIVATE XP_Bool uCheckAndScanAlways1Byte(
 		uint16*				inscanlen
 )
 {
+	(void)shift; (void)state; (void)inbuflen;
 	/*	Don't check inlen. The caller should ensure it is larger than 0 */
 	*inscanlen = 1;
 	*out = (uint16) in[0];
@@ -261,6 +262,7 @@ PRIVATE XP_Bool uCheckAndScanAlways2Byte(
 		uint16*				inscanlen
 )
 {
+	(void)shift; (void)state;
 	if(inbuflen < 2)
 		return FALSE;
 	else
@@ -282,6 +284,7 @@ PRIVATE XP_Bool uCheckAndScanAlways2ByteShiftGR(
 		uint16*				inscanlen
 )
 {
+	(void)shift; (void)state;
 	if(inbuflen < 2)
 		return FALSE;
 	else
@@ -306,6 +309,7 @@ PRIVATE XP_Bool uCheckAndScanByTable(
 	int16 i;
 	uShiftCell* cell = &(shift->shiftcell[0]);
 	int16 itemnum = shift->numOfItem;
+	(void)state;
 	for(i=0;i<itemnum;i++)
 	{
 		if( ( in[0] >=  cell[i].shiftin.Min) &&
@@ -334,6 +338,7 @@ PRIVATE XP_Bool uCheckAndScan2ByteGRPrefix8F(
 		uint16*				inscanlen
 )
 {
+	(void)shift; (void)state;
 	if((inbuflen < 3) ||(in[0] != 0x8F))
 		return FALSE;
 	else
@@ -355,6 +360,7 @@ PRIVATE XP_Bool uCheckAndScan2ByteGRPrefix8EA2(
 		uint16*				inscanlen
 )
 {
+	(void)shift; (void)state;
 	if((inbuflen < 4) || (in[0] != 0x8E) || (in[1] != 0xA2))
 		return FALSE;
 	else

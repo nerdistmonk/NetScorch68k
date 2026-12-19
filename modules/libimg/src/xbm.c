@@ -161,6 +161,7 @@ static void
 ConvertDefault(void *ds, unsigned char val, unsigned int last_bit_mask)
 {
     xbm_struct *xs = ds;
+    (void)last_bit_mask;
 
     *xs->p = val;
     xs->p++;

@@ -112,6 +112,7 @@ PR_STATIC_CALLBACK(JSBool)
 LinkArray(JSContext *cx, JSObject *obj,
 	  uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -177,6 +178,7 @@ PR_STATIC_CALLBACK(JSBool)
 AnchorArray(JSContext *cx, JSObject *obj,
 	    uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -541,6 +543,7 @@ PR_STATIC_CALLBACK(JSBool)
 Anchor(JSContext *cx, JSObject *obj,
      uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 

@@ -22,18 +22,21 @@
 int
 SSL_SetSockPeerID(PRFileDesc *fd, char *peerID)
 {
+    (void)fd; (void)peerID;
     return(0);
 }
 
 void
 SECNAV_Posting(PRFileDesc *fd)
 {
+    (void)fd;
     return;
 }
 
 void
 SECNAV_HTTPHead(PRFileDesc *fd)
 {
+    (void)fd;
     return;
 }
 
@@ -46,12 +49,14 @@ SECNAV_RegisterNetlibMimeConverters()
 char *
 SECNAV_MungeString(const char *unmunged_string)
 {
+    (void)unmunged_string;
     return(NULL);
 }
 
 char *
 SECNAV_UnMungeString(const char *munged_string)
 {
+    (void)munged_string;
     return(NULL);
 }
 
@@ -61,6 +66,7 @@ SECNAV_GenKeyFromChoice(void *proto_win, LO_Element *form,
 			char *typeString, char *pqgString,
 			char **pValue, PRBool *pDone)
 {
+    (void)proto_win; (void)form; (void)choiceString; (void)challenge; (void)typeString; (void)pqgString; (void)pValue; (void)pDone;
     return(PR_FALSE);
 }
 
@@ -68,24 +74,28 @@ SECNAV_GenKeyFromChoice(void *proto_win, LO_Element *form,
 char **
 SECNAV_GetKeyChoiceList(char *type, char *pqgString)
 {
+    (void)type; (void)pqgString;
     return(NULL);
 }
 
 PRBool
 SECNAV_SecurityDialog(MWContext *context, int state)
 {
+	(void)context;
 	return (state == SD_INSECURE_POST_FROM_INSECURE_DOC);
 }
 
 JSObject *
 lm_DefinePkcs11(MochaDecoder *decoder)
 {
+    (void)decoder;
     return((JSObject *)1);
 }
 
 JSObject *
 lm_DefineCrypto(MochaDecoder *decoder)
 {
+    (void)decoder;
     return((JSObject *)1);
 }
 
@@ -98,12 +108,14 @@ NET_InitCertLdapProtocol(void)
 CERTCertificate *
 CERT_DupCertificate(CERTCertificate *cert)
 {
+    (void)cert;
     return(NULL);
 }
 
 void
 CERT_DestroyCertificate(CERTCertificate *cert)
 {
+    (void)cert;
     return;
 }
 
@@ -111,6 +123,7 @@ CERTCertificate *
 CERT_NewTempCertificate (CERTCertDBHandle *handle, SECItem *derCert,
 			 char *nickname, PRBool isperm, PRBool copyDER)
 {
+    (void)handle; (void)derCert; (void)nickname; (void)isperm; (void)copyDER;
     return(NULL);
 }
 
@@ -123,18 +136,21 @@ CERT_GetDefaultCertDB(void)
 CERTCertificate *
 CERT_DecodeCertFromPackage(char *certbuf, int certlen)
 {
+    (void)certbuf; (void)certlen;
     return(NULL);
 }
 
 char *
 CERT_HTMLCertInfo(CERTCertificate *cert, PRBool showImages, PRBool showIssuer)
 {
+    (void)cert; (void)showImages; (void)showIssuer;
     return(NULL);
 }
 
 PRBool
 CERT_CompareCertsForRedirection(CERTCertificate *c1, CERTCertificate *c2)
 {
+    (void)c1; (void)c2;
     return(PR_FALSE);
 }
 
@@ -177,36 +193,42 @@ SECNAV_Shutdown(void)
 void
 SECNAV_SecurityAdvisor(void *proto_win, URL_Struct *url)
 {
+    (void)proto_win; (void)url;
     return;
 }
 
 char *
 SECNAV_MakeCertButtonString(CERTCertificate *cert)
 {
+    (void)cert;
     return(NULL);
 }
 
 int
 SECNAV_SecURLData(char *which, NET_StreamClass *stream, MWContext *cx)
 {
+    (void)which; (void)stream; (void)cx;
     return(-1);
 }
 
 char *
 SECNAV_SecURLContentType(char *which)
 {
+    (void)which;
     return(NULL);
 }
 
 int
 SECNAV_SecHandleSecurityAdvisorURL(MWContext *cx, const char *which)
 {
+    (void)cx; (void)which;
     return(-1);
 }
 
 void
 SECNAV_HandleInternalSecURL(URL_Struct *url, MWContext *cx)
 {
+    (void)url; (void)cx;
     return;
 }
 
@@ -223,6 +245,7 @@ SECNAV_ComputeFortezzaProxyChallengeResponse(MWContext *context,
 					     char **clientRan_out,
 					     char **certChain_out)
 {
+    (void)context; (void)asciiChallenge; (void)signature_out; (void)clientRan_out; (void)certChain_out;
     return(SECFailure);
 }
 
@@ -230,12 +253,14 @@ SECNAV_ComputeFortezzaProxyChallengeResponse(MWContext *context,
 char *
 SECNAV_PrettySecurityStatus(int level, unsigned char *status)
 {
+    (void)level; (void)status;
     return(NULL);
 }
 
 char *
 SECNAV_SecurityVersion(PRBool longForm)
 {
+    (void)longForm;
     return("N");
 }
 
@@ -248,12 +273,14 @@ SECNAV_SSLCapabilities(void)
 unsigned char *
 SECNAV_SSLSocketStatus(PRFileDesc *fd, int *return_security_level)
 {
+    (void)fd; (void)return_security_level;
     return(NULL);
 }
 
 unsigned char *
 SECNAV_CopySSLSocketStatus(unsigned char *status)
 {
+    (void)status;
     return(NULL);
 }
 
@@ -261,12 +288,14 @@ SECNAV_CopySSLSocketStatus(unsigned char *status)
 unsigned int
 SECNAV_SSLSocketStatusLength(unsigned char *status)
 {
+    (void)status;
     return(0);
 }
 
 char *
 SECNAV_SSLSocketCertString(unsigned char *status)
 {
+    (void)status;
     return(NULL);
 }
 
@@ -274,12 +303,14 @@ PRBool
 SECNAV_CompareCertsForRedirection(unsigned char *status1,
 				  unsigned char *status2)
 {
+    (void)status1; (void)status2;
     return(PR_FALSE);
 }
 
 CERTCertificate *
 SECNAV_CertFromSSLSocketStatus(unsigned char *status)
 {
+    (void)status;
     return(NULL);
 }
 
@@ -317,6 +348,7 @@ RNG_GenerateGlobalRandomBytes(void *dest, size_t len)
 size_t
 RNG_GetNoise(void *buf, size_t maxbytes)
 {
+    (void)buf; (void)maxbytes;
     return(0);
 }
 
@@ -337,6 +369,7 @@ RNG_SystemInfoForRNG(void)
 */
 void RNG_FileForRNG(char *filename)
 {
+    (void)filename;
     return;
 }
 
@@ -347,6 +380,7 @@ void RNG_FileForRNG(char *filename)
 SECStatus
 RNG_RandomUpdate(void *data, size_t bytes)
 {
+    (void)data; (void)bytes;
     return(SECFailure);
 }
 
@@ -360,6 +394,7 @@ _java_jsl_init(void)
 DIGESTS *PR_CALLBACK
 SOB_calculate_digest(void XP_HUGE *data, long length)
 {
+    (void)data; (void)length;
     return(NULL);
 }
 
@@ -367,42 +402,49 @@ SOB_calculate_digest(void XP_HUGE *data, long length)
 int PR_CALLBACK
 SOB_verify_digest(ZIG *siglist, const char *name, DIGESTS *dig)
 {
+    (void)siglist; (void)name; (void)dig;
     return(-1);
 }
 
 void PR_CALLBACK
 SOB_destroy (ZIG *zig)
 {
+    (void)zig;
     return;
 }
 
 char *
 SOB_get_error (int status)
 {
+    (void)status;
     return(NULL);
 }
 
 ZIG_Context *
 SOB_find(ZIG *zig, char *pattern, int type)
 {
+    (void)zig; (void)pattern; (void)type;
     return(NULL);
 }
 
 int
 SOB_find_next(ZIG_Context *ctx, SOBITEM **it)
 {
+    (void)ctx; (void)it;
     return(-1);
 }
 
 void
 SOB_find_end(ZIG_Context *ctx)
 {
+    (void)ctx;
     return;
 }
 
 char *
 SOB_get_url (ZIG *zig)
 {
+    (void)zig;
     return(NULL);
 }
 
@@ -418,6 +460,7 @@ SOB_set_callback (int type, ZIG *zig,
 			     const char *metafile,
 			     char *pathname, char *errortext))
 {
+    (void)type; (void)zig; (void)fn;
     return(-1);
 }
 
@@ -425,18 +468,21 @@ int PR_CALLBACK
 SOB_cert_attribute(int attrib, ZIG *zig, long keylen, void *key, 
 		   void **result, unsigned long *length)
 {
+    (void)attrib; (void)zig; (void)keylen; (void)key; (void)result; (void)length;
     return(-1);
 }
 
 int PR_CALLBACK
 SOB_stash_cert(ZIG *zig, long keylen, void *key)
 {
+    (void)zig; (void)keylen; (void)key;
     return(-1);
 }
 
 int SOB_parse_manifest(char XP_HUGE *raw_manifest, long length, 
 		       const char *path, const char *url, ZIG *zig)
 {
+    (void)raw_manifest; (void)length; (void)path; (void)url; (void)zig;
     return(-1);
 }
 
@@ -444,6 +490,7 @@ void
 SECNAV_signedAppletPrivileges(void *proto_win, char *javaPrin, 
 			      char *javaTarget, char *risk, int isCert)
 {
+    (void)proto_win; (void)javaPrin; (void)javaTarget; (void)risk; (void)isCert;
     return;
 }
 
@@ -451,6 +498,7 @@ void
 SECNAV_signedAppletPrivilegesOnMozillaThread(void *proto_win, char *javaPrin,
                                              char *javaTarget, char *risk, int isCert)
 {
+    (void)proto_win; (void)javaPrin; (void)javaTarget; (void)risk; (void)isCert;
     return;
 }
 
@@ -463,42 +511,49 @@ SOB_JAR_list_certs (void)
 int
 SOB_JAR_validate_archive (char *filename)
 {
+    (void)filename;
     return(-1);
 }
 
 void *
 SOB_JAR_new_hash (int alg)
 {
+    (void)alg;
     return(NULL);
 }
 
 void *
 SOB_JAR_hash (int alg, void *cookie, int length, void *data)
 {
+    (void)alg; (void)cookie; (void)length; (void)data;
     return(NULL);
 }
 
 void *
 SOB_JAR_end_hash (int alg, void *cookie)
 {
+    (void)alg; (void)cookie;
     return(NULL);
 }
 
 int
 SOB_JAR_sign_archive (char *nickname, char *password, char *sf, char *outsig)
 {
+    (void)nickname; (void)password; (void)sf; (void)outsig;
     return(-1);
 }
 
 int
 SOB_set_context (ZIG *zig, MWContext *mw)
 {
+    (void)zig; (void)mw;
     return(-1);
 }
 
 int
 SOB_pass_archive(int format, char *filename, const char *url, ZIG *zig)
 {
+    (void)format; (void)filename; (void)url; (void)zig;
     return(-1);
 }
 
@@ -506,12 +561,14 @@ int
 SOB_get_metainfo(ZIG *zig, char *name, char *header, void **info,
 		 unsigned long *length)
 {
+    (void)zig; (void)name; (void)header; (void)info; (void)length;
     return(-1);
 }
 
 int
 SOB_verified_extract(ZIG *zig, char *path, char *outpath)
 {
+    (void)zig; (void)path; (void)outpath;
     return(-1);
 }
 
@@ -522,6 +579,7 @@ SECStatus
 MD5_HashBuf(unsigned char *dest, const unsigned char *src,
 	    uint32 src_length)
 {
+    (void)dest; (void)src; (void)src_length;
     return(SECFailure);
 }
 
@@ -543,6 +601,7 @@ MD5_NewContext(void)
 void
 MD5_DestroyContext(MD5Context *cx, PRBool freeit)
 {
+    (void)cx; (void)freeit;
     return;
 }
 
@@ -552,6 +611,7 @@ MD5_DestroyContext(MD5Context *cx, PRBool freeit)
 void
 MD5_Begin(MD5Context *cx)
 {
+    (void)cx;
     return;
 }
 
@@ -564,6 +624,7 @@ MD5_Begin(MD5Context *cx)
 void
 MD5_Update(MD5Context *cx, const unsigned char *input, unsigned int inputLen)
 {
+    (void)cx; (void)input; (void)inputLen;
     return;
 }
 
@@ -579,6 +640,7 @@ void
 MD5_End(MD5Context *cx, unsigned char *digest,
 	unsigned int *digestLen, unsigned int maxDigestLen)
 {
+    (void)cx; (void)digest; (void)digestLen; (void)maxDigestLen;
     return;
 }
 
@@ -588,6 +650,7 @@ MD5_End(MD5Context *cx, unsigned char *digest,
 SECStatus
 SHA1_HashBuf(unsigned char *dest, const unsigned char *src, uint32 src_length)
 {
+    (void)dest; (void)src; (void)src_length;
     return(SECFailure);
 }
 
@@ -608,6 +671,7 @@ SHA1_NewContext(void)
 void
 SHA1_DestroyContext(SHA1Context *cx, PRBool freeit)
 {
+    (void)cx; (void)freeit;
     return;
 }
 
@@ -617,6 +681,7 @@ SHA1_DestroyContext(SHA1Context *cx, PRBool freeit)
 void
 SHA1_Begin(SHA1Context *cx)
 {
+    (void)cx;
     return;
 }
 
@@ -629,6 +694,7 @@ SHA1_Begin(SHA1Context *cx)
 void
 SHA1_Update(SHA1Context *cx, const unsigned char *input, unsigned int inputLen)
 {
+    (void)cx; (void)input; (void)inputLen;
     return;
 }
 
@@ -644,6 +710,7 @@ void
 SHA1_End(SHA1Context *cx, unsigned char *digest,
 	 unsigned int *digestLen, unsigned int maxDigestLen)
 {
+    (void)cx; (void)digest; (void)digestLen; (void)maxDigestLen;
     return;
 }
 
@@ -654,6 +721,7 @@ SHA1_End(SHA1Context *cx, unsigned char *digest,
 char *
 BTOA_DataToAscii(const unsigned char *data, unsigned int len)
 {
+    (void)data; (void)len;
     return(NULL);
 }
 
@@ -664,6 +732,7 @@ BTOA_DataToAscii(const unsigned char *data, unsigned int len)
 unsigned char *
 ATOB_AsciiToData(const char *string, unsigned int *lenp)
 {
+    (void)string; (void)lenp;
     return(NULL);
 }
 

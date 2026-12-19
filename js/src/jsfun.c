@@ -123,6 +123,7 @@ js_PutArgsObject(JSContext *cx, JSStackFrame *fp)
 static JSBool
 Arguments(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)argv;
     if (!cx->fp->constructing) {
 	obj = js_NewObject(cx, &js_ArgumentsClass, NULL, NULL);
 	if (!obj)
@@ -335,6 +336,7 @@ js_PutCallObject(JSContext *cx, JSStackFrame *fp)
 static JSBool
 Call(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)argv;
     if (!cx->fp->constructing) {
 	obj = js_NewObject(cx, &js_CallClass, NULL, NULL);
 	if (!obj)
@@ -508,6 +510,7 @@ call_resolve(JSContext *cx, JSObject *obj, jsval id, uintN flags,
     jsval propid, *vp;
     jsid symid;
     uintN slot, nslots;
+    (void)flags;
 
     fp = JS_GetPrivate(cx, obj);
     if (!fp)
@@ -633,6 +636,7 @@ static JSBool
 closure_convert(JSContext *cx, JSObject *obj, JSType type, jsval *vp)
 {
     JSObject *proto;
+    (void)cx;
 
     if (type == JSTYPE_FUNCTION) {
 	proto = OBJ_GET_PROTO(cx, obj);
@@ -696,6 +700,7 @@ static JSPropertySpec function_props[] = {
 static JSBool
 fun_delProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
+    (void)obj;
     /* Make delete f.length fail even though length is in f.__proto__. */
     if (!JSVAL_IS_INT(id)) {
 	if (id == ATOM_KEY(cx->runtime->atomState.arityAtom) ||
@@ -930,6 +935,7 @@ fun_resolve(JSContext *cx, JSObject *obj, jsval id, uintN flags,
 static JSBool
 fun_convert(JSContext *cx, JSObject *obj, JSType type, jsval *vp)
 {
+    (void)cx;
     switch (type) {
       case JSTYPE_FUNCTION:
 	*vp = OBJECT_TO_JSVAL(obj);

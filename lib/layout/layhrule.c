@@ -126,6 +126,7 @@ lo_FinishHorizontalRuleLayout(MWContext *context,
 							  LO_HorizRuleStruct *hrule)
 {
   lo_AlignStack *aptr;
+  (void)context; (void)hrule;
 
   aptr = lo_PopAlignment(state);
   if (aptr != NULL)

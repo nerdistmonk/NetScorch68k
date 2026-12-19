@@ -383,6 +383,7 @@ lo_FetchFontFace(MWContext *context, lo_DocState *state, char *face)
 {
 	char **face_list;
 	char *new_face;
+	(void)context;
 
 	/*
 	 * If this is our first addition, allocate the array.
@@ -947,6 +948,7 @@ lo_CalcAlignOffsets(lo_DocState *state, LO_TextInfo *text_info, intn alignment,
 	int32 width, int32 height, int16 *x_offset, int32 *y_offset,
 	int32 *line_inc, int32 *baseline_inc)
 {
+	(void)width;
 	*line_inc = 0;
 	*baseline_inc = 0;
 	switch (alignment)
@@ -1325,6 +1327,7 @@ lo_AddMarginStack(lo_DocState *state, int32 x, int32 y,
 		intn alignment)
 {
 	lo_MarginStack *mptr;
+	(void)x;
 
 	mptr = XP_NEW(lo_MarginStack);
 	if (mptr == NULL)
@@ -1380,6 +1383,7 @@ lo_ShiftMarginsUp(MWContext *context, lo_DocState *state, int32 dy)
 {
 	lo_MarginStack *mptr;
 	int32 y;
+	(void)context;
 
 	mptr = state->left_margin_stack;
 	while (mptr != NULL)
@@ -1426,6 +1430,7 @@ lo_ClearToLeftMargin(MWContext *context, lo_DocState *state)
 {
 	lo_MarginStack *mptr;
 	int32 y;
+	(void)context;
 
 	mptr = state->left_margin_stack;
 	if (mptr == NULL)
@@ -1489,6 +1494,7 @@ lo_ClearToRightMargin(MWContext *context, lo_DocState *state)
 {
 	lo_MarginStack *mptr;
 	int32 y;
+	(void)context;
 
 	mptr = state->right_margin_stack;
 	if (mptr == NULL)
@@ -1551,6 +1557,7 @@ lo_ClearToBothMargins(MWContext *context, lo_DocState *state)
 {
 	lo_MarginStack *mptr;
 	int32 y;
+	(void)context;
 
 	y = state->y;
 
@@ -1965,6 +1972,7 @@ lo_NewElement(MWContext *context, lo_DocState *state, intn type,
 
 #ifdef MEMORY_ARENAS
 	int32 size;
+	(void)edit_element; (void)edit_offset;
 
 	switch(type)
 	{
@@ -2427,6 +2435,7 @@ lo_BindNamedSpanToElement(lo_DocState *state, PA_Block name,
 void
 lo_AddNameList(lo_DocState *state, lo_DocState *old_state)
 {
+	(void)state; (void)old_state;
 /*
  * Now named anchors are added directly to the
  * top_state (or layer's) name_list, so we don't have to push
@@ -2473,6 +2482,7 @@ lo_CheckNameList(MWContext *context, lo_DocState *state, int32 min_id)
 {
 	lo_NameList *nptr;
     lo_DocLists *doc_lists;
+    (void)context;
 
 	/*
 	 * Positions of named elements are only accurate if
@@ -2558,6 +2568,7 @@ lo_AppendToLineList(MWContext *context, lo_DocState *state,
 	LO_Element *element, int32 baseline_inc)
 {
 	LO_Element *eptr;
+	(void)context;
 
 #ifdef DOM
 	if (state->in_span)
@@ -2756,6 +2767,7 @@ lo_FirstElementOfLine(MWContext *context, lo_DocState *state, int32 line)
 {
 	LO_Element *eptr;
 	LO_Element **line_array;
+	(void)context;
 
 	if ((line < 0)||(line > (state->line_num - 2)))
 	{

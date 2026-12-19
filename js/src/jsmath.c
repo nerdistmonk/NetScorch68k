@@ -81,6 +81,7 @@ static JSBool
 math_abs(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -92,6 +93,7 @@ static JSBool
 math_acos(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -103,6 +105,7 @@ static JSBool
 math_asin(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -114,6 +117,7 @@ static JSBool
 math_atan(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -125,6 +129,7 @@ static JSBool
 math_atan2(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, y, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -138,6 +143,7 @@ static JSBool
 math_ceil(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -149,6 +155,7 @@ static JSBool
 math_cos(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -160,6 +167,7 @@ static JSBool
 math_exp(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -171,6 +179,7 @@ static JSBool
 math_floor(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -182,6 +191,7 @@ static JSBool
 math_log(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -193,6 +203,7 @@ static JSBool
 math_max(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, y, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -206,6 +217,7 @@ static JSBool
 math_min(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, y, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -219,6 +231,7 @@ static JSBool
 math_pow(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, y, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -306,6 +319,7 @@ math_random(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     JSRuntime *rt;
     jsdouble z;
+    (void)obj; (void)argc; (void)argv;
 
     rt = cx->runtime;
     JS_LOCK_RUNTIME(rt);
@@ -319,6 +333,7 @@ static JSBool
 math_round(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -330,6 +345,7 @@ static JSBool
 math_sin(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -341,6 +357,7 @@ static JSBool
 math_sqrt(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -352,6 +369,7 @@ static JSBool
 math_tan(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     jsdouble x, z;
+    (void)obj; (void)argc;
 
     if (!js_ValueToNumber(cx, argv[0], &x))
 	return JS_FALSE;
@@ -386,6 +404,7 @@ static JSBool
 math_toSource(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 	      jsval *rval)
 {
+    (void)obj; (void)argc; (void)argv;
     *rval = ATOM_KEY(cx->runtime->atomState.MathAtom);
     return JS_TRUE;
 }

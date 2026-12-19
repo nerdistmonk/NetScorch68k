@@ -59,6 +59,7 @@ FE_ListChangeStarting(MSG_Pane* pane,
 		      MSG_ViewIndex where,
 		      int32 num)
 {
+	(void)pane; (void)asynchronous; (void)notify; (void)where; (void)num;
 }
 
 void
@@ -68,6 +69,7 @@ FE_ListChangeFinished(MSG_Pane* pane,
 		      MSG_ViewIndex where,
 		      int32 num)
 {
+	(void)pane; (void)asynchronous; (void)notify; (void)where; (void)num;
 }
 
 void
@@ -76,6 +78,7 @@ FE_PaneChanged(MSG_Pane *pane,
 	       MSG_PANE_CHANGED_NOTIFY_CODE notify_code,
 	       int32 value)
 {
+	(void)pane; (void)asynchronous; (void)notify_code; (void)value;
 }
 
 char*
@@ -84,18 +87,21 @@ FE_GetTempFileFor(MWContext* context,
 		  XP_FileType ftype,
 		  XP_FileType* rettype)
 {
+	(void)context; (void)fname; (void)ftype; (void)rettype;
 	return NULL;
 }
 
 void
 FE_UpdateBiff(MSG_BIFF_STATE state)
 {
+	(void)state;
 }
 
 uint32
 FE_DiskSpaceAvailable (MWContext* context,
 		       const char* dir)
 {
+	(void)context; (void)dir;
 	return 0;
 }
 
@@ -105,29 +111,34 @@ FE_CreateCompositionPane(MWContext* old_context,
 			 const char* initialText,
 			 MSG_EditorType editorType)
 {
+	(void)old_context; (void)fields; (void)initialText; (void)editorType;
 	return NULL;
 }
 
 void
 FE_UpdateCompToolbar(MSG_Pane* comppane)
 {
+	(void)comppane;
 }
 
 void
 FE_DestroyMailCompositionContext(MWContext* context)
 {
+	(void)context;
 }
 
 MWContext*
 FE_GetAddressBookContext(MSG_Pane* pane,
 			 XP_Bool viewnow)
 {
+	(void)pane; (void)viewnow;
 	return NULL;
 }
 
 ABook*
 FE_GetAddressBook(MSG_Pane* pane)
 {
+	(void)pane;
 	return NULL;
 }
 
@@ -136,6 +147,7 @@ FE_ShowPropertySheetFor (MWContext* context,
 			 ABID entryID, 
 			 PersonEntry* pPerson)
 {
+	(void)context; (void)entryID; (void)pPerson;
 	return 0;
 }
 
@@ -154,12 +166,14 @@ FE_GetMaster()
 XP_Bool
 FE_IsAltMailUsed(MWContext* context)
 {
+	(void)context;
 	return FALSE;
 }
 
 int
 FE_PromptIMAPSubscriptionUpgrade(MWContext* context)
 {
+	(void)context;
 	return 0;
 }
 
@@ -168,6 +182,7 @@ FE_CreateSubscribePaneOnHost(MSG_Master* master,
 			     MWContext* parentContext,
 			     MSG_Host* host)
 {
+	(void)master; (void)parentContext; (void)host;
 	return FALSE;
 }
 
@@ -181,6 +196,7 @@ void
 FE_RememberPopPassword(MWContext* context,
 		       const char* password)
 {
+	(void)context; (void)password;
 }
 
 XP_Bool 
@@ -188,6 +204,7 @@ FE_NewsDownloadPrompt(MWContext *context,
 		      int32 numMessagesToDownload,
 		      XP_Bool *downloadAll)
 {
+	(void)context; (void)numMessagesToDownload; (void)downloadAll;
 	return FALSE;
 }
 
@@ -195,6 +212,7 @@ void
 FE_MsgShowHeaders(MSG_Pane *pPane,
 		  MSG_HEADER_SET mhsHeaders)
 {
+	(void)pPane; (void)mhsHeaders;
 }
 
 /* If we're set up to deliver mail/news by running a program rather
@@ -217,5 +235,6 @@ FE_MsgShowHeaders(MSG_Pane *pPane,
 int
 msg_DeliverMessageExternally(MWContext *context, const char *msg_file)
 {
+	(void)context; (void)msg_file;
 	return 0;
 }

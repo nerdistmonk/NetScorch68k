@@ -24,6 +24,7 @@
 MODULE_PRIVATE int16 intl_detect_KCSID( uint16 defaultCSID, const unsigned char *buf, int32 len )
 {
 	register const unsigned char	*cp = buf;
+	(void)defaultCSID;
 	/* CS_2022_KR is 7bit. Scan to end of 7bit data or legitimate KOREAN ESC sequence. */
 	while( len && !( *cp & 0x80 ) ){
 		/* CS_2022_KR  ESC $ ) C */

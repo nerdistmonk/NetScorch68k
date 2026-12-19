@@ -728,6 +728,7 @@ PRIVATE StateRet_t targetChangeCallback(CSParse_t * pCSParse, TargetObject_t * p
 {
 
 	CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+	(void)pTargetObject;
 	if (pCSLabel->pLabelTargetCallback)
 		return (*pCSLabel->pLabelTargetCallback)(pCSLabel, pCSParse, (CSLLTC_t)target, closed, pVoid);
     return StateRet_OK;
@@ -800,6 +801,7 @@ PRIVATE BOOL charSetOK(CSParse_t * pCSParse, char * checkMe, CharSet_t set)
 PRIVATE StateRet_t isQuoted(CSParse_t * pCSParse, StateToken_t * pStateToken, char * token, char demark)
 {
     ParseContext_t * pParseContext = pCSParse->pParseContext;
+    (void)token;
     if (!pParseContext->observedQuotes)
         return StateRet_WARN_NO_MATCH;
     if (Punct_badDemark(pStateToken->validPunctuation, demark))
@@ -809,6 +811,7 @@ PRIVATE StateRet_t isQuoted(CSParse_t * pCSParse, StateToken_t * pStateToken, ch
 
 PRIVATE StateRet_t hasToken(CSParse_t * pCSParse, StateToken_t * pStateToken, char * token, char demark)
 {
+    (void)pCSParse; (void)pStateToken; (void)demark;
     return token ? StateRet_OK : StateRet_WARN_NO_MATCH;
 }
 #if 0
@@ -898,6 +901,7 @@ PRIVATE StateRet_t getOption(CSParse_t * pCSParse, StateToken_t * pStateToken, c
 PRIVATE StateRet_t getOptionValue(CSParse_t * pCSParse, StateToken_t * pStateToken, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)demark; (void)pStateToken;
 
     switch (pCSParse->pParseContext->valType) {
         case ValType_BVAL:
@@ -935,6 +939,7 @@ PRIVATE StateRet_t getOptionValue(CSParse_t * pCSParse, StateToken_t * pStateTok
 
 PRIVATE StateRet_t LabelList_open(CSParse_t * pCSParse, char * token, char demark)
 {
+    (void)pCSParse; (void)token; (void)demark;
     return StateRet_OK;
 }
 
@@ -942,6 +947,7 @@ PRIVATE StateRet_t LabelList_getVersion(CSParse_t * pCSParse, StateToken_t * pSt
 {
 static const char versionPrefix[] = "PICS-";
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)demark; (void)pStateToken;
 
     if (!token)
         return StateRet_WARN_NO_MATCH;
@@ -955,16 +961,19 @@ static const char versionPrefix[] = "PICS-";
 
 PRIVATE StateRet_t LabelList_close(CSParse_t * pCSParse, char * token, char demark)
 {
+    (void)pCSParse; (void)token; (void)demark;
     return StateRet_DONE;
 }
 
 PRIVATE void LabelList_destroy(CSParse_t * pCSParse)
 {
+	(void)pCSParse;
 }
 
 PRIVATE StateRet_t ServiceInfo_open(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentServiceInfo = ServiceInfo_new();
     pCSLabel->currentLabelNumber = 0;
@@ -990,6 +999,7 @@ PRIVATE StateRet_t ServiceInfo_getServiceId(CSParse_t * pCSParse, StateToken_t *
 PRIVATE StateRet_t ServiceInfo_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentServiceInfo = 0;
 	return StateRet_OK;
@@ -1006,6 +1016,7 @@ PRIVATE void ServiceInfo_destroy(CSParse_t * pCSParse)
 PRIVATE StateRet_t ServiceInfo_clearOpts(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
     pCSLabel->pCurrentLabelOptions = 0; /* needed to flag new SingleLabel started by option */
     return StateRet_OK;
 }
@@ -1013,6 +1024,7 @@ PRIVATE StateRet_t ServiceInfo_clearOpts(CSParse_t * pCSParse, char * token, cha
 PRIVATE StateRet_t Label_open(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentLabel = Label_new();
     pCSLabel->currentLabelNumber++;
@@ -1023,6 +1035,7 @@ PRIVATE StateRet_t Label_open(CSParse_t * pCSParse, char * token, char demark)
 PRIVATE StateRet_t Label_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentLabel = 0;
     return StateRet_OK;
@@ -1039,6 +1052,7 @@ PRIVATE void Label_destroy(CSParse_t * pCSParse)
 PRIVATE StateRet_t LabelTree_open(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCSLLData->hasTree = 1;
     pCSLabel->pCurrentLabelTree = pCSLabel->pCurrentLabel->singleLabels = HTList_new();
@@ -1048,6 +1062,7 @@ PRIVATE StateRet_t LabelTree_open(CSParse_t * pCSParse, char * token, char demar
 PRIVATE StateRet_t LabelTree_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 /*    Label_close(pCSParse, token, demark); */
     pCSLabel->pCurrentLabelTree = 0;
     return StateRet_OK;
@@ -1066,6 +1081,7 @@ PRIVATE void LabelTree_destroy(CSParse_t * pCSParse)
 PRIVATE StateRet_t SingleLabel_open(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentSingleLabel = SingleLabel_new(pCSLabel->pCurrentLabelOptions, pCSLabel->pCurrentServiceInfo->pLabelOptions);
     if (pCSLabel->pCurrentLabel->singleLabels)
@@ -1079,6 +1095,7 @@ PRIVATE StateRet_t SingleLabel_open(CSParse_t * pCSParse, char * token, char dem
 PRIVATE StateRet_t SingleLabel_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentSingleLabel = 0;
     return StateRet_OK;
@@ -1131,6 +1148,7 @@ PRIVATE StateRet_t LabelRating_getValue(CSParse_t * pCSParse, StateToken_t * pSt
 PRIVATE StateRet_t LabelRating_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentLabelRating = 0;
     return StateRet_OK;
@@ -1161,6 +1179,7 @@ PRIVATE StateRet_t LabelRating_next(CSParse_t * pCSParse, char * token, char dem
 PRIVATE StateRet_t LabelRatingRange_open(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentRange = 0;
     pCSLabel->pCurrentLabelRating->ranges = HTList_new();
@@ -1199,6 +1218,7 @@ PRIVATE StateRet_t LabelRatingRange_get(CSParse_t * pCSParse, StateToken_t * pSt
 PRIVATE StateRet_t LabelRatingRange_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentRange = 0;
     return StateRet_OK;
@@ -1206,25 +1226,30 @@ PRIVATE StateRet_t LabelRatingRange_close(CSParse_t * pCSParse, char * token, ch
 
 PRIVATE void LabelRatingRange_destroy(CSParse_t * pCSParse)
 {
+	(void)pCSParse;
 }
 
 PRIVATE StateRet_t Awkward_open(CSParse_t * pCSParse, char * token, char demark)
 {
+    (void)pCSParse; (void)token; (void)demark;
     return StateRet_OK;
 }
 
 PRIVATE StateRet_t Awkward_close(CSParse_t * pCSParse, char * token, char demark)
 {
+    (void)pCSParse; (void)token; (void)demark;
     return StateRet_OK;
 }
 
 PRIVATE void Awkward_destroy(CSParse_t * pCSParse)
 {
+	(void)pCSParse;
 }
 
 PRIVATE StateRet_t error_open(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentLabelError = LabelError_new();
     if (pCSLabel->pCurrentLabel)
@@ -1253,6 +1278,7 @@ PRIVATE StateRet_t error_getExpl(CSParse_t * pCSParse, StateToken_t * pStateToke
 PRIVATE StateRet_t error_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 
     pCSLabel->pCurrentLabelError = 0;
     if (pCSLabel->pCurrentLabel)
@@ -1276,6 +1302,7 @@ PRIVATE StateRet_t Extension_open(CSParse_t * pCSParse, char * token, char demar
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
 	Extension_t * me = Extension_new();
+	(void)token; (void)demark;
 	pCSLabel->pCurrentExtension = me;
 	if (!pCSLabel->pCurrentLabelOptions->extensions)
 		pCSLabel->pCurrentLabelOptions->extensions = HTList_new();
@@ -1286,6 +1313,7 @@ PRIVATE StateRet_t Extension_open(CSParse_t * pCSParse, char * token, char demar
 PRIVATE StateRet_t Extension_mandatory(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 	pCSLabel->pCurrentExtension->mandatory = 1;
 	pCSLabel->pCSLLData->mandatoryExtensions++;
     return StateRet_OK;
@@ -1306,6 +1334,7 @@ PRIVATE StateRet_t Extension_getURL(CSParse_t * pCSParse, StateToken_t * pStateT
 PRIVATE StateRet_t Extension_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 	pCSLabel->pCurrentExtension = 0;
 	return StateRet_OK;
 }
@@ -1325,6 +1354,7 @@ PRIVATE void Extension_destroy(CSParse_t * pCSParse)
 PRIVATE StateRet_t Extension_next(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
     if (pCSLabel->pCurrentSingleLabel) {
         SETNEXTSTATE(&SingleLabel_targetObject, SubState_A);
     } else {
@@ -1337,6 +1367,7 @@ PRIVATE StateRet_t ExtensionData_open(CSParse_t * pCSParse, char * token, char d
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
 	ExtensionData_t * me = ExtensionData_new();
+	(void)token; (void)demark;
 
 	me->pParentExtensionData = pCSLabel->pCurrentExtensionData;
 	if(pCSLabel->pCurrentExtensionData) {
@@ -1355,6 +1386,7 @@ PRIVATE StateRet_t ExtensionData_open(CSParse_t * pCSParse, char * token, char d
 PRIVATE StateRet_t ExtensionData_next(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
 	/* close has already set recursed to the parentExtensionData */
     if (pCSLabel->pCurrentExtensionData) {
         SETNEXTSTATE(&ExtensionData_targetObject, SubState_B);
@@ -1367,6 +1399,7 @@ PRIVATE StateRet_t ExtensionData_next(CSParse_t * pCSParse, char * token, char d
 PRIVATE StateRet_t ExtensionData_close(CSParse_t * pCSParse, char * token, char demark)
 {
     CSLabel_t * pCSLabel = GetCSLabel(pCSParse);
+    (void)token; (void)demark;
     pCSLabel->pCurrentExtensionData = pCSLabel->pCurrentExtensionData->pParentExtensionData;
     return StateRet_OK;
 }

@@ -108,6 +108,7 @@ PORT_ArenaZAlloc(PRArenaPool *arena, size_t size)
 void
 PORT_FreeArena(PRArenaPool *arena, PRBool zero)
 {
+    (void)zero;
     PR_FinishArenaPool(arena);
     PORT_Free(arena);
 }

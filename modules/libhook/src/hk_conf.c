@@ -42,6 +42,7 @@ hk_HookObjectAddProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
 	JSString *j_str;
 	char *str;
+	(void)obj;
 
 	j_str = JS_ValueToString(cx, id);
 	str = JS_GetStringBytes(j_str);
@@ -71,6 +72,7 @@ hk_HookObjectDeleteProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
 	JSString *j_str;
 	char *str;
+	(void)obj;
 
 	j_str = JS_ValueToString(cx, id);
 	str = JS_GetStringBytes(j_str);
@@ -101,6 +103,7 @@ hk_HookObjectSetProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
 	JSString *j_str;
 	char *str;
+	(void)obj;
 
 	j_str = JS_ValueToString(cx, id);
 	str = JS_GetStringBytes(j_str);

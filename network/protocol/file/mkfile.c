@@ -287,6 +287,7 @@ net_check_file_type (ActiveEntry * cur_entry)
 PRIVATE int
 net_delete_file (ActiveEntry * ce)
 {
+	(void)ce;
 #ifndef LIVEWIRE
 	PR_ASSERT(0);
 	return(MK_OUT_OF_MEMORY);
@@ -328,6 +329,7 @@ net_delete_file (ActiveEntry * ce)
 PRIVATE int
 net_move_file (ActiveEntry * ce)
 {
+	(void)ce;
 #ifndef LIVEWIRE
 	PR_ASSERT(0);
 	return(MK_OUT_OF_MEMORY);
@@ -364,6 +366,7 @@ net_move_file (ActiveEntry * ce)
 PRIVATE int
 net_put_file (ActiveEntry * ce)
 {
+	(void)ce;
 #ifndef LIVEWIRE
 	PR_ASSERT(0);
 	return(MK_OUT_OF_MEMORY);
@@ -405,6 +408,7 @@ net_put_file (ActiveEntry * ce)
 PRIVATE int
 net_make_directory (ActiveEntry * ce)
 {
+	(void)ce;
 #ifndef LIVEWIRE
 	PR_ASSERT(0);
 	return(MK_OUT_OF_MEMORY);
@@ -1352,6 +1356,7 @@ PRIVATE int net_IdxConvPut(NET_StreamClass *stream, char *s, int32 l)
 
 PRIVATE int net_IdxConvWriteReady(NET_StreamClass *stream)
 {	
+	(void)stream;
 	return(MAX_WRITE_READY);
 }
 
@@ -1635,6 +1640,7 @@ cleanup:
 PRIVATE void net_IdxConvAbort(NET_StreamClass *stream, int32 status)
 {
 	index_format_conv_data_object *obj=stream->data_object;	
+	(void)status;
 	NET_HTTPIndexParserFree(obj->parse_data);
 }
 
@@ -1646,6 +1652,7 @@ NET_HTTPIndexFormatToHTMLConverter(int         format_out,
 {
 	index_format_conv_data_object* obj;
     NET_StreamClass* stream;
+    (void)data_object;
 
     TRACEMSG(("Setting up display stream. Have URL: %s\n", URL_s->address));
 

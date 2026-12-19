@@ -387,6 +387,7 @@ lo_capture_floating_elements(MWContext *context, lo_DocState *state,
 	LO_Element *prev_eptr;
 	LO_Element *eptr;
 	LO_Element *float_list;
+	(void)context;
 
 	*max_y = bottom_y;
 	float_list = NULL;
@@ -560,6 +561,7 @@ lo_find_breaking_line(MWContext *context, lo_DocState *state,
 {
 	LO_Element *eptr;
 	int32 line;
+	(void)start_x; (void)end_x;
 
 	/*
 	 * Now that we overuse the BREAKABLE bitflag, this

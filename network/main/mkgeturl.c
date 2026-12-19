@@ -645,6 +645,7 @@ NET_SetupPrefs(const char * prefChanged)
 */
 
 MODULE_PRIVATE int PR_CALLBACK NET_PrefChangedFunc(const char *pref, void *data) {
+	(void)data;
 	NET_SetupPrefs(pref);
 	return TRUE;
 } 
@@ -978,6 +979,7 @@ net_CallExitRoutine(Net_GetUrlExitFunc *exit_routine,
 					FO_Present_Types        format_out,
 					MWContext          *window_id)
 {
+    (void)format_out;
 #ifdef EDITOR
     /* History_entry * his; */
     /* Change all references to "about:editfilenew" into "file:///Untitled" */
@@ -1289,6 +1291,7 @@ net_release_prefetch_urls_for_processing(void)
 PRIVATE void
 net_CheckForWaitingURL(MWContext * window_id, int protocol, Bool was_background)
 {
+	(void)protocol;
 #ifdef NSPR
 	PR_ASSERT(LIBNET_IS_LOCKED());
 #endif
@@ -1402,6 +1405,7 @@ net_AbortWaitingURL(MWContext * window_id, Bool all, XP_List *list)
 PRIVATE Bool
 net_IsHostResolvable (CONST char *hostname, MWContext *context)
 {
+	(void)hostname; (void)context;
 #ifdef XP_UNIX
 	int rv;
 	PRHostEnt hpbuf;
@@ -1431,6 +1435,7 @@ extern int fe_HaveDNS;
 PUBLIC void
 NET_SanityCheckDNS (MWContext *context)
 {
+  (void)context;
 #ifdef XP_UNIX
 
   char *proxy = MKhttp_proxy;
@@ -4400,6 +4405,7 @@ net_WysiwygLoad(ActiveEntry *ce)
 PRIVATE int32
 net_ProtoMainStub(ActiveEntry *ce)
 {
+	(void)ce;
 #ifdef DO_ANNOYING_ASSERTS_IN_STUBS
 	PR_ASSERT(0);
 #endif
@@ -4683,6 +4689,7 @@ NET_FindProxyHostForUrl(int url_type, char *url_address)
 PUBLIC void
 NET_ReloadProxyConfig(MWContext *window_id)
 {
+	(void)window_id;
 	/* if we have a global config load it */
 	if (MKglobal_config_url)
 		  NET_GlobalAcLoaded = FALSE;
@@ -4996,6 +5003,7 @@ int32 net_MailtoLoad (ActiveEntry * cur_entry)
 PRIVATE int32
 net_MailtoStub(ActiveEntry *ce)
 {
+	(void)ce;
 #ifdef DO_ANNOYING_ASSERTS_IN_STUBS
 	PR_ASSERT(0);
 #endif

@@ -106,6 +106,7 @@ static PRInt32 PR_CALLBACK FileSeek(PRFileDesc *fd, PRInt32 offset, PRSeekWhence
 static PRInt64 PR_CALLBACK FileSeek64(PRFileDesc *fd, PRInt64 offset, PRSeekWhence whence)
 {
     PRInt64 result;
+    (void)fd; (void)offset; (void)whence;
 
     result = _PR_MD_LSEEK64(fd, offset, whence);
     return result;
@@ -134,6 +135,7 @@ static PRInt64 PR_CALLBACK FileAvailable64(PRFileDesc *fd)
 {
     PRInt64 result, cur, end;
     PRInt64 minus_one;
+    (void)fd;
 
     LL_I2L(minus_one, -1);
     cur = _PR_MD_LSEEK64(fd, LL_ZERO, PR_SEEK_CUR);
@@ -164,6 +166,7 @@ static PRStatus PR_CALLBACK FileInfo64(PRFileDesc *fd, PRFileInfo64 *info)
 {
     /* $$$$ NOT YET IMPLEMENTED */
 	PRInt32 rv;
+	(void)fd; (void)info;
 
     rv = _PR_MD_GETOPENFILEINFO64(fd, info);
     if (rv < 0) return PR_FAILURE;
@@ -203,6 +206,7 @@ static PRStatus PR_CALLBACK FileClose(PRFileDesc *fd)
 static PRInt16 PR_CALLBACK FilePoll(
     PRFileDesc *fd, PRInt16 in_flags, PRInt16 *out_flags)
 {
+    (void)fd;
     *out_flags = 0;
     return in_flags;
 }  /* FilePoll */
@@ -356,6 +360,7 @@ PR_IMPLEMENT(PRStatus) PR_GetFileInfo(const char *fn, PRFileInfo *info)
 PR_IMPLEMENT(PRStatus) PR_GetFileInfo64(const char *fn, PRFileInfo64 *info)
 {
     PRInt32 rv;
+    (void)fn; (void)info;
 
     rv = _PR_MD_GETFILEINFO64(fn, info);
     if (rv < 0) {

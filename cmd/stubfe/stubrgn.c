@@ -29,18 +29,21 @@ FE_CreateRegion()
 FE_Region
 FE_CreateRectRegion(XP_Rect *rect)
 {
+	(void)rect;
 	return NULL;
 }
 
 void
 FE_DestroyRegion(FE_Region region)
 {
+	(void)region;
 }
 
 FE_Region
 FE_CopyRegion(FE_Region src,
 	      FE_Region dst)
 {
+	(void)src; (void)dst;
 	return NULL;
 }
 
@@ -48,6 +51,7 @@ FE_Region
 FE_SetRectRegion(FE_Region region, 
 		 XP_Rect *rect)
 {
+	(void)region; (void)rect;
 	return NULL;
 }
 
@@ -56,6 +60,7 @@ FE_IntersectRegion(FE_Region src1,
 		   FE_Region src2, 
 		   FE_Region dst)
 {
+	(void)src1; (void)src2; (void)dst;
 }
 
 void 
@@ -63,6 +68,7 @@ FE_UnionRegion(FE_Region src1,
 	       FE_Region src2, 
 	       FE_Region dst)
 {
+	(void)src1; (void)src2; (void)dst;
 }
 
 void 
@@ -70,11 +76,13 @@ FE_SubtractRegion(FE_Region src1,
 		  FE_Region src2, 
 		  FE_Region dst)
 {
+	(void)src1; (void)src2; (void)dst;
 }
 
 XP_Bool 
 FE_IsEmptyRegion(FE_Region region)
 {
+	(void)region;
 	return TRUE;
 }
 
@@ -82,12 +90,14 @@ void
 FE_GetRegionBoundingBox(FE_Region region, 
 			XP_Rect *bbox)
 {
+	(void)region; (void)bbox;
 }
 
 XP_Bool 
 FE_IsEqualRegion(FE_Region rgn1, 
 		 FE_Region rgn2)
 {
+	(void)rgn1; (void)rgn2;
 	return FALSE;
 }
 
@@ -96,12 +106,14 @@ FE_OffsetRegion(FE_Region region,
 		int32 xOffset, 
 		int32 yOffset)
 {
+	(void)region; (void)xOffset; (void)yOffset;
 }
 
 XP_Bool 
 FE_RectInRegion(FE_Region region, 
 		XP_Rect *rect)
 {
+	(void)region; (void)rect;
 	return FALSE;
 }
 
@@ -111,6 +123,7 @@ FE_ForEachRectInRegion(FE_Region region,
 		       FE_RectInRegionFunc func,
 		       void * closure)
 {
+	(void)region; (void)func; (void)closure;
 }
 
 #ifdef DEBUG
@@ -119,6 +132,7 @@ FE_HighlightRect(void *context,
 		 XP_Rect *rect, 
 		 int how_much)
 {
+	(void)context; (void)rect; (void)how_much;
 }
 
 void 
@@ -126,5 +140,6 @@ FE_HighlightRegion(void *context,
 		   FE_Region region, 
 		   int how_much)
 {
+	(void)context; (void)region; (void)how_much;
 }
 #endif /* DEBUG */

@@ -850,6 +850,7 @@ PRIVATE int16 intl_CharLen_UTF8(		unsigned char ch)
 }
 PRIVATE int16 intl_CharLen_SingleByte( unsigned char ch)
 {
+	(void)ch;
 	return 1;
 }
 

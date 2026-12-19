@@ -1383,6 +1383,7 @@ IL_NewStream (FO_Present_Types format_out,
 {
 	IL_Stream *stream = nil;
 	il_container *ic = nil;
+	(void)format_out;
 
 	/* recover the container */
 	ic = (il_container*)urls->fe_data;
@@ -1690,6 +1691,7 @@ IL_GetImage(const char* image_url,
     int req_depth = img_cx->color_space->pixmap_depth;
     int is_internal_external_reconnect = FALSE;
     int is_view_image;
+    (void)flags;
 
     /* Create a new instance for this image request. */
     image_req = XP_NEW_ZAP(IL_ImageReq);
@@ -1904,6 +1906,7 @@ IL_GetImage(const char* image_url,
 void
 IL_ReloadImages(IL_GroupContext *img_cx, IL_NetContext *net_cx)
 {
+    (void)img_cx; (void)net_cx;
     /* XXXM12N - Implement me. */
 
 }

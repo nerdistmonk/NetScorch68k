@@ -134,6 +134,7 @@ lo_ListStack *
 lo_PopList(lo_DocState *state, PA_Tag *tag)
 {
 	lo_ListStack *lptr;
+	(void)tag;
 
 	lptr = state->list_stack;
 	if ((lptr->type == P_UNKNOWN)||(lptr->next == NULL))

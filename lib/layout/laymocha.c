@@ -228,6 +228,7 @@ LO_EnumerateImages(MWContext *context, int32 layer_id)
 void
 lo_EndReflectForm(MWContext *context, lo_FormData *form_data)
 {
+    (void)form_data;
     ET_SetActiveForm(context, NULL);
 }
 
@@ -500,6 +501,7 @@ void
 lo_ReflectLink(MWContext *context, lo_DocState *doc_state, PA_Tag *tag,
                LO_AnchorData *anchor_data, int32 layer_id, uint index)
 {
+    (void)doc_state;
     /* if this tag has any mocha, reflect it now */
     if(!PA_HasMocha(tag))
         return;

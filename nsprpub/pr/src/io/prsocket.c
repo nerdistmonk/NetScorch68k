@@ -957,6 +957,7 @@ static PRStatus PR_CALLBACK SocketSetSockOpt(
 static PRInt16 PR_CALLBACK SocketPoll(
     PRFileDesc *fd, PRInt16 in_flags, PRInt16 *out_flags)
 {
+    (void)fd;
     *out_flags = 0;
     return in_flags;
 }  /* SocketPoll */

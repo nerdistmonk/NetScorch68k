@@ -34,12 +34,14 @@
 /* Probe state is created.  Probe position gets set to "nothing". */
 long LO_QA_CreateProbe( MWContext *context )
 {
+	(void)context;
 	return 0;
 }
 
 /* Probe state is destroyed. */
 void LO_QA_DestroyProbe( long probeID )
 {
+	(void)probeID;
 
 }
 
@@ -52,6 +54,7 @@ void LO_QA_DestroyProbe( long probeID )
 /* Sets probe position to first layout element in document. */
 Bool LO_QA_GotoFirstElement( long probeID )
 {
+	(void)probeID;
 	return FALSE;
 }
 
@@ -62,6 +65,7 @@ Bool LO_QA_GotoFirstElement( long probeID )
 */
 Bool LO_QA_GotoNextElement( long probeID )
 {
+	(void)probeID;
 	return FALSE;
 }
 
@@ -78,6 +82,7 @@ Bool LO_QA_GotoNextElement( long probeID )
 
 Bool LO_QA_GotoChildElement( long probeID )
 {
+	(void)probeID;
 	return FALSE;
 }
 
@@ -94,6 +99,7 @@ Bool LO_QA_GotoChildElement( long probeID )
 
 Bool LO_QA_GotoParentElement( long probeID )
 {
+	(void)probeID;
 	return FALSE;
 }
 
@@ -103,6 +109,7 @@ Bool LO_QA_GotoParentElement( long probeID )
 */
 Bool LO_QA_GetElementType( long probeID, int *type )
 {
+	(void)probeID; (void)type;
 	return FALSE;
 }
 
@@ -117,55 +124,66 @@ Bool LO_QA_GetElementType( long probeID, int *type )
 */
 Bool LO_QA_GetElementXPosition( long probeID, long *x )
 {
+	(void)probeID; (void)x;
 	return FALSE;
 }
 
 Bool LO_QA_GetElementYPosition( long probeID, long *y )
 {
+	(void)probeID; (void)y;
 	return FALSE;
 }
 
 Bool LO_QA_GetElementWidth( long probeID, long *width )
 {
+	(void)probeID; (void)width;
 	return FALSE;
 }
 
 Bool LO_QA_GetElementHeight( long probeID, long *height )
 {
+	(void)probeID; (void)height;
 	return FALSE;
 }
 
 Bool LO_QA_HasURL( long probeID, Bool *hasURL )
 {
+	(void)probeID; (void)hasURL;
 	return FALSE;
 }
 
 Bool LO_QA_HasText( long probeID, Bool *hasText )
 {
+	(void)probeID; (void)hasText;
 	return FALSE;
 }
 
 Bool LO_QA_HasColor( long probeID, Bool *hasColor )
 {
+	(void)probeID; (void)hasColor;
 	return FALSE;
 }
 
 Bool LO_QA_HasChild( long probeID, Bool *hasChild )
 {
+	(void)probeID; (void)hasChild;
 	return FALSE;
 }
 
 Bool LO_QA_HasParent( long probeID, Bool *hasParent )
 {
+	(void)probeID; (void)hasParent;
 	return FALSE;
 }
 
 Bool LO_QA_GetText( long probeID, char **text )
 {
+	(void)probeID; (void)text;
 	return FALSE;
 }
 
 Bool LO_QA_GetURL( long probeID, char **url )
 {
+	(void)probeID; (void)url;
 	return FALSE;
 }

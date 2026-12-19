@@ -208,6 +208,7 @@ array_length_setter(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
     jsuint newlen, oldlen, slot;
     jsid id2;
     jsval junk;
+    (void)id;
 
     if (!ValueToIndex(cx, *vp, &newlen))
 	return JS_FALSE;
@@ -226,6 +227,7 @@ static JSBool
 array_addProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
     jsuint index, length;
+    (void)vp;
 
     if (!(IdIsIndex(id, &index)))
 	return JS_TRUE;
@@ -416,6 +418,7 @@ static JSBool
 array_toSource(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 	       jsval *rval)
 {
+    (void)argc; (void)argv;
     return array_join_sub(cx, obj, &comma_space, JS_TRUE, rval);
 }
 #endif
@@ -425,6 +428,7 @@ array_toString(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 	       jsval *rval)
 {
     JSBool literalize;
+    (void)argc; (void)argv;
 
     /*
      * JS1.2 arrays convert to array literals, with a comma followed by a space
@@ -497,6 +501,7 @@ array_reverse(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     jsuint len, half, i;
     jsid id, id2;
     jsval v, v2;
+    (void)argc; (void)argv;
 
     if (!js_GetLengthProperty(cx, obj, &len))
 	return JS_FALSE;
@@ -784,6 +789,7 @@ array_pop(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     jsuint index;
     jsid id;
     jsval junk;
+    (void)argc; (void)argv;
 
     if (!js_GetLengthProperty(cx, obj, &index))
     	return JS_FALSE;
@@ -812,6 +818,7 @@ array_shift(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     jsuint length, i;
     jsid id, id2;
     jsval v, junk;
+    (void)argc; (void)argv;
 
     if (!js_GetLengthProperty(cx, obj, &length))
     	return JS_FALSE;

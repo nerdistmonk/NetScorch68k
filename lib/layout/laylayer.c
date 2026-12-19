@@ -84,6 +84,7 @@ lo_blink_painter_func(CL_Drawable *drawable,
     lo_BlinkLayerClosure *closure;
     int32 layer_x_offset, layer_y_offset;
     LO_TextStruct *text;
+    (void)update_region;
     closure = (lo_BlinkLayerClosure *)CL_GetLayerClientData(layer);
     text = closure->text;
 
@@ -183,6 +184,7 @@ lo_blink_update_func(CL_Layer *blink_layer, void *dummy)
 {
     lo_BlinkLayerClosure *closure;
     LO_TextStruct *text;
+    (void)dummy;
 
     closure = ((lo_BlinkLayerClosure *)CL_GetLayerClientData(blink_layer));
     text = closure->text;
@@ -288,6 +290,7 @@ lo_html_event_callback(MWContext * pContext, LO_Element * pEle, int32 event,
                      void * pObj, ETEventStatus status)
 {
     html_event_closure *event_closure = (html_event_closure *)pObj;
+    (void)pEle; (void)event;
 
     if (status == EVENT_PANIC){
 	if (event_closure->event->fe_event)
@@ -530,6 +533,7 @@ static PRBool
 lo_html_inflow_layer_event_handler_func(CL_Layer *layer,
                                         CL_Event *event)
 {
+	(void)layer; (void)event;
 /* XXX - Doesn't work yet */
 #if 0
     lo_LayerClosure *closure = (lo_LayerClosure *)CL_GetLayerClientData(layer);
@@ -604,6 +608,7 @@ body_bbox_changed_func(CL_Layer *layer, XP_Rect *new_bbox)
 {
     XP_Rect bbox = {0, 0, 0, 0};
     CL_Layer *doc_layer = CL_GetLayerParent(layer);
+    (void)new_bbox;
 
     /* Set the bbox of the document to be the rectangle that encloses
        the BODY layer and all its siblings. */
@@ -1603,6 +1608,7 @@ LO_CellStruct *
 lo_GetCellFromLayer(MWContext *context, CL_Layer *layer)
 {
     lo_GroupLayerClosure *closure;
+    (void)context;
 
     if (!layer)                 /* Paranoia */
         return NULL;
@@ -1919,6 +1925,7 @@ lo_AttachHTMLLayer(MWContext *context, CL_Layer *layer, CL_Layer *parent,
 {
     CL_Layer *sibling;
     CL_LayerPosition pos;
+    (void)context;
 
     if (parent != NULL)
     {
@@ -2183,6 +2190,7 @@ static void
 lo_window_layer_position_changed(CL_Layer *layer,
 				 int32 x_offset, int32 y_offset)
 { 
+    (void)x_offset; (void)y_offset;
     lo_update_embedded_object_window(layer);
 }
 
@@ -2194,6 +2202,7 @@ lo_embedded_object_painter_func(CL_Drawable *drawable,
 {
     lo_EmbeddedObjectClosure *closure = 
         (lo_EmbeddedObjectClosure *)CL_GetLayerClientData(layer);
+    (void)update_region;
     
     FE_SetDrawable(closure->context, drawable);
 
@@ -2417,6 +2426,7 @@ lo_embed_painter_func(CL_Drawable *drawable, CL_Layer *layer,
 {
     lo_EmbeddedObjectClosure *closure;
     LO_EmbedStruct *embed;
+    (void)update_region;
     
     closure = (lo_EmbeddedObjectClosure *)CL_GetLayerClientData(layer);
     embed = (LO_EmbedStruct*)closure->element;

@@ -123,6 +123,7 @@ js_hash_scope_lookup(JSContext *cx, JSScope *scope, jsid id, PRHashNumber hash)
     PRHashTable *table = scope->data;
     PRHashEntry **hep;
     JSSymbol *sym;
+    (void)cx;
 
     hep = PR_HashTableRawLookup(table, hash, (const void *)id);
     sym = (JSSymbol *) *hep;
@@ -219,6 +220,7 @@ PR_STATIC_CALLBACK(JSSymbol *)
 js_list_scope_lookup(JSContext *cx, JSScope *scope, jsid id, PRHashNumber hash)
 {
     JSSymbol *sym, **sp;
+    (void)cx; (void)hash;
 
     PR_ASSERT(JS_IS_SCOPE_LOCKED(scope));
     for (sp = (JSSymbol **)&scope->data; (sym = *sp) != 0;
@@ -364,6 +366,7 @@ js_MutateScope(JSContext *cx, JSObject *obj, jsid id,
 	       JSPropertyOp getter, JSPropertyOp setter, uintN attrs,
 	       JSScopeProperty **propp)
 {
+    (void)id; (void)getter; (void)setter; (void)attrs;
     /* XXX pessimal */
     *propp = NULL;
     return js_GetMutableScope(cx, obj);
@@ -494,6 +497,7 @@ js_DestroyScopeProperty(JSContext *cx, JSScope *scope, JSScopeProperty *sprop)
 JSScopeProperty *
 js_HoldScopeProperty(JSContext *cx, JSScope *scope, JSScopeProperty *sprop)
 {
+    (void)cx; (void)scope;
     PR_ASSERT(JS_IS_SCOPE_LOCKED(scope));
     if (sprop) {
 	PR_ASSERT(sprop->nrefs >= 0);

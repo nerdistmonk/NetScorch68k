@@ -53,6 +53,7 @@ FE_StrfTime(MWContext *context,
 	    int format,
 	    const struct tm *timeptr)
 {
+	(void)context; (void)format; (void)timeptr;
 	if (maxsize)
 		*result = '\0';
 	return 0;
@@ -103,6 +104,7 @@ int16
 INTL_DefaultDocCharSetID(MWContext *cxt)
 {
 	int32 csid = 0;
+	(void)cxt;
 
 	/* As the 1998 Mac front end: no Encoding menu, so the preference. */
 	PREF_GetIntPref("intl.character_set", &csid);
@@ -120,4 +122,5 @@ INTL_DefaultDocCharSetID(MWContext *cxt)
 void
 INTL_Relayout(MWContext *pContext)
 {
+	(void)pContext;
 }

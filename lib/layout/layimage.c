@@ -627,6 +627,7 @@ lo_GetStyleSheetBodyBackgroundAndColor(MWContext *context,
     char *absolute_image_url;
 	char *tile_mode_prop;
 	StyleStruct *ss;
+	(void)context;
 
     /* Set defaults in case something goes wrong below. */
     *color_str = NULL;
@@ -3034,6 +3035,7 @@ lo_ImageObserver(XP_Observable observable, XP_ObservableMsg message,
 #ifdef MOCHA
     LM_ImageEvent mocha_event;
 #endif /* MOCHA */
+    (void)observable;
 
     if (image_obs_closure) {
         context = image_obs_closure->context;
@@ -3194,6 +3196,7 @@ MODULE_PRIVATE int PR_CALLBACK lo_AutoloadPrefChangedFunc(const char *pref,
                                                           void *data) 
 {
 	int status;
+	(void)data;
 
 	if (!XP_STRCASECMP(pref,"general.always_load_images")) 
 		status = PREF_GetBoolPref("general.always_load_images",

@@ -141,6 +141,7 @@ typedef struct ScanStream_ {
 static void 
 xpm_scan_literal (OutputStream * o, char c)
 {
+    (void)c;
     (void)o;
 }
 
@@ -184,6 +185,7 @@ static void
 xpm_count_literal (OutputStream * o, char c)
 {
 	CountStream * s = (CountStream *) o;
+	(void)c;
 	s->total ++;
 }
 
@@ -242,6 +244,7 @@ XP_MessageLen (const char * format, ...)
 void
 XP_Message (char * buffer, int bufferLen, const char * format, ...)
 {
+	(void)buffer; (void)bufferLen; (void)format;
 /*
 	This is a positional format string function. It's almost like
 	sprintf, except that sprintf takes the format arguments in the
@@ -277,6 +280,7 @@ XP_Message (char * buffer, int bufferLen, const char * format, ...)
 const char *
 XP_StaticMessage (const char * format, ...)
 {
+	(void)format;
 	return NULL;
 }
 

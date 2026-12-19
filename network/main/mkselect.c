@@ -186,6 +186,7 @@ NET_PollSockets(void)
 void 
 net_process_net_timer_callback(void *closure)
 {
+	(void)closure;
 	if(!NET_ProcessNet(NULL, NET_EVERYTIME_TYPE))
 		return;  /* dont reset the timer */
 
@@ -196,6 +197,7 @@ net_process_net_timer_callback(void *closure)
 MODULE_PRIVATE void
 NET_SetCallNetlibAllTheTime(MWContext *context, char *caller)
 {
+	(void)context; (void)caller;
 	if(net_calling_all_the_time_count < 0)
 	{
 		PR_ASSERT(0);
@@ -213,6 +215,7 @@ NET_SetCallNetlibAllTheTime(MWContext *context, char *caller)
 void 
 net_process_slow_net_timer_callback(void *closure)
 {
+	(void)closure;
 	if(!NET_ProcessNet(NULL, NET_EVERYTIME_TYPE))
 		net_slow_timer_on = FALSE; /* dont reset the timer */
 	else if (net_slow_timer_on)
@@ -245,6 +248,7 @@ NET_SetNetlibSlowKickTimer(PRBool set)
 MODULE_PRIVATE void
 NET_ClearCallNetlibAllTheTime(MWContext *context, char *caller)
 {
+	(void)context; (void)caller;
 	if(net_calling_all_the_time_count < 1)
 	{
 		PR_ASSERT(0);
@@ -258,6 +262,7 @@ NET_ClearCallNetlibAllTheTime(MWContext *context, char *caller)
 MODULE_PRIVATE PRBool
 NET_IsCallNetlibAllTheTimeSet(MWContext *context, char *caller)
 {
+	(void)context;
 	if(caller == NULL)
 	{
 		if(net_calling_all_the_time_count > 0)
@@ -275,6 +280,7 @@ NET_IsCallNetlibAllTheTimeSet(MWContext *context, char *caller)
 MODULE_PRIVATE void
 NET_ClearDNSSelect(MWContext *context, PRFileDesc *file_desc)
 {
+      (void)context; (void)file_desc;
 #if defined(XP_WIN) || (defined(XP_UNIX) && defined(UNIX_ASYNC_DNS)) || (defined(XP_OS2) && !defined(XP_OS2_DOUGSOCK))
       /* FE_AbortDNSLookup(file_desc);  */
 #endif /* XP_WIN || (XP_UNIX && UNIX_ASYNC_DNS) || (defined(XP_OS2) && !defined(XP_OS2_DOUGSOCK) */
@@ -284,6 +290,7 @@ NET_ClearDNSSelect(MWContext *context, PRFileDesc *file_desc)
 MODULE_PRIVATE void
 NET_SetFileReadSelect(MWContext *context, int file_desc)
 {
+    (void)context; (void)file_desc;
     /* need to conver this over to NSPR PRFileDesc's before it will work */
 /*	FE_SetFileReadSelect(context, file_desc);	 */
 }
@@ -291,6 +298,7 @@ NET_SetFileReadSelect(MWContext *context, int file_desc)
 MODULE_PRIVATE void
 NET_ClearFileReadSelect(MWContext *context, int file_desc)
 {
+    (void)context; (void)file_desc;
     /* need to conver this over to NSPR PRFileDesc's before it will work */
 /*	FE_ClearReadSelect(context, file_desc);		 */
 }
@@ -298,23 +306,27 @@ NET_ClearFileReadSelect(MWContext *context, int file_desc)
 MODULE_PRIVATE void
 NET_SetReadSelect(MWContext *context, PRFileDesc *file_desc)
 {
+	(void)context;
 	NET_SetReadPoll(file_desc);
 }
 
 MODULE_PRIVATE void
 NET_ClearReadSelect(MWContext *context, PRFileDesc *file_desc)
 {
+	(void)context;
 	NET_ClearReadPoll(file_desc);
 }
 
 MODULE_PRIVATE void
 NET_SetConnectSelect(MWContext *context, PRFileDesc *file_desc)
 {
+	(void)context;
 	NET_SetConnectPoll(file_desc);
 }
 
 MODULE_PRIVATE void
 NET_ClearConnectSelect(MWContext *context, PRFileDesc *file_desc)
 {
+	(void)context;
 	NET_ClearConnectPoll(file_desc);
 }

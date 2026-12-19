@@ -107,6 +107,7 @@ void *
 LO_GetLayerMochaObjectFromLayer(MWContext *context, CL_Layer *layer)
 {
 	lo_LayerDocState *layer_state = lo_GetLayerState(layer);
+	(void)context;
 	if (!layer_state)
         return NULL;
     return layer_state->mocha_object;
@@ -134,6 +135,7 @@ int32
 LO_GetIdFromLayer(MWContext *context, CL_Layer *layer)
 {
 	lo_LayerDocState *layer_state = lo_GetLayerState(layer);
+	(void)context;
     XP_ASSERT(layer_state);
     if (!layer_state)
         return 0;
@@ -266,6 +268,7 @@ static void
 lo_init_block_cell(MWContext *context, lo_DocState *state, lo_Block *block)
 {
 	LO_CellStruct *cell;
+	(void)context;
 
 	if ((block == NULL)||(block->cell == NULL))
 	{
@@ -389,6 +392,7 @@ lo_append_to_layer_array(MWContext *context, lo_TopState *top_state,
                          lo_LayerDocState *layer_state)
 {
     int32 id;
+    (void)context;
 
     XP_ASSERT(top_state);
     if (!top_state)
@@ -482,6 +486,7 @@ lo_block_src_exit_fn(URL_Struct *url_struct, int status, MWContext *context)
 static void
 lo_free_stream(MWContext *context, NET_StreamClass *stream)
 {
+    (void)context;
     XP_DELETE(stream);
 }
 
@@ -1272,6 +1277,7 @@ lo_insert_suppress_tags(MWContext *context, lo_TopState *top_state,
 {
     PA_Tag *end_tag;
 	uint32 i;
+	(void)context;
 
     /*
      * Since we're adding tags to the blocked tags list without going through
@@ -1971,6 +1977,7 @@ lo_BlockLayerTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
     lo_TopState *top_state;
     pa_DocData *doc_data;
+    (void)context; (void)tag;
 
     top_state = state->top_state;
     doc_data = top_state->doc_data;
@@ -1982,6 +1989,7 @@ lo_BlockLayerTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 void
 lo_UnblockLayerTag(lo_DocState *state)
 {
+	(void)state;
 	/*
 	 * I guess we don't really need this anymore, since we're not
 	 * maintaining a blocked_tag count.
@@ -2187,6 +2195,7 @@ static PRBool
 lo_destroy_ancillary_child_layers(CL_Layer *layer, void *unused)
 {
 	LO_LayerType type;
+	(void)unused;
 	type = LO_GetLayerType(layer);
     if (type == LO_GROUP_LAYER)
         return PR_TRUE;
@@ -2504,6 +2513,7 @@ lo_FinishLayerLayout(MWContext *context, lo_DocState *state, int mocha_event)
 {
     lo_TopState *top_state = state->top_state;
 	PA_Tag *tag;
+	(void)mocha_event;
 
 	/* End the current block if we're done processing all tags */
 	if ((top_state->layout_blocking_element == NULL) &&
@@ -2538,6 +2548,7 @@ lo_block_src_setter_exit_fn(URL_Struct *url_struct,
 							int status,
 							MWContext *context)
 {
+    (void)status; (void)context;
     NET_FreeURLStruct(url_struct);
 }
 
@@ -2547,6 +2558,7 @@ lo_init_block(MWContext *context, lo_DocState *state,
 			  int32 width)
 {
 	lo_Block *block;
+	(void)block_x; (void)block_y;
 
 	/* Create a new block and initialize it */
 	block = XP_NEW_ZAP(lo_Block);

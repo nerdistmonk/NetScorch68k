@@ -589,6 +589,7 @@ PR_STATIC_CALLBACK(intN)
 gc_root_marker(PRHashEntry *he, intN i, void *arg)
 {
     void **rp = (void **)he->key;
+    (void)i;
 
     if (*rp)
 	GC_MARK(arg, *rp, he->value ? he->value : "root", NULL);

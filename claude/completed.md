@@ -1197,3 +1197,12 @@ the plan, and open issues found along the way are listed in `plan.md`.
     above 2 bytes anyway, so struct layout is unchanged.
   - The 68k code is unchanged apart from `__LINE__` constants;
     host harness passes.
+- unused-parameter in the 1998 code (1,831 warnings in 992 functions,
+  now 0). Each function gained `(void)param;` casts, after the
+  declarations (checked with `-Wdeclaration-after-statement`). Mostly
+  callbacks and stubs whose signature is fixed by a function-pointer
+  type. Dropping parameters from static functions was considered but
+  not done: many are reached through token-pasted names (e.g.
+  `STUBFE_##func`) or function tables, so it isn't reliably safe.
+  - The 68k code is unchanged apart from `__LINE__` constants;
+    host harness passes.

@@ -30,6 +30,7 @@ NET_PlainTextConverter   (FO_Present_Types format_out,
 {
 	NET_StreamClass * stream;
 	char plaintext [] = "<plaintext>"; /* avoid writable string lossage... */
+	(void)data_obj;
 
 	StrAllocCopy(URL_s->content_type, TEXT_HTML);
 

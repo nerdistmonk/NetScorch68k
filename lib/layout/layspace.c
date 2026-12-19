@@ -201,6 +201,7 @@ static void lo_ParseAttributesForBlockSpacer( MWContext *context, lo_DocState *s
 	PA_Block buff;
 	PA_Tag *tag = spacer->tag;
 	char *str;
+	(void)state;
 
 	alignment = LO_ALIGN_BASELINE;
 	floating = FALSE;

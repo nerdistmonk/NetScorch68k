@@ -418,6 +418,7 @@ PR_STATIC_CALLBACK(JSBool)
 lm_Event(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
     JSEvent *pEvent;
+    (void)argc;
 
     if (!JS_InstanceOf(cx, obj, &lm_event_class, argv))
 	return JS_FALSE;
@@ -444,6 +445,7 @@ static JSClass event_receiver_class = {
 PR_STATIC_CALLBACK(JSBool)
 EventReceiver(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -481,6 +483,7 @@ static JSClass event_capturer_class = {
 PR_STATIC_CALLBACK(JSBool)
 EventCapturer(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -519,6 +522,7 @@ PR_STATIC_CALLBACK(JSBool)
 event_capturer_capture_events(JSContext *cx, JSObject *obj,
 	     uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -526,6 +530,7 @@ PR_STATIC_CALLBACK(JSBool)
 event_capturer_release_events(JSContext *cx, JSObject *obj,
 	     uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 

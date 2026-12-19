@@ -2872,6 +2872,7 @@ regexp_static_getProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
     JSRegExpStatics *res;
     JSString *str;
     JSSubString *sub;
+    (void)obj;
 
     res = &cx->regExpStatics;
     if (!JSVAL_IS_INT(id))
@@ -2912,6 +2913,7 @@ static JSBool
 regexp_static_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
     JSRegExpStatics *res;
+    (void)obj;
 
     if (!JSVAL_IS_INT(id))
 	return JS_TRUE;
@@ -2995,6 +2997,7 @@ regexp_exec(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 static JSBool
 regexp_call(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
+    (void)obj;
     return regexp_exec(cx, JSVAL_TO_OBJECT(argv[-2]), argc, argv, rval);
 }
 
@@ -3060,6 +3063,7 @@ regexp_toString(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     size_t length, nflags;
     uintN flags;
     JSString *str;
+    (void)argc;
 
     if (!JS_InstanceOf(cx, obj, &js_RegExpClass, argv))
 	return JS_FALSE;

@@ -33,6 +33,7 @@ FE_DisplayTextCaret(MWContext* context,
 		    LO_TextStruct* text_data,
 		    int char_offset)
 {
+	(void)context; (void)loc; (void)text_data; (void)char_offset;
 }
 
 void
@@ -40,6 +41,7 @@ FE_DisplayImageCaret(MWContext* context,
 		     LO_ImageStruct* pImageData,
 		     ED_CaretObjectPosition caretPos)
 {
+	(void)context; (void)pImageData; (void)caretPos;
 }
 
 void
@@ -47,6 +49,7 @@ FE_DisplayGenericCaret(MWContext* context,
 		       LO_Any* pLoAny,
 		       ED_CaretObjectPosition caretPos)
 {
+	(void)context; (void)pLoAny; (void)caretPos;
 }
 
 Bool
@@ -56,17 +59,20 @@ FE_GetCaretPosition(MWContext* context,
 		    int32* caretYLow,
 		    int32* caretYHigh)
 {
+	(void)context; (void)where; (void)caretX; (void)caretYLow; (void)caretYHigh;
 	return FALSE;
 }
 
 void
 FE_DestroyCaret(MWContext* pContext)
 {
+	(void)pContext;
 }
 
 void
 FE_ShowCaret(MWContext* pContext)
 {
+	(void)pContext;
 }
 
 void
@@ -74,24 +80,28 @@ FE_DocumentChanged(MWContext* context,
 		   int32 iStartY,
 		   int32 iHeight)
 {
+	(void)context; (void)iStartY; (void)iHeight;
 }
 
 MWContext*
 FE_CreateNewEditWindow(MWContext* pContext,
 		       URL_Struct* pURL)
 {
+	(void)pContext; (void)pURL;
 	return NULL;
 }
 
 char*
 FE_URLToLocalName(char* url)
 {
+	(void)url;
 	return NULL;
 }
 
 void
 FE_EditorDocumentLoaded(MWContext* context)
 {
+	(void)context;
 }
 
 void
@@ -101,22 +111,26 @@ FE_GetDocAndWindowPosition(MWContext * context,
 			   int32 *pWidth,
 			   int32 *pHeight)
 {
+	(void)context; (void)pX; (void)pY; (void)pWidth; (void)pHeight;
 }
 
 void
 FE_SetNewDocumentProperties(MWContext* context)
 {
+	(void)context;
 }
 
 Bool
 FE_CheckAndSaveDocument(MWContext* context)
 {
+	(void)context;
 	return FALSE;
 }
 
 Bool
 FE_CheckAndAutoSaveDocument(MWContext *context)
 {
+	(void)context;
 	return FALSE;
 }
 
@@ -126,11 +140,13 @@ FE_FinishedSave(MWContext* context,
 		char *pDestURL,
 		int iFileNumber)
 {
+	(void)context; (void)status; (void)pDestURL; (void)iFileNumber;
 }
 
 char *
 XP_BackupFileName (const char *url)
 {
+	(void)url;
 	return NULL;
 }
 
@@ -138,17 +154,20 @@ Bool
 XP_ConvertUrlToLocalFile (const char *url,
 			  char **localName)
 {
+	(void)url; (void)localName;
 	return FALSE;
 }
 
 void
 FE_ImageLoadDialog(MWContext* context)
 {
+	(void)context;
 }
 
 void
 FE_ImageLoadDialogDestroy(MWContext* context)
 {
+	(void)context;
 }
 
 void
@@ -156,10 +175,12 @@ FE_DisplayAddRowOrColBorder(MWContext * pMWContext,
 			    XP_Rect *pRect,
 			    XP_Bool bErase)
 {
+	(void)pMWContext; (void)pRect; (void)bErase;
 }
 
 void
 FE_DisplayEntireTableOrCell(MWContext * pMWContext,
 			    LO_Element * pLoElement)
 {
+	(void)pMWContext; (void)pLoElement;
 }

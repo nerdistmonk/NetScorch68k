@@ -33,6 +33,7 @@
 void
 BMFE_BookmarkMenuInvalid(MWContext* context)
 {
+	(void)context;
 }
 
 
@@ -45,17 +46,20 @@ void
 BMFE_EditItem(MWContext* context,
 	      BM_Entry* entry)
 {
+	(void)context; (void)entry;
 }
 
 /* Use these to know when to allow refresh */
 void
 BMFE_StartBatch(MWContext* context)
 {
+	(void)context;
 }
 
 void
 BMFE_EndBatch(MWContext* context)
 {
+	(void)context;
 }
 
 /* The given entry is no longer valid (i.e., the user just deleted it).  So,
@@ -66,6 +70,7 @@ void
 BMFE_EntryGoingAway(MWContext* context,
 		    BM_Entry* entry)
 {
+	(void)context; (void)entry;
 }
 
 /* We've finished processing What's Changed.  The What's Changed window should
@@ -88,6 +93,7 @@ BMFE_FinishedWhatsChanged(MWContext* context,
 			  int32 numreached,
 			  int32 numchanged)
 {
+	(void)context; (void)totalchecked; (void)numreached; (void)numchanged;
 }
 
 /* return the clipboard contents */
@@ -95,6 +101,7 @@ void*
 BMFE_GetClipContents(MWContext* context,
 		     int32* length)
 {
+	(void)context; (void)length;
 	return NULL;
 }
 
@@ -105,6 +112,7 @@ BMFE_GotoBookmark(MWContext* context,
 		  const char* url,
 		  const char* target)
 {
+	(void)context; (void)url; (void)target;
 }
 
 /* measure the item and assign the width and height required to draw it into
@@ -116,6 +124,7 @@ BMFE_MeasureEntry(MWContext* context,
 		  uint32* width,
 		  uint32* height)
 {
+	(void)context; (void)entry; (void)width; (void)height;
 }
 
 /* Create the bookmarks property window.  If one already exists, just bring it
@@ -124,6 +133,7 @@ BMFE_MeasureEntry(MWContext* context,
 void
 BMFE_OpenBookmarksWindow(MWContext* context)
 {
+	(void)context;
 }
 
 /* Create the find dialog, and fill it in as specified in the given
@@ -133,6 +143,7 @@ void*
 BMFE_OpenFindWindow(MWContext* context,
 		    BM_FindInfo* findInfo)
 {
+	(void)context; (void)findInfo;
 	return NULL;
 }
 
@@ -147,6 +158,7 @@ BMFE_RefreshCells(MWContext* context,
 		  int32 last,
 		  XP_Bool now)
 {
+	(void)context; (void)first; (void)last; (void)now;
 }
 
 /* Make sure that the given entry is visible. */
@@ -154,6 +166,7 @@ void
 BMFE_ScrollIntoView(MWContext* context,
 		    BM_Entry* entry)
 {
+	(void)context; (void)entry;
 }
 
 /* Save the given bucket o' bits as the clipboard.  This same bucket needs to
@@ -163,6 +176,7 @@ BMFE_SetClipContents(MWContext* context,
 		     void* buffer,
 		     int32 length)
 {
+	(void)context; (void)buffer; (void)length;
 }
 
 /* Resize the widget to accomodate "visibleCount" number of entries vertically
@@ -171,6 +185,7 @@ BMFE_SetClipContents(MWContext* context,
 void
 BMFE_SyncDisplay(MWContext* context)
 {
+	(void)context;
 }
 
 /* We're in the process of doing a What's Changed operation.  The What's
@@ -203,6 +218,7 @@ BMFE_UpdateWhatsChanged(MWContext* context,
 			int32 total,
 			const char* totaltime)
 {
+	(void)context; (void)url; (void)done; (void)total; (void)totaltime;
 }
 
 

@@ -2604,6 +2604,7 @@ void
 lo_EndSubgrid(MWContext *context, lo_DocState *state, lo_GridRec *grid)
 {
 	lo_GridRec *subgrid;
+	(void)context; (void)state;
 
 	if ((grid == NULL)||(grid->subgrid == NULL))
 	{
@@ -2646,6 +2647,7 @@ lo_XYToGridEdge(MWContext *context, lo_DocState *state, int32 x, int32 y)
 {
 	lo_GridRec *grid;
 	lo_GridEdge *edge_list;
+	(void)context;
 
 	if ((state->top_state->is_grid == FALSE)||
 	    (state->top_state->the_grid == NULL))
@@ -4149,6 +4151,7 @@ lo_PrepareGridForRelayout(MWContext *context,
 {
   lo_GridEdge *edge_list;
   lo_GridCellRec *cell_list;
+  (void)context;
 
   cell_list = grid->cell_list;
   while(cell_list)
@@ -4232,6 +4235,7 @@ lo_RestructureCells(MWContext *context,
 		    lo_GridRec *grid)
 {
   lo_GridCellRec *cell_list;
+  (void)context;
   cell_list = grid->cell_list;
   while(cell_list)
     {

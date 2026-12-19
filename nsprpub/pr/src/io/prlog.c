@@ -253,6 +253,7 @@ static void _PR_SetLogModuleLevel( PRLogModuleInfo *lm )
 {
 #ifdef PR_LOGGING
     char *ev;
+    (void)lm;
 
     ev = PR_GetEnv("NSPR_LOG_MODULES");
     if (ev && ev[0]) {

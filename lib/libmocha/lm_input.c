@@ -366,6 +366,7 @@ Option(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     JSString *str;
     JSBool bval;
     MWContext *context;
+    (void)rval;
 
     XP_ASSERT(JS_InstanceOf(cx, obj, &lm_option_class, NULL));
 
@@ -705,6 +706,7 @@ lm_FixNewlines(JSContext *cx, const char *value, JSBool formElement)
     size_t size;
     const char *cp;
     char *tp, *new_value;
+    (void)formElement;
 
 #if defined XP_PC
     size = 1;
@@ -1262,6 +1264,7 @@ PR_STATIC_CALLBACK(JSBool)
 Input(JSContext *cx, JSObject *obj,
       uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -1277,6 +1280,7 @@ input_toString(JSContext *cx, JSObject *obj,
     long truelong;
     jsval result;
     JSString *str;
+    (void)argc;
 
     if (!JS_InstanceOf(cx, obj, &lm_input_class, argv))
         return JS_FALSE;
@@ -1544,6 +1548,7 @@ PR_STATIC_CALLBACK(JSBool)
 input_focus(JSContext *cx, JSObject *obj,
 	    uint argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)rval;
     return input_method(cx, obj, argv, EVENT_FOCUS);
 }
 
@@ -1551,6 +1556,7 @@ PR_STATIC_CALLBACK(JSBool)
 input_blur(JSContext *cx, JSObject *obj,
 	   uint argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)rval;
     return input_method(cx, obj, argv, EVENT_BLUR);
 }
 
@@ -1558,6 +1564,7 @@ PR_STATIC_CALLBACK(JSBool)
 input_select(JSContext *cx, JSObject *obj,
 	     uint argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)rval;
     return input_method(cx, obj, argv, EVENT_SELECT);
 }
 
@@ -1565,6 +1572,7 @@ PR_STATIC_CALLBACK(JSBool)
 input_click(JSContext *cx, JSObject *obj,
 	     uint argc, jsval *argv, jsval *rval)
 {
+    (void)argc; (void)rval;
     return input_method(cx, obj, argv, EVENT_CLICK);
 }
 

@@ -2079,6 +2079,7 @@ js_NewTryNote(JSContext *cx, JSCodeGenerator *cg, ptrdiff_t start,
 	      ptrdiff_t end, ptrdiff_t catch, ptrdiff_t finally)
 {
     JSTryNote *cur;
+    (void)cx;
 
     PR_ASSERT(cg->tryNext < cg->tryLimit);
     cur = cg->tryNext;

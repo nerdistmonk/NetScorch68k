@@ -327,6 +327,7 @@ ConvertRGBToGrey8(il_container *ic,
     uint8 XP_HUGE *out = (uint8 XP_HUGE *)vout + x_offset;
     const uint8 *end = sp + num*3;
     uint32 grey;
+    (void)ic;
 
     if (!mask)
     {
@@ -470,6 +471,7 @@ ConvertRGBToRGB24(il_container *ic,
 {
     uint8 XP_HUGE *out = (uint8 XP_HUGE *) vout + (3 * x_offset);
     const uint8 *end = sp + num*3;
+    (void)ic;
 	/* XXX this is a hack because it ignores the shifts */
 
     if (!mask)

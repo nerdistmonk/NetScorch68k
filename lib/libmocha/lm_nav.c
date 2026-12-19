@@ -146,6 +146,7 @@ PR_STATIC_CALLBACK(JSBool)
 Navigator(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 
@@ -153,6 +154,7 @@ PR_STATIC_CALLBACK(JSBool)
 nav_java_enabled(JSContext *cx, JSObject *obj,
                  uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv;
 #ifdef JAVA
     *rval = BOOLEAN_TO_JSVAL(LJ_GetJavaEnabled());
 #else
@@ -165,6 +167,7 @@ PR_STATIC_CALLBACK(JSBool)
 nav_taint_enabled(JSContext *cx, JSObject *obj,
                  uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv;
     *rval = JSVAL_FALSE;
     return JS_TRUE;
 }
@@ -179,6 +182,7 @@ nav_prefs(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
 {
     JSBool       ok = JS_TRUE;
+    (void)obj;
 
     if (argc != 1 && argc != 2)
 	return JS_TRUE;
@@ -206,6 +210,7 @@ nav_save_prefs(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
 {
     JSBool       ok = JS_TRUE;
+    (void)obj; (void)argc; (void)argv; (void)rval;
 
     ok = lm_CanAccessTarget(cx, JSTARGET_UNIVERSAL_PREFERENCES_WRITE);
 
@@ -220,6 +225,7 @@ JSBool PR_CALLBACK
 nav_is_default(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
 #ifdef XP_WIN
     *rval = BOOLEAN_TO_JSVAL(
 	ET_moz_CallFunctionBool((ETBoolPtrFunc)FE_IsNetscapeDefault, NULL));
@@ -231,6 +237,7 @@ JSBool PR_CALLBACK
 nav_make_default(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
 #ifdef XP_WIN
     *rval = BOOLEAN_TO_JSVAL(
 	ET_moz_CallFunctionBool((ETBoolPtrFunc)FE_MakeNetscapeDefault, NULL));
@@ -264,6 +271,7 @@ static JSClass mail_class =
 PR_STATIC_CALLBACK(JSBool)
 mail_update(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
 #ifdef MOZ_MAIL_NEWS
     jsval folder;
     char *folder_url;

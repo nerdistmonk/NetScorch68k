@@ -48,6 +48,7 @@ hardware_getProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
     MWContext *context;
     JSHardware *hardware;
     jsint slot;
+    (void)vp;
 #ifdef XP_WIN
     char * arch;
 #endif
@@ -113,6 +114,7 @@ PR_STATIC_CALLBACK(JSBool)
 Hardware(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
     return JS_TRUE;
 }
 

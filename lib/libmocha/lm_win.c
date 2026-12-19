@@ -762,6 +762,7 @@ win_alert(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     MWContext *context;
     char *message, *platform_message;
     JSString * str;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -792,6 +793,7 @@ win_confirm(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     JSString * str;
     char *message;
     JSBool ok;
+    (void)argc;
 
     decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv);
     if (!decoder)
@@ -826,6 +828,7 @@ win_prompt(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     MWContext *context;
     JSString *str;
     char *retval;
+    (void)argc;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -1211,6 +1214,7 @@ win_set_zoptions(JSContext *cx, JSObject *obj,
     JSString *str;
     char *options;
     Chrome *chrome = NULL;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -1249,6 +1253,7 @@ win_set_hotkeys(JSContext *cx, JSObject *obj,
 {
     MochaDecoder *decoder;
     Chrome *chrome = NULL;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -1284,6 +1289,7 @@ win_set_resizable(JSContext *cx, JSObject *obj,
 {
     MochaDecoder *decoder;
     Chrome *chrome = NULL;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -1325,6 +1331,7 @@ win_close(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     MWContext *context;
     char *message;
     JSBool ok;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -1932,6 +1939,7 @@ win_clear_timeout(JSContext *cx, JSObject *obj,
     MochaDecoder *decoder;
     uint32 public_id;
     JSTimeout **top, *timeout;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -1964,6 +1972,7 @@ PR_STATIC_CALLBACK(PRBool)
 win_delay(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
 
 /* XXX - Brendan and Scott decided not to provide a delay() method
    because of untoward side-effects of its use.  We might do so in the
@@ -2014,6 +2023,7 @@ win_focus(JSContext *cx, JSObject *obj,
           uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2030,6 +2040,7 @@ win_blur(JSContext *cx, JSObject *obj,
          uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2051,6 +2062,7 @@ win_scroll_to(JSContext *cx, JSObject *obj,
 {
     MochaDecoder *decoder;
     int32 x, y;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2079,6 +2091,7 @@ win_scroll_by(JSContext *cx, JSObject *obj,
 {
     MochaDecoder *decoder;
     int32 x, y;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2109,6 +2122,7 @@ win_resize_to(JSContext *cx, JSObject *obj,
     Chrome *chrome = NULL;
     int32 width, height;
     JSBool outer_size;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2181,6 +2195,7 @@ win_resize_by(JSContext *cx, JSObject *obj,
     Chrome *chrome = NULL;
     int32 width, height;
     JSBool outer_size;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2252,6 +2267,7 @@ win_move_to(JSContext *cx, JSObject *obj,
     MochaDecoder *decoder;
     Chrome *chrome = NULL;
     int32 width, height, x, y;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2304,6 +2320,7 @@ win_move_by(JSContext *cx, JSObject *obj,
     MochaDecoder *decoder;
     Chrome *chrome = NULL;
     int32 x, y, width, height;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2352,6 +2369,7 @@ win_capture_events(JSContext *cx, JSObject *obj,
 {
     MochaDecoder *decoder;
     jsdouble d;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2381,6 +2399,7 @@ win_release_events(JSContext *cx, JSObject *obj,
     jsint layer_index;
     jsint max_layer_num;
     JSObject *cap_obj;
+    (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2437,6 +2456,7 @@ PR_STATIC_CALLBACK(PRBool)
 win_enable_external_capture(JSContext *cx, JSObject *obj,
                             uint argc, jsval *argv, jsval *rval)
 {
+    (void)rval;
     return setExternalCapture(cx, obj, argc, argv, JS_TRUE);
 }
 
@@ -2444,6 +2464,7 @@ PR_STATIC_CALLBACK(PRBool)
 win_disable_external_capture(JSContext *cx, JSObject *obj,
                              uint argc, jsval *argv, jsval *rval)
 {
+    (void)rval;
     return setExternalCapture(cx, obj, argc, argv, JS_FALSE);
 }
 
@@ -2452,6 +2473,7 @@ win_compromise_principals(JSContext *cx, JSObject *obj,
                           uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2465,6 +2487,7 @@ win_downgrade_principals(JSContext *cx, JSObject *obj,
                          uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2480,6 +2503,7 @@ win_back(JSContext *cx, JSObject *obj,
            uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2495,6 +2519,7 @@ win_forward(JSContext *cx, JSObject *obj,
            uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2510,6 +2535,7 @@ win_home(JSContext *cx, JSObject *obj,
            uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2574,6 +2600,7 @@ win_print(JSContext *cx, JSObject *obj,
            uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2589,6 +2616,7 @@ win_open_file(JSContext *cx, JSObject *obj,
            uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2604,6 +2632,7 @@ win_stop(JSContext *cx, JSObject *obj,
            uint argc, jsval *argv, jsval *rval)
 {
     MochaDecoder *decoder;
+    (void)argc; (void)rval;
 
     if (!(decoder = JS_GetInstancePrivate(cx, obj, &lm_window_class, argv)))
         return JS_FALSE;
@@ -2620,6 +2649,7 @@ win_atob(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     JSString *str;
     char *srcStr, *destStr = NULL, *tmpStr;
     unsigned int len;
+    (void)obj;
 
     if (argc != 1) {
         JS_ReportError(cx, lm_argc_err_str);
@@ -2665,6 +2695,7 @@ win_btoa(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     JSString *str;
     char *srcStr, *destStr;
     unsigned int len;
+    (void)obj;
 
     if (argc != 1) {
         JS_ReportError(cx, lm_argc_err_str);
@@ -2699,6 +2730,7 @@ PR_STATIC_CALLBACK(PRBool)
 win_taint_stub(JSContext *cx, JSObject *obj, uint argc, jsval *argv,
                jsval *rval)
 {
+    (void)cx; (void)obj; (void)argc;
     *rval = argv[0];
     return JS_TRUE;
 }
@@ -2949,6 +2981,7 @@ LM_SendOnScroll(MWContext *context, int32 x, int32 y)
     MochaDecoder *decoder;
     JSEvent *event;
     jsval rval;
+    (void)x; (void)y;
 
 XP_ASSERT(0);
 

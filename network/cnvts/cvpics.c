@@ -324,16 +324,19 @@ unquoted_attribute_jump_point:
  */
 PRIVATE unsigned int net_PICSLabelFinderWriteReady (NET_StreamClass *stream)
 {
+	(void)stream;
 	return(MAX_WRITE_READY);
 }
 
 
 PRIVATE void net_PICSLabelFinderComplete (NET_StreamClass *stream)
 {
+	(void)stream;
 }
 
 PRIVATE void net_PICSLabelFinderAbort (NET_StreamClass *stream, int status)
 {
+	(void)stream; (void)status;
 }
 
 PUBLIC NET_StreamClass *
@@ -344,6 +347,7 @@ net_PICSLabelFinderStream (int         format_out,
 {
     DataObject* obj;
 	NET_StreamClass *new_stream;
+	(void)format_out; (void)data_obj;
 
     TRACEMSG(("Setting up PICSLabelFinder stream. Have URL: %s\n", URL_s->address));
 
