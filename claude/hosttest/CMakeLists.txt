@@ -11,10 +11,18 @@ project(nethost C)
 get_filename_component(S ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 set(H ${CMAKE_CURRENT_SOURCE_DIR})
 
-# The 1998 code built as in the Mac build (gnu89, -Wall -Wextra, CodeWarrior
+set(WARN -Wall -Wextra -Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op)
+option(ANALYZE "Build with -fanalyzer" OFF)
+# The analyzer's default budget (8 states per program point) makes it drop
+# stores into heap structures and report false leaks; 64 tracks them.
+if(ANALYZE)
+	list(APPEND WARN -fanalyzer --param=analyzer-max-enodes-per-program-point=64)
+endif()
+
+# The 1998 code built as in the Mac build (gnu89, the same warnings, CodeWarrior
 # spellings faked), but as XP_UNIX on 64-bit Linux: prcpucfg.h is NSPR's
 # 64-bit little-endian DEC Alpha config, which matches x86_64.
-set(OLDC -Wall -Wextra -std=gnu89 -DXP_UNIX -DLINUX -DDEBUG -DFEATURE_CUSTOM_BRAND
+set(OLDC ${WARN} -std=gnu89 -DXP_UNIX -DLINUX -DDEBUG -DFEATURE_CUSTOM_BRAND
 	-fmacro-prefix-map=${S}/= -Ddprintf=moz_dprintf -fno-strict-aliasing
 	"SHELL:-include ${H}/include/hostprefix.h")
 set(INC ${H}/include ${S}/cmd/macfe68k ${S}/include
@@ -68,13 +76,13 @@ set_source_files_properties(${S}/nsprpub/pr/src/misc/prtime.c
 
 file(GLOB ZLIB_SRC ${S}/modules/zlib/*.c)
 add_library(hostzlib STATIC ${ZLIB_SRC})
-target_compile_options(hostzlib PRIVATE -O2 -Wall -Wextra)
+target_compile_options(hostzlib PRIVATE -O2 ${WARN})
 
 # The harness's own code is modern and warning-free.
 add_executable(nethost ${H}/nethost.c ${H}/prshim.c ${H}/stubs.c ${H}/unused.c
 	${S}/cmd/macfe68k/dlname.c)
 target_include_directories(nethost PRIVATE ${INC})
-target_compile_options(nethost PRIVATE -std=gnu99 -Wall -Wextra -DXP_UNIX -DLINUX
+target_compile_options(nethost PRIVATE -std=gnu99 ${WARN} -DXP_UNIX -DLINUX
 	-DDEBUG -fno-strict-aliasing
 	-DNETHOST_PREFDIR="${S}/modules/libpref/src" "SHELL:-include ${H}/include/hostprefix.h")
 target_link_libraries(nethost -Wl,--start-group netold hostzlib -Wl,--end-group)

@@ -412,11 +412,11 @@ net_RegisterGenericConverterOrDecoder(XP_List        ** conv_list,
 				)
                   {
                   /* Add a new converter element to the list */
-                  net_ConverterElement *elem = PR_NEWZAP(net_ConverterElement);
-                  if( elem == (net_ConverterElement *)0 ) return;
-                  elem->converter = converter_func;
-                  elem->data_obj  = data_obj;
-                  XP_ListAddObject(converter_struct_ptr->converter_stack, elem);
+                  net_ConverterElement *new_elem = PR_NEWZAP(net_ConverterElement);
+                  if( new_elem == (net_ConverterElement *)0 ) return;
+                  new_elem->converter = converter_func;
+                  new_elem->data_obj  = data_obj;
+                  XP_ListAddObject(converter_struct_ptr->converter_stack, new_elem);
 		        return;
 	          }
        }

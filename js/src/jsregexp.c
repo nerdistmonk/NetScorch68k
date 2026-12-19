@@ -721,6 +721,8 @@ loop:
 	}
 	cp++;
 	ren = NewRENode(state, REOP_STAR, ren);
+	if (!ren)
+	    return NULL;
 	goto loop;
 
       case '+':
@@ -741,6 +743,8 @@ loop:
       case '?':
 	cp++;
 	ren = NewRENode(state, REOP_OPT, ren);
+	if (!ren)
+	    return NULL;
 	goto loop;
     }
 

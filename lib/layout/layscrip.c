@@ -396,12 +396,12 @@ lo_unblock_script_tag(MWContext * context, Bool messWithParser)
          *   us.  Find the reblock tags that point to our script
          *   tag and render them hermless
          */
-        PA_Tag * tag;
-        for (tag = top_state->tags; tag; tag = tag->next) {
-            if (tag->type == P_NSCP_REBLOCK) {
-                LO_Element * lo_ele = tag->lo_data;
+        PA_Tag * rtag;
+        for (rtag = top_state->tags; rtag; rtag = rtag->next) {
+            if (rtag->type == P_NSCP_REBLOCK) {
+                LO_Element * lo_ele = rtag->lo_data;
                 if (lo_ele == current_script) {
-                    tag->lo_data = NULL;
+                    rtag->lo_data = NULL;
                 }
             }
         }
@@ -770,6 +770,7 @@ lo_ProcessStyleAttribute(MWContext *context, lo_DocState *state, PA_Tag *tag, ch
         return TRUE;
     }
 
+    XP_FREE(stuff);
     XP_FREEIF(scope_to);
     XP_FREE(script_buff);
     
@@ -1175,19 +1176,20 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
                 SCRIPT_EXEC_OK(top_state, state, tag->type, P_SCRIPT)) {
                 ScriptData *data;
 
-                data = XP_ALLOC(sizeof(ScriptData));
-                if (data == NULL) {
+                data = XP_NEW_ZAP(ScriptData);
+                if (data != NULL)
+                    data->tag = PA_CloneMDLTag(tag);
+                if (data == NULL || data->tag == NULL) {
                     top_state->out_of_memory = TRUE;
+                    XP_FREEIF(data);
+                    XP_FREEIF(url);
+                    XP_FREEIF(id);
+                    XP_FREEIF(archiveSrc);
+                    XP_FREEIF(codebase);
                     return;
                 }
                 data->context = context;
                 data->state = state;
-                data->tag = PA_CloneMDLTag(tag);
-                if (data->tag == NULL) {
-                    top_state->out_of_memory = TRUE;
-		    XP_FREE(data);
-                    return;
-                }
                 data->url = url;
                 data->archiveSrc = archiveSrc;
                 data->id = id;
@@ -1219,13 +1221,16 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
 		 * we'll verify the signature once we see </script> and
 		 * have the inline script to verify.
 		 */
+		/* One left over from a script that never ran. */
+		lo_DestroyScriptData(top_state->scriptData);
 		top_state->scriptData = data;
 
             } 
 	    else {
-                XP_FREE(url);
+                XP_FREEIF(url);
 		XP_FREEIF(id);
 		XP_FREEIF(archiveSrc);
+		XP_FREEIF(codebase);
             }
         }
     } 

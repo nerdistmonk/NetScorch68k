@@ -655,10 +655,12 @@ lm_DefineComponents(MochaDecoder *decoder)
     array->obj = obj;
 
     /* Components can be added dynamically but some are predefined */
-    slot = 0;
     array->length = 0;
-    def_comps = predef_components[slot];
-    while (def_comps.name) {
+    for (slot = 0;
+         slot < (int)(sizeof predef_components / sizeof predef_components[0]) &&
+         predef_components[slot].name != NULL;
+         slot++) {
+	def_comps = predef_components[slot];
 	component = JS_malloc(cx, sizeof(JSComponent));
 	if (!component)
 	    return NULL;
@@ -671,7 +673,6 @@ lm_DefineComponents(MochaDecoder *decoder)
 	    /*Component call failed somewhere.*/
 	    JS_free(cx, component);
 	}
-	def_comps = predef_components[++slot];
     }
     return obj;
 }

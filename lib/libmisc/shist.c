@@ -624,12 +624,12 @@ SHIST_AddDocument(MWContext * ctxt, History_entry * new_entry)
 		new_entry->history_num == 0)
 	  {
 		XP_List * list_ptr = ctxt->hist.list_ptr;
-		History_entry * old_entry;
+		History_entry * top_entry;
 
-		while((old_entry = (History_entry *)XP_ListRemoveTopObject(list_ptr))
+		while((top_entry = (History_entry *)XP_ListRemoveTopObject(list_ptr))
 			  !=0)
 		{
-			SHIST_FreeHistoryEntry(ctxt, old_entry);
+			SHIST_FreeHistoryEntry(ctxt, top_entry);
 		}
 		ctxt->hist.cur_doc = 0;
 		ctxt->hist.cur_doc_ptr = 0;

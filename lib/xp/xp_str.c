@@ -297,9 +297,14 @@ NET_BACat (char **destination,
 	  {
         if (*destination) 
 	      {
-      	    *destination = (char *) XP_REALLOC (*destination, destination_length + source_length);
-            if (*destination == NULL) 
-	          return(NULL);
+      	    char *grown = (char *) XP_REALLOC (*destination, destination_length + source_length);
+            if (grown == NULL) 
+	          {
+                XP_FREE (*destination);
+                *destination = NULL;
+	            return(NULL);
+	          }
+            *destination = grown;
 
             XP_MEMMOVE (*destination + destination_length, source, source_length);
 
@@ -352,9 +357,15 @@ NET_SACat (char **destination, const char *source)
         if (*destination)
           {
             int length = XP_STRLEN (*destination);
-            *destination = (char *) XP_REALLOC (*destination, length + XP_STRLEN(source) + 1);
-            if (*destination == NULL)
-            return(NULL);
+            char *grown = (char *) XP_REALLOC (*destination, length + XP_STRLEN(source) + 1);
+            if (grown == NULL)
+              {
+                /* Callers treat a NULL result as failure; don't leak the old string. */
+                XP_FREE (*destination);
+                *destination = NULL;
+                return(NULL);
+              }
+            *destination = grown;
 
             XP_STRCPY (*destination + length, source);
           }
@@ -406,10 +417,13 @@ char *XP_AppendStr(char *in, const char *append)
     alen = XP_STRLEN(append);
     if (in) {
 		inlen = XP_STRLEN(in);
-		in = (char*) XP_REALLOC(in,inlen+alen+1);
-		if (in) {
-			XP_MEMCPY(in+inlen, append, alen+1);
+		char *grown = (char*) XP_REALLOC(in,inlen+alen+1);
+		if (!grown) {
+			XP_FREE(in);
+			return NULL;
 		}
+		in = grown;
+		XP_MEMCPY(in+inlen, append, alen+1);
     } else {
 		in = (char*) XP_ALLOC(alen+1);
 		if (in) {
@@ -438,7 +452,10 @@ char *XP_Cat(char *a0, ...)
 	/* Allocate memory and copy strings */
     va_start(ap, a0);
 	result = cp = (char*) XP_ALLOC(len);
-	if (!cp) return 0;
+	if (!cp) {
+		va_end(ap);
+		return 0;
+	}
 	a = a0;
 	while (a != (char*) NULL) {
 		len = XP_STRLEN(a);

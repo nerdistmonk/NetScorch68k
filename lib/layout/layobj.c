@@ -573,6 +573,8 @@ lo_ObjectParam(MWContext* context, lo_DocState* state, PA_Tag* tag,
 			XP_FREE(param_value);
 		return;
 	}
+	/* The old block may be gone: keep the caller's pointer current. */
+	*names = name_list;
 
 	if (*values == NULL)
 		value_list = (char **)XP_ALLOC(sizeof(char *));
@@ -593,7 +595,6 @@ lo_ObjectParam(MWContext* context, lo_DocState* state, PA_Tag* tag,
 		return;
 	}
 	
-	*names = name_list;
 	*values = value_list;
 	(*names)[*count] = param_name;
 	(*values)[*count] = param_value;
@@ -604,48 +605,42 @@ lo_ObjectParam(MWContext* context, lo_DocState* state, PA_Tag* tag,
 
 /*
  * Appends the name/value list in count2, names2, and values2 on
- * to the name/value list in count1, names1, and values1.
+ * to the name/value list in count1, names1, and values1.  The strings
+ * in names2/values2 now belong to list 1 (they are freed if it can't
+ * grow); the names2/values2 arrays themselves stay the caller's.
  */
 void
 lo_AppendParamList(uint32* count1, char*** names1, char*** values1,
 				   uint32 count2, char** names2, char** values2)
-{		
-	char** names = NULL;
-	char** values = NULL;
-	
-	if (*names1 != NULL)
+{
+	char** names;
+	char** values;
+	uint32 total;
+	uint32 i;
+
+	if (count2 == 0 || names2 == NULL || values2 == NULL)
+		return;
+	total = *count1 + count2;
+
+	names = (char**) XP_REALLOC(*names1, total * sizeof(char*));
+	if (names != NULL)
 	{
-		if (names2 != NULL)
-		{
-			names = (char**) XP_REALLOC(*names1, ((*count1 + count2) * sizeof(char*)));
-			if (names != NULL)
-				XP_MEMCPY(&(names[*count1]), names2, count2 * sizeof(char*));
-		}
-		else
-			names = *names1;
-	}
-	else
-		names = names2;
-		
-	if (*values1 != NULL)
-	{
-		if (values2 != NULL)
-		{
-			values = (char**) XP_REALLOC(*values1, ((*count1 + count2) * sizeof(char*)));
-			if (values != NULL)
-				XP_MEMCPY(&(values[*count1]), values2, count2 * sizeof(char*));
-		}
-		else
-			values = *values1;
-	}
-	else
-		values = values2;
-		
-	if (names != NULL && values != NULL)
-	{
-		*count1 = *count1 + count2;
 		*names1 = names;
-		*values1 = values;
+		values = (char**) XP_REALLOC(*values1, total * sizeof(char*));
+		if (values != NULL)
+		{
+			*values1 = values;
+			XP_MEMCPY(&(names[*count1]), names2, count2 * sizeof(char*));
+			XP_MEMCPY(&(values[*count1]), values2, count2 * sizeof(char*));
+			*count1 = total;
+			return;
+		}
+	}
+
+	for (i = 0; i < count2; i++)
+	{
+		XP_FREEIF(names2[i]);
+		XP_FREEIF(values2[i]);
 	}
 }
 
@@ -908,7 +903,7 @@ lo_ProcessObjectTag(MWContext* context, lo_DocState* state, PA_Tag* tag, XP_Bool
 				 * our matching </OBJECT> tag (this will be handled
 				 * by the code below).
 				 */
-				if (new_top->read_params)
+				if (new_top != NULL && new_top->read_params)
 					lo_CheckObjectBlockage(context, state, new_top);
 			}
 		}

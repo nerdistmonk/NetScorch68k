@@ -967,7 +967,7 @@ lo_calc_push_right_for_justify(lo_DocState *state, int32 *remainder)
 	int32 count = -1;  /* start at -1 */
 	int32 push_right;
 	LO_Element *tptr;
-	LO_Element *last;
+	LO_Element *last = NULL;
 
 	tptr = state->line_list;
 
@@ -991,6 +991,8 @@ lo_calc_push_right_for_justify(lo_DocState *state, int32 *remainder)
 	 * this must be the last line of a paragraph.
 	 * don't justify.
 	 */
+	if (last == NULL)
+		return 0;
 	if(last->type == LO_TEXT
 		&& (*last).lo_text.text
 		&& !XP_STRCMP((char*)last->lo_text.text, " "))
@@ -1918,6 +1920,7 @@ lo_AddToUrlList(MWContext *context, lo_DocState *state,
 		doc_lists->url_list_size)
 	{
 		int32 url_list_inc;
+		XP_Block grown;
 
 		if ((doc_lists->url_list_size / 10) > URL_LIST_INC)
 		{
@@ -1927,15 +1930,17 @@ lo_AddToUrlList(MWContext *context, lo_DocState *state,
 		{
 			url_list_inc = URL_LIST_INC;
 		}
-		doc_lists->url_list_size += url_list_inc;
-		doc_lists->url_list = XP_REALLOC_BLOCK(doc_lists->url_list,
-					(doc_lists->url_list_size *
+
+		grown = XP_REALLOC_BLOCK(doc_lists->url_list,
+					((doc_lists->url_list_size + url_list_inc) *
 					sizeof(LO_AnchorData *)));
-		if (doc_lists->url_list == NULL)
+		if (grown == NULL)
 		{
 			top_state->out_of_memory = TRUE;
 			return;
 		}
+		doc_lists->url_list = grown;
+		doc_lists->url_list_size += url_list_inc;
 
 		/*
 		 * Clear the new entries
@@ -4237,21 +4242,21 @@ LO_ProcessTag(void *data_object, PA_Tag *tag, intn status)
 	*/
 	if (!state) { /* this is a new document being laid out */
 		/* is there already a state for this context? */
-		lo_TopState *top_state;
+		lo_TopState *old_top;
 		lo_DocState *old_state;
 
-		top_state = lo_FetchTopState(doc_id);
-		if (top_state == NULL)
+		old_top = lo_FetchTopState(doc_id);
+		if (old_top == NULL)
 		{
 			old_state = NULL;
 		}
 		else
 		{
-			old_state = top_state->doc_state;
+			old_state = old_top->doc_state;
 		}
 
 		if (old_state) {
-			if (top_state->nurl) { /* is it still running? */
+			if (old_top->nurl) { /* is it still running? */
 /* ALEKS				NET_InterruptStream (top_state->nurl); */
 				/* We've done a complete "cancel" now. We shouldn't need to do any more
 				work; we'll find this "old state" again and recycle it */
@@ -5263,44 +5268,44 @@ XP_TRACE(("lo_PointToLine says line %d\n", line));
 	 */
 	if ((tptr == NULL)&&(check_float != FALSE))
 	{
-		LO_Element *eptr;
+		LO_Element *float_eptr;
 
-		eptr = state->float_list;
-		while (eptr != NULL)
+		float_eptr = state->float_list;
+		while (float_eptr != NULL)
 		{
 			int32 t_width, t_height;
 
-			t_width = eptr->lo_any.width;
+			t_width = float_eptr->lo_any.width;
 			/*
 			 * Images need to account for border width
 			 */
-			if (eptr->type == LO_IMAGE)
+			if (float_eptr->type == LO_IMAGE)
 			{
 				t_width = t_width +
-					(2 * eptr->lo_image.border_width);
+					(2 * float_eptr->lo_image.border_width);
 			}
 			if (t_width <= 0)
 			{
 				t_width = 1;
 			}
 
-			t_height = eptr->lo_any.height;
+			t_height = float_eptr->lo_any.height;
 			/*
 			 * Images need to account for border width
 			 */
-			if (eptr->type == LO_IMAGE)
+			if (float_eptr->type == LO_IMAGE)
 			{
 				t_height = t_height +
-					(2 * eptr->lo_image.border_width);
+					(2 * float_eptr->lo_image.border_width);
 			}
 
-			if ((y >= eptr->lo_any.y)&&
-				(y < (eptr->lo_any.y + eptr->lo_any.y_offset +
+			if ((y >= float_eptr->lo_any.y)&&
+				(y < (float_eptr->lo_any.y + float_eptr->lo_any.y_offset +
 					t_height)))
 			{
-				if ((x >= eptr->lo_any.x)&&
-					(x < (eptr->lo_any.x +
-						eptr->lo_any.x_offset +
+				if ((x >= float_eptr->lo_any.x)&&
+					(x < (float_eptr->lo_any.x +
+						float_eptr->lo_any.x_offset +
 						t_width)))
 				{
 					/*
@@ -5308,15 +5313,15 @@ XP_TRACE(("lo_PointToLine says line %d\n", line));
 					 * Don't stop on them,
 					 * look inside them.
 					 */
-					if (eptr->type != LO_TABLE)
+					if (float_eptr->type != LO_TABLE)
 					{
 						break;
 					}
 				}
 			}
-			eptr = eptr->lo_any.next;
+			float_eptr = float_eptr->lo_any.next;
 		}
-		tptr = eptr;
+		tptr = float_eptr;
 	}
 
 	if ((tptr != NULL)&&(tptr->type == LO_SUBDOC))
@@ -6315,6 +6320,9 @@ LO_DiscardDocument(MWContext *context)
 	lo_arena *old_arena;
 #endif /* MEMORY_ARENAS */
 
+	if (context == NULL)
+		return;
+
 	/*
 	 * Get the unique document ID, and retreive this
 	 * documents layout state.
@@ -7212,6 +7220,7 @@ LO_LocateNamedAnchor(MWContext *context, URL_Struct *url_struct,
 		 */
 		if (cmp_url != NULL)
 		{
+			XP_FREE(cmp_url);
 			if (cmp_name != NULL)
 			{
 				XP_FREE(cmp_name);
@@ -7234,7 +7243,8 @@ LO_LocateNamedAnchor(MWContext *context, URL_Struct *url_struct,
 		/*
 		 * If the 2 URLs are not equal fail out here
 		 */
-		same_p = ((this_url)&&(XP_STRCMP(cmp_url, this_url) == 0));
+		same_p = ((this_url)&&(cmp_url)&&
+			(XP_STRCMP(cmp_url, this_url) == 0));
 
 		if (this_url != NULL)
 		{
@@ -7243,7 +7253,7 @@ LO_LocateNamedAnchor(MWContext *context, URL_Struct *url_struct,
 
 		if (!same_p)
 		{
-			XP_FREE(cmp_url);
+			XP_FREEIF(cmp_url);
 			if (cmp_name != NULL)
 			{
 				XP_FREE(cmp_name);

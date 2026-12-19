@@ -40,10 +40,6 @@ void HT_ExitPage(P /*pane*/, char * /*url*/) { }
 void RDF_AddCookieResource(char * /*name*/, char * /*path*/, char * /*host*/, char * /*expires*/) { }
 void updateNewHistItem(P /*key*/, P /*data*/) { }
 
-/* Address-book directory flags (LDAP) */
-int DIR_TestFlag(P /*server*/, unsigned long /*flag*/) { return 0; }
-void DIR_ForceFlag(P /*server*/, unsigned long /*flag*/, int /*on*/) { }
-
 /* PNG decoding needs libpng */
 int il_png_init(P /*ic*/) { return 0; }
 int il_png_write(P /*ic*/, const unsigned char * /*buf*/, long /*len*/) { return 0; }

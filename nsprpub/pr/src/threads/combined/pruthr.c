@@ -111,7 +111,10 @@ void _PR_InitThreads(PRThreadType type, PRThreadPriority priority,
 	_pr_primordialExitCVar = PR_NewCondVar(_pr_activeLock);
     }
 
-    if (!thread) PR_Abort();
+    if (!thread) {
+        PR_Abort();
+        return;
+    }
 #ifdef _PR_GLOBAL_THREADS_ONLY
     thread->flags |= _PR_PRIMORDIAL | _PR_GLOBAL_SCOPE;
 #else

@@ -2019,20 +2019,20 @@ void BM_RemoveChildFromHeader(MWContext* context, BM_Entry* parent, BM_Entry* ch
   parent->d.header.childCount--;
   
   if (context) {
-	BM_Frame* f = GETFRAME(context);
+	BM_Frame* frame = GETFRAME(context);
 	bm_add_child_info* info;
 	BMFE_BookmarkMenuInvalid(context);
 	bm_SetModified(context, TRUE);
-	if (f->undo) {
+	if (frame->undo) {
 	  info = XP_NEW_ZAP(bm_add_child_info);
 	  if (!info) {
-		UNDO_DiscardAll(f->undo);
+		UNDO_DiscardAll(frame->undo);
 	  } else {
 		info->context = context;
 		info->parent = parent;
 		info->previous = previous;
 		info->child = child;
-		UNDO_LogEvent(f->undo, bm_add_child_doit, bm_simple_freeit, info, NULL, NULL);
+		UNDO_LogEvent(frame->undo, bm_add_child_doit, bm_simple_freeit, info, NULL, NULL);
 	  }
 	}
   }
@@ -7421,6 +7421,7 @@ BM_CancelWhatsChanged(MWContext* context)
 void BM_ResetUndo(MWContext * context)
 {
 	BM_Frame * f = GETFRAME(context);
-	UNDO_DiscardAll( f->undo );
+	if (f)
+		UNDO_DiscardAll( f->undo );
 }
 

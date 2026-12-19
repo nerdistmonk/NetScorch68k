@@ -864,8 +864,9 @@ xp_FileName (const char *name, XP_FileType type, char* buf, char* configBuf)
 	  /* Convert /a/b/c/foo to /a/b/c/.foo.summary (note leading dot) */
 	  {
 		const char *slash;
+		if (!name) return 0;
 		slash = strrchr (name, '/');
-		if (name) XP_ASSERT (name[0] == '/');
+		XP_ASSERT (name[0] == '/');
 		XP_ASSERT (slash);
 		if (!slash) return 0;
 		XP_MEMCPY (buf, name, slash - name + 1);
@@ -960,8 +961,9 @@ xp_FileName (const char *name, XP_FileType type, char* buf, char* configBuf)
 #endif
 #else
 		const char *slash;
+		if (!name) return 0;
 		slash = strrchr (name, '/');
-		if (name) XP_ASSERT (name[0] == '/');
+		XP_ASSERT (name[0] == '/');
 		XP_ASSERT (slash);
 		if (!slash) return 0;
 		XP_MEMCPY (buf, name, slash - name + 1);
@@ -997,8 +999,9 @@ xp_FileName (const char *name, XP_FileType type, char* buf, char* configBuf)
 
 #else
 		const char *slash;
+		if (!name) return 0;
 		slash = strrchr (name, '/');
-		if (name) XP_ASSERT (name[0] == '/');
+		XP_ASSERT (name[0] == '/');
 		XP_ASSERT (slash);
 		if (!slash) return 0;
 		XP_MEMCPY (buf, name, slash - name + 1);
@@ -1423,12 +1426,12 @@ XP_GetNewsRCFiles(void)
 	while((dir_entry = XP_ReadDir(dir_ptr)) != NULL
 			&& count < MAX_NEWSRCS)
 	  {
-		char *name = dir_entry->d_name;
+		char *entry_name = dir_entry->d_name;
 		char *suffix, *port;
-		if (!XP_STRNCMP (name, NEWSRC_PREFIX, len))
-		  suffix = name + len;
-		else if (!XP_STRNCMP (name, SNEWSRC_PREFIX, len2))
-		  suffix = name + len2;
+		if (!XP_STRNCMP (entry_name, NEWSRC_PREFIX, len))
+		  suffix = entry_name + len;
+		else if (!XP_STRNCMP (entry_name, SNEWSRC_PREFIX, len2))
+		  suffix = entry_name + len2;
 		else
 		  continue;
 
@@ -1465,11 +1468,11 @@ XP_GetNewsRCFiles(void)
 		if (suffix != port)
 		  {
 			/* If there's a host name in the file, check that it is a
-			   resolvable host name.
+			   resolvable host entry_name.
 
 			   If this turns out to be a bad idea because of socks or
 			   some other reason, then we should at least check that
-			   it looks vaguely like a host name - no non-hostname
+			   it looks vaguely like a host entry_name - no non-hostname
 			   characters, and so on.
 			 */
 			char host [255];
@@ -1547,7 +1550,10 @@ int XP_MakeDirectoryR(const char* name, XP_FileType type)
 		XP_StatStruct s;
 		dirPath = XP_STRDUP( finalName );
 		if (dirPath == NULL)
+		{
+			XP_FREE( finalName );
 			return -1;
+		}
 
 		currentEnd = XP_STRCHR(dirPath, separator);
 		/* Loop through every part of the directory path */

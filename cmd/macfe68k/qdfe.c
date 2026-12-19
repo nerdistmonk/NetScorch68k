@@ -2657,6 +2657,8 @@ LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 	}
 	/* Password: append and backspace only. */
 	text = focus_text();
+	if (!text)
+		return NULL;
 	s = lock_str(*text);
 	len = s ? strlen(s) : 0;
 	if (c == 0x08) {

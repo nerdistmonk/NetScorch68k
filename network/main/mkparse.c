@@ -300,7 +300,6 @@ NET_MakeAbsoluteURL(char * absolute_url, char * relative_url)
 			 * remove the stuff before and at the colon and treat it as a normal
 			 * relative url
 			 */
-			char * colon = PL_strchr(relative_url, ':');
 
 			relative_url = colon+1;
 		  }

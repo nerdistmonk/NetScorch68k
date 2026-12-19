@@ -260,23 +260,25 @@ fill_input_buffer (j_decompress_ptr jd)
 				
 		/* Make sure backtrack buffer is big enough to hold new data. */
 		if (src->backtrack_buffer_size < new_backtrack_buflen) {
+			JOCTET *grown;
 
 			/* Round up to multiple of 16 bytes. */
 			roundup_buflen = ((new_backtrack_buflen + 15) >> 4) << 4;
 			if (src->backtrack_buffer_size) {
-				src->backtrack_buffer =
-					(JOCTET *)XP_REALLOC(src->backtrack_buffer, roundup_buflen);
+				grown = (JOCTET *)XP_REALLOC(src->backtrack_buffer, roundup_buflen);
 			} else {
-				src->backtrack_buffer = (JOCTET*)XP_ALLOC(roundup_buflen);
+				grown = (JOCTET*)XP_ALLOC(roundup_buflen);
 			}
 
-            /* Check for OOM */
-            if (! src->backtrack_buffer) {
+            /* Check for OOM; the old buffer is kept for the destructor. */
+            if (! grown) {
                 j_common_ptr cinfo = (j_common_ptr)(&src->js->jd);
                 cinfo->err->msg_code = JERR_OUT_OF_MEMORY;
 				il_error_exit(cinfo);
+				return FALSE;
             }
-                
+
+			src->backtrack_buffer = grown;
 			src->backtrack_buffer_size = (size_t)roundup_buflen;
 
 			/* Check for malformed MARKER segment lengths. */

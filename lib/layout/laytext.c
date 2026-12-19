@@ -1481,7 +1481,7 @@ XP_TRACE(("lo_BreakOldElement, flush text.\n"));
 			LO_Element *line_ptr;
 			LO_Element *eptr;
 			int32 baseline_inc;
-			LO_TextInfo text_info;
+			LO_TextInfo new_text_info;
 			baseline_inc = -1 * adjust;
 			new_text_data = lo_new_text_element(context, state, 
 					text_data->edit_element,
@@ -1510,9 +1510,9 @@ XP_TRACE(("lo_BreakOldElement, left over word (%s)\n", new_buf));
 			PA_UNLOCK(new_block);
 			new_text_data->text = new_block;
 			new_text_data->text_len = word_len;
-			FE_GetTextInfo(context, new_text_data, &text_info);
+			FE_GetTextInfo(context, new_text_data, &new_text_info);
 			new_text_data->width =
-				lo_correct_text_element_width(&text_info);
+				lo_correct_text_element_width(&new_text_info);
 
 			/*
 			 * Some fonts (particulatly italic ones with curly
@@ -1522,10 +1522,10 @@ XP_TRACE(("lo_BreakOldElement, left over word (%s)\n", new_buf));
 			 * probably not in the same font, we move forward
 			 * to avoid overlap.
 			 */
-			if (text_info.lbearing < 0)
+			if (new_text_info.lbearing < 0)
 			{
 				new_text_data->x_offset =
-					text_info.lbearing * -1;
+					new_text_info.lbearing * -1;
 			}
 
 			/*
@@ -1545,19 +1545,19 @@ XP_TRACE(("lo_BreakOldElement, left over word (%s)\n", new_buf));
 			 */
 			if (state->baseline == 0)
 			{
-				state->baseline = text_info.ascent;
+				state->baseline = new_text_info.ascent;
 			}
-			else if (text_info.ascent < state->baseline)
+			else if (new_text_info.ascent < state->baseline)
 			{
 				new_text_data->y_offset = state->baseline -
-						text_info.ascent;
+						new_text_info.ascent;
 			}
 			else
 			{
 				baseline_inc = baseline_inc +
-					(text_info.ascent - state->baseline);
+					(new_text_info.ascent - state->baseline);
 				state->baseline =
-					text_info.ascent;
+					new_text_info.ascent;
 			}
 
 			/*
@@ -1571,8 +1571,8 @@ XP_TRACE(("lo_BreakOldElement, left over word (%s)\n", new_buf));
 			 * Calculate the height of this new
 			 * text element.
 			 */
-			new_text_data->height = text_info.ascent +
-				text_info.descent;
+			new_text_data->height = new_text_info.ascent +
+				new_text_info.descent;
 			state->x += new_text_data->width;
 
 			/*
@@ -2023,11 +2023,11 @@ lo_LayoutPreformattedText(MWContext *context,
 				}
 				else if (*cptr == TAB)
 				{
-					int32 i, tab_pos;
+					int32 tab_i, tab_pos;
 
 					tab_pos = ((cnt / state->tab_stop) +
 						1) * state->tab_stop;
-					for (i=0; i<(tab_pos - cnt); i++)
+					for (tab_i=0; tab_i<(tab_pos - cnt); tab_i++)
 					{
 						*text_ptr++ = ' ';
 					}
@@ -7246,6 +7246,7 @@ lo_GetNextTextPosition ( LO_TextBlock * block, uint32 * outWordLength, uint32 * 
 		
 	/* assume we will be able to break */
 	*canBreak = TRUE;
+	wordLength = 0;
 	
 	lineLength = block->buffer_read_index;
 	breakIndex = block->break_read_index;

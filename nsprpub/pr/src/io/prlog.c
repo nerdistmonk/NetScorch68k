@@ -261,7 +261,7 @@ static void _PR_SetLogModuleLevel( PRLogModuleInfo *lm )
         PRIntn evlen = strlen(ev), pos = 0;
         while (pos < evlen) {
             PRIntn level = 1, count = 0, delta = 0;
-            PRLogModuleInfo *lm = logModules;
+            PRLogModuleInfo *mod = logModules;
             PRBool skip_modcheck;
 
             count = sscanf(&ev[pos], "%64[A-Za-z0-9]%n:%d%n",
@@ -274,16 +274,16 @@ static void _PR_SetLogModuleLevel( PRLogModuleInfo *lm )
             ** == 1, then level defaults to 1 (module enabled).
             */
             skip_modcheck = (0 == strcasecmp (module, "all")) ? PR_TRUE : PR_FALSE;
-            while (lm != NULL) 
+            while (mod != NULL) 
             {
                 if (skip_modcheck) 
-                    lm->level = (PRLogModuleLevel)level;
-                else if (strcasecmp(module, lm->name) == 0) 
+                    mod->level = (PRLogModuleLevel)level;
+                else if (strcasecmp(module, mod->name) == 0) 
                 {
-                    lm->level = level;
+                    mod->level = level;
                     break;
                 }
-                lm = lm->next;
+                mod = mod->next;
             }
             /*found:*/
             count = sscanf(&ev[pos], " , %n", &delta);

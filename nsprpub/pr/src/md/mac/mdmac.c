@@ -190,10 +190,14 @@ _MD_PutEnv(const char *string)
 					
 	variableCopy = strdup(string);
 	PR_ASSERT(variableCopy != NULL);
+	if (variableCopy == NULL)
+		return PR_FALSE;
 
-	current = variableCopy;
-	while (*current != '=')
-		current++;
+	current = strchr(variableCopy, '=');
+	if (current == NULL) {
+		PR_DELETE(variableCopy);
+		return PR_FALSE;
+	}
 
 	*current = 0;
 	current++;

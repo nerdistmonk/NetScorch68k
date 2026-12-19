@@ -1251,6 +1251,23 @@ lo_rl_FitCenter( lo_RelayoutState *relay_state, LO_Element *lo_ele )
   return next;
 }
 
+/*
+ * A laid-out MULTICOL is followed by a linefeed, a TABLE, its CELLs and a
+ * closing linefeed. Reflow rebuilds the columns from that, so check it first.
+ */
+static Bool
+lo_rl_MulticolTableIntact( LO_Element *ele )
+{
+	if (ele == NULL || ele->lo_any.type != LO_LINEFEED)
+		return FALSE;
+	ele = ele->lo_any.next;
+	if (ele == NULL || ele->lo_any.type != LO_TABLE)
+		return FALSE;
+	for (ele = ele->lo_any.next; ele != NULL && ele->lo_any.type == LO_CELL; ele = ele->lo_any.next)
+		;
+	return ele != NULL && ele->lo_any.type == LO_LINEFEED;
+}
+
 static LO_Element *
 lo_rl_FitMulticolumn( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 {	
@@ -1276,11 +1293,11 @@ lo_rl_FitMulticolumn( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 		}
 
 		lo_SetLineBreakState(context, state, FALSE, LO_LINEFEED_BREAK_SOFT, 2, TRUE);
-		if (multicolElement->multicol != NULL)
+		if (multicolElement->multicol != NULL && lo_rl_MulticolTableIntact(next))
 		{
-			LO_LinefeedStruct *linefeedAfterTable = NULL;
-			LO_LinefeedStruct *linefeedBeforeTable = NULL;
-			LO_Element *lastElementInLastCell;
+			LO_LinefeedStruct *linefeedAfterTable;
+			LO_LinefeedStruct *linefeedBeforeTable;
+			LO_Element *lastElementInLastCell = NULL;
 			LO_CellStruct *lastCellElement;
 
 			/*	Call functions to set up doc state and the multicol structure state that
@@ -1292,14 +1309,10 @@ lo_rl_FitMulticolumn( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 			/*	Traverse all cells in the line list and concatenate their line lists and
 				float lists.  Return the first element of the first cell's line list to be
 				fitted by the lo_rl_FitLayoutElements() loop */
-			XP_ASSERT(next->lo_any.type == LO_LINEFEED);
 			linefeedBeforeTable = (LO_LinefeedStruct *) next;
 			next = next->lo_any.next;
-			
-			XP_ASSERT(next->lo_any.type == LO_TABLE);
-			if (next->lo_any.type == LO_TABLE)
-				linefeedAfterTable = (LO_LinefeedStruct *) lo_rl_RecreateElementListsFromCells(state, (LO_TableStruct *) next,
-					&lastElementInLastCell);
+			linefeedAfterTable = lo_rl_RecreateElementListsFromCells(state, (LO_TableStruct *) next,
+				&lastElementInLastCell);
 
 			/* Trash all the LO_TABLE and LO_CELL elements that were created to hold MULTICOL contents
 			   for the earlier window size. */
@@ -1311,10 +1324,19 @@ lo_rl_FitMulticolumn( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 			
 			/* Insert the state->linelist constructed above in between the linefeeds before and after
 			   the table. */
-			linefeedBeforeTable->next = state->line_list;
-			state->line_list->lo_any.prev = (LO_Element *) linefeedBeforeTable;
-			lastElementInLastCell->lo_any.next = (LO_Element *) linefeedAfterTable;
-			linefeedAfterTable->prev = lastElementInLastCell;
+			if (state->line_list != NULL && lastElementInLastCell != NULL)
+			{
+				linefeedBeforeTable->next = state->line_list;
+				state->line_list->lo_any.prev = (LO_Element *) linefeedBeforeTable;
+				lastElementInLastCell->lo_any.next = (LO_Element *) linefeedAfterTable;
+				linefeedAfterTable->prev = lastElementInLastCell;
+			}
+			else
+			{
+				/* Every column was empty. */
+				linefeedBeforeTable->next = (LO_Element *) linefeedAfterTable;
+				linefeedAfterTable->prev = (LO_Element *) linefeedBeforeTable;
+			}
 
 			/* Set the next layout element to be fitted to the linefeed before the table.  This
 			   will fit all the elements that were on the cells of the table */
@@ -1356,7 +1378,7 @@ static LO_LinefeedStruct * lo_rl_RecreateElementListsFromCells( lo_DocState *sta
 	/*	For all cell elements, keep appending the cell line lists and float lists to the doc state's
 		line lists and float lists.  Keeps resetting each LO_CELL's line list and float list 
 		pointers to NULL. */
-	for (  ; ele->lo_any.type == LO_CELL; ele = ele->lo_any.next )
+	for (  ; ele != NULL && ele->lo_any.type == LO_CELL; ele = ele->lo_any.next )
 	{
 		/* Preconditions: 1) lineList points to the element to which the cell list has to be appended,
 						  2) floatList points to the element to which the cell float list has to be appended */
@@ -1650,27 +1672,44 @@ void lo_rl_AppendLinefeedAndFlushLine( MWContext *context, lo_DocState *state, L
  * Append a dummy layout element in the line list.  When the relayout engine
  * will see this dummy element, it will call lo_LayoutFloat{Image,JavaApp,Embed}()
  */
-void lo_AppendFloatInLineList( lo_DocState *state, LO_Element *ele, LO_Element *restOfLine)
+void lo_AppendFloatInLineList( MWContext *context, lo_DocState *state, LO_Element *ele, LO_Element *restOfLine)
 {
 	LO_Element *eptr;
-	LO_FloatStruct *float_dummy = XP_NEW_ZAP(LO_FloatStruct);
-	float_dummy->float_ele = ele;
-	float_dummy->lo_any.type = LO_FLOAT;
-	float_dummy->lo_any.ele_id = NEXT_ELEMENT;
-	float_dummy->lo_any.x = state->x;
-	float_dummy->lo_any.y = state->y;
-	float_dummy->lo_any.next = restOfLine;
-	float_dummy->lo_any.prev = NULL;
+	LO_Element *append;
+
+	/* From the layout arena like every other element: a heap block here was
+	   never freed, since element teardown leaves arena memory alone. */
+	append = lo_NewElement(context, state, LO_FLOAT, NULL, 0);
+	if (append != NULL)
+	{
+		LO_FloatStruct *float_dummy = &append->lo_float;
+
+		XP_MEMSET(float_dummy, 0, sizeof(LO_FloatStruct));
+		float_dummy->float_ele = ele;
+		float_dummy->lo_any.type = LO_FLOAT;
+		float_dummy->lo_any.ele_id = NEXT_ELEMENT;
+		float_dummy->lo_any.x = state->x;
+		float_dummy->lo_any.y = state->y;
+		float_dummy->lo_any.next = restOfLine;
+	}
+	else
+	{
+		/* Out of memory: lose the float's relayout hook, keep the line. */
+		append = restOfLine;
+		if (append == NULL)
+			return;
+	}
+	append->lo_any.prev = NULL;
 
 	if (state->line_list == NULL ) {
-		state->line_list = (LO_Element *) float_dummy;
+		state->line_list = append;
 	}
 	else {
 		for (eptr = state->line_list; eptr->lo_any.next != NULL; eptr = eptr->lo_any.next)
 			;
 		/* eptr now points to the last element in state->line_list */
-		eptr->lo_any.next = (LO_Element *) float_dummy;
-		float_dummy->lo_any.prev = eptr;
+		eptr->lo_any.next = append;
+		append->lo_any.prev = eptr;
 	}
 }
 
@@ -1695,11 +1734,16 @@ void lo_rl_ReflowCell( MWContext *context, lo_DocState *state, LO_CellStruct *ce
 
 	LO_LockLayout();
 
+	/* Create relayout state */
+	relay_state = lo_rl_CreateRelayoutState();
+	if (relay_state == NULL) {
+		LO_UnlockLayout();
+		return;
+	}
+
 	/* Copy over cell line lists, float lists to state */
 	lo_rl_CopyCellToState( cell, state );
 
-	/* Create relayout state */
-	relay_state = lo_rl_CreateRelayoutState();
 	relay_state->doc_state = state;
 	relay_state->context = context;
 	relay_state->top_state = state->top_state;
@@ -1732,6 +1776,10 @@ void lo_rl_ReflowDocState( MWContext *context, lo_DocState *state )
 
 	/* Create relayout state */
 	relay_state = lo_rl_CreateRelayoutState();
+	if (relay_state == NULL) {
+		LO_UnlockLayout();
+		return;
+	}
 	relay_state->doc_state = state;
 	relay_state->context = context;
 	relay_state->top_state = state->top_state;

@@ -1391,3 +1391,55 @@ the plan, and open issues found along the way are listed in `plan.md`.
   Harness cases pass in every build, with ASan/UBSan reporting nothing;
   a lookup of `localhost` checked under ASan.
 
+- Stricter warnings: `-Wshadow -Wduplicated-cond -Wduplicated-branches
+  -Wlogical-op` on every file, and GCC's static analyzer (`-fanalyzer`,
+  opt-in with `-DANALYZE=ON`) in the Mac build and the host harness,
+  all warning-free. The analyzer's 241 findings were worked through;
+  the real bugs among them:
+  - Overflows: `NET_EscapeHTML` (`mkutils.c`) sized its output short;
+    `cl_build_containment_list` (`cl_comp.c`) grew its layer list in
+    bytes, not pointers, so layers nested more than 20 deep wrote past
+    it (seen under ASan); `DecodeSoftUpJSArgs` (`lm_supdt.c`) on short
+    input; `hk_TagFunctionString` read a byte past the tag.
+  - A double free of a JS event in `InitEventObject`; `IL_ViewStream`
+    freed its stream on failure while a global still pointed at it.
+  - Uninitialised reads: `lm_RestoreLayerState` with no object map,
+    `newHTMLDialogStream` when the arena failed, `il_emit_row` (dead
+    code removed), `lo_GetNextTextPosition`'s word length, the
+    selection bounds in `laydisp.c`.
+  - NULL dereferences, mostly on a failed allocation: `<area>` with no
+    anchor, a table whose cell array failed, a cell's empty subdoc
+    (`lo_EndCellSubDoc` now can't fail), `CL_NewDrawable` (it checked
+    the wrong variable), the char-code converter, Nav Center info,
+    window events in `lm_win.c`, a failed `<object>` push in
+    `layobj.c`, and a NULL referer in `LO_SetLayerSrc`.
+  - Leaks: an image's JS event, the HK_TAG hook name on every hooked
+    tag, `<area suppress>`'s value, a STYLE attribute when its block
+    failed, a form element's name for every later element sharing it
+    (each radio in a group after the first), a CSS declaration's value
+    and part-built nodes when the parser ran out of memory
+    (`csstab.c`), colour-cube tables, `JSS_ResolveDocName`, and the classic
+    `p = realloc(p, n)` (URL list, style arrays, JPEG backtrack, CSS
+    parser stack).
+  - `StyleBufferWrite` (`csstojs.c`) grew by 1 KB at most per write,
+    so any longer piece of a style sheet (a long selector) was dropped
+    from the converted JavaScript.
+  - `INTL_UnicodeToStr` added each character's length to the space
+    left instead of subtracting it, so the output was never bounded;
+    callers' buffers were big enough, so it never overflowed.
+  - Unix-only (host harness): a leak in `XP_MakeDirectoryR` and a
+    freed-while-listed cache entry in `CACHE_OpenAllSARCache`.
+  Dead code removed from the build rather than fixed: the LDAP
+  directory prefs, the 2.0 hotlist and its bookmark utilities, the
+  about:document info writer, the mail word-wrapper and the SSL status
+  strings (`dirprefs`, `hotlist`, `bkmutils`, `layinfo`, `xp_wrap`,
+  `xp_sec`), and the unused `PREF_AboutConfig` debug dump.
+  Restructured so ownership is visible: a pref's name is now stored in
+  its hash entry (one allocation, freed with it), and the seven copies
+  of "free the event unless a JS Event object kept it" are one
+  `lm_DropEvent()` in `lm_event.c`. The analyzer runs with
+  `analyzer-max-enodes-per-program-point=64`; at the default 8 it
+  drops heap stores and reports false leaks. Harness: 119 loads as
+  expected in every build, ASan and UBSan included. Emulator: prefs
+  load and save, and the test pages draw as before; the JS and CSS
+  fixes wait for JavaScript to be turned on.

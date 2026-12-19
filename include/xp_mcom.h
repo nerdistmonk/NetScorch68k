@@ -41,9 +41,6 @@
 
 XP_BEGIN_PROTOS
 
-/* XXX where should this kind of junk go? */
-unsigned char *XP_WordWrap(int charset, unsigned char *string, int maxColumn,
-                 int checkQuoting);
 
 XP_END_PROTOS
 

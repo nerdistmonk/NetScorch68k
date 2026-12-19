@@ -753,48 +753,8 @@ il_emit_row(
     }
 
 	if (!ic->converter) {
-
-#ifndef M12N /* XXXM12N fixme */
-        int i;
-        int src_trans_pixel_index;
-        uint8 XP_HUGE * dest;
-        uint8 *indirect_map = ic->cs->current_indirect_map;/* XXXM12N fixme */
-
-        if ((draw_mode == ilErase) || !src_header->transparent_pixel)
-            src_trans_pixel_index = -1; /* no transparency */
-        else
-            src_trans_pixel_index = src_header->transparent_pixel->index;
-
-        IMGCBIF_ControlPixmapBits(img_cx->img_cb, img_cx->dpy_cx, image,
-                                IL_LOCK_BITS);
-
-		/* No converter, image is already rendered in pseudocolor. */
-#ifdef _USD
-		out = (uint8 XP_HUGE *)image->bits +
-            (img_header->height - drow_start - 1) * img_header->widthBytes;
-#else
-		out = (uint8 XP_HUGE *)image->bits +
-            drow_start * img_header->widthBytes;
-#endif
-
-        dest = out + dcolumn_start;
-        
-        /* If horizontal scaling ... */
-        if (len != column_count) {
-            il_scale_CI_row(cbuf, len, dest, column_count,
-                            indirect_map, src_trans_pixel_index);
-        } else {
-
-            /* Convert to FE's palette indices */
-            for (i = 0; i < len; i++)
-                if (cbuf[i] != src_trans_pixel_index)
-                    dest[i] = indirect_map[cbuf[i]];
-        }
-
-        IMGCBIF_ControlPixmapBits(img_cx->img_cb, img_cx->dpy_cx, image,
-                                IL_UNLOCK_BITS);
-#endif /* M12N */
-
+        /* No converter for this pixmap depth, so nothing can be drawn. */
+        return;
 	} else {
 
         /* Generate the output row in RGB space, regardless of screen depth. */
@@ -906,7 +866,8 @@ il_emit_row(
          * Have to reset transparent pixels to background color
          * because color quantization may have mutated them.
          */
-		if (src_header->transparent_pixel &&
+		if (cbuf && src_header->transparent_pixel &&
+            img_header->transparent_pixel &&
             (img_color_space->type == NI_PseudoColor) &&
             !mask && (draw_mode == ilErase))
             il_reset_background_pixels(ic, cbuf, len,
@@ -961,7 +922,8 @@ il_emit_row(
              * Have to reset transparent pixels to background color
              * because color quantization may have mutated them.
              */
-            if (img_header->transparent_pixel &&
+            if (cbuf && src_header->transparent_pixel &&
+                img_header->transparent_pixel &&
                 (img_color_space->type == NI_PseudoColor) &&
                 !mask && (draw_mode == ilErase))
                 il_reset_background_pixels(ic, cbuf, len, dp + dcolumn_start,

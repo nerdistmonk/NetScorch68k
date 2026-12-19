@@ -146,8 +146,8 @@ static JSObject *prototype = NULL;	/* Using this as a class prototype */
 static JSBool
 su_InitSoftUpClass(MochaDecoder * decoder, JSContext *cx)
 {
-    JSObject *prototype;
-    prototype = JS_InitClass(	cx, 				/* JSContext *cx */
+    JSObject *su_proto;
+    su_proto = JS_InitClass(	cx, 				/* JSContext *cx */
 		    			decoder->window_object, 	/* JSObject *obj */
 						NULL, /* decoder->event_receiver_prototype,  JSObject *parent_proto */
 						&lm_softup_class,			/* JSClass *clasp */
@@ -158,11 +158,11 @@ su_InitSoftUpClass(MochaDecoder * decoder, JSContext *cx)
 						0, 							/* JSPropertySpec *static_ps */
 						0);							/* JSFunctionSpec *static_fs */
  
-    if (!prototype)
+    if (!su_proto)
 		return JS_FALSE;
 		
 	/* JS_InitStandardClasses makes the "standard" JS functions available 
-	if ( !JS_InitStandardClasses(cx, prototype))
+	if ( !JS_InitStandardClasses(cx, su_proto))
 		return JS_FALSE;
 */    return JS_TRUE;
 }
@@ -174,16 +174,21 @@ char *
 DecodeSoftUpJSArgs(const char *jsArgs, JSBool *force, JSBool *silent )
 {
     char * fileName;
-    int32 length;
-    int32 fileNameLength;
+    size_t length;
+    size_t fileNameLength;
 
     *force = JS_FALSE;
     *silent = JS_FALSE;
     if (jsArgs == NULL)
         return NULL;
     length = XP_STRLEN(jsArgs);
+    /* The encoding appends four flag characters to the file name. */
+    if (length < 4)
+        return NULL;
     fileNameLength = length - 4;
     fileName = XP_ALLOC(fileNameLength +1);
+    if (fileName == NULL)
+        return NULL;
     XP_MEMCPY(fileName, jsArgs, fileNameLength);
     fileName[fileNameLength] = 0;
     *force = (JSBool)(jsArgs[length - 1] == 'T');

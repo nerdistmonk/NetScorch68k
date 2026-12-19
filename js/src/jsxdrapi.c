@@ -264,7 +264,7 @@ JS_XDRUint16(JSXDRState *xdr, uint16 *s)
 JSBool
 JS_XDRUint32(JSXDRState *xdr, uint32 *lp)
 {
-    JSBool ok;
+    JSBool ok = JS_TRUE;
     if (xdr->mode == JSXDR_ENCODE) {
 	uint32 xl = JSXDR_SWAB32(*lp);
 	ok = xdr->ops->set32(xdr, &xl);
@@ -307,14 +307,17 @@ JS_XDRCString(JSXDRState *xdr, char **sp)
 
     if (xdr->mode == JSXDR_ENCODE)
 	len = strlen(*sp);
-    JS_XDRUint32(xdr, &len);
+    if (!JS_XDRUint32(xdr, &len))
+	return JS_FALSE;
     if (xdr->mode == JSXDR_DECODE) {
 	if (!(*sp = JS_malloc(xdr->cx, len + 1)))
 	    return JS_FALSE;
     }
     if (!JS_XDRBytes(xdr, sp, len)) {
-	if (xdr->mode == JSXDR_DECODE)
+	if (xdr->mode == JSXDR_DECODE) {
 	    JS_free(xdr->cx, *sp);
+	    *sp = NULL;
+	}
 	return JS_FALSE;
     }
     if (xdr->mode == JSXDR_DECODE) {
@@ -346,17 +349,18 @@ JSBool
 JS_XDRString(JSXDRState *xdr, JSString **strp)
 {
     uint32 i, len, nbytes;
-    jschar *chars, *raw;
+    jschar *chars = NULL, *raw;
+    JSXDRMode mode = xdr->mode;
 
-    if (xdr->mode == JSXDR_ENCODE)
+    if (mode == JSXDR_ENCODE)
 	len = (*strp)->length;
     if (!JS_XDRUint32(xdr, &len))
 	return JS_FALSE;
     nbytes = len * sizeof(jschar);
 
-    if (xdr->mode == JSXDR_ENCODE) {
+    if (mode == JSXDR_ENCODE) {
 	chars = (*strp)->chars;
-    } else if (xdr->mode == JSXDR_DECODE) {
+    } else if (mode == JSXDR_DECODE) {
 	if (!(chars = JS_malloc(xdr->cx, nbytes + sizeof(jschar))))
 	    return JS_FALSE;
     }
@@ -365,10 +369,10 @@ JS_XDRString(JSXDRState *xdr, JSString **strp)
     	nbytes += JSXDR_ALIGN - (nbytes % JSXDR_ALIGN);
     if (!(raw = xdr->ops->raw(xdr, nbytes)))
 	goto bad;
-    if (xdr->mode == JSXDR_ENCODE) {
+    if (mode == JSXDR_ENCODE) {
 	for (i = 0; i < len; i++)
 	    raw[i] = JSXDR_SWAB16(chars[i]);
-    } else if (xdr->mode == JSXDR_DECODE) {
+    } else if (mode == JSXDR_DECODE) {
 	for (i = 0; i < len; i++)
 	    chars[i] = JSXDR_SWAB16(raw[i]);
 	if (!(*strp = JS_NewUCString(xdr->cx, chars, len)))
@@ -377,7 +381,7 @@ JS_XDRString(JSXDRState *xdr, JSString **strp)
     return JS_TRUE;
 
 bad:
-    if (xdr->mode == JSXDR_DECODE)
+    if (mode == JSXDR_DECODE)
 	JS_free(xdr->cx, chars);
     return JS_FALSE;
 }
@@ -494,6 +498,7 @@ JS_RegisterClass(JSXDRState *xdr, JSClass *clasp, uint32 *idp)
     JSClass **registry;
 
     nclasses = xdr->nclasses;
+    registry = xdr->registry;
     if (nclasses == 0) {
 	registry = JS_malloc(xdr->cx, REGISTRY_CHUNK * sizeof(JSClass *));
     } else if (nclasses % REGISTRY_CHUNK == 0) {

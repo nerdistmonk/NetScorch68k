@@ -105,7 +105,7 @@ num_parseInt(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 {
     JSString *str;
     jsint radix;
-    const jschar *chars, *start;
+    const jschar *chars, *start, *end;
     jsdouble sum;
     JSBool negative;
     uintN digit, newDigit;
@@ -124,7 +124,8 @@ num_parseInt(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
      * always evaluate to false at the end of a string containing only
      * whitespace.
      */
-    while (JS_ISSPACE(*chars))
+    end = chars + str->length;
+    while (chars < end && JS_ISSPACE(*chars))
         chars++;
 
     if ((negative = (*chars == '-')) != 0 || *chars == '+')

@@ -346,6 +346,20 @@ lo_EndMap(MWContext *context, lo_DocState *state, lo_MapRec *map)
 }
 
 
+static void
+lo_free_map_area(lo_MapAreaRec *area)
+{
+	if (area->alt != NULL)
+	{
+		PA_FREE(area->alt);
+	}
+	if (area->coords != NULL)
+	{
+		XP_FREE(area->coords);
+	}
+	XP_DELETE(area);
+}
+
 lo_MapRec *
 lo_FreeMap(lo_MapRec *map)
 {
@@ -361,15 +375,7 @@ lo_FreeMap(lo_MapRec *map)
 		{
 			tmp_area = areas;
 			areas = areas->next;
-			if (tmp_area->alt != NULL)
-			{
-				PA_FREE(tmp_area->alt);
-			}
-			if (tmp_area->coords != NULL)
-			{
-				XP_FREE(tmp_area->coords);
-			}
-			XP_DELETE(tmp_area);
+			lo_free_map_area(tmp_area);
 		}
 	}
 	if (map->name != NULL)
@@ -620,12 +626,24 @@ lo_BeginMapArea(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			}
 		}
 
+		if (anchor == NULL)
+		{
+			lo_free_map_area(area);
+			return;
+		}
+
         /* If SUPPRESS attribute is present, suppress visual feedback (dashed rectangle)
            when link is selected */
         buff = lo_FetchParamValue(context, tag, PARAM_SUPPRESS);
-        if (buff && !XP_STRCASECMP((char*)buff, "true"))
+        if (buff != NULL)
         {
-            anchor->flags |= ANCHOR_SUPPRESS_FEEDBACK;
+            PA_LOCK(str, char *, buff);
+            if (!XP_STRCASECMP(str, "true"))
+            {
+                anchor->flags |= ANCHOR_SUPPRESS_FEEDBACK;
+            }
+            PA_UNLOCK(buff);
+            PA_FREE(buff);
         }
 
 		/*
@@ -636,6 +654,7 @@ lo_BeginMapArea(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		lo_AddToUrlList(context, state, anchor);
 		if (state->top_state->out_of_memory != FALSE)
 		{
+			lo_free_map_area(area);
 			return;
 		}
 		area->anchor = anchor;

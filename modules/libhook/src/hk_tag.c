@@ -68,14 +68,14 @@ hk_TagIndexToFunctionString(int32 tag_indx)
 		}
 		else
 		{
-			int32 len;
+			size_t name_len;
 
-			len = XP_STRLEN(tag_name) + XP_STRLEN("_hook") + 1;
-			total_name = XP_ALLOC(len);
+			name_len = XP_STRLEN(tag_name);
+			total_name = XP_ALLOC(name_len + sizeof("_hook"));
 			if (total_name != NULL)
 			{
-				XP_STRCPY(total_name, tag_name);
-				XP_STRCAT(total_name, "_hook");
+				XP_MEMCPY(total_name, tag_name, name_len);
+				XP_MEMCPY(total_name + name_len, "_hook", sizeof("_hook"));
 			}
 		}
 	}
@@ -92,10 +92,10 @@ char *
 hk_TagFunctionString(const char *func_name, void *extra)
 {
 	PA_Tag *tag;
-	char *tag_text;
+	const char *tag_text;
+	size_t text_len, func_len;
 	char *total_name;
 
-	tag_text = NULL;
 	tag = (PA_Tag *)extra;
 
 	if ((tag == NULL)||(func_name == NULL))
@@ -103,9 +103,12 @@ hk_TagFunctionString(const char *func_name, void *extra)
 		return NULL;
 	}
 
+	tag_text = "UNKNOWN";
+	text_len = sizeof("UNKNOWN") - 1;
 	if (tag->type == P_TEXT)
 	{
-		tag_text = XP_STRDUP("TEXT");
+		tag_text = "TEXT";
+		text_len = sizeof("TEXT") - 1;
 	}
 	else if (tag->type == P_UNKNOWN)
 	{
@@ -114,24 +117,16 @@ hk_TagFunctionString(const char *func_name, void *extra)
 
 		tptr = (char *)tag->data;
 		cnt = 0;
-		while ((*tptr != '>')&&(!XP_IS_SPACE(*tptr))&&
-			(cnt < tag->data_len))
+		while ((cnt < tag->data_len)&&(*tptr != '>')&&
+			(!XP_IS_SPACE(*tptr)))
 		{
 			tptr++;
 			cnt++;
 		}
 		if ((cnt > 0)&&(cnt < tag->data_len))
 		{
-			char tchar;
-
-			tchar = *tptr;
-			*tptr = '\0';
-			tag_text = XP_STRDUP((char *)tag->data);
-			*tptr = tchar;
-		}
-		else
-		{
-			tag_text = XP_STRDUP("UNKNOWN");
+			tag_text = (const char *)tag->data;
+			text_len = (size_t)cnt;
 		}
 	}
 	else
@@ -139,36 +134,21 @@ hk_TagFunctionString(const char *func_name, void *extra)
 		const char *tag_name;
 
 		tag_name = PA_TagString((int32)tag->type);
-		if (tag_name == NULL)
+		if (tag_name != NULL)
 		{
-			tag_text = XP_STRDUP("UNKNOWN");
-		}
-		else
-		{
-			tag_text = XP_STRDUP(tag_name);
+			tag_text = tag_name;
+			text_len = XP_STRLEN(tag_name);
 		}
 	}
 
-	if (tag_text != NULL)
+	func_len = XP_STRLEN(func_name);
+	total_name = XP_ALLOC(text_len + func_len + 1);
+	if (total_name != NULL)
 	{
-		int32 total_len;
-
-		total_len = XP_STRLEN(func_name) + XP_STRLEN(tag_text) + 3;
-		total_name = XP_ALLOC(total_len);
-		if (total_name == NULL)
-		{
-			XP_FREE(tag_text);
-			return NULL;
-		}
-		XP_STRCPY(total_name, tag_text);
-		XP_STRCAT(total_name, func_name);
-
-		return total_name;
+		XP_MEMCPY(total_name, tag_text, text_len);
+		XP_MEMCPY(total_name + text_len, func_name, func_len + 1);
 	}
-	else
-	{
-		return NULL;
-	}
+	return total_name;
 }
 
 

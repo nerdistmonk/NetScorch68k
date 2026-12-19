@@ -750,16 +750,19 @@ void
 ET_PostGetColorDepth(MWContext* context, int32 *pPixel, int32 *pPallette)
 {
     int32 *pMPixel = NULL, *pMPallette = NULL;
-    
-    MozillaEvent_GetColorDepth* event = PR_NEW(MozillaEvent_GetColorDepth);
+    MozillaEvent_GetColorDepth* event;
+
+    /* Callers use these even if the query can't be made. */
+    *pPixel = *pPallette = 0;
+    event = PR_NEW(MozillaEvent_GetColorDepth);
     if (event == NULL) 
         return;
 
-    pMPixel = XP_ALLOC(sizeof(int32));
+    pMPixel = XP_CALLOC(1, sizeof(int32));
     if (pMPixel == NULL)
 	goto fail;
 
-    pMPallette = XP_ALLOC(sizeof(int32));
+    pMPallette = XP_CALLOC(1, sizeof(int32));
     if (pMPallette == NULL)
 	goto fail;
 
@@ -803,16 +806,19 @@ void
 ET_PostGetScreenSize(MWContext* context, int32 *pX, int32 *pY)
 {
     int32 *pMX = NULL, *pMY = NULL;
-    
-    MozillaEvent_GetScreenSize* event = PR_NEW(MozillaEvent_GetScreenSize);
+    MozillaEvent_GetScreenSize* event;
+
+    /* Callers use these even if the query can't be made. */
+    *pX = *pY = 0;
+    event = PR_NEW(MozillaEvent_GetScreenSize);
     if (event == NULL) 
         return;
 
-    pMX = XP_ALLOC(sizeof(int32));
+    pMX = XP_CALLOC(1, sizeof(int32));
     if (pMX == NULL)
 	goto fail;
 
-    pMY = XP_ALLOC(sizeof(int32));
+    pMY = XP_CALLOC(1, sizeof(int32));
     if (pMY == NULL)
 	goto fail;
 
@@ -859,21 +865,24 @@ ET_PostGetAvailScreenRect(MWContext* context, int32 *pX, int32 *pY, int32 *pLeft
 								    int32 *pTop)
 {
     int32 *pMX = NULL, *pMY = NULL, *pMLeft = NULL, *pMTop = NULL;
-    
-    MozillaEvent_GetAvailScreenRect* event = PR_NEW(MozillaEvent_GetAvailScreenRect);
+    MozillaEvent_GetAvailScreenRect* event;
+
+    /* Callers use these even if the query can't be made. */
+    *pX = *pY = *pLeft = *pTop = 0;
+    event = PR_NEW(MozillaEvent_GetAvailScreenRect);
     if (event == NULL) 
         return;
 
-    pMX = XP_ALLOC(sizeof(int32));
+    pMX = XP_CALLOC(1, sizeof(int32));
     if (pMX == NULL)
 	goto fail;
-    pMY = XP_ALLOC(sizeof(int32));
+    pMY = XP_CALLOC(1, sizeof(int32));
     if (pMY == NULL)
 	goto fail;
-    pMLeft = XP_ALLOC(sizeof(int32));
+    pMLeft = XP_CALLOC(1, sizeof(int32));
     if (pMLeft == NULL)
 	goto fail;
-    pMTop = XP_ALLOC(sizeof(int32));
+    pMTop = XP_CALLOC(1, sizeof(int32));
     if (pMTop == NULL)
 	goto fail;
 
@@ -1412,7 +1421,8 @@ et_HandleEvent_DocWrite(MozillaEvent_DocWrite* e)
     LO_Element * save_blocking = NULL;
     LO_Element * current_script = NULL;
     Bool bumped_no_newline_count = FALSE;
-    uint save_overflow;
+    Bool registered_write = FALSE;   /* input_write_level was bumped */
+    uint save_overflow = 0;
     int status;
 
     e->processed = JS_TRUE;
@@ -1453,6 +1463,7 @@ et_HandleEvent_DocWrite(MozillaEvent_DocWrite* e)
             return ((void *) -1); 
         }
         top_state->input_write_level++;
+        registered_write = TRUE;
 
         if (top_state->doc_data) {
 	    /* Suppress generated line counting if self-modifying. */
@@ -1503,7 +1514,7 @@ et_HandleEvent_DocWrite(MozillaEvent_DocWrite* e)
 	    top_state->doc_data->no_newline_count--;
 	}
 
-	if (XP_DOCID(e->ce.context) == pre_doc_id) {
+	if (registered_write && XP_DOCID(e->ce.context) == pre_doc_id) {
 	    if (top_state->doc_data) {
 		top_state->doc_data->overflow_depth += save_overflow;
 		XP_ASSERT(top_state->doc_data->overflow_depth >= 0);
@@ -2386,7 +2397,7 @@ lm_DocCacheConverterNoHistory(MWContext * context, URL_Struct * url,
 			      const char * wysiwyg_url)
 {
     lo_TopState *top_state;
-    char *address;
+    char *address, *copy;
     NET_StreamClass *cache_stream;
 
     top_state = lo_GetMochaTopState(context);
@@ -2394,9 +2405,11 @@ lm_DocCacheConverterNoHistory(MWContext * context, URL_Struct * url,
 	return NULL;
 
     /* Save a wysiwyg copy in the URL struct for resize-reloads. */
-    url->wysiwyg_url = XP_STRDUP(wysiwyg_url);
-    if (!url->wysiwyg_url)
+    copy = XP_STRDUP(wysiwyg_url);
+    if (!copy)
 	return NULL;
+    XP_FREEIF(url->wysiwyg_url);
+    url->wysiwyg_url = copy;
     
     /* Then pass it via url_struct to create a cache converter stream. */
     address = url->address;

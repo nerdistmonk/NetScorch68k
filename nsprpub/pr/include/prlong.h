@@ -356,17 +356,17 @@ PR_EXTERN(void) ll_udivmod(PRUint64 *qp, PRUint64 *rp, PRUint64 a, PRUint64 b);
 #define LL_L2F(f, l)        { double _d; LL_L2D(_d, l); (f) = (PRFloat64)_d; }
 
 #define LL_L2D(d, l) { \
-    int _negative; \
-    PRInt64 _absval; \
+    int _l2d_neg; \
+    PRInt64 _l2d_abs; \
  \
-    _negative = (l).hi >> 31; \
-    if (_negative) { \
-    LL_NEG(_absval, l); \
+    _l2d_neg = (l).hi >> 31; \
+    if (_l2d_neg) { \
+    LL_NEG(_l2d_abs, l); \
     } else { \
-    _absval = l; \
+    _l2d_abs = l; \
     } \
-    (d) = (double)_absval.hi * 4.294967296e9 + _absval.lo; \
-    if (_negative) \
+    (d) = (double)_l2d_abs.hi * 4.294967296e9 + _l2d_abs.lo; \
+    if (_l2d_neg) \
     (d) = -(d); \
 }
 

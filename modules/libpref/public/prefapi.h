@@ -308,12 +308,6 @@ PR_EXTERN(int) PREF_SaveLIPrefFile(const char *filename);
 
 
 /*
- * Called to handle the "about:config" command.
- * Currently dumps out some debugging information.
- */
-PR_EXTERN(char *) PREF_AboutConfig();
-
-/*
  * Delete a branch of the tree
  */
 PR_EXTERN(int) PREF_DeleteBranch(const char *branch_name);

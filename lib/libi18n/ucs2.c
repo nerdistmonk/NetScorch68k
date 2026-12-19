@@ -1582,10 +1582,14 @@ PUBLIC void    INTL_UnicodeToStr(
 		lastEncoding = encoding;
 	}
 
-	/* For every character */
-	for(cur=0; cur < ustrlen ;cur++)
+	if (destbuflen == 0)
+		return;
+
+	/* For every character, keeping one byte back for the terminator */
+	for(cur=0; cur < ustrlen && destbuflen > 1; cur++)
 	{
 		int i;
+		XP_Bool found = FALSE;
 		u = (*ustr++);
 #ifdef XP_MAC
 		if(u == 0x000a)
@@ -1596,45 +1600,35 @@ PUBLIC void    INTL_UnicodeToStr(
 		{
 			if((tableset.tables[i] != NULL) &&
 			   (uMapCode(tableset.tables[i],u, &med)))
-					break;
+			{
+				found = TRUE;
+				break;
+			}
 		}
-		if(i!=num)
+		if(found)
 		{
-			uint16 outlen;
-			XP_Bool ret;
-			/* MAP one, gen it */
-			ret = uGenerate(tableset.shift[i], 
-				(int32*)0, 
-				med, 
-				dest,
-				(uint16)destbuflen, 
-				&outlen);
+			uint16 outlen = 0;
+			uint32 room = destbuflen - 1;
 
-			XP_ASSERT(ret);
+			/* MAP one, gen it */
+			if (!uGenerate(tableset.shift[i],
+				(int32*)0,
+				med,
+				dest,
+				(uint16)(room > 0xFFFF ? 0xFFFF : room),
+				&outlen))
+				break;
 
 			dest+=outlen;
-			destbuflen += outlen;
+			destbuflen -= outlen;
 		}
 		else
 		{
-			/* Ok! right before we fall back. We take care C0 area here */
-			if(u <= 0x0020)
-			{
-				/* cannot map one, gen the fallback */
-				*dest++ = (unsigned char)u;
-				destbuflen--;
-			}
-			else
-			{			
-				XP_ASSERT(destbuflen > 1);
-
-				/* cannot map one, gen the fallback */
-				*dest++ = '?';
-				destbuflen--;
-			}
+			/* cannot map one, gen the fallback; keep the C0 area */
+			*dest++ = (u <= 0x0020) ? (unsigned char)u : '?';
+			destbuflen--;
 		}
 	}
-	XP_ASSERT(destbuflen > 0);
 	*dest = '\0';	/* NULL terminate it */
 }
 /*

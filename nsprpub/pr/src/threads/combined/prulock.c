@@ -74,8 +74,6 @@ void _PR_IntsOn(_PRCPU *cpu)
     }
 
     if (cpu->u.missed[3] != 0) {
-        _PRCPU *cpu;
-
 		_PR_THREAD_LOCK(me);
         me->state = _PR_RUNNABLE;
         pri = me->priority;

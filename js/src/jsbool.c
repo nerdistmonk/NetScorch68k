@@ -167,7 +167,7 @@ js_BooleanToString(JSContext *cx, JSBool b)
 JSBool
 js_ValueToBoolean(JSContext *cx, jsval v, JSBool *bp)
 {
-    JSBool b;
+    JSBool b = JS_FALSE;
     jsdouble d;
 
 #if defined XP_PC && defined _MSC_VER &&_MSC_VER <= 800

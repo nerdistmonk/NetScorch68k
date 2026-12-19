@@ -148,6 +148,11 @@ init_fs_dither(il_container *ic)
 	fs->err2 = (long*) XP_CALLOC(fs->width+2, sizeof(long));
 	fs->greypixels = (uint8 *)XP_CALLOC(fs->width+7, 1);
 	fs->bwpixels = (uint8 *)XP_CALLOC(fs->width+7, 1);
+	if (!fs->err1 || !fs->err2 || !fs->greypixels || !fs->bwpixels) {
+		ic->bw_dither = (void *)fs;
+		il_free_bw_dither(ic);
+		return NULL;
+	}
 #ifdef XP_UNIX
     {
         int i;
@@ -159,8 +164,23 @@ init_fs_dither(il_container *ic)
     }
 #endif
 	fs->threshval = 512;
-	ic->quantize = (void *)fs;
+	ic->bw_dither = (void *)fs;
 	return fs;
+}
+
+void
+il_free_bw_dither(il_container *ic)
+{
+	struct fs_data *fs = (struct fs_data *)ic->bw_dither;
+
+	if (!fs)
+		return;
+	XP_FREEIF(fs->err1);
+	XP_FREEIF(fs->err2);
+	XP_FREEIF(fs->greypixels);
+	XP_FREEIF(fs->bwpixels);
+	XP_FREE(fs);
+	ic->bw_dither = NULL;
 }
 
 static void
@@ -174,7 +194,7 @@ ConvertRGBToBW(il_container *ic,
     uint32 fgmask32, bgmask32;
     uint32 *m;
     int mask_bit;
-	struct fs_data *fs = (struct fs_data *)ic->quantize;
+	struct fs_data *fs = (struct fs_data *)ic->bw_dither;
     uint8 XP_HUGE *out = (uint8 XP_HUGE *)vout;
 	uint8 *gp, *bp;
 	int col, limitcol;

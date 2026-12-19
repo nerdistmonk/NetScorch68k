@@ -297,7 +297,7 @@ decode
     unsigned char          *dest
 )
 {
-    PRStatus rv;
+    PRStatus rv = PR_SUCCESS;
 
     while( srclen >= 4 )
     {

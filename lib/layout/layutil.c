@@ -385,6 +385,11 @@ lo_FetchFontFace(MWContext *context, lo_DocState *state, char *face)
 	char *new_face;
 	(void)context;
 
+	if (face == NULL)
+	{
+		return(NULL);
+	}
+
 	/*
 	 * If this is our first addition, allocate the array.
 	 */
@@ -2050,6 +2055,9 @@ lo_NewElement(MWContext *context, lo_DocState *state, intn type,
 		case LO_CENTER:
 			size = sizeof(LO_CenterStruct);
 			break;
+		case LO_FLOAT:
+			size = sizeof(LO_FloatStruct);
+			break;
 		case LO_MULTICOLUMN:
 			size = sizeof(LO_MulticolumnStruct);
 			break;
@@ -2905,8 +2913,8 @@ lo_add_string(char *base, char *add)
 		return(base);
 	}
 
-	XP_STRCPY(new, base);
-	XP_STRCAT(new, add);
+	XP_MEMCPY(new, base, base_len);
+	XP_MEMCPY(new + base_len, add, add_len + 1);
 	XP_FREE(base);
 	return(new);
 }
@@ -3343,14 +3351,15 @@ LO_CellStruct *lo_GetParentCell(MWContext * pContext, LO_Element *pElement)
 	LO_Element *end_ptr;
     int32 x, y, t_width, t_height;
 
-	doc_id = XP_DOCID(pContext);
-	top_state = lo_FetchTopState(doc_id);
-
     /* Supplied element is a cell - return it ??? */
     if( pElement && pElement->type == LO_CELL )
         return (LO_CellStruct*)pElement;
 
-    if( pContext == NULL || pElement == NULL || top_state == NULL || top_state->doc_state == NULL )
+    if( pContext == NULL || pElement == NULL )
+		return NULL;
+	doc_id = XP_DOCID(pContext);
+	top_state = lo_FetchTopState(doc_id);
+    if( top_state == NULL || top_state->doc_state == NULL )
 		return NULL;
 	
     state = top_state->doc_state;
@@ -3723,7 +3732,7 @@ int32 lo_GetCellTagHeight(LO_Element *pCellElement)
 /* Helpers to access the lo_TableCell members now accessible through the LO_CellStruct */
 int32 lo_GetRowSpan(LO_Element *pCellElement)
 {
-    XP_ASSERT(pCellElement->type == LO_CELL);
+    XP_ASSERT(pCellElement && pCellElement->type == LO_CELL);
     
     if( pCellElement && pCellElement->lo_any.type == LO_CELL &&
         pCellElement->lo_cell.table_cell )
@@ -3737,7 +3746,7 @@ int32 lo_GetRowSpan(LO_Element *pCellElement)
 
 int32 lo_GetColSpan(LO_Element *pCellElement)
 {
-    XP_ASSERT(pCellElement->type == LO_CELL);
+    XP_ASSERT(pCellElement && pCellElement->type == LO_CELL);
     if( pCellElement && pCellElement->lo_any.type == LO_CELL &&
         pCellElement->lo_cell.table_cell )
     {
@@ -3749,7 +3758,7 @@ int32 lo_GetColSpan(LO_Element *pCellElement)
 /* TODO: CHANGE THIS TO GET LEFT, TOP, RIGHT, OR BOTTOM SEPARATELY? */
 int32 lo_GetCellPadding(LO_Element *pCellElement)
 {
-    XP_ASSERT(pCellElement->type == LO_CELL);
+    XP_ASSERT(pCellElement && pCellElement->type == LO_CELL);
     return ((lo_TableRec*)pCellElement->lo_cell.table)->inner_top_pad;
 }
 

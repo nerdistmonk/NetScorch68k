@@ -112,26 +112,31 @@ SS_copySSNumber(SS_StyleStruct *self, SS_Number *old_num)
 	return(SS_newSSNumber(self, old_num->value, old_num->units));
 }
 
-void
+/* Returns FALSE, leaving the existing array untouched, on failure. */
+static XP_Bool
 ss_expand_array(SS_StyleStruct *self)
 {
+	ss_pair **grown;
+	int32 new_size;
+
 	if(self->pair_array)
 	{
-		self->pair_array_size += INCREASE_ARRAY_BY;
-		self->pair_array = XP_REALLOC(self->pair_array, 
-									  self->pair_array_size*sizeof(ss_pair*));
+		new_size = self->pair_array_size + INCREASE_ARRAY_BY;
+		grown = XP_REALLOC(self->pair_array, new_size*sizeof(ss_pair*));
 	}
 	else
 	{
-		self->pair_array_size = INITIAL_ARRAY_SIZE;
-		self->pair_array = XP_CALLOC(self->pair_array_size, sizeof(ss_pair*));
+		new_size = INITIAL_ARRAY_SIZE;
+		grown = XP_CALLOC(new_size, sizeof(ss_pair*));
+		self->pair_array_first_unused_index = 0;
 	}
 
-	if(!self->pair_array)
-	  {
-		self->pair_array_first_unused_index = 0;
-		self->pair_array_size = 0;
-	  }
+	if(!grown)
+		return FALSE;
+
+	self->pair_array = grown;
+	self->pair_array_size = new_size;
+	return TRUE;
 }
 
 void 
@@ -226,10 +231,13 @@ ss_add_to_array(SS_StyleStruct *self, ss_pair *pair)
 		return;
 	}
 
-	if(self->pair_array_size <= self->pair_array_first_unused_index)
-		ss_expand_array(self);
-	
-	if(self->pair_array)
+	if(self->pair_array_size <= self->pair_array_first_unused_index &&
+	   !ss_expand_array(self))
+	{
+		ss_free_ss_pair(self, pair);
+		return;
+	}
+
 	{
 #if DEBUG
 		/* check for dups */
@@ -240,10 +248,6 @@ ss_add_to_array(SS_StyleStruct *self, ss_pair *pair)
 #endif
 
 		self->pair_array[self->pair_array_first_unused_index++] = pair;
-	}
-	else
-	{
-		ss_free_ss_pair(self, pair);
 	}
 }
 

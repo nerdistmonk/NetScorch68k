@@ -198,7 +198,7 @@ extern int gethostname(char *, int);
 #endif /* JAVA */
 
 #define LIBNET_UNLOCK_AND_RETURN(value) \
-	do { int rv = (value); LIBNET_UNLOCK(); return rv; } while (0)
+	do { int unlock_rv = (value); LIBNET_UNLOCK(); return unlock_rv; } while (0)
 
 /*
 ** Don't ever forget about this!!!
@@ -1920,7 +1920,7 @@ NET_GetURL (URL_Struct *URL_s,
 		 || type == POP3_TYPE_URL
 		 || (type == NEWS_TYPE_URL && !PL_strncasecmp(URL_s->address, "snews:", 6)))
 		 ) {
-		int status=-1;
+		int ac_status=-1;
 		/* Figure out which auto config we're dealing (global or pac file
 		 * with and load it.
 		 * If the status is other than -1, the load started and the 
@@ -1928,7 +1928,7 @@ NET_GetURL (URL_Struct *URL_s,
 		 * that is in the proxy auto config URL_Struct. */
 		if(MKglobal_config_url && !NET_GlobalAcLoaded) {
 			NET_GlobalAcLoaded=TRUE;
-			status=NET_LoadProxyConfig(MKglobal_config_url,
+			ac_status=NET_LoadProxyConfig(MKglobal_config_url,
 										URL_s,
 										output_format,
 										window_id,
@@ -1943,14 +1943,14 @@ NET_GetURL (URL_Struct *URL_s,
 					|| !MKproxy_style
 					|| NET_UsingPadPac() ) ) {
 			NET_ProxyAcLoaded=TRUE;
-			status=NET_LoadProxyConfig(MKproxy_ac_url,
+			ac_status=NET_LoadProxyConfig(MKproxy_ac_url,
 										URL_s,
 										output_format,
 										window_id,
 										exit_routine);
 		}
-		if(status != -1)
-			LIBNET_UNLOCK_AND_RETURN(status);
+		if(ac_status != -1)
+			LIBNET_UNLOCK_AND_RETURN(ac_status);
 	} /* End big proxy if */
 
 #endif  /* MOZILLA_CLIENT */
@@ -2023,11 +2023,11 @@ NET_GetURL (URL_Struct *URL_s,
 		/* this is a view-source: URL
 		 * strip off the front stuff 
 		 */
-		char *new_address=0;
+		char *vs_address=0;
 		/* the colon is guarenteed to be there */
-		StrAllocCopy(new_address, PL_strchr(URL_s->address, ':')+1);
+		StrAllocCopy(vs_address, PL_strchr(URL_s->address, ':')+1);
 		FREE(URL_s->address);
-		URL_s->address = new_address;
+		URL_s->address = vs_address;
 
 		type = NET_URL_Type(URL_s->address);
 
@@ -2044,18 +2044,18 @@ NET_GetURL (URL_Struct *URL_s,
 		 */
 		if( ! FE_IsNetcasterInstalled() )
 		{
-			char *new_address;
+			char *http_address;
 			/* Replace castanet:// with http:// */
 			/* Allocate space for 'http' + the rest of the string */
-			new_address = PR_Malloc(PL_strlen(PL_strchr(URL_s->address, ':'))+5);
+			http_address = PR_Malloc(PL_strlen(PL_strchr(URL_s->address, ':'))+5);
 
-			PR_ASSERT(new_address);
-			*new_address=0;
-			PL_strcat(new_address,"http");
-			PL_strcat(new_address,PL_strchr(URL_s->address, ':'));
+			PR_ASSERT(http_address);
+			*http_address=0;
+			PL_strcat(http_address,"http");
+			PL_strcat(http_address,PL_strchr(URL_s->address, ':'));
 
 			FREE(URL_s->address);
-			URL_s->address = new_address;
+			URL_s->address = http_address;
 
 			type = NET_URL_Type(URL_s->address);
 		}
@@ -4463,7 +4463,7 @@ NET_InitTotallyRandomStuffPeopleAddedProtocols(void)
  *  Example: "netscape.com,some.domain:8001"
  *
  */
-PRIVATE Bool override_proxy (CONST char * URL)
+PRIVATE Bool override_proxy (CONST char * url)
 {
     char * p = NULL;
     char * host = NULL;
@@ -4474,7 +4474,7 @@ PRIVATE Bool override_proxy (CONST char * URL)
     if(no_proxy==NULL)
 	return(FALSE);
 
-    if (!(host = NET_ParseURL(URL, GET_HOST_PART)))
+    if (!(host = NET_ParseURL(url, GET_HOST_PART)))
 	return NO;
 
     if (!*host)
@@ -4491,7 +4491,7 @@ PRIVATE Bool override_proxy (CONST char * URL)
       }
     else
       {                          /* Use default port */
-	char * access = NET_ParseURL(URL, GET_PROTOCOL_PART);
+	char * access = NET_ParseURL(url, GET_PROTOCOL_PART);
 	if (access) {
 	    if      (!PL_strcmp(access,"http"))    port = 80;
 	    else if (!PL_strcmp(access,"gopher"))  port = 70;

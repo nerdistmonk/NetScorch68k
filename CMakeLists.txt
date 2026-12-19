@@ -9,12 +9,23 @@ project(NetScorch C CXX)
 set(S ${CMAKE_CURRENT_SOURCE_DIR})
 set(FE ${S}/cmd/macfe68k)
 
+# Every file builds warning-free with these. ANALYZE=ON adds GCC's static
+# analyzer; it makes the build about four times slower, so it's opt-in, but
+# it must be clean too.
+set(WARN -Wall -Wextra -Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op)
+option(ANALYZE "Build with -fanalyzer" OFF)
+# The analyzer's default budget (8 states per program point) makes it drop
+# stores into heap structures and report false leaks; 64 tracks them.
+if(ANALYZE)
+	list(APPEND WARN -fanalyzer --param=analyzer-max-enodes-per-program-point=64)
+endif()
+
 # The 1998 code was written for CodeWarrior: __option() is faked (the two
 # options jri_md.h insists on are on, the rest off), __declspec is dropped,
 # dprintf clashes with POSIX, and gnu89 avoids C23 keywords (bool). Assertion
 # messages name files relative to the repo. Messages name the product from
 # cmd/macfe68k/xp_brand.h.
-set(OLDC -m68020 -msoft-float -Wall -Wextra -std=gnu89 -DXP_MAC -DDEBUG -DFEATURE_CUSTOM_BRAND -fmacro-prefix-map=${S}/=
+set(OLDC -m68020 -msoft-float ${WARN} -std=gnu89 -DXP_MAC -DDEBUG -DFEATURE_CUSTOM_BRAND -fmacro-prefix-map=${S}/=
 	"-D__option(x)=__option_##x" -D__option_enumsalwaysint=1 -D__option_fourbyteints=1
 	-D__option_bool=0 "-D__declspec(x)=" -Ddprintf=moz_dprintf "SHELL:-include time.h")
 
@@ -50,7 +61,7 @@ set_source_files_properties(${P}/md/mac/macio.c ${P}/md/mac/mactime.c ${P}/md/ma
 # Modern code, so it's built with warnings on and optimised, unlike the rest.
 file(GLOB ZLIB_SRC ${S}/modules/zlib/*.c)
 add_library(zlib STATIC ${ZLIB_SRC})
-target_compile_options(zlib PRIVATE -m68020 -msoft-float -O2 -Wall -Wextra)
+target_compile_options(zlib PRIVATE -m68020 -msoft-float -O2 ${WARN})
 
 # The browser engine: parser, layout, style, network, images, JavaScript, prefs.
 set(ENGINE_DIRS cmd/stubfe dbm/src jpeg js/src lib/htmldlgs lib/layout lib/libi18n
@@ -63,8 +74,14 @@ foreach(d ${ENGINE_DIRS})
 	file(GLOB F ${S}/${d}/*.c)
 	list(APPEND ENGINE_SRC ${F})
 endforeach()
-# Netscape's 1998 site crawler: nothing calls it.
+# Netscape's 1998 site crawler, the LDAP address-book prefs, the 2.0
+# hotlist (superseded by bkmks.c), the about:document page-info
+# writer, the mail-compose word wrapper and the SSL status strings:
+# nothing calls them.
 list(FILTER ENGINE_SRC EXCLUDE REGEX "/network/main/(crawler|pagescan|robotxt|htmparse)\\.c$")
+list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/libmisc/(dirprefs|hotlist|bkmutils)\\.c$")
+list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/layout/layinfo\\.c$")
+list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/xp/(xp_wrap|xp_sec)\\.c$")
 add_library(engine STATIC ${ENGINE_SRC}
 	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/mochastubs.c
 	${FE}/posix68k.c ${FE}/prefs68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
@@ -106,7 +123,7 @@ if(NOT HOST_CC)
 endif()
 set(RSRCPAD ${CMAKE_CURRENT_BINARY_DIR}/rsrcpad)
 add_custom_command(OUTPUT ${RSRCPAD}
-	COMMAND ${HOST_CC} -O2 -Wall -Wextra -o ${RSRCPAD} ${FE}/rsrcpad.c
+	COMMAND ${HOST_CC} -O2 ${WARN} -o ${RSRCPAD} ${FE}/rsrcpad.c
 	DEPENDS ${FE}/rsrcpad.c)
 add_custom_target(rsrcpad_tool DEPENDS ${RSRCPAD})
 add_dependencies(NetScorch rsrcpad_tool)

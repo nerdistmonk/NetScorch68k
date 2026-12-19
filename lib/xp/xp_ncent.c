@@ -679,8 +679,10 @@ void XP_SetNavCenterUrl(MWContext *pContext, char *pUrl)
                 }
                 if(xp_GlobalNavCenterInfo) {
                     pInfo = XP_NEW_ZAP(NavCenterContextInfo);
-                    pInfo->m_pContext = pContext;
-                    XP_ListAddObject(xp_GlobalNavCenterInfo, (void *)pInfo);
+                    if (pInfo) {
+                        pInfo->m_pContext = pContext;
+                        XP_ListAddObject(xp_GlobalNavCenterInfo, (void *)pInfo);
+                    }
                 }
             }
             if(pInfo) {

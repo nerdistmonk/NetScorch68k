@@ -1235,13 +1235,9 @@ lo_form_textarea(MWContext *context, lo_DocState *state,
 		{
 			form_data->auto_wrap = TEXTAREA_WRAP_HARD;
 		}
-		else if (pa_TagEqual("soft", str))
-		{
-			form_data->auto_wrap = TEXTAREA_WRAP_SOFT;
-		}
 		/*
-		 * Make <TEXTAREA WRAP>
-		 * default to WRAP=SOFT
+		 * WRAP=SOFT, and <TEXTAREA WRAP>
+		 * defaults to WRAP=SOFT
 		 */
 		else
 		{
@@ -2215,13 +2211,16 @@ lo_EndOptionTag(MWContext *context, lo_DocState *state, PA_Block buff)
 	form_element = (LO_FormElementStruct *)state->current_ele;
 	if ((form_element == NULL)||(form_element->element_data == NULL))
 	{
+		if (buff != NULL)
+			PA_FREE(buff);
 		return;
 	}
 
 	form_data = (lo_FormElementSelectData *)form_element->element_data;
-	if (form_data->options_valid != FALSE)
+	if (form_data->options_valid != FALSE || form_data->option_cnt <= 0)
 	{
-		PA_FREE(buff);
+		if (buff != NULL)
+			PA_FREE(buff);
 		return;
 	}
 
@@ -2828,6 +2827,27 @@ lo_EndLabel(lo_DocState *state)
 	top_state->open_label = NULL;
 }
 
+static void
+lo_add_control_id(lo_DocState *state, char *id,
+	LO_FormElementStruct *form_element)
+{
+	lo_TopState *top_state = state->top_state;
+	lo_ControlId *node;
+
+	node = XP_NEW_ZAP(lo_ControlId);
+	if (node == NULL)
+	{
+		XP_FREE(id);
+		top_state->out_of_memory = TRUE;
+		return;
+	}
+	node->id = id;
+	node->control = form_element->element_index;
+	node->control_layer = form_element->layer_id;
+	node->next = top_state->control_ids;
+	top_state->control_ids = node;
+}
+
 /*
  * A labelable control was made: give it to the open label if that has
  * no FOR and no control yet, and to every label whose FOR is its ID.
@@ -2876,18 +2896,7 @@ lo_LabelNoteControl(MWContext *context, lo_DocState *state, PA_Tag *tag,
 			label->control_layer = form_element->layer_id;
 		}
 	}
-	cid = XP_NEW_ZAP(lo_ControlId);
-	if (cid == NULL)
-	{
-		XP_FREE(id);
-		top_state->out_of_memory = TRUE;
-		return;
-	}
-	cid->id = id;
-	cid->control = form_element->element_index;
-	cid->control_layer = form_element->layer_id;
-	cid->next = top_state->control_ids;
-	top_state->control_ids = cid;
+	lo_add_control_id(state, id, form_element);
 }
 
 void
@@ -3423,6 +3432,56 @@ lo_get_form_element_data(MWContext *context,
 	return PR_FALSE;
 }
 
+/*
+ * Append the "NAME.x"/"NAME.y" (or plain "x"/"y" when the image has no
+ * name) pair for an image submit.  FALSE when out of memory.
+ */
+static Bool
+lo_add_image_coord(char *name, char axis, int32 coord,
+	PA_Block *name_array, PA_Block *value_array, int32 *cnt)
+{
+	PA_Block nbuff;
+	PA_Block vbuff;
+	char *str;
+	char val_str[20];
+	size_t name_len;
+	size_t val_len;
+
+	name_len = (name != NULL) ? XP_STRLEN(name) : 0;
+	XP_SPRINTF(val_str, "%ld", (long)coord);
+	val_len = XP_STRLEN(val_str);
+
+	nbuff = PA_ALLOC(name_len + 3);
+	vbuff = PA_ALLOC(val_len + 1);
+	if (nbuff == NULL || vbuff == NULL)
+	{
+		if (nbuff != NULL)
+			PA_FREE(nbuff);
+		if (vbuff != NULL)
+			PA_FREE(vbuff);
+		return FALSE;
+	}
+
+	PA_LOCK(str, char *, nbuff);
+	if (name_len > 0)
+	{
+		XP_MEMCPY(str, name, name_len);
+		str[name_len++] = '.';
+	}
+	str[name_len] = axis;
+	str[name_len + 1] = '\0';
+	PA_UNLOCK(nbuff);
+
+	PA_LOCK(str, char *, vbuff);
+	XP_MEMCPY(str, val_str, val_len + 1);
+	PA_UNLOCK(vbuff);
+
+	name_array[*cnt] = nbuff;
+	value_array[*cnt] = vbuff;
+	*cnt = *cnt + 1;
+	return TRUE;
+}
+
 static LO_FormSubmitData *
 lo_GatherSubmitData(MWContext *context, lo_DocState *state,
 		lo_FormData *form_list, LO_FormElementStruct *submit_element)
@@ -3540,6 +3599,10 @@ lo_GatherSubmitData(MWContext *context, lo_DocState *state,
 	PA_LOCK(value_array, PA_Block *, submit_data->value_array);
 	PA_LOCK(type_array, uint8 *, submit_data->type_array);
 	PA_LOCK(encoding_array, uint8 *, submit_data->encoding_array);
+	XP_MEMSET(name_array, 0, array_size * sizeof(PA_Block));
+	XP_MEMSET(value_array, 0, array_size * sizeof(PA_Block));
+	XP_MEMSET(type_array, 0, array_size * sizeof(uint8));
+	XP_MEMSET(encoding_array, 0, array_size * sizeof(uint8));
 	PA_LOCK(ele_list, LO_Element **, form_list->form_elements);
 	for (i=0; i<form_list->form_ele_cnt; i++)
 	{
@@ -3588,6 +3651,8 @@ lo_GatherSubmitData(MWContext *context, lo_DocState *state,
 	if (INTL_GetCharCodeConverter(INTL_GetCSIWinCSID(c), doc_csid, object)) {
 		for (i = 0; i < submit_data->value_cnt; i++) {
 			s1 = (unsigned char *)name_array[i];
+			if (s1 == NULL)
+				continue;
 			s2 = INTL_CallCharCodeConverter(object, s1,
 				XP_STRLEN((char *)s1));
 			if (s1 != s2) {		/* didn't convert in-place */
@@ -3621,113 +3686,30 @@ lo_GatherSubmitData(MWContext *context, lo_DocState *state,
 	if (is_a_image)
 	{
 		LO_ImageStruct *image;
-		PA_Block buff;
-		PA_Block name_buff;
-		char val_str[20];
-		char *str;
 		char *name;
-		intn name_len;
 
-		name_buff = NULL; /* Make gcc and Jamie happy */
 		image = (LO_ImageStruct *)submit_element;
-		PA_LOCK(name_array, PA_Block *, submit_data->name_array);
-		PA_LOCK(value_array, PA_Block *,submit_data->value_array);
+		name = NULL;
 		if (image->alt != NULL)
 		{
 			PA_LOCK(name, char *, image->alt);
 		}
-		else
+		PA_LOCK(name_array, PA_Block *, submit_data->name_array);
+		PA_LOCK(value_array, PA_Block *,submit_data->value_array);
+		if (lo_add_image_coord(name, 'x', image->image_attr->submit_x,
+				name_array, value_array,
+				&submit_data->value_cnt) != FALSE)
 		{
-			name_buff = PA_ALLOC(1);
-			if (name_buff == NULL)
-			{
-				PA_UNLOCK(submit_data->value_array);
-				PA_UNLOCK(submit_data->name_array);
-				return(submit_data);
-			}
-			PA_LOCK(name, char *, name_buff);
-			name[0] = '\0';
+			(void)lo_add_image_coord(name, 'y',
+				image->image_attr->submit_y,
+				name_array, value_array,
+				&submit_data->value_cnt);
 		}
-		name_len = XP_STRLEN(name);
-
-		buff = PA_ALLOC(name_len + 3);
-		if (buff == NULL)
-		{
-			PA_UNLOCK(submit_data->value_array);
-			PA_UNLOCK(submit_data->name_array);
-			return(submit_data);
-		}
-		PA_LOCK(str, char *, buff);
-		if (name_len > 0)
-		{
-			XP_STRCPY(str, name);
-			XP_STRCAT(str, ".x");
-		}
-		else
-		{
-			XP_STRCPY(str, "x");
-		}
-		PA_UNLOCK(buff);
-		name_array[submit_data->value_cnt] = buff;
-
-		XP_SPRINTF(val_str, "%d", image->image_attr->submit_x);
-		buff = PA_ALLOC(XP_STRLEN(val_str) + 1);
-		if (buff == NULL)
-		{
-			PA_UNLOCK(submit_data->value_array);
-			PA_UNLOCK(submit_data->name_array);
-			return(submit_data);
-		}
-		PA_LOCK(str, char *, buff);
-		XP_STRCPY(str, val_str);
-		PA_UNLOCK(buff);
-		value_array[submit_data->value_cnt] = buff;
-
-		submit_data->value_cnt++;
-
-		buff = PA_ALLOC(name_len + 3);
-		if (buff == NULL)
-		{
-			PA_UNLOCK(submit_data->value_array);
-			PA_UNLOCK(submit_data->name_array);
-			return(submit_data);
-		}
-		PA_LOCK(str, char *, buff);
-		if (name_len > 0)
-		{
-			XP_STRCPY(str, name);
-			XP_STRCAT(str, ".y");
-		}
-		else
-		{
-			XP_STRCPY(str, "y");
-		}
-		PA_UNLOCK(buff);
-		name_array[submit_data->value_cnt] = buff;
-
-		XP_SPRINTF(val_str, "%d", image->image_attr->submit_y);
-		buff = PA_ALLOC(XP_STRLEN(val_str) + 1);
-		if (buff == NULL)
-		{
-			PA_UNLOCK(submit_data->value_array);
-			PA_UNLOCK(submit_data->name_array);
-			return(submit_data);
-		}
-		PA_LOCK(str, char *, buff);
-		XP_STRCPY(str, val_str);
-		PA_UNLOCK(buff);
-		value_array[submit_data->value_cnt] = buff;
-
-		submit_data->value_cnt++;
-
+		PA_UNLOCK(submit_data->value_array);
+		PA_UNLOCK(submit_data->name_array);
 		if (image->alt != NULL)
 		{
 			PA_UNLOCK(image->alt);
-		}
-		else
-		{
-			PA_UNLOCK(name_buff);
-			PA_FREE(name_buff);
 		}
 	}
 
@@ -4069,6 +4051,10 @@ LO_ResetForm(MWContext *context, LO_FormElementStruct *form_element)
 
 	/* all further processing will be done by our closure */
 	event = XP_NEW_ZAP(JSEvent);
+	if (event == NULL)
+	{
+		return;
+	}
 	event->type = EVENT_RESET;
 	event->layer_id = form_element->layer_id;
 
@@ -4277,7 +4263,6 @@ lo_ProcessKeygenTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	PA_Tag ttag;
 	PA_Block buff;
 	char **keylist;
-	Bool status;
 	intn len;
 	char *str;
 	char *kstr;
@@ -4311,16 +4296,6 @@ lo_ProcessKeygenTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	 * This will get displayed so the user can choose the key size, but
 	 * it will get turned into a key generation on submit.
 	 */
-	ttag.type = P_SELECT;
-	lo_BeginSelectTag(context, state, &ttag);
-
-	/*
-	 * Hang onto the select element so we can copy the KEYGEN
-	 * element name into it (see below).
-	 */
-	fe = (LO_FormElementStruct *)state->current_ele;
-	select_data = (lo_FormElementSelectData *)fe->element_data;
-
 	/*
 	 * XXX Get any necessary attributes out of "tag" for limiting or
 	 * advising the SEC function list of choices.  (Or just pass the
@@ -4332,9 +4307,30 @@ lo_ProcessKeygenTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	kstr = (char *)lo_FetchParamValue(context, tag, PARAM_KEYTYPE);
 	pstr = (char *)lo_FetchParamValue(context, tag, PARAM_PQG);
 	keylist = SECNAV_GetKeyChoiceList(kstr, pstr);
+	if (kstr != NULL)
+		PA_FREE((PA_Block)kstr);
+	if (pstr != NULL)
+		PA_FREE((PA_Block)pstr);
+
+	/*
+	 * Like lo_BeginSelectTag, but a LABEL or ID refers to the KEYGEN
+	 * tag itself, not to the attribute-less fake one.
+	 */
+	ttag.type = P_SELECT;
+	fe = lo_form_select(context, state, &ttag);
+	if (fe == NULL || fe->element_data == NULL)
+	{
+		return;
+	}
+	select_data = (lo_FormElementSelectData *)fe->element_data;
+	if (select_data->saved_tag == NULL)
+		select_data->saved_tag = PA_CloneMDLTag(&ttag);
+	lo_LabelNoteControl(context, state, tag, fe);
+	state->current_ele = (LO_Element *)fe;
+	state->cur_ele_type = LO_FORM_ELE;
 
 	ttag.type = P_OPTION;
-	while (*keylist != NULL)
+	while (keylist != NULL && *keylist != NULL)
 	{
 		str = *keylist;
 		len = XP_STRLEN(str);
@@ -4362,15 +4358,21 @@ lo_ProcessKeygenTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	 * previous element is the key information selection field.
 	 */
 	fe = lo_form_keygen(context, state, tag);
-	if (fe != NULL)
-	{
-		status = lo_add_element_to_form_list(context, state, fe);
-		if (status == FALSE)
-			return;
-	}
+	if (fe == NULL)
+		return;
 
 	keygen_data = (lo_FormElementKeygenData *)fe->element_data;
-	select_data->name = lo_dup_block(keygen_data->name);
+	if (keygen_data != NULL && keygen_data->name != NULL)
+	{
+		PA_Block name;
+
+		name = lo_dup_block(keygen_data->name);
+		if (select_data->name != NULL)
+			PA_FREE(select_data->name);
+		select_data->name = name;
+	}
+
+	(void)lo_add_element_to_form_list(context, state, fe);
 }
 
 

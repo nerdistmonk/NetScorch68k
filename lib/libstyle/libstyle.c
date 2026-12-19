@@ -1106,18 +1106,16 @@ JSS_ResolveDocName(JSContext *mc, MWContext *context, JSObject *obj, jsval id)
 
 			/* Define our C data structures */
 			tags = (StyleObject *)XP_CALLOC(1, sizeof(StyleObject));
-			if (!tags)
-				goto out_of_memory;
-			tags->type = JSSTags;
-
 			classes = (StyleObject *)XP_CALLOC(1, sizeof(StyleObject));
-			if (!classes)
-				goto out_of_memory;
-			classes->type = JSSClasses;
-
 			ids = (StyleObject *)XP_CALLOC(1, sizeof(StyleObject));
-			if (!ids)
+			if (!tags || !classes || !ids) {
+				XP_FREEIF(tags);
+				XP_FREEIF(classes);
+				XP_FREEIF(ids);
 				goto out_of_memory;
+			}
+			tags->type = JSSTags;
+			classes->type = JSSClasses;
 			ids->type = JSSIds;
 
 			/* Add them to the style stack so we can get at them later */

@@ -638,7 +638,7 @@ intl_utf72utf8(	CCCDataObject		obj,
 	 */
 
 	uncvtlen = strlen((char *)uncvtbuf);
-	tobufsz = (int32) (1.2*(utf7bufsz + uncvtlen) + 2); 
+	tobufsz = (int32) ((6 * (utf7bufsz + uncvtlen)) / 5 + 2);
 
 	if ((tobuf = (unsigned char *)XP_ALLOC_PRIV(tobufsz)) == (unsigned char *)NULL) 
 	{

@@ -136,14 +136,15 @@ static JSClass prop_iterator_class = {
  */
 #define PUSH_NUMBER(cx, d)                                                    \
     PR_BEGIN_MACRO                                                            \
+	jsdouble _d = (d);                                                    \
 	jsint _i;                                                             \
 	jsval _v;                                                             \
 									      \
-	_i = (jsint)d;                                                        \
-	if (JSDOUBLE_IS_INT(d, _i) && INT_FITS_IN_JSVAL(_i)) {                \
+	_i = (jsint)_d;                                                       \
+	if (JSDOUBLE_IS_INT(_d, _i) && INT_FITS_IN_JSVAL(_i)) {               \
 	    _v = INT_TO_JSVAL(_i);                                            \
 	} else {                                                              \
-	    ok = js_NewDoubleValue(cx, d, &_v);                               \
+	    ok = js_NewDoubleValue(cx, _d, &_v);                              \
 	    if (!ok)                                                          \
 		goto out;                                                     \
 	}                                                                     \

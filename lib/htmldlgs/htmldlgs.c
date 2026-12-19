@@ -963,7 +963,7 @@ freeHTMLDialogStream(HTMLDialogStream *stream)
 HTMLDialogStream *
 newHTMLDialogStream(void *cx)
 {
-    HTMLDialogStream *stream;
+    HTMLDialogStream *stream = NULL;
     PRArenaPool *arena;
 
     arena = PORT_NewArena(512);
@@ -975,6 +975,7 @@ newHTMLDialogStream(void *cx)
     stream = (HTMLDialogStream *)PORT_ArenaZAlloc(arena,
 						  sizeof(HTMLDialogStream));
     if ( stream == NULL ) {
+	PORT_FreeArena(arena, PR_FALSE);
 	goto loser;
     }
 

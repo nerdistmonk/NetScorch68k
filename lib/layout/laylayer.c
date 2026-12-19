@@ -154,6 +154,8 @@ lo_CreateBlinkLayer (MWContext *context, LO_TextStruct *text,
 
     /* Create the client_data */
     closure = XP_NEW_ZAP(lo_BlinkLayerClosure);
+    if (!closure)
+        return;
     closure->type = LO_BLINK_LAYER;
     closure->context = context;
     closure->text = text;
@@ -254,7 +256,7 @@ lo_html_block_destroy_func(CL_Layer *layer)
     }
     layer_id = layer_state->id;
 
-    if (top_state->layers[layer_id] == layer_state)
+    if (top_state && top_state->layers[layer_id] == layer_state)
         top_state->layers[layer_id] = NULL;
 
     /* 
@@ -269,7 +271,8 @@ lo_html_block_destroy_func(CL_Layer *layer)
      */
     if (layer_state->cell && layer_state->cell->cell_inflow_layer)
         layer_state->cell = NULL;
-    lo_DeleteLayerState(closure->context, top_state->doc_state, layer_state);
+    lo_DeleteLayerState(closure->context,
+                        top_state ? top_state->doc_state : NULL, layer_state);
 
   done:
     XP_DELETE(closure);
@@ -372,6 +375,8 @@ lo_html_event_handler_func(CL_Layer *layer,
     FE_GetWindowOffset(closure->context, &client_x_pos, &client_y_pos);
 
     jsevent = XP_NEW_ZAP(JSEvent);
+    if (!jsevent)
+	return FE_HandleLayerEvent(closure->context, layer, event);
     switch (event->type) 
     {
     case CL_EVENT_MOUSE_BUTTON_DOWN:
@@ -440,6 +445,8 @@ lo_html_event_handler_func(CL_Layer *layer,
 	     * KEYPRESS only we don't need a callback and closure.
 	     */
 	    jskd_event = XP_NEW_ZAP(JSEvent);
+	    if (!jskd_event)
+		break;
 	    jskd_event->type = EVENT_KEYDOWN;
 	    jskd_event->x = event->x;
 	    jskd_event->y = event->y;
@@ -448,7 +455,7 @@ lo_html_event_handler_func(CL_Layer *layer,
 	    jskd_event->screenx = jskd_event->docx + client_x_pos 
 				- CL_GetCompositorXOffset(closure->context->compositor);
 	    jskd_event->screeny = jskd_event->docy + client_y_pos 
-				- CL_GetCompositorXOffset(closure->context->compositor);
+				- CL_GetCompositorYOffset(closure->context->compositor);
 	    jskd_event->which = event->which;
 	    jskd_event->modifiers = event->modifiers;
 	    jskd_event->layer_id = layer_id;
@@ -554,7 +561,7 @@ static PRBool
 lo_is_document_layer(CL_Layer * layer)
 {
     lo_TopState *top_state = lo_get_layer_top_state(layer);
-    return (PRBool)(top_state->doc_layer == layer);
+    return (PRBool)(top_state && top_state->doc_layer == layer);
 }
 
 /* Callback that tells the front-end to expand the scrollable extent
@@ -564,11 +571,17 @@ doc_bbox_changed_func(CL_Layer *layer, XP_Rect *new_bbox)
 {
     lo_GroupLayerClosure *closure;
     lo_TopState *top_state = lo_get_layer_top_state(layer);
-    lo_LayerDocState *layer_state = top_state->layers[LO_DOCUMENT_LAYER_ID];
+    lo_LayerDocState *layer_state;
 
     int32 width  = new_bbox->right - new_bbox->left;
     int32 height = new_bbox->bottom - new_bbox->top;
     closure = (lo_GroupLayerClosure *)CL_GetLayerClientData(layer);
+
+    if (!top_state)
+        return;
+    layer_state = top_state->layers[LO_DOCUMENT_LAYER_ID];
+    if (!layer_state)
+        return;
 
     XP_ASSERT(layer_state->id == LO_DOCUMENT_LAYER_ID);
 
@@ -627,6 +640,8 @@ lo_GetLayerState(CL_Layer *layer)
         return NULL;
         
     top_state = lo_get_layer_top_state(layer);
+    if (!top_state)
+        return NULL;
 
     closure = (lo_GroupLayerClosure *)CL_GetLayerClientData(layer);
 /*    XP_ASSERT(closure->type == LO_GROUP_LAYER); */
@@ -657,7 +672,7 @@ lo_InsideInflowLayer(lo_DocState *state)
     
     layer_state = lo_CurrentLayerState(state);
     
-    if (layer_state->id == LO_DOCUMENT_LAYER_ID)
+    if (!layer_state || layer_state->id == LO_DOCUMENT_LAYER_ID)
         return PR_FALSE;
     
     closure = (lo_GroupLayerClosure *)CL_GetLayerClientData(layer_state->layer);
@@ -819,6 +834,8 @@ LO_SetLayerScrollWidth(CL_Layer *layer, uint32 width)
         return;
     
     layer_state = lo_GetLayerState(layer);
+    if (!layer_state)
+        return;
     layer_state->contentWidth = width;
     layer_state->overrideScrollWidth = PR_TRUE;
     height = layer_state->contentHeight;
@@ -840,6 +857,8 @@ LO_SetLayerScrollHeight(CL_Layer *layer, uint32 height)
         return;
     
     layer_state = lo_GetLayerState(layer);
+    if (!layer_state)
+        return;
     layer_state->contentHeight = height;
     layer_state->overrideScrollHeight = PR_TRUE;
     width = layer_state->contentWidth;
@@ -1009,6 +1028,8 @@ lo_CreateGroupLayer(MWContext *context, char *name,
     vtable.event_handler_func = event_handler_func;
 
     closure = XP_NEW_ZAP(lo_GroupLayerClosure);
+    if (!closure)
+        return NULL;
     closure->type = LO_GROUP_LAYER;
     closure->context = context;    
     closure->content_layer = content;
@@ -1047,6 +1068,8 @@ lo_CreateBlockContentLayer(MWContext *context,
     uint32 flags = CL_DONT_ENUMERATE | CL_DONT_CLIP_SELF;
 
     closure = XP_NEW_ZAP(lo_HTMLBlockClosure);
+    if (!closure)
+        return NULL;
     closure->type = LO_HTML_BLOCK_LAYER;
     closure->context = context;
     closure->layer_state = layer_state;
@@ -1266,6 +1289,8 @@ lo_CreateBackgroundLayer(MWContext *context, PRBool is_document_backdrop)
         vtable.event_handler_func = lo_html_event_handler_func;
 
     closure = XP_NEW_ZAP(lo_BackgroundLayerClosure);
+    if (!closure)
+        return NULL;
     closure->type = LO_HTML_BACKGROUND_LAYER;
     closure->context = context;
     closure->bg_type = is_document_backdrop ? BG_DOCUMENT : BG_LAYER;
@@ -1555,8 +1580,11 @@ LO_SetLayerBackdropURL(CL_Layer *layer, const char *url)
     LO_ImageStruct *image = LO_GetLayerBackdropImage(layer);
     MWContext *context = lo_get_layer_context(layer);
     lo_TopState *top_state = lo_get_layer_top_state(layer);
-    IL_GroupContext *img_cx = context->img_cx;
+    IL_GroupContext *img_cx;
 
+    if (!image || !context || !top_state)
+        return;
+    img_cx = context->img_cx;
     if (url && *url) {
         url = NET_MakeAbsoluteURL(top_state->base_url, (char*)url);
         LO_SetImageURL(context, img_cx, image, url, top_state->force_reload);
@@ -1674,6 +1702,8 @@ lo_CreateCellBackgroundLayer(MWContext *context, LO_CellStruct *cell,
     
     /* Create the client_data */
     closure = XP_NEW_ZAP(lo_BackgroundLayerClosure);
+    if (!closure)
+        return NULL;
     closure->type = LO_HTML_BACKGROUND_LAYER;
     closure->context = context; 
     closure->bg_type = BG_CELL;
@@ -1707,7 +1737,9 @@ lo_CreateCellBackgroundLayer(MWContext *context, LO_CellStruct *cell,
         image = lo_get_background_layer_image(cellbg_layer, PR_TRUE);
         if (image) {
             lo_TopState *top_state = lo_get_layer_top_state(parent_layer);
-            char *url = NET_MakeAbsoluteURL(top_state->base_url, cell->backdrop.url);
+            char *url = top_state ?
+                NET_MakeAbsoluteURL(top_state->base_url, cell->backdrop.url) :
+                NULL;
             if (url) {
                 XP_FREE(cell->backdrop.url);
                 cell->backdrop.url = url;
@@ -1810,6 +1842,8 @@ lo_CreateBodyContentLayer(MWContext *context)
     vtable.destroy_func = lo_html_destroy_func;
 
     closure = XP_NEW_ZAP(lo_HTMLBodyClosure);
+    if (!closure)
+        return NULL;
     closure->type = LO_HTML_BODY_LAYER;
     closure->context = context;
 
@@ -2023,14 +2057,14 @@ int32
 lo_CurrentLayerId(lo_DocState *state)
 {
     lo_LayerDocState *layer_state = lo_CurrentLayerState(state);
-    return layer_state->id;
+    return layer_state ? layer_state->id : LO_DOCUMENT_LAYER_ID;
 }
 
 CL_Layer *
 lo_CurrentLayer(lo_DocState *state)
 {
     lo_LayerDocState *layer_state = lo_CurrentLayerState(state);
-    return layer_state->layer;
+    return layer_state ? layer_state->layer : NULL;
 }
 
 void
@@ -2291,6 +2325,8 @@ lo_CreateEmbeddedObjectLayer(MWContext *context,
     bbox.bottom = any->height - 2 * vspace;
     
     closure = XP_NEW_ZAP(lo_EmbeddedObjectClosure);
+    if (!closure)
+        return NULL;
     closure->type = LO_EMBEDDED_OBJECT_LAYER;
 
     closure->context = context;
@@ -2323,10 +2359,8 @@ lo_CreateEmbeddedObjectLayer(MWContext *context,
      */
     doc_layer = CL_GetCompositorRoot(context->compositor);
     parent_layer = lo_CurrentLayer(state);
-    if (parent_layer == doc_layer) {
-        lo_TopState *top_state = lo_get_layer_top_state(layer);
-        parent_layer = top_state->body_layer;
-    }
+    if (parent_layer == doc_layer)
+        parent_layer = state->top_state->body_layer;
 
     XP_ASSERT(parent_layer);
 
@@ -2765,6 +2799,8 @@ lo_CreateImageLayer(MWContext *context, LO_ImageStruct *image,
     vtable.destroy_func = lo_image_destroy_func;
 
     closure = XP_NEW_ZAP(lo_ImageLayerClosure);
+    if (!closure)
+        return NULL;
     closure->type = LO_IMAGE_LAYER;
     closure->context = context;
 
@@ -2792,7 +2828,7 @@ lo_CreateImageLayer(MWContext *context, LO_ImageStruct *image,
 void
 lo_ActivateImageLayer(MWContext *context, LO_ImageStruct *image)
 {
-    PRBool suppress_mode, is_mocha_image, draw_delayed_icon;
+    PRBool suppress_mode = PR_FALSE, is_mocha_image, draw_delayed_icon;
  	int x, y;
 	CL_Layer *layer;
     char *image_url;

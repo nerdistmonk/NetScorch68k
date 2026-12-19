@@ -393,6 +393,10 @@ extern JSBool
 lm_ReflectRadioButtonArray(MWContext *context, int32 layer_id, intn form_id,
                            const char *name, PA_Tag * tag);
 
+/* Free an event unless a JS Event object has taken it (pEvent->saved). */
+extern void
+lm_DropEvent(JSEvent *pEvent);
+
 extern JSBool
 lm_SendEvent(MWContext *context, JSObject *obj, JSEvent *event,
              jsval *result);

@@ -4318,23 +4318,23 @@ void lo_HitLine(MWContext *context, lo_DocState *state, int32 x, int32 y, Bool r
         if ( begin->type == LO_TABLE )
         {
             /* Search inside the table to find which cell/caption we hit */
-            LO_Element* tptr;
-			tptr = begin->lo_any.next;
-			while ((tptr != NULL)&&(tptr->type == LO_CELL))
+            LO_Element* cell_ptr;
+			cell_ptr = begin->lo_any.next;
+			while ((cell_ptr != NULL)&&(cell_ptr->type == LO_CELL))
 			{
-                if ( tptr->lo_any.x <= x &&
-                    x < tptr->lo_any.x + tptr->lo_any.width &&
-                    tptr->lo_any.y <= y &&
-                    y < tptr->lo_any.y + tptr->lo_any.height ) {
+                if ( cell_ptr->lo_any.x <= x &&
+                    x < cell_ptr->lo_any.x + cell_ptr->lo_any.width &&
+                    cell_ptr->lo_any.y <= y &&
+                    y < cell_ptr->lo_any.y + cell_ptr->lo_any.height ) {
                     /* We hit this cell */
                     /* lo_HitCellWideMatch(context, state, (LO_CellStruct*) tptr, x, y, requireCaret, result); */
 					/* Replacing call to lo_HitCellWideMatch with lo_HitCell because the former function does
 					   not drill down into cell lists to find the closest document element to x,y.  This fixes
 					   selection in tables.  */
-					lo_HitCell(context, state, (LO_CellStruct*) tptr, x, y, requireCaret, result);
+					lo_HitCell(context, state, (LO_CellStruct*) cell_ptr, x, y, requireCaret, result);
                     break;
                 }
-                tptr = tptr->lo_any.next;
+                cell_ptr = cell_ptr->lo_any.next;
             }
             return;
         }

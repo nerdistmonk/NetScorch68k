@@ -2880,8 +2880,7 @@ try_load_event(MWContext *context, MochaDecoder *decoder)
 
         decoder->event_mask &= ~event->type;
 
-        if (!event->saved)
-            XP_FREE(event);
+        lm_DropEvent(event);
 
     }
 
@@ -2931,12 +2930,13 @@ lm_SendLoadEvent(MWContext *context, int32 event, JSBool resize_reload)
             lm_SaveWindowTimeouts(decoder);
         } else {
             pEvent = XP_NEW_ZAP(JSEvent);
-            pEvent->type = EVENT_UNLOAD;
+            if (pEvent) {
+                pEvent->type = EVENT_UNLOAD;
 
-            (void) lm_SendEvent(context, decoder->window_object,
-                                pEvent, &rval);
-            if (!pEvent->saved)
-                XP_FREE(pEvent);
+                (void) lm_SendEvent(context, decoder->window_object,
+                                    pEvent, &rval);
+                lm_DropEvent(pEvent);
+            }
         }
 
       break;
@@ -2967,6 +2967,8 @@ LM_SendOnHelp(MWContext *context)
     JSEvent                     *pEvent;
 
     pEvent = XP_NEW_ZAP(JSEvent);
+    if (!pEvent)
+        return;
     pEvent->type = EVENT_HELP;
 
     ET_SendEvent(context, NULL, pEvent, NULL, NULL);
@@ -2989,15 +2991,19 @@ XP_ASSERT(0);
     if (!context->mocha_context)
                 return;
     decoder = LM_GetMochaDecoder(context);
+    if (!decoder)
+                return;
     if (!(decoder->event_mask & EVENT_SCROLL)) {
-                decoder->event_mask |= EVENT_SCROLL;
-
                 event = XP_NEW_ZAP(JSEvent);
-                event->type = EVENT_SCROLL;
+                if (event) {
+                    decoder->event_mask |= EVENT_SCROLL;
+                    event->type = EVENT_SCROLL;
 
-                (void) lm_SendEvent(context, decoder->window_object, event,
-                                        &rval);
-                decoder->event_mask &= ~EVENT_SCROLL;
+                    (void) lm_SendEvent(context, decoder->window_object,
+                                        event, &rval);
+                    decoder->event_mask &= ~EVENT_SCROLL;
+                    lm_DropEvent(event);
+                }
     }
     LM_PutMochaDecoder(decoder);
 }

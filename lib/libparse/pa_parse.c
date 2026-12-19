@@ -1257,7 +1257,8 @@ PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
 	    }
 
             /* Skip over comment opening delimiter and JavaScript entity */
-            if ((tptr != NULL) && (is_comment == COMMENT_UNCOMMENT))
+            if ((tptr != NULL) && (buf != NULL) &&
+                (is_comment == COMMENT_UNCOMMENT))
             {
                 int32 skip_len = 0;
 

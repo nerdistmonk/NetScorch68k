@@ -1561,7 +1561,7 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 			  {
 #ifdef MOZILLA_CLIENT
                 char * next_arg = strtok(value, ";");
-				char * name=0;
+				char * cache_name=0;
 				char * instructions=0;
 
 				found_one = TRUE;
@@ -1573,7 +1573,7 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
                     if(!PL_strncasecmp(next_arg,"name=", 5))
                       {
                         TRACEMSG(("Found external cache name: %s", next_arg+5));
-						name = NET_RemoveQuotes(next_arg+5);
+						cache_name = NET_RemoveQuotes(next_arg+5);
                       }
                     else if(!PL_strncasecmp(next_arg,"instructions=", 13))
                       {
@@ -1585,8 +1585,8 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
                 	next_arg = strtok(NULL, ";");
                   }
 	
-				if(name)
-					NET_OpenExtCacheFAT(context, name, instructions);
+				if(cache_name)
+					NET_OpenExtCacheFAT(context, cache_name, instructions);
 #else
 				PR_ASSERT(0);
 #endif /* MOZILLA_CLIENT */
@@ -2401,44 +2401,46 @@ NET_IsURLSecure(char * address)
 PUBLIC char *
 NET_EscapeHTML(const char * string)
 {
-    char *rv = (char *) PR_Malloc(PL_strlen(string)*4 + 1); /* The +1 is for
-															  the trailing
-															  null! */
-	char *ptr = rv;
+	const char *src;
+	char *rv;
+	char *ptr;
+	size_t len = 1;
 
-	if(rv)
+	if (string == NULL)
+		string = "";
+	for (src = string; *src != '\0'; src++)
 	  {
-		for(; *string != '\0'; string++)
+		switch (*src)
 		  {
-			if(*string == '<')
-			  {
-				*ptr++ = '&';
-				*ptr++ = 'l';
-				*ptr++ = 't';
-				*ptr++ = ';';
-			  }
-			else if(*string == '>')
-			  {
-				*ptr++ = '&';
-				*ptr++ = 'g';
-				*ptr++ = 't';
-				*ptr++ = ';';
-			  }
-			else if(*string == '&')
-			  {
-				*ptr++ = '&';
-				*ptr++ = 'a';
-				*ptr++ = 'm';
-				*ptr++ = 'p';
-				*ptr++ = ';';
-			  }
-			else
-			  {
-				*ptr++ = *string;
-			  }
+			case '<': case '>': len += 4; break;
+			case '&': len += 5; break;
+			case '"': len += 6; break;
+			default: len += 1; break;
 		  }
-		*ptr = '\0';
 	  }
+
+	rv = (char *) PR_Malloc(len);
+	if (rv == NULL)
+		return NULL;
+
+	ptr = rv;
+	for (src = string; *src != '\0'; src++)
+	  {
+		const char *ent;
+		size_t elen;
+
+		switch (*src)
+		  {
+			case '<': ent = "&lt;"; elen = 4; break;
+			case '>': ent = "&gt;"; elen = 4; break;
+			case '&': ent = "&amp;"; elen = 5; break;
+			case '"': ent = "&quot;"; elen = 6; break;
+			default: *ptr++ = *src; continue;
+		  }
+		memcpy(ptr, ent, elen);
+		ptr += elen;
+	  }
+	*ptr = '\0';
 
 	return(rv);
 }
@@ -3207,153 +3209,153 @@ NET_f_a_c (char **pointer)
  * it is unrecognized.
  */
 PUBLIC int 
-NET_URL_Type (CONST char *URL)
+NET_URL_Type (CONST char *url_str)
 {
     /* Protect from SEGV */
-    if (!URL || (URL && *URL == '\0'))
+    if (!url_str || (url_str && *url_str == '\0'))
         return(0);
 
-    switch(*URL) {
+    switch(*url_str) {
     case 'a':
     case 'A':
-		if(!PL_strncasecmp(URL,"about:security", 14))
+		if(!PL_strncasecmp(url_str,"about:security", 14))
 		    return(SECURITY_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"about:",6))
+		else if(!PL_strncasecmp(url_str,"about:",6))
 		    return(ABOUT_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"addbook:",8))
+		else if(!PL_strncasecmp(url_str,"addbook:",8))
 		    return(ADDRESS_BOOK_TYPE_URL);
-		else if (!PL_strncasecmp(URL, "addbook-ldap", 12)) /*no colon includes addbook-ldaps:*/
+		else if (!PL_strncasecmp(url_str, "addbook-ldap", 12)) /*no colon includes addbook-ldaps:*/
 			return(ADDRESS_BOOK_LDAP_TYPE_URL);
 		break;
 
 	case 'd':
 	case 'D':
-		if(!PL_strncasecmp(URL,"data:",5))
+		if(!PL_strncasecmp(url_str,"data:",5))
 		    return(DATA_TYPE_URL);
 		break;
 
 	case 'c':
 	case 'C':
-		if(!PL_strncasecmp(URL,"castanet:",9))
+		if(!PL_strncasecmp(url_str,"castanet:",9))
 		    return(0);
 		break;
 
 	case 'f':
 	case 'F':
-		if(!PL_strncasecmp(URL,"ftp:",4))
+		if(!PL_strncasecmp(url_str,"ftp:",4))
 		    return(FTP_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"file:",5))
+		else if(!PL_strncasecmp(url_str,"file:",5))
 		    return(FILE_TYPE_URL);
 		break;
 	case 'g':
 	case 'G':
-        if(!PL_strncasecmp(URL,"gopher:",7)) 
+        if(!PL_strncasecmp(url_str,"gopher:",7)) 
             return(GOPHER_TYPE_URL);
         break;
 	case 'h':
 	case 'H':
-		if(!PL_strncasecmp(URL,"http:",5))
+		if(!PL_strncasecmp(url_str,"http:",5))
 		    return(HTTP_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"https:",6))
+		else if(!PL_strncasecmp(url_str,"https:",6))
 		    return(SECURE_HTTP_TYPE_URL);
 		break;
 	case 'i':
 	case 'I':
-		if(!PL_strncasecmp(URL,"internal-gopher-",16))
+		if(!PL_strncasecmp(url_str,"internal-gopher-",16))
 			return(INTERNAL_IMAGE_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-news-",14))
+		else if(!PL_strncasecmp(url_str,"internal-news-",14))
 			return(INTERNAL_IMAGE_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-edit-",14))
+		else if(!PL_strncasecmp(url_str,"internal-edit-",14))
 			return(INTERNAL_IMAGE_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-attachment-",20))
+		else if(!PL_strncasecmp(url_str,"internal-attachment-",20))
 			return(INTERNAL_IMAGE_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-sa-",12))
+		else if(!PL_strncasecmp(url_str,"internal-sa-",12))
 			return(INTERNAL_IMAGE_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-smime-",15))
+		else if(!PL_strncasecmp(url_str,"internal-smime-",15))
 			return(INTERNAL_IMAGE_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-dialog-handler",23))
+		else if(!PL_strncasecmp(url_str,"internal-dialog-handler",23))
 			return(HTML_DIALOG_HANDLER_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-panel-handler",22))
+		else if(!PL_strncasecmp(url_str,"internal-panel-handler",22))
 			return(HTML_PANEL_HANDLER_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-security-",18))
+		else if(!PL_strncasecmp(url_str,"internal-security-",18))
 			return(INTERNAL_SECLIB_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"internal-certldap",17))
+		else if(!PL_strncasecmp(url_str,"internal-certldap",17))
 			return(INTERNAL_CERTLDAP_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"IMAP:",5))
+		else if(!PL_strncasecmp(url_str,"IMAP:",5))
 			return(IMAP_TYPE_URL);
 		break;
 	case 'j':
 	case 'J':
-		if(!PL_strncasecmp(URL, "javascript:",11))
+		if(!PL_strncasecmp(url_str, "javascript:",11))
 		    return(MOCHA_TYPE_URL);
 		break;
 	case 'l':
 	case 'L':
-		if(!PL_strncasecmp(URL, "livescript:",11))
+		if(!PL_strncasecmp(url_str, "livescript:",11))
 		    return(MOCHA_TYPE_URL);
-		else if (!PL_strncasecmp(URL, "ldap:",5))
+		else if (!PL_strncasecmp(url_str, "ldap:",5))
 			return(LDAP_TYPE_URL);
-		else if (!PL_strncasecmp(URL, "ldaps:",6))
+		else if (!PL_strncasecmp(url_str, "ldaps:",6))
 			return(SECURE_LDAP_TYPE_URL);
 		break;
 	case 'm':
 	case 'M':
-    	if(!PL_strncasecmp(URL,"mailto:",7)) 
+    	if(!PL_strncasecmp(url_str,"mailto:",7)) 
 		    return(MAILTO_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"mailbox:",8))
+		else if(!PL_strncasecmp(url_str,"mailbox:",8))
 		    return(MAILBOX_TYPE_URL);
-		else if(!PL_strncasecmp(URL, "mocha:",6))
+		else if(!PL_strncasecmp(url_str, "mocha:",6))
 		    return(MOCHA_TYPE_URL);
 		break;
 	case 'n':
 	case 'N':
-		if(!PL_strncasecmp(URL,"news:",5))
+		if(!PL_strncasecmp(url_str,"news:",5))
 		    return(NEWS_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"nfs:",4))
+		else if(!PL_strncasecmp(url_str,"nfs:",4))
 		    return(NFS_TYPE_URL);
-		else if(!PL_strncasecmp(URL, NETHELP_URL_PREFIX, sizeof(NETHELP_URL_PREFIX)-1))
+		else if(!PL_strncasecmp(url_str, NETHELP_URL_PREFIX, sizeof(NETHELP_URL_PREFIX)-1))
 		    return(NETHELP_TYPE_URL);
 		break;
 	case 'p':
 	case 'P':
-		if(!PL_strncasecmp(URL,"pop3:",5))
+		if(!PL_strncasecmp(url_str,"pop3:",5))
 		    return(POP3_TYPE_URL);
 		break;
 	case 'r':
 	case 'R':
-		if(!PL_strncasecmp(URL,"rlogin:",7))
+		if(!PL_strncasecmp(url_str,"rlogin:",7))
 		    return(RLOGIN_TYPE_URL);
 		break;
 	case 's':
 	case 'S':
-		if(!PL_strncasecmp(URL,"snews:",6))
+		if(!PL_strncasecmp(url_str,"snews:",6))
 		    return(NEWS_TYPE_URL);
-		else if (!PL_strncasecmp(URL,"search-libmsg:",14))
+		else if (!PL_strncasecmp(url_str,"search-libmsg:",14))
 			return(MSG_SEARCH_TYPE_URL);
 		break;
 	case 't':
 	case 'T':
-		if(!PL_strncasecmp(URL,"telnet:",7))
+		if(!PL_strncasecmp(url_str,"telnet:",7))
 		    return(TELNET_TYPE_URL);
-		else if(!PL_strncasecmp(URL,"tn3270:",7))
+		else if(!PL_strncasecmp(url_str,"tn3270:",7))
 		    return(TN3270_TYPE_URL);
 		break;
 	case 'u':
 	case 'U':
-		if(!PL_strncasecmp(URL,"URN:",4))
+		if(!PL_strncasecmp(url_str,"URN:",4))
 		    return(URN_TYPE_URL);
 		break;
 	case 'v':
 	case 'V':
-		if(!PL_strncasecmp(URL, VIEW_SOURCE_URL_PREFIX, 
+		if(!PL_strncasecmp(url_str, VIEW_SOURCE_URL_PREFIX, 
 							  sizeof(VIEW_SOURCE_URL_PREFIX)-1))
 		    return(VIEW_SOURCE_TYPE_URL);
 		break;
 	case 'w':
 	case 'W':
-		if(!PL_strncasecmp(URL,"wais:",5))
+		if(!PL_strncasecmp(url_str,"wais:",5))
 		    return(WAIS_TYPE_URL);
-		if(!PL_strncasecmp(URL,"wysiwyg:",8))
+		if(!PL_strncasecmp(url_str,"wysiwyg:",8))
 		    return(WYSIWYG_TYPE_URL);
 		break;
     }

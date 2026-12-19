@@ -389,17 +389,13 @@ Option(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
     option->data = optionData;
 
     if (argc >= 4) {
-	if (!JSVAL_IS_BOOLEAN(argv[3]) &&
-	    !JS_ValueToBoolean(cx, argv[3], &bval)) {
+	if (!JS_ValueToBoolean(cx, argv[3], &bval))
 	    return JS_FALSE;
-	}
 	optionData->selected = bval;
     }
     if (argc >= 3) {
-	if (!JSVAL_IS_BOOLEAN(argv[2]) &&
-	    !JS_ValueToBoolean(cx, argv[2], &bval)) {
+	if (!JS_ValueToBoolean(cx, argv[2], &bval))
 	    return JS_FALSE;
-	}
 	optionData->def_selected = bval;
     }
     if (argc >= 2) {
@@ -1910,6 +1906,7 @@ LM_ReflectFormElement(MWContext *context, int32 layer_id, int32 form_id,
 	    obj = form_element->mocha_object;
 	    if (obj) {
 		LM_PutMochaDecoder(decoder);
+		XP_FREEIF(name);
 		return obj;
 	    }
         }
@@ -1939,10 +1936,8 @@ LM_ReflectFormElement(MWContext *context, int32 layer_id, int32 form_id,
 	form_element->mocha_object = ANTI_RECURSIVE_KLUDGE;
 	ok = JS_LookupProperty(cx, form_obj, name, &val);
 	form_element->mocha_object = NULL;
-	if (!ok) {
-	    LM_PutMochaDecoder(decoder);
-	    return NULL;
-	}
+	if (!ok)
+	    goto fail;
     }
 
     element_index = form_element->element_index;
@@ -2086,6 +2081,7 @@ LM_ReflectFormElement(MWContext *context, int32 layer_id, int32 form_id,
 	    }
 
 	    /* ugly hack to prevent rebinding in lm_AddFormElement */
+	    XP_FREE(name);
 	    name = NULL;
 
 	    if (!JS_DefineElement(cx, array_obj, (jsint) array->length,
@@ -2244,6 +2240,10 @@ lm_MouseInputEvent(MWContext *context, LO_Element *element, JSEvent *pEvent, jsv
 	    else if (*rval != JSVAL_FALSE &&
 		     mouse_state[pEvent->which] == MOUSE_STATE_DBLCLICK) {
 		dcEvent = XP_NEW_ZAP(JSEvent);
+		if (dcEvent == NULL) {
+		    mouse_state[pEvent->which] = (uint8)MOUSE_STATE_UP;
+		    break;
+		}
 		dcEvent->type = EVENT_DBLCLICK;
 		dcEvent->x = pEvent->x;
 		dcEvent->y = pEvent->y;
@@ -2258,8 +2258,7 @@ lm_MouseInputEvent(MWContext *context, LO_Element *element, JSEvent *pEvent, jsv
 		LO_LockLayout();
 		ok = lm_InputEvent(context, element, dcEvent, rval);
 
-		if (!dcEvent->saved)
-		    XP_FREE(dcEvent);
+		lm_DropEvent(dcEvent);
 	    }
 	    mouse_state[pEvent->which] = (uint8)MOUSE_STATE_UP;
 	    break;

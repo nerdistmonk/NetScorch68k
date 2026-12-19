@@ -4,6 +4,7 @@
    points (OTBind, OTSnd, ...) use __SLM11FuncDispatch, which does exist.
    These only satisfy the linker; if one is ever called, stop loudly. */
 #include <Debugging.h>
+#include <Processes.h>
 
 /* the OT libraries reference these as plain globals */
 #ifndef OT_NO_ERRNO /* nsprglue.c already defines these */
@@ -11,7 +12,7 @@ int errno;
 int t_errno;
 #endif
 
-static void never(void) { DebugStr((ConstStr255Param)"\pOT SLM dispatcher called"); for (;;) ; }
+static void never(void) { DebugStr((ConstStr255Param)"\pOT SLM dispatcher called"); ExitToShell(); }
 
 void __SLM11VTableDispatch(void) { never(); }
 void __SLM11ExtblDispatch(void) { never(); }

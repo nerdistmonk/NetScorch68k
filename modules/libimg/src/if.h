@@ -213,6 +213,7 @@ struct il_container_struct {
 
     il_converter converter;
     void *quantize;             /* quantizer's private data */
+    void *bw_dither;            /* 1-bit dither state (color.c) */
 
     int (*write)(il_container *ic, const uint8*, int32);
     void (*complete)(il_container *ic);
@@ -411,6 +412,7 @@ extern int  il_size(il_container *);
 extern int  il_setup_quantize(void);
 extern int  il_init_quantize(il_container *ic);
 extern void il_free_quantize(il_container *ic);
+extern void il_free_bw_dither(il_container *ic);
 extern void il_quantize_fs_dither(il_container * ic,
                                   const uint8* mask,
                                   const uint8 *samp_in,

@@ -2050,8 +2050,7 @@ lo_EndCellSubDoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 {
 	LO_Element *eptr;
 	LO_SubDocStruct *subdoc;
-	PA_Block buff;
-	char *str;
+	char space[2];
 	int32 baseline_inc;
 	int32 line_inc;
 	int32 subdoc_height, subdoc_width;
@@ -2078,21 +2077,13 @@ lo_EndCellSubDoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 	 * font in the font stack. Yuck, there must be a better way.
 	 */
 	memset (&tmp_text, 0, sizeof (tmp_text));
-	buff = PA_ALLOC(1);
-	if (buff == NULL)
-	{
-		state->top_state->out_of_memory = TRUE;
-		return(NULL);
-	}
-	PA_LOCK(str, char *, buff);
-	str[0] = ' ';
-	PA_UNLOCK(buff);
-	tmp_text.text = buff;
+	space[0] = ' ';
+	space[1] = '\0';
+	tmp_text.text = (PA_Block)space;
 	tmp_text.text_len = 1;
 	tmp_text.text_attr =
 		state->font_stack->text_attr;
 	FE_GetTextInfo(context, &tmp_text, &text_info);
-	PA_FREE(buff);
 
 	if (relayout == FALSE)
 	{
@@ -7282,6 +7273,12 @@ fprintf(stderr, "lo_EndTable called\n");
 	}
 #else
 	cell_array_buff = XP_ALLOC_BLOCK(cell_cnt * sizeof(lo_cell_data));
+	if (cell_array_buff == NULL)
+	{
+		state->top_state->out_of_memory = TRUE;
+		state->current_table = NULL;
+		return;
+	}
 	XP_LOCK_BLOCK(cell_array, lo_cell_data *, cell_array_buff);
 	memset(cell_array, 0, (cell_cnt * sizeof(lo_cell_data)));
 #endif
@@ -8210,7 +8207,7 @@ fprintf(stderr, "lo_EndTable called\n");
 
 		if (relayout == FALSE)
 		{
-			lo_AppendFloatInLineList(state, (LO_Element *)table->table_ele, save_line_list );
+			lo_AppendFloatInLineList(context, state, (LO_Element *)table->table_ele, save_line_list );
 		}
 		else
 		{

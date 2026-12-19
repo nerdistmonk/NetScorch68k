@@ -178,6 +178,9 @@ void  _MD_SetError(OSErr oserror)
       case unimpErr:
         code = PR_NOT_IMPLEMENTED_ERROR;
         break;
+      default:
+        code = PR_UNKNOWN_ERROR;
+        break;
     }
 
     PR_SetError(code, oserror);

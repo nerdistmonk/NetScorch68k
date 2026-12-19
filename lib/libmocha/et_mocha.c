@@ -140,7 +140,7 @@ et_event_to_mocha(ETEvent * e)
 #define ET_BEGIN_EVENT_HANDLER(jsevent)				  \
 {								  \
     MWContext* _c = (jsevent)->ce.context;			  \
-    MochaDecoder* decoder;					  \
+    MochaDecoder* decoder = NULL;				  \
     if (_c == NULL) {						  \
 	goto _quit;						  \
     }								  \
@@ -164,8 +164,7 @@ et_event_to_mocha(ETEvent * e)
 PR_STATIC_CALLBACK(void)
 et_event_destructor(JSEvent * pEvent)
 {
-    if (!pEvent->saved)
-	XP_FREE(pEvent);
+    lm_DropEvent(pEvent);
 }
 
 /*
@@ -1465,6 +1464,8 @@ et_nestingurl_handler(NestingUrlEvent * e)
     if (e->szUrl) {
 	/* push a new url */
 	url = XP_NEW(JSNestingUrl);
+	if (!url)
+	    goto _quit;
 	url->str = e->szUrl;
 	url->next = decoder->nesting_url;
 	decoder->nesting_url = url;
@@ -2402,13 +2403,15 @@ ET_RegisterComponentProp(char *comp, char *name, uint8 retType, void *setter,
 			 void *getter)
 {
     /* create our event object */
-    RegComponentPropStruct * pEvent = XP_NEW_ZAP(RegComponentPropStruct);
-    if(!pEvent)
-        return;
+    RegComponentPropStruct * pEvent;
 
     /* this won't work without a component and property name. */
     if (!comp || !name)
 	return;
+
+    pEvent = XP_NEW_ZAP(RegComponentPropStruct);
+    if(!pEvent)
+        return;
 
     /* do a PR_InitEvent on the event structure */
     PR_InitEvent(&pEvent->ce.event, NULL,

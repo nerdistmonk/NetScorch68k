@@ -691,12 +691,12 @@ net_FindAddress (const char *host_ptr,
 
     /* Parse host number if present. */  
     if (is_numeric_ip) {
-		PRUint16 port = net_addr->inet.port;  /* save a copy */
+		PRUint16 saved_port = net_addr->inet.port;  /* save a copy */
 		if(PR_SUCCESS != PR_StringToNetAddr(host_port, net_addr)) {
 			PR_Free(host_port);
 			return(-1); /* fail */
 		}
-		net_addr->inet.port = port;  /* StringToNetAddr overites the port num */
+		net_addr->inet.port = saved_port;  /* StringToNetAddr overites the port num */
 	/* name not number */
     } else {
 		int32 addressCount=0;
@@ -1304,22 +1304,22 @@ NET_FinishConnect (CONST char   *url,
 	case NET_TCP_FINISH_DNS_LOOKUP:
 	  {
 		char * host_string=NULL;	
-		const char * host = NULL;
+		const char * lookup_host = NULL;
 
         if(NET_URL_Type(url))
           {
             host_string = NET_ParseURL(url, GET_HOST_PART);
-            host = host_string;
+            lookup_host = host_string;
           }
         else
           {
             /* assume that a hostname was passed directly
              * instead of a URL
              */
-            host = url;
+            lookup_host = url;
           }
 
-		status = net_FindAddress(host, 
+		status = net_FindAddress(lookup_host, 
 					&((*tcp_con_data)->net_addr),
 					window_id, 
 					*sock);
@@ -1337,13 +1337,13 @@ NET_FinishConnect (CONST char   *url,
             	int32 len = PL_strlen(XP_GetString(XP_PROGRESS_UNABLELOCATE));
             	char * buf;
 	
-            	len += PL_strlen(host);
+            	len += PL_strlen(lookup_host);
 	
             	buf = (char *)PR_Malloc((len+10)*sizeof(char));
             	if(buf)
               	  {
                 	PR_snprintf(buf, (len+10)*sizeof(char),
-                        	XP_GetString(XP_PROGRESS_UNABLELOCATE), host);
+                        	XP_GetString(XP_PROGRESS_UNABLELOCATE), lookup_host);
                 	NET_Progress(window_id, buf);
                 	FREE(buf);
               	  }
@@ -1351,12 +1351,12 @@ NET_FinishConnect (CONST char   *url,
 
             NET_FreeTCPConData(*tcp_con_data);
             *tcp_con_data = 0;
-	        *error_msg = NET_ExplainErrorDetails(MK_UNABLE_TO_LOCATE_HOST, host);
+	        *error_msg = NET_ExplainErrorDetails(MK_UNABLE_TO_LOCATE_HOST, lookup_host);
             FREE_AND_CLEAR(host_string);
             return MK_UNABLE_TO_LOCATE_HOST;
           }
 
-        status = net_start_first_connect(host, *sock, window_id, 
+        status = net_start_first_connect(lookup_host, *sock, window_id, 
 										 *tcp_con_data, error_msg);
 
         if(status != MK_WAITING_FOR_CONNECTION)
@@ -1371,7 +1371,7 @@ NET_FinishConnect (CONST char   *url,
 
         if(status < 0)
           {
-			net_connection_failed(host);
+			net_connection_failed(lookup_host);
 			TRACEMSG(("mktcp.c: Error during connect %d\n", PR_GetError()));
             PR_Close(*sock);
             *sock = NULL;
@@ -1458,7 +1458,7 @@ error_out:
 				/* If we should try other addresses with this tcpConnection, do it */
 				if (net_connection_failed(host))
 				{
-					int status;
+					int find_status;
 
 					if(*host == '\0')
 					  {
@@ -1469,13 +1469,13 @@ error_out:
 					  }
 
 					/* Go get another of the ip addresses */
-    				status = net_FindAddress(host, 
+    				find_status = net_FindAddress(host, 
 				 				&((*tcp_con_data)->net_addr), 
 				 				window_id, 
 				 				*sock);
 
 					FREE(host);
-					if(status == 0)
+					if(find_status == 0)
         				return(NET_BeginConnect (url,
 												NULL,
                                  				prot_name,
@@ -1494,11 +1494,11 @@ error_out:
 
                 if (error == PR_CONNECT_REFUSED_ERROR)
 					{
-							char * host = NET_ParseURL(url, GET_HOST_PART);
+							char * err_host = NET_ParseURL(url, GET_HOST_PART);
 	        			    *error_msg = NET_ExplainErrorDetails(
 												MK_CONNECTION_REFUSED,
-												host);
-							FREE(host);
+												err_host);
+							FREE(err_host);
 		    			    NET_FreeTCPConData(*tcp_con_data);
 		    			    *tcp_con_data = 0;
                         	return MK_CONNECTION_REFUSED;

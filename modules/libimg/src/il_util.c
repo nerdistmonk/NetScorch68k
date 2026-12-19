@@ -63,7 +63,7 @@ il_NewColorCube(uint32 red_size, uint32 green_size, uint32 blue_size,
     /* Colormap size and offsets for computing the colormap indices. */
     size = base_offset + red_size * green_size * blue_size;
     if (size > CUBE_MAX_SIZE)
-        return FALSE;
+        return NULL;
     red_offset = green_size * blue_size;
     green_offset = blue_size;
 
@@ -83,16 +83,14 @@ il_NewColorCube(uint32 red_size, uint32 green_size, uint32 blue_size,
     /* We may want to add entries to the map array subsequently, so always
        allocate space for a full palette. */
     map = (IL_RGB *)XP_CALLOC(256, sizeof(IL_RGB));
-    if (!map)
-        return FALSE;
-
     lookup_table = (uint8 *)XP_CALLOC(LOOKUP_TABLE_SIZE, 1);
-    if (!lookup_table)
-        return FALSE;
-
     done = (uint8 *)XP_CALLOC(size, 1);
-    if (!done)
-        return FALSE;
+    if (!map || !lookup_table || !done) {
+        XP_FREEIF(map);
+        XP_FREEIF(lookup_table);
+        XP_FREEIF(done);
+        return NULL;
+    }
     
     ptr = lookup_table;
     for (i = 0; i < LOOKUP_TABLE_RED; i++)
@@ -224,6 +222,8 @@ IL_NewCubeColorMap(IL_RGB *reserved_colors, uint16 num_reserved_colors,
     /* Create the color cube.  */
     cmap = il_NewColorCube(Ncolors[0], Ncolors[1], Ncolors[2],
                            num_reserved_colors);
+    if (!cmap)
+        return NULL;
 
     /* Fill in the reserved colors. */
     map = cmap->map;

@@ -46,13 +46,10 @@ plugins.
 - **TLS** (to add): BearSSL under netlib's HTTPS hooks. Netscape's own
   security code isn't in this source; the free build has only stubs.
 
-**Look in the 1998 source before writing engine code.** The repo holds only
-files that are compiled, so a missing file may just have been trimmed out.
-The original drop is not in the repo: ask the user to upload
-`mozilla-19980603.sit.bin` each session (it lands under
-`~/.copilot/uploads`), unpack it with `unar`, and convert its CR line
-endings with `tr '\r' '\n'`. Restore an original file unchanged in its own
-commit before fixing it.
+**The original June 1998 source drop is no longer used.** The 1998 code
+in the repo stays, but anything missing from it (FTP, Gopher, the PNG
+glue, character-set tables) is written new, from the specs and current
+libraries, not brought back from the drop. Don't ask for it.
 
 The 1998 behaviour is a baseline, not a limit: the goal is a modern
 browser, so departing from it is fine when the change is a real
@@ -161,8 +158,9 @@ are sent over HTTPS only.
   when they convert, so they look right. Seen in the guest with a
   UTF-8 META page loaded twice.
   For Latin-1 the 1998 path is in place but `FE_GetSingleByteTable`
-  (`fe68k.c`) returns NULL: the 1998 'xlat' tables (`cmd/macfe/restext`)
-  aren't built in.
+  (`fe68k.c`) returns NULL: there are no conversion tables. The plan
+  below replaces that path; any tables it needs are made from the
+  Unicode Consortium's mapping files.
   Plan: keep page text in UTF-8 until it is drawn (window charset UTF-8
   for every page) and have the front end pick a font per character:
   Times or Courier for what Mac Roman has, Symbol for Greek, arrows and
@@ -194,15 +192,11 @@ are sent over HTTPS only.
 - PNG images (then add a `PNGf` FREF to `bundle.r` so they can be
   dropped, like GIF and JPEG). Today they are stubbed: `if.c` recognises PNGs and hands
   them to `il_png_*` stubs in `fe68k.c`, so each shows the broken-image
-  icon. The drop has Netscape's glue, `modules/libimg/src/ipng.c` (and
-  `png_png.c`, `ipng.h`), which the restructure left out; bring it back
-  unchanged, as with `mkfile.c`. Its decoder, `modules/libimg/png`, is
-  libpng 0.95 (a 1997 beta) with years of known holes, reachable by any
-  page, so don't use it: build a current libpng instead, which still has
-  the progressive reader (`png_process_data`) that `ipng.c` uses, and
-  adapt the glue to its API. The drop's `modules/zlib` is old too; use
-  the current zlib already in `modules/zlib` (vendored for gzip pages;
-  only the inflate side is there). Check the code
+  icon. Build a current libpng and write new glue (`ipng.c`) that
+  feeds it through libpng's progressive reader (`png_process_data`) and
+  hands rows to libimg as `gif.c` and `jpeg.c` do. Use the current zlib
+  already in `modules/zlib` (vendored for gzip pages; only the inflate
+  side is there). Check the code
   size and decode speed on the IIci, and that alpha is drawn the way
   transparent GIFs are (`if.c` and `scale.c` have code for PNG alpha).
 - WebP images, after PNG, if worth it. HTTP Archive's 2024 Web Almanac
@@ -212,7 +206,7 @@ are sent over HTTPS only.
   that doesn't would see less. Don't add `image/webp` to `Accept`, so
   sites keep sending JPEG or PNG where they can, and only decode the WebP
   that comes anyway. It would be a new `iwebp.c` on the pattern of
-  `ipng.c`, over libwebp's incremental decoder (`WebPIDecoder`). Use a
+  the PNG glue, over libwebp's incremental decoder (`WebPIDecoder`). Use a
   current libwebp (CVE-2023-4863, a heap overflow exploited in browsers,
   was in its lossless decoder). Measure first: lossy WebP is VP8 and
   likely decodes two to three times slower than JPEG on the IIci, and the
@@ -225,6 +219,16 @@ are sent over HTTPS only.
   windows yet (`FE_MakeGridWindow` is a stub), so IFRAME shows its
   fallback content.
 - Bookmarks menu.
+- Gopher (RFC 1436), written new as `network/protocol/gopher`: menus
+  become the folder listing netlib already draws (with the gopher icons
+  in use for local folders), text and HTML items show as pages, images
+  display, binaries download, and type 7 asks for a search string.
+  `gophers://` once HTTPS is in.
+- FTP (RFC 959), written new as `network/protocol/ftp`: anonymous or
+  `user:password@` login, passive mode only (`EPSV`, then `PASV`),
+  folder listings from `MLSD` with `LIST` as the fallback (parse the
+  Unix and DOS formats), downloads through the existing Save path, and
+  the FTP proxy preference. Read-only: no uploads.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.

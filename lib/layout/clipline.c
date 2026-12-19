@@ -496,11 +496,11 @@ lo_ClipLines(MWContext *context, lo_DocState *state, int32 line)
 				(tag_ptr->lo_data != NULL))
 			{
 				LO_Element *new_eptr;
-				LO_Element *eptr;
+				LO_Element *orig_eptr;
 
-				eptr = (LO_Element *)tag_ptr->lo_data;
+				orig_eptr = (LO_Element *)tag_ptr->lo_data;
 				new_eptr = lo_duplicate_element(context, state,
-                                                block_watch, eptr);
+                                                block_watch, orig_eptr);
 				tag_ptr->lo_data = (void *)new_eptr;
 			}
 			tag_ptr = tag_ptr->next;

@@ -567,6 +567,7 @@ il_scour_container(il_container *ic)
 	/* scour quantize, ds, scalerow etc */
 	if (ic->image->header.color_space->type == NI_PseudoColor)
 		il_free_quantize(ic);
+	il_free_bw_dither(ic);
     FREE_IF_NOT_NULL(ic->scalerow);
 
 	/* reset a bunch of stuff */

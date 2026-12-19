@@ -478,12 +478,9 @@ CACHE_OpenAllSARCache()
                            				0);
 
 			/* check to see if the dbopen failed */
+			/* It stays in the list, unopened */
 			if ( NULL == db_info->database )
-			{
-				CACHE_CloseCache(db_info);
-				PR_FREEIF(db_info);
-				db_info = NULL;
-			}
+				continue;
 
 			/* Do stuff to get the type, and name */
 			tmpDB_info = cache_GetSARCacheInfoFromDB(db_info);

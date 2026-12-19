@@ -104,11 +104,20 @@ pref_FreeTable(void *pool, void *item)
     free(item);		/* free items? */
 }
 
+/*
+ * Each entry carries its own copy of the pref's name, just past the
+ * entry; pref_HashPref points the key at it once the entry is added.
+ */
 PR_IMPLEMENT(PRHashEntry *)
 pref_AllocEntry(void *pool, const void *key)
 {
-    (void)pool; (void)key;
-    return malloc(sizeof(PRHashEntry));
+    size_t len = strlen((const char *)key) + 1;
+    PRHashEntry *he = (PRHashEntry *)malloc(sizeof(PRHashEntry) + len);
+
+    (void)pool;
+    if (he)
+        memcpy(he + 1, key, len);
+    return he;
 }
 
 PR_IMPLEMENT(void)
@@ -124,10 +133,8 @@ pref_FreeEntry(void *pool, PRHashEntry *he, uint flag)
 		XP_FREE(he->value);
 	}
 
-    if (flag == HT_FREE_ENTRY) {
-		XP_FREE((void *)he->key);
+    if (flag == HT_FREE_ENTRY)
         XP_FREE(he);
-	}
 }
 
 static PRHashAllocOps pref_HashAllocOps = {
@@ -1508,7 +1515,15 @@ int pref_HashPref(const char *key, PrefValue value, PrefType type, PrefAction ac
 		   this should really get fixed right by some out of band data */
 		if (pref->flags & PREF_INT)
 			pref->defaultPref.intVal = (int32) -5632;
-    	PR_HashTableAdd(m_HashTable, XP_STRDUP(key), pref);
+		{
+			PRHashEntry *he = PR_HashTableAdd(m_HashTable, key, pref);
+
+			if (!he) {
+				free(pref);
+				return PREF_OUT_OF_MEMORY;
+			}
+			he->key = (const void *)(he + 1);
+		}
     }
     else if (!(pref->flags & type)) {
 		XP_ASSERT(0);			/* this shouldn't happen */
@@ -1796,7 +1811,13 @@ PREF_CreateChildList(const char* parent_node, char **child_list)
 	pcs.childList = (char*) malloc(sizeof(char) * pcs.bufsize);
 	pcs.parent = PR_smprintf("%s.", parent_node);
 	if (!pcs.parent || !pcs.childList)
+	{
+		if (pcs.parent)
+			XP_FREE(pcs.parent);
+		if (pcs.childList)
+			free(pcs.childList);
 		return PREF_OUT_OF_MEMORY;
+	}
 	pcs.childList[0] = '\0';
 
 	PR_HashTableEnumerateEntries(m_HashTable, pref_addChild, &pcs);
@@ -1966,65 +1987,6 @@ JSBool PR_CALLBACK pref_NativeGetLDAPAttr
 	
 	*rval = JSVAL_NULL;
 	return JS_TRUE;
-}
-
-/* LI_STUFF ?? add some debugging stuff here. */
-/* Dump debugging info in response to about:config.
- */
-PR_IMPLEMENT(int)
-pref_printDebugInfo(PRHashEntry *he, int i, void *arg)
-{
-	char *buf1, *buf2;
-	PrefValue val;
-	PrefChildIter* pcs = (PrefChildIter*) arg;
-	PrefNode *pref = (PrefNode *) he->value;
-	(void)i;
-	
-	if (PREF_HAS_USER_VALUE(pref) && !PREF_IS_LOCKED(pref)) {
-		buf1 = PR_smprintf("<font color=\"blue\">%s = ", (char*) he->key);
-		val = pref->userPref;
-	}
-	else {
-		buf1 = PR_smprintf("<font color=\"%s\">%s = ",
-			PREF_IS_LOCKED(pref) ? "red" : (PREF_IS_CONFIG(pref) ? "black" : "green"),
-			(char*) he->key);
-		val = pref->defaultPref;
-	}
-	
-	if (pref->flags & PREF_STRING) {
-		buf2 = PR_smprintf("%s %s</font><br>", buf1, val.stringVal);
-	}
-	else if (pref->flags & PREF_INT) {
-		buf2 = PR_smprintf("%s %d</font><br>", buf1, val.intVal);
-	}
-	else if (pref->flags & PREF_BOOL) {
-		buf2 = PR_smprintf("%s %s</font><br>", buf1, val.boolVal ? "true" : "false");
-	}
-	
-	if ((strlen(buf2) + strlen(pcs->childList) + 1) > (size_t)pcs->bufsize) {
-		pcs->bufsize *= 3;
-		pcs->childList = (char*) realloc(pcs->childList, sizeof(char) * pcs->bufsize);
-		if (!pcs->childList)
-			return HT_ENUMERATE_STOP;
-	}
-	XP_STRCAT(pcs->childList, buf2);
-	XP_FREE(buf1);
-	XP_FREE(buf2);
-	return 0;
-}
-
-PR_IMPLEMENT(char *)
-PREF_AboutConfig()
-{
-	PrefChildIter pcs;
-	pcs.bufsize = 8192;
-	pcs.childList = (char*) malloc(sizeof(char) * pcs.bufsize);
-	pcs.childList[0] = '\0';
-	XP_STRCAT(pcs.childList, "<HTML>");	
-
-	PR_HashTableEnumerateEntries(m_HashTable, pref_printDebugInfo, &pcs);
-	
-	return pcs.childList;
 }
 
 #define MAYBE_GC_BRANCH_COUNT_MASK	4095

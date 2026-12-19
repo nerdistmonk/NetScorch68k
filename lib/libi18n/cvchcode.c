@@ -307,6 +307,8 @@ INTL_CreateCharCodeConverter()
 {
 	struct RealCCCDataObject *obj;
 	obj = XP_NEW_ZAP(struct RealCCCDataObject);
+	if (obj == NULL)
+		return NULL;
 	obj->funcs_pointer = &ccc_funcs;
 	obj->default_doc_csid = INTL_DefaultDocCharSetID(0);
 	return (CCCDataObject) obj;

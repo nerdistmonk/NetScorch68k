@@ -25,8 +25,12 @@ CL_NewDrawable(uint width, uint height, uint32 flags,
                CL_DrawableVTable *vtable,
                void *client_data)
 {
-    CL_Drawable *cl_drawable = XP_NEW_ZAP(CL_Drawable);
+    CL_Drawable *cl_drawable;
+
     if (! client_data)
+        return NULL;
+    cl_drawable = XP_NEW_ZAP(CL_Drawable);
+    if (! cl_drawable)
         return NULL;
     
     cl_drawable->width   = width;

@@ -345,6 +345,7 @@ image_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
                 return JS_FALSE;
         }
 
+        ok = JS_TRUE;
         if (image_slot == IMAGE_SRC) {
             ok = image_set_src(image, url, image_data);
         } else if (url) {
@@ -779,27 +780,32 @@ lm_ProcessImageEvent(MWContext *context, JSObject *obj,
         if (image->pending_events & event_mask) {
 
 	    JSEvent *pEvent;
-	    pEvent=XP_NEW_ZAP(JSEvent);
+	    int32 type;
 
             image->pending_events &= ~event_mask;
             switch (event) {
             case LM_IMGLOAD:
-                pEvent->type = EVENT_LOAD;
-                image->complete = JS_TRUE;
+                type = EVENT_LOAD;
                 break;
             case LM_IMGABORT:
-                pEvent->type = EVENT_ABORT;
-                image->complete = JS_TRUE;
+                type = EVENT_ABORT;
                 break;
             case LM_IMGERROR:
-                pEvent->type = EVENT_ERROR;
-                image->complete = JS_TRUE;
+                type = EVENT_ERROR;
                 break;
             default:
                 XP_ABORT(("Unknown image event"));
+                continue;
             }
+            image->complete = JS_TRUE;
 
+	    pEvent = XP_NEW_ZAP(JSEvent);
+	    if (pEvent == NULL)
+		continue;
+	    pEvent->type = type;
             lm_SendEvent(context, obj, pEvent, &result);
+	    /* A handler's event object owns it once saved. */
+	    lm_DropEvent(pEvent);
         }
     }
 }

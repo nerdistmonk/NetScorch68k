@@ -53,30 +53,26 @@ hk_IsUnknownTagHook(void *extra)
 	const char *hook_func;
 	jsval tmp_val;
 	JSContext *j_context;
+	intn found;
 
+	/* Tag hook names are built on the heap. */
 	hook_func = HK_GetFunctionName(HK_TAG, extra);
 	if (hook_func == NULL)
 	{
 		return 0;
 	}
 
-	if (!PREF_GetConfigContext(&j_context))
-	{
-		return 0;
-	}
-
-	if ((j_context == NULL)||(HookObject == NULL))
-	{
-		return 0;
-	}
-
-	if ((JS_GetProperty(j_context, HookObject, hook_func, &tmp_val))&&
+	found = 0;
+	if ((PREF_GetConfigContext(&j_context))&&
+		(j_context != NULL)&&(HookObject != NULL)&&
+		(JS_GetProperty(j_context, HookObject, hook_func, &tmp_val))&&
 		(JS_TypeOfValue(j_context, tmp_val) == JSTYPE_FUNCTION))
 	{
-		return 1;
+		found = 1;
 	}
 
-	return 0;
+	XP_FREE((char *)hook_func);
+	return found;
 }
 
 
@@ -86,17 +82,15 @@ hk_IsUnknownTagHook(void *extra)
  * fast array lookup since it can't catch all hooks anyway, and we
  * may well have to fall back to the slow method.
  */
+static intn hk_call_named_hook(const char *hook_func, int32 window_id,
+		char *hook_str, char **hook_ret);
+
 intn
 HK_CallHook(int32 hook_id, void *extra, int32 window_id,
 		char *hook_str, char **hook_ret)
 {
 	const char *hook_func;
-	jsval tmp_val;
-	jsval argv[2];
-	JSContext *j_context;
-	JSString *str;
-	const char *result_str;
-	char *return_str;
+	intn ret;
 
 	*hook_ret = NULL;
 
@@ -114,6 +108,27 @@ HK_CallHook(int32 hook_id, void *extra, int32 window_id,
 	{
 		return 0;
 	}
+
+	ret = hk_call_named_hook(hook_func, window_id, hook_str, hook_ret);
+
+	/* Tag hook names are built on the heap. */
+	if (hook_id == HK_TAG)
+	{
+		XP_FREE((char *)hook_func);
+	}
+	return ret;
+}
+
+static intn
+hk_call_named_hook(const char *hook_func, int32 window_id,
+		char *hook_str, char **hook_ret)
+{
+	jsval tmp_val;
+	jsval argv[2];
+	JSContext *j_context;
+	JSString *str;
+	const char *result_str;
+	char *return_str;
 
 	/*
 	 * Make sure you have a javascript context and object.

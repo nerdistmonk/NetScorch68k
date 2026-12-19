@@ -113,7 +113,8 @@ INTL_CompoundStrClone(INTL_CompoundStr* s2)
 	{
 		INTL_CompoundStr* This;	
 		This=INTL_CompoundStrNewSeg_p(s2->encoding, s2->text);
-		This->next=INTL_CompoundStrClone(s2->next);  
+		if (This != NULL)
+			This->next=INTL_CompoundStrClone(s2->next);
 		return This;
 	}
 	return NULL;
@@ -124,10 +125,9 @@ PRIVATE
 void
 INTL_CompoundStrCat_p(INTL_CompoundStr* s1, INTL_CompoundStr* s2)
 {
-	if(s1->next != NULL)
-		INTL_CompoundStrCat_p(s1->next, s2);
-	else
-		s1->next = INTL_CompoundStrClone(s2);
+	while (s1->next != NULL)
+		s1 = s1->next;
+	s1->next = INTL_CompoundStrClone(s2);
 }
 PUBLIC void
 INTL_CompoundStrCat(INTL_CompoundStr* s1, INTL_CompoundStr* s2)

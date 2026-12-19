@@ -575,7 +575,7 @@ obj_eval(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     JSBool ok;
 #if JS_HAS_EVAL_THIS_SCOPE
     JSObject *callerScopeChain;
-    JSBool implicitWith;
+    JSBool implicitWith = JS_FALSE;
 #endif
 
     if (!JSVAL_IS_STRING(argv[0])) {
@@ -1407,7 +1407,7 @@ js_FindProperty(JSContext *cx, jsid id, JSObject **objp, JSObject **pobjp,
 		JSProperty **propp)
 {
     JSRuntime *rt;
-    JSObject *obj, *pobj, *parent, *lastobj;
+    JSObject *obj, *pobj, *parent, *lastobj = NULL;
     JSProperty *prop;
 
     rt = cx->runtime;
@@ -1508,8 +1508,11 @@ js_FindVariableScope(JSContext *cx, JSFunction **funp)
     fun = (clasp == &js_FunctionClass) ? JS_GetPrivate(cx, obj) : NULL;
 #if JS_HAS_CALL_OBJECT
     if (fun && fun->script) {
-	for (; fp && fp->fun != fun; fp = fp->down)
-	    ;
+	while (fp->fun != fun) {
+	    fp = fp->down;
+	    if (!fp)
+		break;
+	}
 	if (fp)
 	    obj = js_GetCallObject(cx, fp, parent, withobj);
     }
@@ -1603,7 +1606,7 @@ js_SetProperty(JSContext *cx, JSObject *obj, jsid id, jsval *vp)
 	sprop = sym_property(sym);
 #if JS_HAS_OBJ_WATCHPOINT
 	if (!sprop) {
-	    uint32 slot, nslots;
+	    uint32 wslot, nslots;
 	    jsval *slots;
 
 	    /*
@@ -1613,9 +1616,9 @@ js_SetProperty(JSContext *cx, JSObject *obj, jsid id, jsval *vp)
 	     * operation destroying the property.
 	     */
 	    sprop = js_FindWatchPoint(rt, obj, js_IdToValue(id));
-	    if (sprop && (slot = sprop->slot) >= scope->map.freeslot) {
-		if (slot >= scope->map.nslots) {
-		    nslots = slot + slot / 2;
+	    if (sprop && (wslot = sprop->slot) >= scope->map.freeslot) {
+		if (wslot >= scope->map.nslots) {
+		    nslots = wslot + wslot / 2;
 		    slots = JS_realloc(cx, obj->slots, nslots * sizeof(jsval));
 		    if (!slots) {
 			JS_UNLOCK_OBJ(cx, obj);
@@ -1624,7 +1627,7 @@ js_SetProperty(JSContext *cx, JSObject *obj, jsid id, jsval *vp)
 		    scope->map.nslots = nslots;
 		    obj->slots = slots;
 		}
-		scope->map.freeslot = slot + 1;
+		scope->map.freeslot = wslot + 1;
 	    }
 	}
 #endif
@@ -2338,7 +2341,7 @@ JSBool
 js_XDRObject(JSXDRState *xdr, JSObject **objp)
 {
     JSContext *cx;
-    JSClass *clasp;
+    JSClass *clasp = NULL;
     char *className;
     uint32 classId, classDef;
     JSBool ok;
@@ -2370,9 +2373,18 @@ js_XDRObject(JSXDRState *xdr, JSObject **objp)
 
     if (xdr->mode != JSXDR_ENCODE) {
 	if (classDef) {
+	    if (!className) {
+		ok = JS_FALSE;
+		goto out;
+	    }
 	    ok = js_GetClassPrototype(cx, className, &proto);
 	    if (!ok)
 		goto out;
+	    if (!proto) {
+		JS_ReportError(cx, "can't find class %s", className);
+		ok = JS_FALSE;
+		goto out;
+	    }
 	    clasp = OBJ_GET_CLASS(cx, proto);
 	    ok = JS_RegisterClass(xdr, clasp, &classId);
 	    if (!ok)
@@ -2387,7 +2399,9 @@ js_XDRObject(JSXDRState *xdr, JSObject **objp)
 	}
     }
 
-    if (!clasp->xdrObject) {
+    if (!clasp) {
+	ok = JS_FALSE;
+    } else if (!clasp->xdrObject) {
 	JS_ReportError(cx, "can't XDR class %s", clasp->name);
 	ok = JS_FALSE;
     } else {

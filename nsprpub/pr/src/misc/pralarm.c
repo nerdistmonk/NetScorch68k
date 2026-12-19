@@ -145,7 +145,7 @@ static void PR_CALLBACK pr_alarmNotifier(void *arg)
         }
         PR_Unlock(alarm->lock);
 
-        if (why == notify)
+        if (why == notify && id != NULL)
         {
             (void)pr_PredictNextNotifyTime(id);
             if (!id->function(id, id->clientData, ~pause))

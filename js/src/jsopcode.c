@@ -461,13 +461,16 @@ js_printf(JSPrinter *jp, char *format, ...)
 
     /* Expand magic tab into a run of jp->indent spaces. */
     if (*format == '\t') {
-	if (Sprint(&jp->sprinter, "%*s", jp->indent, "") < 0)
+	if (Sprint(&jp->sprinter, "%*s", jp->indent, "") < 0) {
+	    va_end(ap);
 	    return -1;
+	}
 	format++;
     }
 
     /* Allocate temp space, convert format, and put. */
     bp = PR_vsmprintf(format, ap);	/* XXX vsaprintf */
+    va_end(ap);
     if (!bp) {
 	JS_ReportOutOfMemory(jp->sprinter.context);
 	return -1;
@@ -476,8 +479,6 @@ js_printf(JSPrinter *jp, char *format, ...)
     if (SprintPut(&jp->sprinter, bp, (size_t)cc) < 0)
 	cc = -1;
     free(bp);
-
-    va_end(ap);
     return cc;
 }
 
@@ -1851,7 +1852,7 @@ js_DecompileScript(JSPrinter *jp, JSScript *script)
 JSBool
 js_DecompileFunction(JSPrinter *jp, JSFunction *fun, JSBool newlines)
 {
-    JSScope *scope, *oldscope;
+    JSScope *scope = NULL, *oldscope;
     JSScopeProperty *sprop, *snext;
     JSBool more, ok;
     JSAtom *atom;

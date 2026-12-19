@@ -304,11 +304,10 @@ XDRAtomMap(JSXDRState *xdr, JSAtomMap *map)
 JSBool
 js_XDRScript(JSXDRState *xdr, JSScript **scriptp, JSBool *magic)
 {
-    JSScript *script;
-    uint32 length, lineno, depth, magicval;
+    JSScript *script = NULL;
+    uint32 length = 0, lineno = 0, depth = 0, magicval = SCRIPT_XDRMAGIC;
+    JSXDRMode mode = xdr->mode;
 
-    if (xdr->mode == JSXDR_ENCODE)
-	magicval = SCRIPT_XDRMAGIC;
     if (!JS_XDRUint32(xdr, &magicval))
 	return JS_FALSE;
     if (magicval != SCRIPT_XDRMAGIC) {
@@ -316,15 +315,17 @@ js_XDRScript(JSXDRState *xdr, JSScript **scriptp, JSBool *magic)
 	return JS_TRUE;
     }
     *magic = JS_TRUE;
-    if (xdr->mode == JSXDR_ENCODE) {
+    if (mode != JSXDR_DECODE) {
 	script = *scriptp;
+	if (!script)
+	    return JS_FALSE;
 	length = script->length;
 	lineno = (uint32)script->lineno;
 	depth = (uint32)script->depth;
     }
     if (!JS_XDRUint32(xdr, &length))
 	return JS_FALSE;
-    if (xdr->mode == JSXDR_DECODE) {
+    if (mode == JSXDR_DECODE) {
 	script = js_NewScript(xdr->cx, length);
 	if (!script)
 	    return JS_FALSE;
@@ -336,13 +337,13 @@ js_XDRScript(JSXDRState *xdr, JSScript **scriptp, JSBool *magic)
 	!JS_XDRCStringOrNull(xdr, (char **)&script->filename) ||
 	!JS_XDRUint32(xdr, &lineno) ||
 	!JS_XDRUint32(xdr, &depth)) {
-	if (xdr->mode == JSXDR_DECODE) {
+	if (mode == JSXDR_DECODE) {
 	    js_DestroyScript(xdr->cx, script);
 	    *scriptp = NULL;
 	}
 	return JS_FALSE;
     }
-    if (xdr->mode == JSXDR_DECODE) {
+    if (mode == JSXDR_DECODE) {
 	script->lineno = (uintN)lineno;
 	script->depth = (uintN)depth;
     }
@@ -354,7 +355,7 @@ script_freeze(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
 	      jsval *rval)
 {
     JSXDRState *xdr;
-    JSScript *script;
+    JSScript *script = NULL;
     JSBool ok, magic;
     uint32 len;
     void *buf;
@@ -421,7 +422,7 @@ script_thaw(JSContext *cx, JSObject *obj, uintN argc, jsval *argv,
     JSString *str;
     void *buf;
     uint32 len;
-    JSScript *script, *oldscript;
+    JSScript *script = NULL, *oldscript;
     JSBool ok, magic;
 
     if (!JS_InstanceOf(cx, obj, &js_ScriptClass, argv))

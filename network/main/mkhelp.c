@@ -530,7 +530,7 @@ net_ParseHTMLHelpLine(HTMLHelpParseObj *obj, char *line_data)
 
 				next_word=NULL; /* init */
 
-				do {
+				while(cp) {
 					if(!PL_strncasecmp(cp, SRC_TOKEN, sizeof(SRC_TOKEN)-1))
 				  	  {
 						char *address = net_get_html_help_token(
@@ -567,8 +567,8 @@ net_ParseHTMLHelpLine(HTMLHelpParseObj *obj, char *line_data)
 							next_word = NULL;
 						  }
 					  }
-
-				  } while(next_word);
+					cp = next_word;
+				  }
 			
 				XP_ListAddObject(obj->frame_group_stack, fgs);
 			  }

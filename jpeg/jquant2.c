@@ -889,6 +889,7 @@ fill_inverse_cmap (j_decompress_ptr cinfo, int c0, int c1, int c2)
   numcolors = find_nearby_colors(cinfo, minc0, minc1, minc2, colorlist);
 
   /* Determine the actually nearest colors. */
+  MEMZERO(bestcolor, SIZEOF(bestcolor));
   find_best_colors(cinfo, minc0, minc1, minc2, numcolors, colorlist,
 		   bestcolor);
 

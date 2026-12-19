@@ -1016,7 +1016,9 @@ __expand_table(HTAB *hashp)
 		/* Check if we need to expand directory */
 		if (new_segnum >= hashp->DSIZE) {
 			/* Reallocate directory */
-			dirsize = hashp->DSIZE * sizeof(SEGMENT *);
+			/* DSIZE counts entries (BSD db 1.85 set it from the byte
+			 * size, 4x too big, so the directory could overrun). */
+			dirsize = hashp->DSIZE;
 			if (!hash_realloc(&hashp->dir, dirsize, dirsize << 1))
 				return (-1);
 			hashp->DSIZE = dirsize << 1;
@@ -1056,13 +1058,13 @@ hash_realloc(
 	SEGMENT **p_ptr,
 	int oldsize, int newsize)
 {
-	register void *p;
+	register SEGMENT *p;
 
-	if ((p = malloc(newsize))) {
-		memmove(p, *p_ptr, oldsize);
-		memset((char *)p + oldsize, 0, newsize - oldsize);
+	/* sizes are in entries */
+	if ((p = (SEGMENT *)calloc(newsize, sizeof(SEGMENT)))) {
+		memmove(p, *p_ptr, oldsize * sizeof(SEGMENT));
 		free(*p_ptr);
-		*p_ptr = (SEGMENT *)p;
+		*p_ptr = p;
 	}
 	return (p);
 }
@@ -1101,6 +1103,8 @@ alloc_segs(
 		errno = save_errno;
 		return (-1);
 	}
+	if (nsegs <= 0)
+		return (0);
 	/* Allocate segments */
 	if ((store =
 	    (SEGMENT)calloc(nsegs << hashp->SSHIFT, sizeof(SEGMENT))) == NULL) {
@@ -1109,7 +1113,9 @@ alloc_segs(
 		errno = save_errno;
 		return (-1);
 	}
-	for (i = 0; i < nsegs; i++, hashp->nsegs++)
+	hashp->dir[0] = store;
+	hashp->nsegs++;
+	for (i = 1; i < nsegs; i++, hashp->nsegs++)
 		hashp->dir[i] = &store[i << hashp->SSHIFT];
 	return (0);
 }

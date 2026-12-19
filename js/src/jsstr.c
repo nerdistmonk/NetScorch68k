@@ -1430,10 +1430,11 @@ str_split(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
 	ok = JS_SetElement(cx, arrayobj, 0, &v);
     } else {
 #if JS_HAS_REGEXPS
-	if (JSVAL_IS_REGEXP(cx, argv[0])) {
+	if (JSVAL_IS_REGEXP(cx, argv[0]) &&
+	    (re = JS_GetPrivate(cx, JSVAL_TO_OBJECT(argv[0]))) != NULL) {
 	    reobj = JSVAL_TO_OBJECT(argv[0]);
-	    re = JS_GetPrivate(cx, reobj);
 	    sep = &tmp;
+	    tmp.length = 0;
 
 	    /* Set a magic value so we can detect a successful re match. */
 	    sep->chars = NULL;

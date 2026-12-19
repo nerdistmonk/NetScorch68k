@@ -2329,7 +2329,7 @@ PrimaryExpr(JSContext *cx, JSTokenStream *ts, JSTreeContext *tc)
 JSBool
 js_FoldConstants(JSContext *cx, JSParseNode *pn)
 {
-    JSParseNode *pn1, *pn2, *pn3;
+    JSParseNode *pn1 = NULL, *pn2 = NULL, *pn3;
 
     switch (pn->pn_arity) {
       case PN_FUNC:
@@ -2386,7 +2386,8 @@ js_FoldConstants(JSContext *cx, JSParseNode *pn)
 
     switch (pn->pn_type) {
       case TOK_PLUS:
-	if (pn1->pn_type == TOK_STRING && pn2->pn_type == TOK_STRING) {
+	if (pn->pn_arity == PN_BINARY &&
+	    pn1->pn_type == TOK_STRING && pn2->pn_type == TOK_STRING) {
 	    JSString *str1, *str2;
 	    size_t length, length1, length2, nbytes;
 	    void *mark;
@@ -2423,7 +2424,8 @@ js_FoldConstants(JSContext *cx, JSParseNode *pn)
       case TOK_MINUS:
       case TOK_STAR:
       case TOK_DIVOP:
-	if (pn1->pn_type == TOK_NUMBER && pn2->pn_type == TOK_NUMBER) {
+	if (pn->pn_arity == PN_BINARY &&
+	    pn1->pn_type == TOK_NUMBER && pn2->pn_type == TOK_NUMBER) {
 	    jsdouble d, d2;
 	    int32 i, j;
 	    uint32 u;
@@ -2504,7 +2506,7 @@ js_FoldConstants(JSContext *cx, JSParseNode *pn)
 	break;
 
       case TOK_UNARYOP:
-	if (pn1->pn_type == TOK_NUMBER) {
+	if (pn->pn_arity == PN_UNARY && pn1 && pn1->pn_type == TOK_NUMBER) {
 	    jsdouble d;
 	    int32 i;
 

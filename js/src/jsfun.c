@@ -1058,6 +1058,10 @@ fun_xdrObject(JSXDRState *xdr, JSObject **objp)
 		    getter = js_GetLocalVariable;
 		    setter = js_SetLocalVariable;
 		    PR_ASSERT(nvars++ <= fun->nvars);
+		} else {
+		    JS_ReportError(xdr->cx, "bad function variable type %lu",
+				   (unsigned long)type);
+		    return JS_FALSE;
 		}
                 atom = js_Atomize(xdr->cx, propname, strlen(propname), 0);
 		if (!atom ||

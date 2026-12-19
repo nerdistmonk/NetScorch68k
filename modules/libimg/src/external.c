@@ -112,13 +112,34 @@ il_abort_reconnect()
 
 static char fakehtml[] = "<IMG SRC=\"%s\">";
 
+/* Undo a partly built IL_ViewStream.  The stream is only ours to free
+   if the image library has not already reconnected it. */
+static void
+il_view_stream_fail(IL_Stream *stream, IL_Stream *viewstream,
+                    URL_Struct *urls, void *newshack, char *org_content_type)
+{
+    if (viewstream) {
+        (*viewstream->abort)(viewstream, MK_INTERRUPTED);
+        XP_FREE(viewstream);
+    }
+    if (!newshack) {
+        XP_FREEIF(urls->content_type);
+        urls->content_type = org_content_type;
+    }
+    if (unconnected_stream == stream) {
+        unconnected_stream = 0;
+        unconnected_urls = 0;
+        XP_FREE(stream);
+    }
+}
+
 NET_StreamClass *
 IL_ViewStream(FO_Present_Types format_out, void *newshack, URL_Struct *urls,
               OPAQUE_CONTEXT *cx)
 {
-    IL_Stream *stream = nil, *viewstream;
+    IL_Stream *stream = nil, *viewstream = NULL;
 	il_container *ic = nil;
-	char *org_content_type;
+	char *org_content_type = NULL;
     char *image_url;
 
 	/* multi-part reconnect hack */
@@ -164,13 +185,14 @@ IL_ViewStream(FO_Present_Types format_out, void *newshack, URL_Struct *urls,
 
 		viewstream = NET_StreamBuilder(format_out, urls, cx);
 		if (!viewstream) {
-			XP_FREE(stream);
+			il_view_stream_fail(stream, NULL, urls, newshack,
+			                    org_content_type);
 			return NULL;
 		}
         buffer = XP_STRDUP("<HTML>");
         if (!buffer) {
-            XP_FREE(stream);
-            XP_FREE(viewstream);
+            il_view_stream_fail(stream, viewstream, urls, newshack,
+                                org_content_type);
             return NULL;
         }
 		(*viewstream->put_block)(viewstream, buffer,
@@ -185,14 +207,16 @@ IL_ViewStream(FO_Present_Types format_out, void *newshack, URL_Struct *urls,
 	   the document is destroyed (when IL_DestroyImageGroup will be called.) */
     image_url = (char*) XP_ALLOC(XP_STRLEN(urls->address) + 29);
     if (!image_url) {
-        XP_FREE(stream);
-        XP_FREE(viewstream);
+        il_view_stream_fail(stream, viewstream, urls, newshack,
+                            org_content_type);
         return NULL;
     }
     XP_SPRINTF(image_url, "internal-external-reconnect:%s", urls->address);
-    if (!il_load_image(cx, image_url, urls->force_reload)) {
-        XP_FREE(stream);
-        XP_FREE(viewstream);
+    if (!il_load_image(cx, image_url, urls->force_reload) &&
+        unconnected_stream == stream) {
+        XP_FREE(image_url);
+        il_view_stream_fail(stream, viewstream, urls, newshack,
+                            org_content_type);
         return NULL;
     }
     XP_FREE(image_url);

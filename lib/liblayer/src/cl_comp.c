@@ -1956,10 +1956,13 @@ cl_build_containment_list(CL_Compositor *compositor, CL_Layer *layer,
          * per pointer). Watch me eat my words one day.
          */
         if (index >= list->list_size) {
-            list->list_size += CL_CONTAINMENT_LIST_INCREMENT;
-            list->layer_list = XP_REALLOC(list->layer_list, list->list_size);
-            if (list->layer_list == NULL)
+            int32 new_size = list->list_size + CL_CONTAINMENT_LIST_INCREMENT;
+            CL_Layer **grown = XP_REALLOC(list->layer_list,
+                                          new_size * sizeof(CL_Layer *));
+            if (grown == NULL)
                 return PR_FALSE;
+            list->layer_list = grown;
+            list->list_size = new_size;
         }
 
         list->layer_list[index++] = layer;

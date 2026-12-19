@@ -238,10 +238,10 @@ gh_open_database(void)
               {
                   if(stat_entry.st_size <= 0)
 				    {
-					  char* filename = WH_FileName("", xpGlobalHistory);
-					  if (!filename) return;
-					  XP_FileRemove(filename, xpGlobalHistory);
-					  XP_FREE(filename);
+					  char* empty_name = WH_FileName("", xpGlobalHistory);
+					  if (!empty_name) return;
+					  XP_FileRemove(empty_name, xpGlobalHistory);
+					  XP_FREE(empty_name);
 				    }
 				  else
 				    {
@@ -262,10 +262,10 @@ gh_open_database(void)
 							XP_FileClose(fp);
 
 							if(XP_STRSTR(buffer, "Global-history-file")) {
-								char* filename = WH_FileName("", xpGlobalHistory);
-								if (!filename) return;
-					  		    XP_FileRemove(filename, xpGlobalHistory);
-								XP_FREE(filename);
+								char* old_name = WH_FileName("", xpGlobalHistory);
+								if (!old_name) return;
+					  		    XP_FileRemove(old_name, xpGlobalHistory);
+								XP_FREE(old_name);
 							}
 						  }
 				    }
@@ -467,6 +467,10 @@ GH_NotifyContexts( int32 iNotifyMsg, char *pszKey )
 
    /* Allocate the mem for the copy */   
    pCopy = (gh_HistContext *)XP_ALLOC( iCount * sizeof(gh_HistContext) );
+   if( !pCopy )
+   {
+      return;
+   }
    XP_MEMSET( pCopy, 0, iCount * sizeof(gh_HistContext) );
 
    /* Fill in the context copy */
@@ -608,6 +612,11 @@ GH_UpdateGlobalHistory(URL_Struct * URL_s)
     data.size = sizeof(int32) + sizeof(int32) + sizeof(int32) + sizeof(int32) + iNameLen*sizeof(char);
     
     pData = XP_ALLOC( data.size );
+    if( !pData )
+    {
+        XP_FREEIF( url );
+        return;
+    }
 
     data.data = (void *)pData;
     
@@ -721,36 +730,6 @@ GH_UpdateGlobalHistory(URL_Struct * URL_s)
 
 #define MAX_HIST_DBT_SIZE 1024
 
-PRIVATE DBT *
-gh_HistDBTDup(DBT *obj)
-{
-    DBT * rv = XP_NEW(DBT);
-
-	if(!rv || obj->size > MAX_HIST_DBT_SIZE)
-		return NULL;
-
-    rv->size = obj->size;
-    rv->data = XP_ALLOC(rv->size);
-	if(!rv->data)
-	  {
-		XP_FREE(rv);
-		return NULL;
-	  }
-
-    XP_MEMCPY(rv->data, obj->data, rv->size);
-
-    return(rv);
-
-}
-
-PRIVATE void
-gh_FreeHistDBTdata(DBT *stuff)
-{
-    XP_FREE(stuff->data);
-    XP_FREE(stuff);
-}
-
-
 /* runs through a portion of the global history
  * database and removes all objects that have expired
  *
@@ -758,13 +737,19 @@ gh_FreeHistDBTdata(DBT *stuff)
 PUBLIC void
 GH_CollectGarbage(void)
 {
-#define OLD_ENTRY_ARRAY_SIZE 100
-    DBT *old_entry_array[OLD_ENTRY_ARRAY_SIZE];
+#define OLD_ENTRY_MAX 100
+	/* Expired keys are collected first: deleting while the seq cursor is
+	 * walking the hash would disturb the walk. */
+	typedef struct gh_OldEntry {
+		struct gh_OldEntry *next;
+		DBT key;
+	} gh_OldEntry;
+	gh_OldEntry *old_entries = NULL;
+	gh_OldEntry *entry;
 
 	DBT key, data;	
-	DBT *newkey;
 	int32 entry_date;
-	int i, old_entry_count=0;
+	int old_entry_count=0;
 	
 	if(!gh_database || global_history_timeout_interval < 1)
 		return;
@@ -780,33 +765,33 @@ GH_CollectGarbage(void)
 	do
 	  {
     	COPY_INT32(&entry_date, data.data);
-    	if(global_history_timeout_interval > 0
-           && entry_date+global_history_timeout_interval < gh_cur_date)
+    	if(entry_date+global_history_timeout_interval < gh_cur_date)
       	  {
-        	/* put the object on the delete list since it is expired
-         	 */
-			if(old_entry_count < OLD_ENTRY_ARRAY_SIZE)
-				old_entry_array[old_entry_count++] = gh_HistDBTDup(&key);
-			else
+			if(old_entry_count >= OLD_ENTRY_MAX)
 				break;
+			if(key.size > MAX_HIST_DBT_SIZE)
+				continue;
+			entry = (gh_OldEntry *)XP_ALLOC(sizeof(gh_OldEntry) + key.size);
+			if(!entry)
+				break;
+			/* The key bytes live just after the node. */
+			entry->key.data = (void *)(entry + 1);
+			entry->key.size = key.size;
+			XP_MEMCPY(entry->key.data, key.data, key.size);
+			entry->next = old_entries;
+			old_entries = entry;
+			old_entry_count++;
       	  }
 	  }
 	while(0 == (gh_database->seq)(gh_database, &key, &data, R_NEXT));
 
-	for(i=0; i < old_entry_count; i++)
+	while(old_entries)
 	  {
-		newkey = old_entry_array[i];
-		if(newkey)
-		  {
-       	    (*gh_database->del)(gh_database, newkey, 0);
-            
-            /*
-            // Notify the contexts of the update
-            */
-            GH_NotifyContexts( GH_NOTIFY_DELETE, (char *)newkey->data );
-    		
-		    gh_FreeHistDBTdata(newkey);
-		  }
+		entry = old_entries;
+		old_entries = entry->next;
+		(*gh_database->del)(gh_database, &entry->key, 0);
+		GH_NotifyContexts( GH_NOTIFY_DELETE, (char *)entry->key.data );
+		XP_FREE(entry);
 	  }
 }
 
@@ -919,6 +904,7 @@ NET_DisplayGlobalHistoryInfoAsHTML(MWContext *context,
 
 	if(!stream)
 	  {
+		XP_FREE(buffer);
 		return(MK_UNABLE_TO_CONVERT);
 	  }
 
@@ -1037,6 +1023,10 @@ GH_CreateURContext( gh_HistContext *hGHContext )
     }
     
     hGHContext->pURContext = XP_ALLOC( sizeof(gh_URContext) );
+    if( !hGHContext->pURContext )
+    {
+        return;
+    }
     
     hGHContext->pURContext->pUndoList = hGHContext->pURContext->pRedoList = NULL;
 }
@@ -1110,6 +1100,99 @@ static int QSortCompInt32( const void *elem1, const void *elem2 )
 // records sorting on a specified column/field.
 */
 #define SORT_ARRAY_GROW_SIZE 1024
+/* Build one history-window node for a record; NULL if out of memory. */
+PRIVATE gh_HistList *
+gh_NewHistNode( DBT *key, DBT *data, enum gh_SortColumn enGHSort )
+{
+    gh_HistList *pNode = XP_ALLOC( sizeof(gh_HistList) );
+    if( !pNode )
+    {
+        return NULL;
+    }
+    pNode->pData = NULL;
+    pNode->pKeyData = XP_STRDUP( (char *)key->data );
+    if( !pNode->pKeyData )
+    {
+        XP_FREE( pNode );
+        return NULL;
+    }
+
+    switch( enGHSort )
+    {
+       case eGH_LocationSort:
+          /* pData shares the key's storage for Location sort */
+          pNode->pData = pNode->pKeyData;
+          break;
+
+       case eGH_NameSort:
+          if( data->size > sizeof(int32) )
+          {
+             /* The entry/record is of the new format i.e., record has title data */
+             pNode->pData = XP_STRDUP( (char *)data->data + 4*sizeof(int32) );
+          }
+          else
+          {
+             /*
+             // Since there is no title available from the old format, let's try and pull
+             // a meaningful title from the URL.
+             */
+             pNode->pData = XP_STRDUP( GH_GetTitleFromURL( key->data ) );
+             if( pNode->pData )
+             {
+                char *pszSlash = strrchr( pNode->pData, '/' );
+                if( pszSlash )
+                {
+                   /* Remove the trailing slash from the title. */
+                   *pszSlash = 0;
+                }
+             }
+          }
+          break;
+
+       case eGH_VisitCountSort:
+          pNode->pData = XP_ALLOC( sizeof(int32) );
+          if( !pNode->pData )
+             break;
+          if( data->size > sizeof(int32) )
+          {
+             /* The entry/record is of the new format i.e., record has a visit count */
+             COPY_INT32( pNode->pData, (int8 *)data->data + 2*sizeof(int32) );
+          }
+          else
+          {
+             /* The entry/record is of the old format i.e., no visit count available */
+             *(int32 *)pNode->pData = 1;
+          }
+          break;
+
+       case eGH_FirstDateSort:
+       case eGH_LastDateSort:
+       default:
+          pNode->pData = XP_ALLOC( sizeof(int32) );
+          if( !pNode->pData )
+             break;
+          if( enGHSort == eGH_FirstDateSort && data->size > sizeof(int32) )
+          {
+             /* New format: first-visit date follows last_accessed */
+             COPY_INT32( pNode->pData, (int8 *)data->data + sizeof(int32) );
+          }
+          else
+          {
+             /* last_accessed is at the start of the data in both formats */
+             COPY_INT32( pNode->pData, (int8 *)data->data );
+          }
+          break;
+    }
+
+    if( !pNode->pData )
+    {
+        XP_FREE( pNode->pKeyData );
+        XP_FREE( pNode );
+        return NULL;
+    }
+    return pNode;
+}
+
 PUBLIC GHHANDLE
 GH_GetContext( enum                 gh_SortColumn enGHSort, 
                gh_Filter *          pFilter, 
@@ -1125,13 +1208,19 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
     int16 csid = INTL_DefaultWinCharSetID( 0 );
     
     gh_HistList *pNode;
-	gh_HistContext *hGHContext = XP_ALLOC( sizeof(gh_HistContext) );
-    XP_MEMSET( hGHContext, 0, sizeof(gh_HistContext) );
+	gh_HistContext *hGHContext;
     
 	if( !gh_database || global_history_timeout_interval < 1 )
     {
 		return NULL;
     }
+
+	hGHContext = XP_ALLOC( sizeof(gh_HistContext) );
+	if( !hGHContext )
+	{
+		return NULL;
+	}
+    XP_MEMSET( hGHContext, 0, sizeof(gh_HistContext) );
 
     hGHContext->uNumRecords    = 0;
     hGHContext->enGHSort       = enGHSort;
@@ -1166,6 +1255,10 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
 	}
     
     pBase = (void XP_HUGE *)XP_HUGE_ALLOC( SORT_ARRAY_GROW_SIZE*sizeof(gh_HistList *) );
+	if( !pBase )
+	{
+		return hGHContext;
+	}
 	do
 	{
         if( data.size > sizeof(int32) )
@@ -1820,106 +1913,10 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
             }                        
         }
         
-        pNode = XP_ALLOC( sizeof(gh_HistList) );
-        pNode->pKeyData = XP_ALLOC( (XP_STRLEN(key.data)+1) * sizeof(char) );
-        XP_STRCPY( pNode->pKeyData, key.data );
-        
-        switch( enGHSort )
+        pNode = gh_NewHistNode( &key, &data, enGHSort );
+        if( !pNode )
         {
-           case eGH_LocationSort:
-           {
-              pNode->pData = pNode->pKeyData;
-              break;
-           }
-           
-           case eGH_NameSort:
-           {
-              if( data.size > sizeof(int32) )
-              {
-                 /* The entry/record is of the new format i.e., record has title data */
-
-                 pNode->pData = XP_ALLOC( (XP_STRLEN((char *)data.data + 4*sizeof(int32))+1) * sizeof(char) );
-                 XP_STRCPY( pNode->pData, (char *)data.data + 4*sizeof(int32) );
-              }
-              else
-              {
-                #if 0
-                 /*
-                 // The entry/record is of the old format i.e., no title data available
-                 // Note this is only for internal sorting to keep unititled records at bottom of A->Z sort
-                 */
-                 pNode->pData = XP_ALLOC( (XP_STRLEN("~~")+1) * sizeof(char) );
-                 XP_STRCPY( pNode->pData, "~~" );                 
-                #else
-                 /*
-                 // Since there is no title available from the old format, let's try and pull
-                 // a meaningful title from the URL.
-                 */
-                 char *pszTitle = GH_GetTitleFromURL( key.data );
-                 pNode->pData = XP_ALLOC( (XP_STRLEN( pszTitle )+1) * sizeof(char) );
-                 XP_STRCPY( pNode->pData, pszTitle );
-                 pszTitle = strrchr( pNode->pData, '/' );
-                 if( pszTitle )
-                 {
-				   /* Remove the trailing slash from the title. */
-				   *pszTitle = 0;
-                 }
-                #endif
-              }
-              break;
-           }
-
-           case eGH_VisitCountSort:           
-           {
-              if( data.size > sizeof(int32) )
-              {
-                 /* The entry/record is of the new format i.e., record has a visit count */
-
-                 pNode->pData = XP_ALLOC( sizeof(int32) );
-                 COPY_INT32( pNode->pData, (int8 *)data.data + 2*sizeof(int32) );
-              }
-              else
-              {
-                 /* The entry/record is of the old format i.e., no visit count available */
-                 
-                 pNode->pData = XP_ALLOC( sizeof(int32) );
-                 *(int32 *)pNode->pData = 1;
-              }
-              break;
-           }
-
-           case eGH_FirstDateSort:           
-           {
-              if( data.size > sizeof(int32) )
-              {
-                 /* The entry/record is of the new format */
-
-                 int32 date;
-                 COPY_INT32( &date, data.data );
-                 
-                 pNode->pData = XP_ALLOC( sizeof(int32) );
-                 
-                 COPY_INT32( pNode->pData, (int8 *)data.data + sizeof(int32) );
-                 
-                 break;
-              }
-              
-           }
-           /* Fall through - old format, sort by last_accessed */
-           case eGH_LastDateSort:           
-           default:           
-           {
-              /* Note the last_accessed field is at the beginning of the data regardless of new/old format */
-              
-              int32 date;
-              COPY_INT32( &date, data.data );
-              
-              pNode->pData = XP_ALLOC( sizeof(int32) );
-              
-              COPY_INT32( pNode->pData, (int8 *)data.data );
-              
-              break;
-           }
+           continue;
         }
         
         ((gh_HistList XP_HUGE **)pBase)[hGHContext->uNumRecords] = pNode;
@@ -1929,7 +1926,13 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
         if( !(hGHContext->uNumRecords % SORT_ARRAY_GROW_SIZE) )
         {
            #ifndef XP_WIN16
-            pBase = (void *)XP_REALLOC( pBase, (hGHContext->uNumRecords + SORT_ARRAY_GROW_SIZE)*sizeof(gh_HistList *) );
+            void *pGrown = XP_REALLOC( pBase, (hGHContext->uNumRecords + SORT_ARRAY_GROW_SIZE)*sizeof(gh_HistList *) );
+            if( !pGrown )
+            {
+               /* Out of memory: show the records we already have. */
+               break;
+            }
+            pBase = pGrown;
            #else
             pBuf = (void *)XP_HUGE_ALLOC( (hGHContext->uNumRecords + SORT_ARRAY_GROW_SIZE)*sizeof(gh_HistList *) );
             XP_HUGE_MEMCPY( pBuf, pBase, hGHContext->uNumRecords * sizeof(gh_HistList *) );
@@ -2105,6 +2108,8 @@ GH_ReleaseContext( GHHANDLE pContext, Bool bReleaseUR )
    {
       GH_ReleaseURContext( hGHContext->pURContext );
    }
+
+   XP_FREE( hGHContext );
 }
 
 PUBLIC uint32 
@@ -2575,12 +2580,23 @@ GH_CreateRecordNode( DBT *pKey, DBT *pData )
    }
    
    pRecordNode = XP_ALLOC( sizeof(gh_RecordList) );
+   if( !pRecordNode )
+   {
+      return NULL;
+   }
    
    pRecordNode->key.data  = XP_ALLOC( pKey->size );
+   pRecordNode->data.data = XP_ALLOC( pData->size );
+   if( !pRecordNode->key.data || !pRecordNode->data.data )
+   {
+      XP_FREEIF( pRecordNode->key.data );
+      XP_FREEIF( pRecordNode->data.data );
+      XP_FREE( pRecordNode );
+      return NULL;
+   }
    XP_MEMCPY( pRecordNode->key.data, pKey->data, pKey->size );   
    pRecordNode->key.size = pKey->size;
    
-   pRecordNode->data.data = XP_ALLOC( pData->size );
    XP_MEMCPY( pRecordNode->data.data, pData->data, pData->size );   
    pRecordNode->data.size = pData->size;
 
@@ -2604,8 +2620,13 @@ GH_PushRecord( gh_RecordList **ppRecordList, gh_RecordList *pRecordNode )
 PRIVATE void 
 GH_PushGroupUndo( gh_URContext *pURContext, gh_RecordList *pRecordNode )
 {
-   if( !pURContext || !pURContext->pUndoList || !pRecordNode )
+   if( !pRecordNode )
    {
+       return;
+   }
+   if( !pURContext || !pURContext->pUndoList )
+   {
+       GH_DeleteRecordList( pRecordNode );
        return;
    }
    
@@ -2623,6 +2644,11 @@ GH_CreateURNode( gh_RecordList *pRecordList )
    }
    
    pURNode = XP_ALLOC( sizeof(gh_URList) );
+   if( !pURNode )
+   {
+      GH_DeleteRecordList( pRecordList );
+      return NULL;
+   }
    pURNode->pURItem = pRecordList;
    pURNode->pNext   = NULL;
    

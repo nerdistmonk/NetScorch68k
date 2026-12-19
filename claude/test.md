@@ -46,9 +46,9 @@ A new session starts with nothing installed. You need:
    `IICI.rom`, `SYSTEM7.bz2` (the System 7.6.1 disk, unpacks to
    `system7.img`) and `devkit.bz2` (Apple's headers and libraries as an HFS
    image, `devkit.img`). Unpack them into a work folder such as `/root/work`.
-   Two more uploads are only for reference: the original June 1998 source
-   drop (`mozilla-19980603.sit.bin`, unpack with `unar`; needed only to
-   bring over a file the repo left out) and the Inside Macintosh books.
+   One more upload is only for reference: the Inside Macintosh books.
+   The original June 1998 source drop isn't used any more (see
+   `plan.md`).
 2. **Host packages:** `apt install cmake gcc p7zip-full unar hfsutils hfsprogs xvfb
    xdotool imagemagick gdb-multiarch`. The build uses the host's gcc for
    one small tool, `rsrcpad`.
@@ -68,9 +68,17 @@ A new session starts with nothing installed. You need:
     cmake -DCMAKE_TOOLCHAIN_FILE=<retro68>/m68k-apple-macos/cmake/retro68.toolchain.cmake -B build .
     make -C build -j$(nproc)
 
-The whole app, Netscape's code included, builds with `-Wall -Wextra` and
-must stay warning-free. Check with
+The whole app, Netscape's code included, builds with `-Wall -Wextra
+-Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op` and must
+stay warning-free. Check with
 `make -C build 2>&1 | grep -c warning:` after a clean build.
+
+GCC's static analyzer (`-fanalyzer`) must be clean too. It is opt-in, as
+it makes the build about four times slower: configure a second folder
+with `-DANALYZE=ON` (same toolchain file) and build it after changing C
+code. Fix what it finds with real checks or restructuring, not by turning
+a warning off. Its findings depend on its budget, so an edit can bring up
+a new one somewhere else nearby.
 
 ## Run
 
@@ -283,8 +291,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   whole repo path matches REGEX (e.g. `'lib/layout/layform\.c'`; a
   bare `layform` matches nothing) with their real compile line, without `-w` and
   with FLAGS (e.g. `-Wreturn-type`, `-Wall -Wextra`), and print the
-  warnings. The Mac build already uses `-Wall -Wextra`, so this is for
-  extra flags. Run after `make -C build`.
+  warnings. The Mac build already uses the flags above, so this is for
+  extra ones. Run after `make -C build`.
 - `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
   an odd offset (the cause of the -192 launch failure).
 - `modsrv.py DIR [PORT]`: a modern HTTP/1.1 server (port 8001 by
@@ -317,9 +325,12 @@ Testing section) and find its clone through `$AB_DIR` (default
   the plan's Testing section; the names it answers specially are listed
   at the top of the file.
 
-`claude/tools/icons` makes the app's icons and reads Netscape's artwork in
-the 1998 drop (`$NS1998`, default `/tmp/drop/Mac Mozilla Source/mozilla`).
-Run them from that folder; each says how to use it at the top.
+`claude/tools/icons` makes the app's icons. Run them from that folder;
+each says how to use it at the top. `toolbar.py` and `appicon.py` are
+self-contained. `docicon.py`, `derez.py`, `sheet.py` and `cicn.py` read
+Netscape's artwork from the 1998 drop (`$NS1998`, default
+`/tmp/drop/Mac Mozilla Source/mozilla`); their output is already in the
+tree, so they are needed only to redo the document icon from that art.
 
 - `toolbar.py cmd/macfe68k/toolbar.r [preview.png]`: the toolbar buttons'
   16x16 pixel art, written out as `toolbar.r`. Edit or add buttons there.
@@ -393,8 +404,9 @@ read the new line in `expected.txt` before committing it. By hand:
   diff also shows the View Source sums changed, as the port is in the
   page title. Optimised builds (`-O1`, `-O2`, with or without ASan and
   UBSan) are warning-free too.
-- **Build flags:** everything, the 1998 code included, builds with
-  `-Wall -Wextra`, warning-free; `check.sh` prints any warning.
+- **Build flags:** everything, the 1998 code included, builds with the
+  Mac build's warning flags, warning-free; `check.sh` prints any warning.
+  `-DANALYZE=ON` adds the analyzer here too, and must be clean.
 
 What it can't show:
 - **Anything the Mac does:** Open Transport timing, Mac file names (the
@@ -469,8 +481,6 @@ A behaviour found with it is still confirmed on the Mac before a fix.
 ## Facts worth knowing
 
 **The source**
-- The original June 1998 drop uses CR line endings and MacRoman. The repo
-  copy is LF. Convert any file you bring over from the drop (`tr '\r' '\n'`).
 - There is no `lib/libnet`; networking is `network/main`, `network/cache`,
   `network/protocol/*` and `network/cnvts`.
 - The client JS engine is `js/src`, not `js/ref`. Its `pr*.c` files
@@ -498,8 +508,7 @@ A behaviour found with it is still confirmed on the Mac before a fix.
   under GCC 16.0 it defined `__attribute__` away. Retro68's `pascal` is an
   attribute, so
   every Toolbox trap used the C calling convention and corrupted the stack
-  (type 3 crashes). This is fixed in the tree; watch for it in any header
-  brought over from the drop.
+  (type 3 crashes). This is fixed in the tree.
 - Retro68's C library stubs out most POSIX file calls: `stat`, `fstat`,
   `unlink`, `rename` and `mkdir` return -1 without setting errno, and
   `rmdir` is missing. `open` acts only on `O_CREAT` and `O_TRUNC` and opens

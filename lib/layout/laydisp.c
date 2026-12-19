@@ -70,6 +70,8 @@ lo_NormalizeStartAndEndOfSelection(LO_TextStruct *text, int32 *start,
 	int n;
 	int16 charset;
 
+	*start = 0;
+	*end = text->text_len - 1;
 	if (text->ele_attrmask & LO_ELE_SELECTED)
 	{
 		if (text->sel_start < 0)

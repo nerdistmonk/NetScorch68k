@@ -121,64 +121,64 @@ JS_ConvertArguments(JSContext *cx, uintN argc, jsval *argv, const char *format,
 				   JS_GetFunctionName(fun),
 				   argc, (argc == 1) ? "" : "s");
 		}
-		return JS_FALSE;
+		goto bad;
 	    }
 	    break;
 	}
     	switch (*cp) {
     	  case 'b':
 	    if (!js_ValueToBoolean(cx, argv[i], va_arg(ap, JSBool *)))
-	    	return JS_FALSE;
+	    	goto bad;
 	    break;
     	  case 'c':
 	    if (!js_ValueToUint16(cx, argv[i], va_arg(ap, uint16 *)))
-	    	return JS_FALSE;
+	    	goto bad;
 	    break;
     	  case 'i':
 	    if (!js_ValueToECMAInt32(cx, argv[i], va_arg(ap, int32 *)))
-	    	return JS_FALSE;
+	    	goto bad;
 	    break;
     	  case 'u':
 	    if (!js_ValueToECMAUint32(cx, argv[i], va_arg(ap, uint32 *)))
-	    	return JS_FALSE;
+	    	goto bad;
 	    break;
     	  case 'j':
 	    if (!js_ValueToInt32(cx, argv[i], va_arg(ap, int32 *)))
-	    	return JS_FALSE;
+	    	goto bad;
 	    break;
     	  case 'd':
 	    if (!js_ValueToNumber(cx, argv[i], va_arg(ap, jsdouble *)))
-	    	return JS_FALSE;
+	    	goto bad;
 	    break;
     	  case 'I':
 	    if (!js_ValueToNumber(cx, argv[i], &d))
-	    	return JS_FALSE;
+	    	goto bad;
 	    *va_arg(ap, jsdouble *) = js_DoubleToInteger(d);
 	    break;
     	  case 's':
 	    str = js_ValueToString(cx, argv[i]);
 	    if (!str)
-	    	return JS_FALSE;
+	    	goto bad;
 	    argv[i] = STRING_TO_JSVAL(str);
 	    *va_arg(ap, char **) = JS_GetStringBytes(str);
 	    break;
     	  case 'S':
 	    str = js_ValueToString(cx, argv[i]);
 	    if (!str)
-	    	return JS_FALSE;
+	    	goto bad;
 	    argv[i] = STRING_TO_JSVAL(str);
 	    *va_arg(ap, JSString **) = str;
 	    break;
     	  case 'o':
 	    if (!js_ValueToObject(cx, argv[i], &obj))
-	    	return JS_FALSE;
+	    	goto bad;
 	    argv[i] = OBJECT_TO_JSVAL(obj);
 	    *va_arg(ap, JSObject **) = obj;
 	    break;
     	  case 'f':
 	    fun = js_ValueToFunction(cx, &argv[i], JS_FALSE);
 	    if (!fun)
-	    	return JS_FALSE;
+	    	goto bad;
 	    argv[i] = OBJECT_TO_JSVAL(fun->object);
 	    *va_arg(ap, JSFunction **) = fun;
 	    break;
@@ -189,12 +189,16 @@ JS_ConvertArguments(JSContext *cx, uintN argc, jsval *argv, const char *format,
 	    break;
     	  default:
 	    JS_ReportError(cx, "invalid format character %c", *cp);
-	    return JS_FALSE;
+	    goto bad;
     	}
     	i++;
     }
     va_end(ap);
     return JS_TRUE;
+
+bad:
+    va_end(ap);
+    return JS_FALSE;
 }
 
 JS_PUBLIC_API(JSBool)
@@ -210,6 +214,7 @@ JS_ConvertValue(JSContext *cx, jsval v, JSType type, jsval *vp)
     switch (type) {
       case JSTYPE_VOID:
 	*vp = JSVAL_VOID;
+	ok = JS_TRUE;
 	break;
       case JSTYPE_OBJECT:
 	ok = js_ValueToObject(cx, v, &obj);
@@ -344,7 +349,8 @@ JS_TypeOfValue(JSContext *cx, jsval v)
 	type = JSTYPE_NUMBER;
     } else if (JSVAL_IS_STRING(v)) {
 	type = JSTYPE_STRING;
-    } else if (JSVAL_IS_BOOLEAN(v)) {
+    } else {
+	PR_ASSERT(JSVAL_IS_BOOLEAN(v));
 	type = JSTYPE_BOOLEAN;
     }
     return type;

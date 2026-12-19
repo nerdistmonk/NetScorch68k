@@ -79,7 +79,7 @@ LO_GetBookmarkIconURLForPage(MWContext *context, BMIconType type)
 
 	if(type == SMALL_BM_ICON)
 		return top_state->small_bm_icon;
-	else if(type == SMALL_BM_ICON)
+	else if(type == LARGE_BM_ICON)
 		return top_state->large_bm_icon;
 
 	return NULL;
@@ -301,7 +301,7 @@ lo_parse_style_RGB_functional_notation(char *rgb,
 #define _RGB "rgb"
     if(!strncasecomp(rgb, _RGB, sizeof(_RGB)-1))
     {
-        char *end;
+        char *rgb_end;
 
         /* go past "RGB" */
         rgb += sizeof(_RGB)-1;
@@ -316,9 +316,9 @@ lo_parse_style_RGB_functional_notation(char *rgb,
 		/* kill any more spaces */
 		while(XP_IS_SPACE(*rgb)) rgb++;
 
-        end = &rgb[XP_STRLEN(rgb)-1];
-        if(*end == ')')
-            *end = '\0';
+        rgb_end = &rgb[XP_STRLEN(rgb)-1];
+        if(*rgb_end == ')')
+            *rgb_end = '\0';
     }
 
 	value = XP_STRTOK(rgb, ",");
@@ -1741,7 +1741,7 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	{
 		char *new_str;
 		char *map_name;
-		char *tptr;
+		char *map_ptr;
 
 		map_name = NULL;
 		PA_LOCK(str, char *, buff);
@@ -1774,16 +1774,16 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		if ((new_str != NULL)&&
 			(lo_IsAnchorInDoc(state, new_str) != FALSE))
 		{
-			tptr = strrchr(new_str, '#');
-			if (tptr == NULL)
+			map_ptr = strrchr(new_str, '#');
+			if (map_ptr == NULL)
 			{
-				tptr = new_str;
+				map_ptr = new_str;
 			}
 			else
 			{
-				tptr++;
+				map_ptr++;
 			}
-			map_name = XP_STRDUP(tptr);
+			map_name = XP_STRDUP(map_ptr);
 			XP_FREE(new_str);
 		}
 		/*
@@ -2385,7 +2385,7 @@ lo_FinishImage(MWContext *context, lo_DocState *state, LO_ImageStruct *image)
 		 * Append a dummy layout element in the line list.  When the relayout engine
 		 * will see this dummy element, it will call lo_LayoutFloatImage()
 		 */
-		lo_AppendFloatInLineList( state, (LO_Element *) image, NULL );
+		lo_AppendFloatInLineList( context, state, (LO_Element *) image, NULL );
 		
 		lo_LayoutFloatImage( context, state, image, TRUE);
 		
@@ -2749,6 +2749,9 @@ static void
 lo_image_pixmap_update(MWContext *context, LO_ImageStruct *lo_image,
                        IL_Rect *update_rect)
 {
+    if (!lo_image)
+        return;
+
     /* This lo_image cannot correspond to an icon since we are receiving
        pixmap update messages. */
     lo_image->is_icon = FALSE;
@@ -3037,10 +3040,10 @@ lo_ImageObserver(XP_Observable observable, XP_ObservableMsg message,
 #endif /* MOCHA */
     (void)observable;
 
-    if (image_obs_closure) {
-        context = image_obs_closure->context;
-        lo_image = image_obs_closure->lo_image;
-    }
+    if (!image_obs_closure)
+        return;
+    context = image_obs_closure->context;
+    lo_image = image_obs_closure->lo_image;
 
     /* The lo_image may not have a valid image handle at this point, or
        the image's URL property may have been changed in JavaScript,
@@ -3195,7 +3198,7 @@ MODULE_PRIVATE int PR_CALLBACK lo_AutoloadPrefChangedFunc(const char *pref,
 MODULE_PRIVATE int PR_CALLBACK lo_AutoloadPrefChangedFunc(const char *pref,
                                                           void *data) 
 {
-	int status;
+	int status = PREF_OK;
 	(void)data;
 
 	if (!XP_STRCASECMP(pref,"general.always_load_images")) 

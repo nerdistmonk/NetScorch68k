@@ -411,9 +411,9 @@ PR_IMPLEMENT(PRStatus) PR_AddWaitFileDesc(
     PR_NotifyCondVar(group->new_business);  /* tell the world */
     rv = (_prmw_success == hrv) ? PR_SUCCESS : PR_FAILURE;
     
-failed_init:
 invalid_state:
     PR_Unlock(group->ml);
+failed_init:
     return rv;
 }  /* PR_AddWaitFileDesc */
 

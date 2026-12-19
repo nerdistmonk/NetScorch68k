@@ -2077,20 +2077,36 @@ static void LeftAppendNode(css_node head, css_node new_node)
 
 static css_node NewDeclarationNode(int node_id, char *ss, char *prop)
 {
-    css_node value, expression, property;
-    value = NewNode(node_id, ss, NULL, NULL);
-    expression = NewNode(NODE_EXPR, NULL, NULL, value);
-    property = NewNode(NODE_PROPERTY, prop, NULL, NULL);
-    return NewNode(NODE_DECLARATION_PROPERTY_EXPR, NULL, property, expression);
+    css_node value = NewNode(node_id, ss, NULL, NULL);
+
+    if (value == NULL)
+        return NULL;
+    return NewComponentNode(value, prop);
 }
 
 
+/* Takes value: it is freed if the declaration can't be made. */
 static css_node NewComponentNode(css_node value, char *prop)
 {
-    css_node expression, property;
+    css_node expression, property, declaration;
+
     expression = NewNode(NODE_EXPR, NULL, NULL, value);
+    if (expression == NULL) {
+        css_FreeNode(value);
+        return NULL;
+    }
     property = NewNode(NODE_PROPERTY, prop, NULL, NULL);
-    return NewNode(NODE_DECLARATION_PROPERTY_EXPR, NULL, property, expression);
+    if (property == NULL) {
+        css_FreeNode(expression);
+        return NULL;
+    }
+    declaration = NewNode(NODE_DECLARATION_PROPERTY_EXPR, NULL, property,
+                          expression);
+    if (declaration == NULL) {
+        css_FreeNode(property);
+        css_FreeNode(expression);
+    }
+    return declaration;
 }
 
 
@@ -2389,16 +2405,26 @@ static void css_overflow(const char *message, short **yyss1, int yyss1_size,
         yyvs2 = XP_ALLOC(new_size * sizeof(YYSTYPE));
         if (yyvs2)
             (void) memcpy((void *)yyvs2, (void *) *yyvs1, yyvs1_size);
+        if (!yyss2 || !yyvs2) {
+            XP_FREEIF(yyss2);
+            XP_FREEIF(yyvs2);
+            return;
+        }
     } else {
+        /* A successful realloc may move and free the old block, so
+           store each result as soon as it succeeds. */
         yyss2 = (short *) XP_REALLOC(*yyss1, new_size * sizeof(short));
+        if (!yyss2)
+            return;
+        *yyss1 = yyss2;
         yyvs2 = XP_REALLOC(*yyvs1, new_size * sizeof(YYSTYPE));
+        if (!yyvs2)
+            return;
     }
 
-    if (yyss2 && yyvs2) {
-        *yyss1 = yyss2;
-        *yyvs1 = yyvs2;
-        *yystacksize = new_size;
-    }
+    *yyss1 = yyss2;
+    *yyvs1 = yyvs2;
+    *yystacksize = new_size;
 
     /* Any failure to allocate will be noticed by the caller. */
 }

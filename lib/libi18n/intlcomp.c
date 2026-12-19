@@ -74,32 +74,32 @@ PRIVATE void intl_caseless_normalize(int16 csid, unsigned char* str)
 	{
 		/*	for multibyte csid */
 		DoubleByteToLowerMap *db_tolowermap = INTL_GetDoubleByteToLowerMap(csid);
-		unsigned char *p;
+		unsigned char *dp;
 		int l;
-		for(p = str; *p != 0; p += l)
+		for(dp = str; *dp != 0; dp += l)
 		{
-			l = INTL_CharLen(csid ,p);	/* *** FIX ME: IMPROVE PERFORMANCE */
+			l = INTL_CharLen(csid ,dp);	/* *** FIX ME: IMPROVE PERFORMANCE */
 			switch(l)
 			{
 			case 1:
-				*p = INTL_SingleByteToLower(sb_tolowermap, *p);
+				*dp = INTL_SingleByteToLower(sb_tolowermap, *dp);
 				break;
 			case 2:
-				if(0 == *(p+1))
+				if(0 == *(dp+1))
 				{
 					/* Check weather we hit partial characters. This happen when we use wrong csid */
 					/* However, we should not pass array bondary even we use wrong csid */
 					XP_ASSERT(FALSE);
 					return;	/* get partial characters, return */
 				}
-				INTL_DoubleByteToLower(db_tolowermap, p, p);
+				INTL_DoubleByteToLower(db_tolowermap, dp, dp);
 				break;
 			default:
 				{
 					unsigned char *ck;
 					/* Check weather we hit partial characters. This happen when we use wrong csid */
 					/* However, we should not pass array bondary even we use wrong csid */
-					for(ck = p+l-1; ck != p ;ck--)
+					for(ck = dp+l-1; ck != dp ;ck--)
 					{
 						if(0 == *ck)
 						{

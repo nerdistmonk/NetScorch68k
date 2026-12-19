@@ -6356,21 +6356,14 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				{
 				  clear_type = LO_CLEAR_TO_RIGHT;
 				}
-				else if (pa_TagEqual("all", clear_str))
+				else if (pa_TagEqual("all", clear_str) ||
+					 pa_TagEqual("both", clear_str))
 				{
 				  clear_type = LO_CLEAR_TO_BOTH;
-				}
-				else if (pa_TagEqual("both", clear_str))
-				{
-				  clear_type = LO_CLEAR_TO_BOTH;
-				}
-				else if (pa_TagEqual("none", clear_str))
-			    {
-				  clear_type = LO_CLEAR_NONE;
 				}
 				else
 				{
-				  /* default to clear none  */
+				  /* "none", and the default  */
 				  clear_type = LO_CLEAR_NONE;
 				}
 				PA_UNLOCK(buff);
@@ -6456,28 +6449,13 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		case P_BODY:
 			/*
 			 * The start of BODY definitely ends
-			 * the HEAD section of the HTML and starts the BODY
-			 * Only process this body tag if we aren't already
-			 * in a body.
+			 * the HEAD section of the HTML and starts the BODY.
+			 * Later bodies are processed too, to pick up
+			 * attributes the first body didn't set.
 			 */
-			if (state->top_state->in_body == FALSE)
-			{
-				state->top_state->in_head = FALSE;
-				state->top_state->in_body = TRUE;
-
-				lo_ProcessBodyTag(context, state, tag);
-			}
-			else
-			{
-				state->top_state->in_head = FALSE;
-				state->top_state->in_body = TRUE;
-				/*
-				 * We now process later bodies just to
-				 * see if they set attributes not set by
-				 * the first body.
-				 */
-				lo_ProcessBodyTag(context, state, tag);
-			}
+			state->top_state->in_head = FALSE;
+			state->top_state->in_body = TRUE;
+			lo_ProcessBodyTag(context, state, tag);
 			break;
 
 		/*
@@ -6536,7 +6514,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				PA_Block buff3;
 				char *name;
 				char *value;
-				char *tptr;
+				char *link_ptr;
 
 				buff = lo_FetchParamValue(context, tag, "rel");
 				if (buff != NULL)
@@ -6575,12 +6553,12 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				     * Lou needs a colon on the end of
 				     * the name.
 				     */
-				    PA_LOCK(tptr, char *, buff);
-				    buff3 = PA_ALLOC(XP_STRLEN(tptr) + 2);
+				    PA_LOCK(link_ptr, char *, buff);
+				    buff3 = PA_ALLOC(XP_STRLEN(link_ptr) + 2);
 				    if (buff3 != NULL)
 				    {
 					PA_LOCK(name, char *, buff3);
-					XP_STRCPY(name, tptr);
+					XP_STRCPY(name, link_ptr);
 					XP_STRCAT(name, ":");
 					PA_UNLOCK(buff);
 					PA_FREE(buff);
@@ -7924,7 +7902,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			if (state->top_state->in_head != FALSE)
 			{
 			    char *tdata;
-			    char *tptr;
+			    char *text_ptr;
 			    char tchar;
 
 			    PA_LOCK(tdata, char *, tag->data);
@@ -7942,13 +7920,13 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			     * Remove the unknown tag name from any attributes
 			     * it might have.
 			     */
-			    tptr = tdata;
-			    while ((!XP_IS_SPACE(*tptr))&&(*tptr != '>'))
+			    text_ptr = tdata;
+			    while ((!XP_IS_SPACE(*text_ptr))&&(*text_ptr != '>'))
 			    {
-				tptr++;
+				text_ptr++;
 			    }
-			    tchar = *tptr;
-			    *tptr = '\0';
+			    tchar = *text_ptr;
+			    *text_ptr = '\0';
 
 			    /*
 			     * Save the unknown tag name to match to its
@@ -7977,7 +7955,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				}
 			    }
 
-			    *tptr = tchar;
+			    *text_ptr = tchar;
 			    PA_UNLOCK(tag->data);
 			}
 			break;
@@ -8179,28 +8157,34 @@ void lo_PreLayoutTag(MWContext * context, lo_DocState *state, PA_Tag *tag)
 #ifdef OJI
 static void lo_AddParam(PA_Tag* tag, char* aName, char* aValue)
 {
-	uint32 nameLen, valueLen, oldTagLen, newTagLen;
+	size_t nameLen, valueLen, oldTagLen, newTagLen;
 	char* tagData;
+	char* p;
 
 	nameLen = XP_STRLEN(aName);
 	valueLen = XP_STRLEN(aValue);
 	oldTagLen = XP_STRLEN((char*)(tag->data));
+	if (oldTagLen == 0)
+		return;
+	/* Replace the trailing '>' with " aName=aValue>". */
 	newTagLen = oldTagLen + nameLen + valueLen + 2;
 
-	tag->data = XP_REALLOC(tag->data, newTagLen+1);
+	tagData = (char*)XP_REALLOC(tag->data, newTagLen+1);
+	if (tagData == NULL)
+		return;
+	tag->data = (PA_Block)tagData;
 
-	/* Remove the '>' character */
-	tagData = (char*)(tag->data);
-	tagData[oldTagLen-1] = 0;
+	p = tagData + oldTagLen - 1;
+	*p++ = ' ';
+	XP_MEMCPY(p, aName, nameLen);
+	p += nameLen;
+	*p++ = '=';
+	XP_MEMCPY(p, aValue, valueLen);
+	p += valueLen;
+	*p++ = '>';
+	*p = '\0';
 
-	/* Add "aName=aValue" */
-	XP_STRCAT(tagData, " ");
-	XP_STRCAT(tagData, aName);
-	XP_STRCAT(tagData, "=");
-	XP_STRCAT(tagData, aValue);
-	XP_STRCAT(tagData, ">");
-
-	tag->data_len = newTagLen;
+	tag->data_len = (int32)newTagLen;
 }
 #endif /* OJI */
 

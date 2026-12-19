@@ -906,7 +906,7 @@ __ibitmap(HTAB *hashp, int pnum, int nbits, int ndx)
 	uint32 *ip;
 	int clearbytes, clearints;
 
-	if ((ip = (uint32 *)malloc(hashp->BSIZE)) == NULL)
+	if ((ip = (uint32 *)malloc(hashp->BSIZE / sizeof(uint32) * sizeof(uint32))) == NULL)
 		return (1);
 	hashp->nmaps++;
 	clearints = ((nbits - 1) >> INT_BYTE_SHIFT) + 1;
@@ -1200,7 +1200,8 @@ fetch_bitmap(HTAB *hashp, uint32 ndx)
 {
 	if (ndx >= (uint32)hashp->nmaps)
 		return (NULL);
-	if ((hashp->mapp[ndx] = (uint32 *)malloc(hashp->BSIZE)) == NULL)
+	if ((hashp->mapp[ndx] =
+	    (uint32 *)malloc(hashp->BSIZE / sizeof(uint32) * sizeof(uint32))) == NULL)
 		return (NULL);
 	if (__get_page(hashp,
 	    (char *)hashp->mapp[ndx], hashp->BITMAPS[ndx], 0, 1, 1)) {

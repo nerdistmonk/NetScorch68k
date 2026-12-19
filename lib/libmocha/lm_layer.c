@@ -772,11 +772,11 @@ layer_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
         
     case LAYER_VISIBILITY:
     {
-        JSBool hidden, inherit;
+        JSBool is_hidden, inherit;
 
         if (JSVAL_IS_BOOLEAN(*vp)) {
-            hidden = (JSBool)(!JSVAL_TO_BOOLEAN(*vp));
-            CL_ChangeLayerFlag(layer, CL_HIDDEN, (PRBool)hidden);
+            is_hidden = (JSBool)(!JSVAL_TO_BOOLEAN(*vp));
+            CL_ChangeLayerFlag(layer, CL_HIDDEN, (PRBool)is_hidden);
         } else {
             JSString *str;
             const char *visibility;
@@ -785,17 +785,17 @@ layer_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
                 goto error_exit;
             visibility = JS_GetStringBytes(str);
             /* Accept "hidden" or "hide" */
-            hidden = (JSBool)(!XP_STRNCASECMP(visibility, "hid", 3));
+            is_hidden = (JSBool)(!XP_STRNCASECMP(visibility, "hid", 3));
             inherit = (JSBool)(!XP_STRCASECMP(visibility, "inherit"));
 
-            if (!hidden && !inherit &&
+            if (!is_hidden && !inherit &&
                 XP_STRCASECMP(visibility, "show") &&
                 XP_STRCASECMP(visibility, "visible")) {
                 JS_ReportError(cx,
                                "Layer visibility property must be set to "
                                "one of 'hide', 'show' or 'inherit'");
             }
-            CL_ChangeLayerFlag(layer, CL_HIDDEN, (PRBool)hidden);
+            CL_ChangeLayerFlag(layer, CL_HIDDEN, (PRBool)is_hidden);
             CL_ChangeLayerFlag(layer, CL_OVERRIDE_INHERIT_VISIBILITY,
                                (PRBool)!inherit);
         }
@@ -1910,6 +1910,7 @@ lm_RestoreLayerState(MWContext *context, int32 layer_id,
      * Get the mocha object associated with this layer, since it's been
      * preserved across a resize_relayout.
      */
+    obj = NULL;
     map = lm_GetIdToObjectMap(decoder);
     if (map)
         obj = (JSObject *)PR_HashTableLookup(map,
@@ -2431,8 +2432,7 @@ lm_SendLayerLoadEvent(MWContext *context, int32 event, int32 layer_id,
           
           (void) lm_SendEvent(context, obj, pEvent, &rval);
 
-          if (!pEvent->saved)
-              XP_FREE(pEvent);
+          lm_DropEvent(pEvent);
           break;
       case EVENT_ABORT:
           break;

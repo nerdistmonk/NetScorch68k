@@ -1774,24 +1774,24 @@ Date(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     } else {
         jsdouble array[MAXARGS];
         uintN loop;
-        jsdouble d;
+        jsdouble argd;
         jsdouble day;
         jsdouble time;
 
         for (loop = 0; loop < MAXARGS; loop++) {
             if (loop < argc) {
-                if (!js_ValueToNumber(cx, argv[loop], &d))
+                if (!js_ValueToNumber(cx, argv[loop], &argd))
                     return JS_FALSE;
                 /* if any arg is NaN, make a NaN date object
                    and return */
-                if (!JSDOUBLE_IS_FINITE(d)) {
+                if (!JSDOUBLE_IS_FINITE(argd)) {
                     date = date_constructor(cx, obj);
                     if (!date)
                         return JS_FALSE;
                     *date = *(cx->runtime->jsNaN);
                     return JS_TRUE;
                 }
-                array[loop] = js_DoubleToInteger(d);
+                array[loop] = js_DoubleToInteger(argd);
             } else {
                 array[loop] = 0;
             }

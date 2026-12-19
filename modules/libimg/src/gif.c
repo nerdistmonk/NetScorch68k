@@ -199,6 +199,23 @@ gif_struct {
     int destroy_pending;        /* Stream has ended */
 } gif_struct;
 
+static int
+gif_state_reads_data(gstate state)
+{
+    switch (state) {
+    case gif_gather:
+    case gif_delay:
+    case gif_init:
+    case gif_done:
+    case gif_oom:
+    case gif_error:
+    case gif_wait_for_buffer_full:
+        return 0;
+    default:
+        return 1;
+    }
+}
+
 /* Gather n characters from the input stream and then enter state s. */
 #define GETN(n,s)                                                             \
 do {gs->state=gif_gather; gs->gather_request_size = (n);                      \
@@ -500,6 +517,17 @@ il_gif_init(il_container *ic)
 	gs = XP_NEW_ZAP(gif_struct);
 	if (gs) 
 	{
+		/* LZW decoder tables, freed by il_gif_abort() */
+		gs->prefix = (uint16 *)XP_CALLOC(MAX_BITS, sizeof(uint16));
+		gs->suffix = (uint8 *)XP_CALLOC(MAX_BITS, sizeof(uint8));
+		gs->stack  = (uint8 *)XP_CALLOC(MAX_BITS, sizeof(uint8));
+		if (!gs->prefix || !gs->suffix || !gs->stack) {
+			XP_FREEIF(gs->prefix);
+			XP_FREEIF(gs->suffix);
+			XP_FREEIF(gs->stack);
+			XP_FREE(gs);
+			return 0;
+		}
 		ic->ds = gs;
 		gs->state = gif_init;
 		gs->post_gather_state = gif_error;
@@ -774,6 +802,12 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
 	{
 		ILTRACE(9,("il:gif: state %d len %d buf %u p %u q %u ep %u",
                    gs->state,len,buf,p,q,ep));
+
+        /* Every data state is entered straight from a gather, which
+           points q at the gathered bytes. */
+        if (!q && gif_state_reads_data(gs->state))
+            gs->state = gif_error;
+
 		switch(gs->state)
 		{
         case gif_lzw:
@@ -787,7 +821,7 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
 		
         case gif_lzw_start:
         {
-            int i, status;
+            int i;
 
             cmap->map = gs->is_local_colormap_defined ?
                 gs->local_colormap : gs->global_colormap;
@@ -820,21 +854,6 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
             gs->codemask = (1 << gs->codesize) - 1;
 
             gs->datum = gs->bits = 0;
-
-			if (!gs->prefix)		
-                gs->prefix = (uint16 *)XP_CALLOC(MAX_BITS, sizeof(uint16));
-            if (!gs->suffix)
-                gs->suffix = ( uint8 *)XP_CALLOC(MAX_BITS, sizeof(uint8));
-            if (!gs->stack)
-                gs->stack  = ( uint8 *)XP_CALLOC(MAX_BITS, sizeof(uint8));
-					
-            if( !gs->prefix || !gs->suffix || !gs->stack)
-            {
-                /* complete from abort will free prefix & suffix */
-                ILTRACE(0,("il:gif: MEM stack"));
-                gs->state=gif_oom;
-                break;
-            }
 
             if(gs->clear_code >= MAX_BITS)
             {
@@ -1007,10 +1026,10 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
 
         case gif_extension:
         {
-            int len = gs->count = q[1];
+            int ext_len = gs->count = q[1];
             gstate es = gif_skip_block;
 
-            ILTRACE(2,("il:gif: %d byte extension %x", len, (int)*q));
+            ILTRACE(2,("il:gif: %d byte extension %x", ext_len, (int)*q));
             switch(*q)
             {
             case 0xf9:
@@ -1030,8 +1049,8 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
                 break;
             }
             
-            if (len)
-                GETN(len, es);
+            if (ext_len)
+                GETN(ext_len, es);
             else
                 GETN(1, gif_image_start);
         }

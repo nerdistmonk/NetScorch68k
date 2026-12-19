@@ -91,14 +91,21 @@ fe_MakeSaveAsStream (int         format_out,
 
     PR_snprintf(filename, sizeof(filename), "foo%d.unknown",count++);
     fp = fopen(filename,"w");
+    if (fp == NULL)
+        return(NULL);
 
     stream = PR_NEW(NET_StreamClass);
-    if(stream == NULL) 
+    if(stream == NULL) {
+        fclose(fp);
         return(NULL);
+    }
 
     obj = PR_NEW(DataObject);
-    if (obj == NULL) 
+    if (obj == NULL) {
+        PR_Free(stream);
+        fclose(fp);
         return(NULL);
+    }
     
     stream->name           = "FileWriter";
     stream->complete       = (MKStreamCompleteFunc) net_SaveToDiskComplete;

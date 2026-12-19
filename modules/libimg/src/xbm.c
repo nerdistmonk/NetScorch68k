@@ -356,6 +356,14 @@ int il_xbm_write(il_container *ic, const unsigned char *buf, int32 len)
     {
 		ILTRACE(9,("il:xbm: state %d len %d buf %u p %u ep %u",xs->state,len,buf,p,ep));
 
+		/* These states consume what xbm_gather just pointed q at. */
+		if (q == NULL &&
+		    (xs->state == xbm_hex || xs->state == xbm_width ||
+		     xs->state == xbm_height))
+		{
+			xs->state = xbm_error;
+		}
+
 		switch(xs->state)
        	{
 			case xbm_data:

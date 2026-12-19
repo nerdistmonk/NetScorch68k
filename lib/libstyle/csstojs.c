@@ -421,14 +421,17 @@ static void StyleBufferWrite(char * str, int len, StyleBuffer sb)
         }
     }
 
-    if (sb->buffer_count + len > sb->buffer_size) {
-        sb->buffer = (char *)
-            XP_REALLOC(sb->buffer, sb->buffer_size + STYLE_INCR_BUFSIZ);
-        if (sb->buffer) {
-            sb->buffer_size += STYLE_INCR_BUFSIZ;
-        } else {
-            sb->buffer_size = sb->buffer_count = 0;
-        }
+    if (sb->buffer && sb->buffer_count + len > sb->buffer_size) {
+        int32 new_size = sb->buffer_size;
+        char *grown;
+
+        while (sb->buffer_count + len > new_size)
+            new_size += STYLE_INCR_BUFSIZ;
+        grown = (char *) XP_REALLOC(sb->buffer, new_size);
+        if (grown == NULL)
+            return;
+        sb->buffer = grown;
+        sb->buffer_size = new_size;
     }
 
     if (sb->buffer_count + len <= sb->buffer_size) {

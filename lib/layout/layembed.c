@@ -894,7 +894,7 @@ lo_FinishEmbed(MWContext *context, lo_DocState *state, LO_EmbedStruct *embed)
 		embed->objTag.next = state->float_list;
 		state->float_list = (LO_Element *)embed;
 
-		lo_AppendFloatInLineList(state, (LO_Element*)embed, NULL);
+		lo_AppendFloatInLineList(context, state, (LO_Element*)embed, NULL);
 
 		lo_LayoutFloatEmbed(context, state, embed, TRUE);
 
@@ -1007,8 +1007,6 @@ LO_CopySavedEmbedData(MWContext *context, SHIST_SavedData *saved_data)
 	lo_DocState *state;
 	lo_SavedEmbedListData *embed_list, *new_embed_list;
 	lo_EmbedDataElement *embed_data_list, *new_embed_data_list;
-	PA_Block old_embed_data_list = NULL;
-	int32 old_count = 0;
 	int32 index;
 
 	/*
@@ -1032,34 +1030,35 @@ LO_CopySavedEmbedData(MWContext *context, SHIST_SavedData *saved_data)
 	if (saved_data->EmbedList == NULL)
 		saved_data->EmbedList = XP_NEW_ZAP(lo_SavedEmbedListData);
 	new_embed_list = saved_data->EmbedList;
-	
-	if (new_embed_list->embed_data_list == NULL)
+	if (new_embed_list == NULL)
 	{
-		/* Allocate new array */
-		new_embed_list->embed_data_list = PA_ALLOC(
-			embed_list->embed_count * sizeof(lo_EmbedDataElement));
-	}
-	else if (new_embed_list->embed_count < embed_list->embed_count)
-	{	
-		/* Enlarge existing array */
-		old_embed_data_list = new_embed_list->embed_data_list;
-		old_count = new_embed_list->embed_count;
-		new_embed_list->embed_data_list = PA_REALLOC(
-			new_embed_list->embed_data_list,
-			(embed_list->embed_count * sizeof(lo_EmbedDataElement)));
-	}
-
-	/*
-	 * If we ran out of memory to grow the array.
-	 */
-	if (new_embed_list->embed_data_list == NULL)
-	{
-		new_embed_list->embed_data_list = old_embed_data_list;
-		new_embed_list->embed_count = old_count;
+		PA_UNLOCK(embed_list->embed_data_list);
 		state->top_state->out_of_memory = TRUE;
 		return;
 	}
-	
+
+	if (new_embed_list->embed_data_list == NULL ||
+		new_embed_list->embed_count < embed_list->embed_count)
+	{
+		PA_Block grown;
+
+		/* Allocate a new array or enlarge the existing one. */
+		if (new_embed_list->embed_data_list == NULL)
+			grown = PA_ALLOC(embed_list->embed_count *
+				sizeof(lo_EmbedDataElement));
+		else
+			grown = PA_REALLOC(new_embed_list->embed_data_list,
+				embed_list->embed_count * sizeof(lo_EmbedDataElement));
+		if (grown == NULL)
+		{
+			/* The old array, if any, is still intact. */
+			PA_UNLOCK(embed_list->embed_data_list);
+			state->top_state->out_of_memory = TRUE;
+			return;
+		}
+		new_embed_list->embed_data_list = grown;
+	}
+
 	/*
 	 * Copy all the elements from the old array to the new one.
 	 */

@@ -396,6 +396,13 @@ JSClass lm_event_class = {
 };
 
 
+void
+lm_DropEvent(JSEvent *pEvent)
+{
+    if (pEvent && !pEvent->saved)
+	XP_FREE(pEvent);
+}
+
 static JSBool
 InitEventObject(JSContext *cx, JSObject *obj, JSEvent *pEvent)
 
@@ -404,10 +411,9 @@ InitEventObject(JSContext *cx, JSObject *obj, JSEvent *pEvent)
 
     XP_ASSERT(JS_InstanceOf(cx, obj, &lm_event_class, NULL));
 
-    if (!JS_SetPrivate(cx, obj, pEvent)) {
-	JS_free(cx, pEvent);
+    /* On failure the caller still owns pEvent (saved stays false). */
+    if (!JS_SetPrivate(cx, obj, pEvent))
 	return JS_FALSE;
-    }
 
     decoder = JS_GetPrivate(cx, JS_GetGlobalObject(cx));
     pEvent->decoder = HOLD_BACK_COUNT(decoder);
@@ -431,8 +437,10 @@ lm_Event(JSContext *cx, JSObject *obj, uint argc, jsval *argv, jsval *rval)
 
     /*  Need to decide what arguments can be used */
 
-    if (!InitEventObject(cx, obj, pEvent))
+    if (!InitEventObject(cx, obj, pEvent)) {
+	JS_free(cx, pEvent);
 	return JS_FALSE;
+    }
     *rval = OBJECT_TO_JSVAL(obj);
     return JS_TRUE;
 }

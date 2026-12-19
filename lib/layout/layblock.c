@@ -2752,8 +2752,9 @@ LO_SetLayerSrc(MWContext *context, int32 layer_id, char *str,
 	if (url_struct == NULL)
 		top_state->out_of_memory = TRUE;
 	else {
-		url_struct->referer = XP_STRDUP(referer);
-		if (!url_struct->referer) {
+		if (referer != NULL)
+			url_struct->referer = XP_STRDUP(referer);
+		if (referer != NULL && !url_struct->referer) {
 			top_state->out_of_memory = TRUE;
 			NET_FreeURLStruct(url_struct);
 			XP_FREE(url);
