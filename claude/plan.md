@@ -120,7 +120,6 @@ Open issues found along the way:
   pref name of 512 characters or more leaves `buf` without its NUL, and
   `XP_ASSERT(substring[buflen] > 0)` fails when the match is the last
   name in the list, where the next character is the NUL.
-- Form controls outside a FORM aren't drawn (the 1998 behaviour).
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
@@ -248,6 +247,11 @@ with correct punctuation.
 - Scripts that fail must not crash or hang the browser; limit run time.
 - `document.cookie`. Netlib ignores `HttpOnly` today, so scripts would see
   those cookies too; hide them from scripts.
+- Controls outside a FORM sit in an implicit form (`implicit` in
+  `lo_FormData`) that isn't reflected, so scripts can't reach them yet.
+  Reflect them as form-less elements, and keep implicit forms out of
+  `document.forms` (`LO_EnumerateForms` and friends count every
+  `lo_FormData` today).
 
 **Exit test:** the JavaScript pages on the test list work, and a page with a
 runaway script can be stopped.

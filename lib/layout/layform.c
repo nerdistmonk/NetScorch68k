@@ -431,6 +431,7 @@ lo_BeginForm(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	form->form_ele_size = 0;
 	form->form_elements = NULL;
 	form->next = NULL;
+	form->implicit = FALSE;
 #ifdef MOCHA
 	form->name = lo_FetchParamValue(context, tag, PARAM_NAME);
 	form->mocha_object = NULL;
@@ -550,6 +551,66 @@ lo_BeginForm(MWContext *context, lo_DocState *state, PA_Tag *tag)
 }
 
 
+/*
+ * Controls outside any FORM (HTML 4.01 17.3) are laid out in an
+ * implicit form: it holds them like a FORM, so they draw, keep their
+ * values and survive table relayout, but it is never submitted or
+ * reset and isn't reflected to scripts. A real FORM ends it.
+ */
+void
+lo_BeginImplicitForm(lo_DocState *state)
+{
+	lo_FormData *form;
+	lo_DocLists *doc_lists;
+
+	if ((state->top_state->in_form != FALSE)||
+	    (state->top_state->scrolling_doc != FALSE))
+	{
+		return;
+	}
+	form = XP_NEW_ZAP(lo_FormData);
+	if (form == NULL)
+	{
+		state->top_state->out_of_memory = TRUE;
+		return;
+	}
+
+	doc_lists = lo_GetCurrentDocLists(state);
+	state->top_state->in_form = TRUE;
+	doc_lists->current_form_num++;
+	form->id = doc_lists->current_form_num;
+	form->method = FORM_METHOD_GET;
+	form->implicit = TRUE;
+	form->next = doc_lists->form_list;
+	doc_lists->form_list = form;
+}
+
+
+/*
+ * TRUE while the open form is an implicit one.
+ */
+Bool
+lo_InImplicitForm(lo_DocState *state)
+{
+	lo_FormData *form;
+	lo_DocLists *doc_lists;
+
+	if (state->top_state->in_form == FALSE)
+	{
+		return(FALSE);
+	}
+	doc_lists = lo_GetCurrentDocLists(state);
+	for (form = doc_lists->form_list; form != NULL; form = form->next)
+	{
+		if (form->id == doc_lists->current_form_num)
+		{
+			return(form->implicit);
+		}
+	}
+	return(FALSE);
+}
+
+
 void
 lo_EndForm(MWContext *context, lo_DocState *state)
 {
@@ -572,7 +633,7 @@ lo_EndForm(MWContext *context, lo_DocState *state)
 		}
 		form_list = form_list->next;
 	}
-	if (form_list == NULL)
+	if ((form_list == NULL)||(form_list->implicit != FALSE))
 	{
 		return;
 	}
@@ -3719,7 +3780,7 @@ LO_SubmitForm(MWContext *context, LO_FormElementStruct *form_element)
 		}
 		form_list = form_list->next;
 	}
-	if (form_list == NULL)
+	if ((form_list == NULL)||(form_list->implicit != FALSE))
 	{
 		return(NULL);
 	}
@@ -3993,7 +4054,7 @@ LO_ResetForm(MWContext *context, LO_FormElementStruct *form_element)
 		}
 		form_list = form_list->next;
 	}
-	if (form_list == NULL)
+	if ((form_list == NULL)||(form_list->implicit != FALSE))
 	{
 		return;
 	}

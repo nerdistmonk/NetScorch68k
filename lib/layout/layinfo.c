@@ -354,6 +354,11 @@ lo_form_info(lo_FormData *form_list, NET_StreamClass *stream)
 		char *encoding;
 		char buf[1024];
 
+		if (form_list->implicit != FALSE)
+		{
+			form_list = form_list->next;
+			continue;
+		}
 		XP_SPRINTF(buf, "<b>Form %d:</b><UL>", form_num++);
 		STREAM_WRITE(buf);
 

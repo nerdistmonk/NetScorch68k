@@ -7165,6 +7165,11 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 
 			if ((tag->is_end == FALSE)&&
+				(lo_InImplicitForm(state) != FALSE))
+			{
+				lo_EndForm(context, state);
+			}
+			if ((tag->is_end == FALSE)&&
 				(state->top_state->in_form == FALSE))
 			{
 				if (state->in_paragraph != FALSE)
@@ -7194,6 +7199,18 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				break;
 			}
 
+			/*
+			 * A FORM ends the implicit form of the controls
+			 * before it; a stray end tag leaves it open.
+			 */
+			if (lo_InImplicitForm(state) != FALSE)
+			{
+				if (tag->is_end != FALSE)
+				{
+					break;
+				}
+				lo_EndForm(context, state);
+			}
 			if (tag->is_end != FALSE &&
 				state->top_state->in_form != FALSE &&
 				state->text_divert == P_BUTTON)
@@ -7234,13 +7251,10 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 * input elements.
 		 */
 		case P_INPUT:
-			/*
-			 * Input tags only inside an open form.
-			 */
-			if ((state->top_state->in_form != FALSE)&&
-				(tag->is_end == FALSE))
+			if ((tag->is_end == FALSE)&&(!state->hide_content))
 			{
-				if(!state->hide_content)
+				lo_BeginImplicitForm(state);
+				if (state->top_state->in_form != FALSE)
 					lo_ProcessInputTag(context, state, tag);
 			}
 			break;
@@ -7249,6 +7263,10 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 * HTML 4 BUTTON: its content is the label.
 		 */
 		case P_BUTTON:
+			if (tag->is_end == FALSE && !state->hide_content)
+			{
+				lo_BeginImplicitForm(state);
+			}
 			if (state->top_state->in_form != FALSE
 				&& !state->hide_content)
 			{
@@ -7282,9 +7300,10 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 * that will be its default text.
 		 */
 		case P_TEXTAREA:
-			/*
-			 * Textarea tags only inside an open form.
-			 */
+			if (tag->is_end == FALSE && !state->hide_content)
+			{
+				lo_BeginImplicitForm(state);
+			}
 			if (state->top_state->in_form != FALSE
 				&& !state->hide_content)
 			{
@@ -7417,9 +7436,12 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 * list inside a form.  Lets you chose N of Many.
 		 */
 		case P_SELECT:
-			/*
-			 * Select tags only inside an open form.
-			 */
+			if ((tag->is_end == FALSE)&&
+				(state->current_ele == NULL)&&
+				(!state->hide_content))
+			{
+				lo_BeginImplicitForm(state);
+			}
 			if ((state->top_state->in_form != FALSE)&&
 				(!state->hide_content))
 			{
@@ -7524,6 +7546,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			 * Keygen tags only inside an open form.
 			 */
 			if ((state->top_state->in_form != FALSE)&&
+			    (lo_InImplicitForm(state) == FALSE)&&
 			    (tag->is_end == FALSE)&&
 				(!state->hide_content))
 			{

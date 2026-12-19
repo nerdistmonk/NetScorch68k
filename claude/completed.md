@@ -939,3 +939,11 @@ the plan, and open issues found along the way are listed in `plan.md`.
       selected but disabled OPTION isn't sent, and SELECT DISABLED is
       parsed (drawn greyed, not a tab stop). Test page:
       `html4disabled.html`.
+    - Controls outside a FORM (17.3) are drawn and work: the first one
+      opens an implicit form that later ones join until a FORM starts
+      (a stray `</FORM>` leaves it open). It is never submitted or
+      reset, Return in its text fields does nothing, and it isn't in
+      Page Info. Values survive table relayout and Back. Radios with
+      the same name group only within one implicit form, so a FORM
+      between two splits them. KEYGEN still needs a real FORM. Test
+      page: `html4formless.html`.

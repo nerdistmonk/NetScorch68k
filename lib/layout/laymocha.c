@@ -333,6 +333,10 @@ lo_ReflectFormElement(MWContext *context, lo_DocState *doc_state, PA_Tag *tag,
     doc_lists = lo_GetDocListsById(doc_state, form_element->layer_id);
     if (!doc_lists)
         return;
+
+    /* controls outside any FORM have no form object to join */
+    if (doc_lists->form_list && doc_lists->form_list->implicit)
+        return;
     
     /* reflect the form element */
     ET_ReflectFormElement(context, doc_lists->form_list, form_element, tag);

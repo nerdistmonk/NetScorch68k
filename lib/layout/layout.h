@@ -236,6 +236,7 @@ typedef struct lo_FormData_struct {
 	int32 form_ele_size;
 	PA_Block form_elements;		/* really a (LO_Element **) */
 	struct lo_FormData_struct *next;
+	Bool implicit;			/* holds controls outside any FORM */
 #ifdef MOCHA
 	PA_Block name;
 	struct JSObject *mocha_object;
@@ -1248,6 +1249,8 @@ extern void lo_ShiftCell(LO_CellStruct *, int32, int32);
 extern int32 lo_CleanTextWhitespace(char *, int32);
 extern void lo_ProcessIsIndexTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndForm(MWContext *, lo_DocState *);
+extern void lo_BeginImplicitForm(lo_DocState *);
+extern Bool lo_InImplicitForm(lo_DocState *);
 extern void lo_RecycleElements(MWContext *, lo_DocState *, LO_Element *);
 extern void lo_relayout_recycle(MWContext *context, lo_DocState *state,
                 LO_Element *elist);

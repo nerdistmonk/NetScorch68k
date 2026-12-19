@@ -1,0 +1,17 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<HTML><HEAD><TITLE>Controls outside a FORM</TITLE></HEAD>
+<BODY>
+<P>Before the form: <INPUT NAME="a" VALUE="out1" SIZE="6">
+<INPUT TYPE="checkbox" NAME="b" CHECKED>
+<SELECT NAME="c"><OPTION>sel</OPTION></SELECT>
+<INPUT TYPE="submit" NAME="d" VALUE="Dead">
+<BUTTON NAME="e" TYPE="button">Btn</BUTTON>
+<P><FORM ACTION="/submitted">In the form: <INPUT NAME="f" VALUE="in" SIZE="6">
+<INPUT TYPE="submit" NAME="go" VALUE="Go"></FORM>
+<P>After: <TEXTAREA NAME="g" ROWS="1" COLS="8">out2</TEXTAREA>
+<INPUT TYPE="radio" NAME="r" VALUE="1" CHECKED><INPUT TYPE="radio" NAME="r" VALUE="2">
+<INPUT TYPE="reset" VALUE="Reset">
+<TABLE BORDER="1"><TR><TD>Cell: <INPUT NAME="h" VALUE="cell" SIZE="5"></TD>
+<TD WIDTH="50%"><SELECT NAME="i"><OPTION>one<OPTION>two</SELECT></TD></TR></TABLE>
+<P>Go should submit exactly f=in&amp;go=Go. Dead, Btn and Reset do nothing.
+</BODY></HTML>
