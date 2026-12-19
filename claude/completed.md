@@ -1016,3 +1016,12 @@ the plan, and open issues found along the way are listed in `plan.md`.
   the images (`LO_USER_OVERRIDE` in `layout.h`; dialogs keep their
   colours, as for the page). Changing the pref lays the page out again,
   so turning it off brings them back. Test page: `prefstable.html`.
+- `pref_addChild` (`prefapi.c`, behind `PREF_CreateChildList`, which the
+  Helpers panel and `dlname.c` use for `mime.*`) rewritten. Confirmed
+  under ASan on the 1998 code, copied into a small test: a pref name over
+  512 characters overflowed the stack (`buf` left without its NUL), and
+  a child that is a prefix of one already listed was added twice
+  (`mime.abc;mime.ab;mime.ab;`), because `strstr` found the longer name
+  first. Now children are matched as whole entries, names may be any
+  length, and the list doubles as it grows (freed if it can't). The
+  Helpers list was checked in the emulator afterwards.

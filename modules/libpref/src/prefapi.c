@@ -1711,52 +1711,52 @@ typedef struct
   "a"
   and entry is
   "a.b.c" or "a.b"
-  then add "a.b" to the list. */
+  then add "a.b" to the list, unless it's there already. Names may be
+  any length, and a child is only found in the list as a whole entry
+  (so "a.bc" doesn't hide "a.b"). */
 PR_IMPLEMENT(int)
 pref_addChild(PRHashEntry *he, int i, void *arg)
 {
 	PrefChildIter* pcs = (PrefChildIter*) arg;
-	if ( XP_STRNCMP(he->key, pcs->parent, strlen(pcs->parent)) == 0 ) {
-		char buf[512];
-		char* nextdelim;
-		int parentlen = strlen(pcs->parent);
-		char* substring;
-		XP_Bool substringBordersSeparator = FALSE;
+	const char *key = (const char *) he->key;
+	size_t parentlen = strlen(pcs->parent);
+	const char *dot;
+	size_t len, used;
+	char *p, *q;
 
-		strncpy(buf, he->key, PR_MIN(512, strlen(he->key) + 1));
-		nextdelim = buf + parentlen;
-		if (parentlen < strlen(buf)) {
-			/* Find the next delimiter if any and truncate the string there */
-			nextdelim = strstr(nextdelim, ".");
-			if (nextdelim) {
-				*nextdelim = '\0';
-			}
-		}
+	(void) i;
+	if (XP_STRNCMP(key, pcs->parent, parentlen) != 0)
+		return 0;
+	dot = strchr(key + parentlen, '.');
+	len = dot ? (size_t) (dot - key) : strlen(key);
+	if (len == parentlen)
+		return 0;
 
-		substring = strstr(pcs->childList, buf);
-		if (substring)
-		{
-			int buflen = strlen(buf);
-			XP_ASSERT(substring[buflen] > 0);
-			substringBordersSeparator = (substring[buflen] == '\0' || substring[buflen] == ';');
-		}
-
-		if (!substring || !substringBordersSeparator) {
-			int newsize = strlen(pcs->childList) + strlen(buf) + 2;
-#ifdef XP_WIN16
-			return HT_ENUMERATE_STOP;
-#else
-			if (newsize > pcs->bufsize) {
-				pcs->bufsize *= 3;
-				pcs->childList = (char*) realloc(pcs->childList, sizeof(char) * pcs->bufsize);
-				if (!pcs->childList)
-					return HT_ENUMERATE_STOP;
-			}
-#endif
-			XP_STRCAT(pcs->childList, buf);
-			XP_STRCAT(pcs->childList, ";");
-		}
+	for (p = pcs->childList; *p; p = q + 1) {
+		q = strchr(p, ';');
+		if ((size_t) (q - p) == len && memcmp(p, key, len) == 0)
+			return 0;
 	}
+	used = (size_t) (p - pcs->childList);
+
+	if (used + len + 2 > (size_t) pcs->bufsize) {
+		size_t size = (size_t) pcs->bufsize;
+		char *grown;
+
+		while (used + len + 2 > size)
+			size *= 2;
+		grown = (char *) realloc(pcs->childList, size);
+		if (!grown) {
+			free(pcs->childList);
+			pcs->childList = NULL;
+			return HT_ENUMERATE_STOP;
+		}
+		pcs->childList = grown;
+		pcs->bufsize = (int) size;
+	}
+	memcpy(pcs->childList + used, key, len);
+	pcs->childList[used + len] = ';';
+	pcs->childList[used + len + 1] = '\0';
 	return 0;
 }
 
