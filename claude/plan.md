@@ -61,7 +61,7 @@ code for bugs before implementing it because the reference codebase from
 
 Each milestone ends with its exit test passing in the emulator.
 
-**Where we are:** milestone 1; what is left is listed under it below.
+**Where we are:** milestone 1 is done; milestone 2 (HTTPS) is next.
 Setting up a fresh machine is in `claude/test.md`; the AppleBridge test
 loop is under Testing below. Notes on finished work are in
 `claude/completed.md`.
@@ -72,41 +72,23 @@ The engine builds and runs on System 7, with HTTP, a scrolling page
 window, text, tables, forms, images and Netscape's alerts. Details in
 `claude/completed.md`.
 
-### 1. A browser you can use on plain HTTP
+### 1. A browser you can use on plain HTTP (done)
 
-Finished work is in `claude/completed.md`. Not planned: HTTP pipelining
-(optional in the RFC, broken in practice), HTTP/2 and HTTP/3.
+Finished work is in `claude/completed.md`, including full HTML 4.01
+(Strict, Transitional and Frameset) and HTML 3.2, checked against the
+local specs and test pages in `/root/work/html/html`. Left for
+milestone 3: characters Mac Roman lacks (`&euro;`, `&alpha;`,
+`&rarr;`) show as `?` until the character-set work, and `IFRAME` shows
+its fallback content until frames exist. ACCESSKEY is left out on
+purpose (`unimplemented.md`). Not planned: HTTP pipelining (optional in
+the RFC, broken in practice), HTTP/2 and HTTP/3.
 
-Left:
+Still open: the download disk-full alert has never been seen, as no
+test fills the disk.
 
-- Preferences follow-up: the Proxies panel has no SSL proxy field
-  (add it with HTTPS in milestone 2).
-- **Full HTML 4.01** (the user's requirement): every element and
-  attribute in the W3C HTML 4.01 spec (Strict, Transitional and
-  Frameset), all 252 named character entities and hex references,
-  rendered as the spec describes. Required before milestone 2: the
-  user wants the rendering right before adding security on top. Work
-  from the local spec copy
-  (`/root/work/html/html4/html4-specs/www.w3.org`) and the test pages
-  in `/root/work/html/html` (`html401.html`, `html401-2.html`,
-  `html32.html`). Done so far is in `completed.md`. Left, both in
-  milestone 3: characters Mac Roman lacks (`&euro;`, `&alpha;`,
-  `&rarr;`) show as `?` until the character-set work, and `IFRAME`
-  shows its fallback content until frames exist. ACCESSKEY is left
-  out on purpose; see `unimplemented.md`. CSS is separate (milestone
-  3, "CSS").
-
-Open issues found along the way:
-
-- The insecure (HTTPS) image icon has not been seen yet (the delayed
-  icon has).
-- The download disk-full alert has never been seen: no test fills the
-  disk.
-
-**Exit test:** browse the local test pages and the plain-HTTP retro sites
-(see Testing) for an hour on the IIci setting with no crash.
-Passed: the user ran it for an hour, reloading constantly, with no crash;
-the one memory leak it showed has been fixed.
+**Exit test** (passed): an hour on the IIci setting browsing the local
+test pages and the plain-HTTP retro sites, reloading constantly, with no
+crash; the one memory leak it showed was fixed.
 
 ### 2. HTTPS without a proxy
 
@@ -132,7 +114,9 @@ so we follow it.
 - **Time:** build BearSSL with `BR_USE_UNIX_TIME`; newlib's `time()` is UTC.
 - **Build pitfall found by elinks68k:** BearSSL must not be built as
   position-independent code on the Mac (68k PIC crashes).
-- A padlock or "Secure" mark in the window.
+- A padlock or "Secure" mark in the window. Check the insecure-image
+  icon (an HTTP image on an HTTPS page), which hasn't been seen yet.
+- An SSL proxy field in the Proxies panel of Preferences.
 - **Licence:** elinks68k's glue code is GPL and can't go into this NPL
   source. We copy BearSSL and the approach, and write our own glue.
 
@@ -213,8 +197,7 @@ are sent over HTTPS only.
   decoder adds perhaps 150-250 KB of code. SVG (a vector renderer) is a
   much bigger job and isn't planned.
 - Form gaps: sideways scrolling in text fields, full editing in password
-  fields, Tab between fields, `FILE` uploads, list
-  drag-select, greyed-out disabled controls.
+  fields (today they only append and backspace), list drag-select.
 - Frames (`FRAMESET`) and `IFRAME`: the front end has no child
   windows yet (`FE_MakeGridWindow` is a stub), so IFRAME shows its
   fallback content.
@@ -295,7 +278,7 @@ and matching are tested there under ASan/UBSan. The guest is only for
 drawing.
 
 **Stage 2: layout gaps**, found with the CSS1 test pages (to be kept in
-`claude/tests/css1/`, one page per area, green = pass). Ordered by how
+`claude/testpages/css1/`, one page per area, green = pass). Ordered by how
 much real pages need them: `display:none`; colour, fonts and text
 properties; margins and padding on blocks; `background-color` and
 `background-image` on blocks (today faked by wrapping the block in a
@@ -438,9 +421,9 @@ test list.
   TLS 1.2. Check that our BearSSL has RSA-PSS, which TLS 1.3 requires.
   Rejected: Mbed TLS (much larger, unproven on 68k) and a home-made TLS 1.3
   client (unreviewed security code).
-- **Modern pages.** Netscape 1998 layout has no modern CSS. Pages will look
-  like 1998 renderings of them; heavy sites may be unusable. The test list
-  defines what must work.
+- **Modern pages.** The goal is CSS1 plus a few CSS 2.1 parts (milestone
+  3, "CSS"); no flexbox or grid. Pages built on those will look plain,
+  and heavy sites may be unusable. The test list defines what must work.
 - **Memory.** Large pages and images may not fit; we need a budget and
   graceful failure ("not enough memory" rather than a crash).
 - **The 1998 code.** Untried parts of the engine may need fixing as we
@@ -461,15 +444,17 @@ test list.
 
 ## How to work on it
 
-- Our code is in `cmd/macfe68k`. Fix Netscape's code in place, keeping the
-  change small.
+- Our code is in `cmd/macfe68k`. Fix Netscape's code in place where it
+  can be fixed; replace a part outright when its 1998 design can't do the
+  job (as with CSS).
 - Confirm a bug in the emulator before fixing it (`claude/test.md`).
 - Keep tests short: host harness first, the uncapped Quadra next, the
   speed-limited settings only for timings the user asked for (see "Keep
   tests short" in `claude/test.md`).
 - Check `claude/completed.md` first: the problem may have been met before.
-- When an item is done, move its notes to `completed.md` and leave a line
-  for it in the milestone's Done list here.
+- When an item is done, move its notes to `completed.md` and remove it
+  from here.
 - Every build must be warning-free under `-Wall -Wextra`, the 1998 code
-  included; fix a warning when it appears, never call it "known".
+  included, and so must the analyzer and ASan/UBSan harness builds; fix
+  a warning when it appears, never call it "known".
 - Commit only when asked.
