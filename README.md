@@ -3,31 +3,28 @@
 # Warning - NOT READY FOR USE
 # Status: Milestone 1 (out of 5 total milestones, milestone 5 = release 1.0)
 
-A web browser for 68k Macs running System 7, reconstituted from Netscape's June 1998
-client source. It is cross-compiled on Linux with the Retro68 GCC toolchain.
+A web browser for 68k Macs running System 7, using a heavily modified NetScape
+engine in it's core along with a large amount of in-house custom code. It is 
+cross-compiled on Linux with the Retro68 GCC toolchain.
 
 ## What it does
 
 NetScorch loads pages over HTTP through Open Transport and draws them with
 QuickDraw. It handles:
 
-- text styles, headings, lists, rules and tables, including background colours
 - GIF and JPEG images
-- links and forms
-- scrolling, Back (Command-[) and Open Location (Command-L)
+- HTML 3.2 and HTML 4.01 Fully supported as per W3C Specifications
+- HTTP 1.0 and HTTP 1.1 supported
+- Gopher and FTP protocols supported
+- Supports multiple windows/basic GUI
 
 Not yet:
 
-- JavaScript in pages
-- HTTPS
+- CSS 1.X (in progress now)
+- HTTPS (Milestone 2)
 - bookmarks
-- preferences
-- HTML5
-- PNG and WebP format
-
-NetScorch is not intending to be 1:1 identical with NetScape Communicator, since the
-source code from 1998 does not include it's proprietary GUI, news, chat or security, a
-new GUI is being made slowly, but news/chat/email are not part of this project's goals.
+- PNG format
+- Markdown Support
 
 ## Layout
 
