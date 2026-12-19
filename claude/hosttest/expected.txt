@@ -223,3 +223,7 @@ alert: Could not login to FTP server  530 Login incorrect
 url=ftp://bob:x@{F}/ status=-210 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: This Location (URL) is not recognized:   ftp://{F}/a%0D%0AQUIT  Check the Location and try again.
 url=ftp://{F}/a%0D%0AQUIT status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+alert: This Location (URL) is not recognized:   nethelp:topic  Check the Location and try again.
+url=nethelp:topic status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+alert: This Location (URL) is not recognized:   about:blank  Check the Location and try again.
+url=about:blank status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5

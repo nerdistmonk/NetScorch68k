@@ -1302,7 +1302,8 @@ static void go_entry(int n)
 		load_url(url);
 }
 
-/* Loads typed text; without a scheme it is taken as an http: host. */
+/* Loads typed text; without a scheme (known or not) it is taken as an
+   http: host. */
 static void go_typed(const char *text)
 {
 	char addr[264];
@@ -1312,7 +1313,7 @@ static void go_typed(const char *text)
 		return;
 	if (n > 255)
 		n = 255;
-	if (strstr(text, "://")) {
+	if (strstr(text, "://") || NET_URL_Type(text) || NET_HasUnknownScheme(text)) {
 		memcpy(addr, text, n);
 		addr[n] = '\0';
 	} else {

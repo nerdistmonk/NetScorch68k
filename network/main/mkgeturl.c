@@ -58,7 +58,6 @@
 #include "glhist.h"
 #include "mkautocf.h"
 #include "mkabook.h"
-#include "mkhelp.h"
 #include "ssl.h"
 
 #ifdef MOZ_LDAP
@@ -1773,7 +1772,8 @@ net_get_protocol_impl(int for_url_type)
 			return net_proto_impls[count].impl;
 	}
 
-	PR_ASSERT(0);  /* should always find one */
+	/* a scheme we know but don't load (about:, mailbox: ...); the
+	 * caller reports it as not recognized */
 	return NULL; 
 }
 
@@ -1797,6 +1797,31 @@ net_cleanup_reg_protocol_impls(void)
  * A URL, an output format, a window context pointer, and a callback routine
  * should be passed in.
  */
+
+/* Whether address starts with a scheme (RFC 3986: a letter, then
+ * letters, digits, "+", "-" or "."; then ":") that isn't a host followed
+ * by a port, and has no space (text with a space is a search).
+ */
+PUBLIC Bool
+NET_HasUnknownScheme(const char *address)
+{
+	const char *p = address;
+
+	if (PL_strchr(address, ' ') || !XP_IS_ALPHA(*p))
+		return FALSE;
+	while (XP_IS_ALPHA(*p) || XP_IS_DIGIT(*p) || *p == '+' || *p == '-' || *p == '.')
+		p++;
+	if (*p != ':')
+		return FALSE;
+	p++;
+	if (XP_IS_DIGIT(*p)) {
+		while (XP_IS_DIGIT(*p))
+			p++;
+		if (*p == '\0' || *p == '/' || *p == '?' || *p == '#')
+			return FALSE;
+	}
+	return TRUE;
+}
 
 PUBLIC int
 NET_GetURL (URL_Struct *URL_s,
@@ -2061,22 +2086,6 @@ NET_GetURL (URL_Struct *URL_s,
 		}
 	  }
 
-	if(type == NETHELP_TYPE_URL)
-	  {
-		/* this is a nethelp: URL
-		 * separate into its component parts, the mapping file in URL_s->address,
-		 * and the topic in URL_s->fe_data
-		 */
-
-		if (NET_ParseNetHelpURL(URL_s) == MK_OUT_OF_MEMORY) {
-			LIBNET_UNLOCK_AND_RETURN(MK_OUT_OF_MEMORY);
-		}
-		
-		type = NET_URL_Type(URL_s->address);
-
-		output_format = FO_LOAD_HTML_HELP_MAP_FILE;
-	  }
-
 #ifdef MOZILLA_CLIENT
 	if(
 #if defined(XP_WIN) || defined(XP_MAC) || defined(XP_OS2)
@@ -2221,6 +2230,23 @@ NET_GetURL (URL_Struct *URL_s,
 		  }
       }
 #endif /* MOZILLA_CLIENT */
+
+	/* a scheme we don't know (as opposed to "host:port") isn't a
+	 * Location we can load
+	 */
+	if(type==0 && NET_HasUnknownScheme(URL_s->address))
+	  {
+		URL_s->error_msg = NET_ExplainErrorDetails(MK_MALFORMED_URL_ERROR,
+												   URL_s->address);
+		net_CallExitRoutine(exit_routine,
+							URL_s,
+							MK_MALFORMED_URL_ERROR,
+							output_format,
+							window_id);
+		net_CheckForWaitingURL(window_id, 0, load_background);
+
+		LIBNET_UNLOCK_AND_RETURN(MK_MALFORMED_URL_ERROR);
+	  }
 
 	/*
 	 * if the string is not a valid URL we are just going

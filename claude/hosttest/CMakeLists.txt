@@ -61,7 +61,7 @@ set(XP_SRC ${S}/lib/xp/allxpstr.c ${S}/lib/xp/xp_str.c ${S}/lib/xp/xp_list.c
 	${S}/lib/xp/xplocale.c ${S}/nsprpub/pr/src/io/prprf.c
 	${S}/nsprpub/pr/src/misc/prtime.c ${S}/lib/libi18n/acptlang.c
 	${S}/cmd/macfe68k/xpstr68k.c ${S}/cmd/macfe68k/stubfe_extra.c
-	${S}/cmd/stubfe/stubctxt.c ${S}/cmd/stubfe/stubenc.c ${S}/cmd/stubfe/stubhelp.c
+	${S}/cmd/stubfe/stubctxt.c ${S}/cmd/stubfe/stubenc.c
 	${S}/cmd/stubfe/stubloc.c ${S}/modules/security/freenav/navstubs.c)
 
 add_library(netold STATIC ${NET_SRC} ${DS_SRC} ${DBM_SRC} ${XP_SRC})

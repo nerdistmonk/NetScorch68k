@@ -26,8 +26,7 @@
 #include "xp.h"
 #include "prbit.h"
 #include "prtypes.h"
-#include "mkhelp.h"		/* For onhelp support */
-#include "jsapi.h"		/* For onhelp support */
+#include "jsapi.h"
 
 static JSEventNames event_names[] = {
     /* ordered by log2(event_bit) */
@@ -244,29 +243,12 @@ event_getProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
     }
     else if (JSVAL_TO_INT(id) == EVENT_WHICH) {
 	if (event->type == EVENT_HELP) {
-	    /* For onHelp events, the which parameter holds the
-	       URL of the help topic, as given in the pHelpInfo
-	       field of the MWContext associated with this window. */
-	    MWContext	*context;
+	    /* For onHelp events, which was the help topic's URL. NetScorch
+	       has no help windows, so there's never a topic. */
+	    JSString	*topicStr;
 
-	    context = event->ce.context;
-	    if (context->pHelpInfo) {
-		char 		*topicID;
-		JSString	*topicStr;
-
-		topicID = ((HelpInfoStruct *) (context->pHelpInfo))->topicURL;
-		topicStr = JS_NewStringCopyZ(cx, topicID);
-
-		* vp = STRING_TO_JSVAL(topicStr);
-
-	    }
-	    else {
-		JSString	*topicStr;
-
-		topicStr = JS_NewStringCopyZ(cx, "about:blank"); /* Do not localize */
-		* vp = STRING_TO_JSVAL(topicStr);
-	    }
-
+	    topicStr = JS_NewStringCopyZ(cx, "about:blank"); /* Do not localize */
+	    * vp = STRING_TO_JSVAL(topicStr);
 	}
 	else {
 	    * vp = INT_TO_JSVAL(event->which);

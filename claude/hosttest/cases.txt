@@ -281,3 +281,5 @@ ftp://bob:x@{F}/
 -l
 -
 ftp://{F}/a%0D%0AQUIT
+nethelp:topic
+about:blank

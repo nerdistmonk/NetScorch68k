@@ -698,7 +698,6 @@ lm_CheckURL(JSContext *cx, const char *url_string, JSBool checkFile)
 	  case NFS_TYPE_URL:
 	  case MOCHA_TYPE_URL:
 	  case VIEW_SOURCE_TYPE_URL:
-	  case NETHELP_TYPE_URL:
 	  case WYSIWYG_TYPE_URL:
 	  case LDAP_TYPE_URL:
 #ifdef JAVA

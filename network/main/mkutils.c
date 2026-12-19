@@ -3313,8 +3313,6 @@ NET_URL_Type (CONST char *url_str)
 		    return(NEWS_TYPE_URL);
 		else if(!PL_strncasecmp(url_str,"nfs:",4))
 		    return(NFS_TYPE_URL);
-		else if(!PL_strncasecmp(url_str, NETHELP_URL_PREFIX, sizeof(NETHELP_URL_PREFIX)-1))
-		    return(NETHELP_TYPE_URL);
 		break;
 	case 'p':
 	case 'P':

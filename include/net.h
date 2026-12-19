@@ -54,7 +54,6 @@ typedef struct _net_MemoryCacheObject net_MemoryCacheObject;
 /* ============= Typedefs for the network module structures =============== */ 
 
 #define VIEW_SOURCE_URL_PREFIX	"view-source:"
-#define NETHELP_URL_PREFIX		"nethelp:"
 
 /* spider begin */
 #define MARIMBA_URL_PREFIX		"castanet:"
@@ -796,24 +795,12 @@ typedef struct _NET_FileEntryInfo {
 
 typedef struct _HTTPIndexParserData HTTPIndexParserData;
 
-/* define HTML help mapping file parser */
-#define HTML_HELP_ID_FOUND 999
-
 /* ====================================================================== */
 /* Prototypes for NetLib */
 
 /* set this to see debug messages if compiled with -DDEBUG
  */
 extern int MKLib_trace_flag;
-
-/* load the HTML help mapping file and search for
- * the id or text to load a specific document
- */
-extern void
-NET_GetHTMLHelpFileFromMapFile(MWContext *context,
-                               char *map_file_url,
-                               char *id,
-                               char *search_text);
 
 /* print a text string in place of the NET_FileEntryInfo special_type int */
 extern char * NET_PrintFileType(int special_type);
@@ -2037,7 +2024,7 @@ extern void NET_PlusToSpace(char *str);
 #define CLASSID_TYPE_URL		32
 #define JAVA_TYPE_URL			33
 #define DATA_TYPE_URL			34
-#define NETHELP_TYPE_URL		35
+/* 35 was nethelp: */
 #define NFS_TYPE_URL		    36
 #define MARIMBA_TYPE_URL	    37
 #define INTERNAL_CERTLDAP_TYPE_URL 38
@@ -2050,6 +2037,10 @@ extern void NET_PlusToSpace(char *str);
  * We are most interested in FILE_TYPE_URL, which is 1
 */
 extern int NET_URL_Type(const char *URL);
+
+/* whether URL starts with a scheme NET_URL_Type doesn't know (not
+ * "host:port"); NET_GetURL won't load it */
+extern Bool NET_HasUnknownScheme(const char *URL);
 
 /* CM these functions added to \libnet\MKPARSE.C: */
 /* Returns TRUE if URL type is HTTP_TYPE_URL or SECURE_HTTP_TYPE_URL */

@@ -1483,3 +1483,27 @@ the plan, and open issues found along the way are listed in `plan.md`.
     a Gopher menu, text, search, image; FTP listings over MLSD and Unix
     LIST, a redirect to a folder, a link from a listing, and a 300 KB
     download saved byte for byte.
+- `nethelp:` and NetHelp removed (`mkhelp.c`, `mkhelp.h`, `xp_help.h`,
+  `stubhelp.c`, the `FE_GetNetHelp*` and help-map declarations, the
+  context's `pHelpInfo`). Nothing could open help: `nethelp:` URLs were
+  turned into a request for a help-map format no converter handled, so
+  they failed and leaked the parsed topic, and the map parser (with an
+  overlapping `memcpy`) was unreachable. `nethelp:` is now an unknown
+  scheme; JavaScript's `onhelp` event reports `about:blank` as before
+  when there was no topic. The `FO_*HELP_MAP_FILE` and URL-type numbers
+  stay as they were, so the other values don't shift.
+  - Found on the way, with ASan: when a host didn't resolve, the
+    "www.….com" retry overwrote the first error message without freeing
+    it, and the retry's own failure did the same (`mkhttp.c`).
+  - Unknown schemes are now "Location (URL) is not recognized" (as in
+    Firefox) instead of being loaded as `http://www.<scheme>:<rest>.com/`.
+    Text starting with a scheme (RFC 3986 syntax) that isn't `host:port`
+    counts as one, also when typed in the address field (which used to
+    put `http://` before anything without `://`, so typed `about:`,
+    `mailto:` or `javascript:` URLs broke). A known scheme with no
+    loader here (`about:`, `news:`, `mailbox:`) gave an assertion
+    failure and now gives the same alert.
+  - Tests: `nethelp:topic` and `about:blank` cases; 157 loads as expected
+    in every harness build. Mac build warning-free; analyzer clean.
+    Emulator: typed `nethelp:topic` and `about:blank` give the alert, and
+    `10.0.2.2:8000/bg.html` still loads.

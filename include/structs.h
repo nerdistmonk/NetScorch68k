@@ -254,8 +254,6 @@ struct MWContext_ {
 	int32      doc_id;			/* unique identifier for generated documents */
 	int32      context_id;			/* unique identifier for context */
 
-  	void       *pHelpInfo;		/* pointer to additional help information;
-  								   see ns/lib/libnet/mkhelp.c [EA] */
 	
 #ifdef JAVA
 	/* See ns/sun-java/netscape/net/netStubs.c for the next 2 items: */

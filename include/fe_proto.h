@@ -1181,22 +1181,6 @@ void FE_UpdateChrome(MWContext *window, Chrome *chrome);
 void FE_QueryChrome(MWContext *window, Chrome *chrome);
 
 /*
- * Returns a string representing the default installed location of
- * the NetHelp directory as a file:// URL.  The caller is expected to
- * free the returned string.  Used by mkhelp.c to retrieve NetHelp content.
- */
-
-extern char * FE_GetNetHelpDir(void);
-
-/*
- * Returns the "default" MWContext to use when bringing up a nethelp
- * topic.  This should try to return the context associated with the topmost
- * visible window.
- */
-
-extern MWContext * FE_GetNetHelpContext(void);
-
-/*
  * Netcaster calls - EA
  */
 

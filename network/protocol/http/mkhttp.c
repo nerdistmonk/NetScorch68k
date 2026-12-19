@@ -360,6 +360,8 @@ net_check_for_company_hostname(ActiveEntry *ce)
 			  PR_FREEIF(tmp);  
 			  CE_URL_S->address = new_address;
 	
+			  /* the retry gets its own error message */
+			  PR_FREEIF(CE_URL_S->error_msg);
 			  if(cd->connection->sock != NULL)
 		    	NET_TotalNumberOfOpenConnections--;
 			  return (0);
@@ -389,6 +391,9 @@ net_check_for_company_hostname(ActiveEntry *ce)
 			PR_Free(CE_URL_S->address);
 			CE_URL_S->address = new_address;
 	
+			/* the retry gets its own error message */
+			PR_FREEIF(CE_URL_S->error_msg);
+
 			if(cd->connection->sock != NULL)
 				NET_TotalNumberOfOpenConnections--;
 
@@ -401,6 +406,7 @@ net_check_for_company_hostname(ActiveEntry *ce)
 		/* the host mapping trick has already been applied and failed
 		 * redo the error message and fail
 		 */
+		PR_FREEIF(CE_URL_S->error_msg);
 		CE_URL_S->error_msg = NET_ExplainErrorDetails(
 												MK_UNABLE_TO_LOCATE_HOST, 
 												cd->orig_host);
