@@ -1170,3 +1170,14 @@ the plan, and open issues found along the way are listed in `plan.md`.
     (`mkgeturl.c`); `TagReferencedBlocks` (`TypesAndSwitches.h`).
   - The 68k code is unchanged apart from `__LINE__` constants;
     host harness passes.
+- comment in the 1998 code (14 warnings, now 0). Each was a `/*`
+  inside another comment; only comment text changed.
+  - `layrelay.c`: two commented-out clean-up blocks (which held their
+    own comments) are now `#if 0` blocks.
+  - `laytable.c`: closed the comment on an `#if 0` line, and dropped a
+    stray `/*` inside a commented-out block.
+  - `et_mocha.c`: closed the mouse-move comment before the next one.
+  - `htstring.c`, `htutils.h`: inner `/*` in commented-out code is now
+    `//`.
+  - The 68k code is unchanged apart from `__LINE__` constants;
+    host harness passes.

@@ -2889,7 +2889,7 @@ lo_RelayoutCaptionSubdoc(MWContext *context, lo_DocState *state, lo_TableCaption
 	lo_cleanup_state(context, old_state);
 	*/
 
-#if 0    /* Doesn't need to happen any more because we do non-destructive reflow
+#if 0    /* Doesn't need to happen any more because we do non-destructive reflow */
 	/*
 	 * Save our parent's state levels
 	 */
@@ -5424,7 +5424,6 @@ lo_BeginTableAttributes(MWContext *context,
 	table->bg_image = NULL;
 
 	/* Copied to lo_InitTableRecord()
-	/*
 	table->rows = 0;
 	table->cols = 0;
 	*/
