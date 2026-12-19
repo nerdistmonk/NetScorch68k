@@ -10,6 +10,14 @@ Spec features NetScorch68k leaves out on purpose, and why.
   on Mac, nothing in many Linux setups), and few pages use it. The
   attribute is parsed and ignored.
 
+## Other standards
+
+- **PICS** (W3C, 1996): content-rating labels (`<META
+  http-equiv="PICS-Label">` or a `PICS-Label` header) for parental
+  controls. Nobody labels pages any more, the rating services shut down
+  and the W3C retired it, so the code (`lib/libpics`) is removed and the
+  labels are ignored like any other unknown META.
+
 ## Preferences
 
 - **`mime.table.allow_*`** (Netscape's locks on editing, adding and

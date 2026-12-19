@@ -113,13 +113,6 @@ pref("browser.url_history.URL_15", "");
 pref("browser.personal_toolbar_button.min_chars", 15);
 pref("browser.personal_toolbar_button.max_chars", 30);
 
-pref("browser.PICS.ratings_enabled", false);
-pref("browser.PICS.pages_must_be_rated", false);
-pref("browser.PICS.disable_for_this_session", false);
-pref("browser.PICS.reenable_for_this_session", false);
-pref("browser.PICS.service.http___home_netscape_com_default_rating.service_enabled", true);
-pref("browser.PICS.service.http___home_netscape_com_default_rating.s", 0);
-
 // The NavCenter preferences
 localDefPref("browser.navcenter.dockstyle", 1); // 1 = left, 2 = right, 3 = top, 4 = bottom
 localDefPref("browser.navcenter.docked.tree.visible", false);

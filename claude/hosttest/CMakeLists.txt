@@ -26,7 +26,7 @@ set(INC ${H}/include ${S}/cmd/macfe68k ${S}/include
 	${S}/modules/libimg/public ${S}/modules/libfont/src ${S}/modules/libfont/jmcgen/include
 	${S}/modules/rdf/include ${S}/modules/security/freenav ${S}/dbm/include
 	${S}/sun-java/stubs/include ${S}/js/src ${S}/lib/layout ${S}/lib/libparse
-	${S}/lib/libstyle ${S}/lib/libmocha ${S}/lib/liblayer/include ${S}/lib/libpics
+	${S}/lib/libstyle ${S}/lib/libmocha ${S}/lib/liblayer/include
 	${S}/lib/htmldlgs ${S}/lib/libi18n ${S}/jpeg)
 
 set(NET_SRC)

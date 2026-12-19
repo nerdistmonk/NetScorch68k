@@ -105,12 +105,10 @@ Open issues found along the way:
   icon has).
 - The download disk-full alert has never been seen: no test fills the
   disk.
-- **PICS parser leaks.** Parsing one PICS label still leaks 340 bytes
-  (host LSan): `LabelOptions_new`, `XP_ListNew` in
-  `PICS_ParsePICSLable`, the `XP_STRDUP` in `picsapi.c`
-  `target_callback` and `HTList_new` in `CSLLData_new`. Reachable from
-  a `<META http-equiv="PICS-Label">` tag. Fix with the rest of PICS, or
-  drop PICS (it is obsolete).
+- **View Source doesn't work.** A `view-source:` URL gives "did not
+  find a converter or decoder": nothing on the Mac registers the
+  `FO_VIEW_SOURCE` converter (`cvcolor.c`); only the Unix front end's
+  `mkinit.c` does.
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.

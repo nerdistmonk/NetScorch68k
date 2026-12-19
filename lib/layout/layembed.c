@@ -996,7 +996,6 @@ lo_RelayoutEmbed ( MWContext *context, lo_DocState *state, LO_EmbedStruct * embe
 		lo_FinishEmbed(context, state, embed);
 	}
 
-	lo_PostLayoutTag ( context, state, tag, FALSE );
 	LO_UnlockLayout();
 }
 

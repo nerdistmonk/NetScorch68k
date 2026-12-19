@@ -970,7 +970,6 @@ extern lo_FontStack *lo_DefaultFont(lo_DocState *, MWContext *);
 extern Bool lo_FilterTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_LayoutTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_PreLayoutTag(MWContext *, lo_DocState *, PA_Tag *);
-extern void lo_PostLayoutTag(MWContext *, lo_DocState *, PA_Tag *, XP_Bool);
 extern void lo_SaveSubdocTags(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_FreshText(lo_DocState *);
 extern void lo_InsertLineBreak(MWContext *, lo_DocState *, uint32, uint32, Bool);

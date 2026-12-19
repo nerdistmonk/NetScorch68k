@@ -709,8 +709,6 @@ lm_CheckURL(JSContext *cx, const char *url_string, JSBool checkFile)
 	  case ABOUT_TYPE_URL:
 	    if (XP_STRCASECMP(absolute, "about:blank") == 0)
 		break;
-	    if (XP_STRNCASECMP(absolute, "about:pics", 10) == 0)
-		break;
 	    /* these are OK if we are signed */
 	    if (lm_CanAccessTarget(cx, JSTARGET_UNIVERSAL_BROWSER_READ))
 		break;

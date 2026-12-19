@@ -36,7 +36,6 @@
 #include "libevent.h"
 #include "laystyle.h"
 #include "hk_funcs.h"
-#include "pics.h"
 #include "xp_ncent.h"
 #include "prefetch.h"
 
@@ -4240,9 +4239,6 @@ LO_ProcessTag(void *data_object, PA_Tag *tag, intn status)
 		/* is there already a state for this context? */
 		lo_TopState *top_state;
 		lo_DocState *old_state;
-
-		/* initialize PICS */
-		PICS_Init(context);
 
 		top_state = lo_FetchTopState(doc_id);
 		if (top_state == NULL)

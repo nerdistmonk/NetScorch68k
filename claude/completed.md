@@ -1325,3 +1325,11 @@ the plan, and open issues found along the way are listed in `plan.md`.
   it; without one it now redraws that area (top-level documents only;
   cells draw their own floats). Cached left/right floats and the 11
   `html4*` pages checked in the emulator.
+- PICS removed (obsolete; see `unimplemented.md`), which also ends its
+  340-byte leak per label. Gone: `lib/libpics`, `include/pics.h`, the
+  unused label-finder stream `cvpics.c`, the label check in layout
+  (`laytags.c`, `PICS_Init` in `layout.c`), the fake label View Source
+  put on its page (`cvcolor.c`), the `about:pics` exception in
+  `lm_url.c` and the `browser.PICS.*` default prefs. `lo_PostLayoutTag`
+  only did PICS outside the editor build, so it went too. A page with a
+  PICS label and the 11 `html4*` pages checked in the emulator.

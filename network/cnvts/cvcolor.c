@@ -533,11 +533,7 @@ net_ColorHTMLStream (int         format_out,
 	INTL_SetCSIDocCSID(next_csi, INTL_GetCSIDocCSID(csi));
 
 
-#define DEF_PICS_LABEL "<META http-equiv=PICS-Label content='(PICS-1.0 \"http://home.netscape.com/default_rating\" l gen true r (s 0))'>"
-
-	/* add a PICS label */
-	StrAllocCopy(new_markup, DEF_PICS_LABEL);
-	StrAllocCat(new_markup, "<TITLE>");
+	StrAllocCopy(new_markup, "<TITLE>");
 	StrAllocCat(new_markup, XP_GetString(MK_CVCOLOR_SOURCE_OF));
 	StrAllocCat(new_markup, old_url);
 	StrAllocCat(new_markup, "</TITLE><BODY BGCOLOR=#C0C0C0>");

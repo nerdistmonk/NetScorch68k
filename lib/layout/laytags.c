@@ -36,7 +36,6 @@
 /* style sheet tag stack and style struct */
 #include "stystack.h"
 #include "stystruc.h"
-#include "pics.h"
 
 #include "libmocha.h"
 #include "libevent.h"
@@ -3172,116 +3171,6 @@ lo_face_attribute_pref_callback(const char *pref_name, void *notUsed)
     return PREF_NOERROR;
 }
 
-#define PICS_SUPPORT
-#ifdef PICS_SUPPORT
-
-PRIVATE Bool
-lo_is_url_excluded_from_pics(URL_Struct *URL_s)
-{
-	int type = NET_URL_Type(URL_s->address);
-
-	switch(type)
-	{
-		case SECURITY_TYPE_URL:
-		case ABOUT_TYPE_URL:
-		case ADDRESS_BOOK_TYPE_URL:
-		case ADDRESS_BOOK_LDAP_TYPE_URL:
-		case INTERNAL_IMAGE_TYPE_URL:
-		case HTML_DIALOG_HANDLER_TYPE_URL:
-		case HTML_PANEL_HANDLER_TYPE_URL:
-		case INTERNAL_SECLIB_TYPE_URL:
-		case INTERNAL_CERTLDAP_TYPE_URL:
-		case MOCHA_TYPE_URL:
-		case NETHELP_TYPE_URL:
-		case VIEW_SOURCE_TYPE_URL:
-        case WYSIWYG_TYPE_URL:
-			return TRUE;
-
-		default:
-			return FALSE;
-	}
-}
-
-/* Interpret a PICS label if there is one.
- * returns true to interrupt layout
- */
-PRIVATE
-PICS_PassFailReturnVal
-lo_ProcessPicsLabel(MWContext *context, lo_DocState *state, char **fail_url)
-{
-	URL_Struct *URL_s;
-	PICS_RatingsStruct *rs = NULL;
-    PICS_PassFailReturnVal status = PICS_NO_RATINGS;
-    uint i;
-    (void)context;
-
-#define PICS_HEADER "PICS-Label"
-
-	if(!PICS_IsPICSEnabledByUser())
-		return PICS_RATINGS_PASSED;
-
-	if(!state->top_state 
-       || !state->top_state->nurl
-       || !*state->top_state->nurl->address)
-		return PICS_RATINGS_PASSED;
-	
-	URL_s = state->top_state->nurl;
-
-	if(lo_is_url_excluded_from_pics(URL_s))
-		return PICS_RATINGS_PASSED;
-
-	/* check the URL struct for a pics label */
-    for(i=0 ;i < URL_s->all_headers.empty_index; i++)
-	{
-		if(!strcasecomp(URL_s->all_headers.key[i], PICS_HEADER))
-		{
-            PICS_PassFailReturnVal tmp_status;
-            char *ptr;
-
-			/* found a pics header */
-
-            /* change any \n or \r to space */
-            if(URL_s->all_headers.value[i])
-                for(ptr = URL_s->all_headers.value[i]; *ptr; ptr++)
-                    if(*ptr == '\r' || *ptr == '\n')
-                        *ptr = ' ';
-
-            /* parse it */
-            rs = PICS_ParsePICSLable(URL_s->all_headers.value[i]);
-
-            /* compare to the prefs
-	         */
-	        tmp_status = PICS_CompareToUserSettings(rs, URL_s->address);
-
-            if(tmp_status == PICS_RATINGS_FAILED)
-            {
-                status = tmp_status;
-                *fail_url = PICS_RStoURL(rs, URL_s->address);
-                break;  /* finished */
-            }
-            else if(tmp_status == PICS_RATINGS_PASSED)
-            {
-                /* don't overwrite previous passed ratings with
-                 * no_rating
-                 */
-                status = tmp_status;
-            }
-		}
-	}
-
-    if(status == PICS_RATINGS_FAILED)
-	{
-		/* keep the URL from being cached 
-		 * Do it here since we have the URL struct
-		 */
-		URL_s->dont_cache = TRUE;
-	}
-
-    PICS_FreeRatingsStruct(rs);  /* handles NULL */
-
-    return status;
-}
-#endif /* PICS_SUPPORT */
 
 Bool lo_face_attribute();
 /*************************************
@@ -5007,13 +4896,9 @@ lo_LayoutTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 #endif
 	LO_TextAttr tmp_attr;
 	StyleStruct *style_struct=NULL;
-    XP_Bool started_in_head=FALSE;
 	INTL_CharSetInfo c = LO_GetDocumentCharacterSetInfo(context);
 
 	XP_ASSERT(state);
-
-    if(state->top_state)
-        started_in_head = state->top_state->in_head;
 
 #ifdef LOCAL_DEBUG
 XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
@@ -8125,10 +8010,6 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 
 	lo_TitleTagEnd(state, tag);
 
-    /* the last argument is TRUE if we started in the head 
-     */
-	lo_PostLayoutTag( context, state, tag, started_in_head);
-
 	LO_UnlockLayout();
 }
 
@@ -8293,107 +8174,6 @@ void lo_PreLayoutTag(MWContext * context, lo_DocState *state, PA_Tag *tag)
 		state->edit_current_element = 0;
 	}
 #endif
-}
-
-void lo_PostLayoutTag(MWContext * context, lo_DocState *state, PA_Tag *tag, XP_Bool started_in_head)
-{
-	
-#ifdef EDITOR
-	/*  
-	 * The editor needs all text elements to be individual text elements.
-	 * Force the line buffer to be flushed so each individual text item
-	 * remains such.
-	 */
-	if (EDT_IS_EDITOR(context))
-	{
-		lo_FlushTextBlock(context, state);
-	}
-#endif
-
-#ifdef PICS_SUPPORT
-    if(started_in_head || tag->type == P_META)
-    {
-   		int32 doc_id = XP_DOCID(context);
-		lo_TopState *top_state = lo_FetchTopState(doc_id);
-
-        /* true if we transition from the head to out of the head in
-         * the last pass through laytags
-         *
-         * if started in head is false then we processed a meta tag
-         * after the body.
-         */
-        if(top_state->in_head != started_in_head
-            || !started_in_head)
-        {
-            char *fail_url = NULL;
-            PICS_PassFailReturnVal status = lo_ProcessPicsLabel(context, 
-                                                                state,
-                                                                &fail_url);
-
-            if(status == PICS_NO_RATINGS 
-               && PICS_AreRatingsRequired())
-            {
-		/* check to see if the URL is already in an approved tree 
-		 *
-		 * if it is then we don't have to fail
-		 */
-		URL_Struct *URL_s = state->top_state->nurl;
-
-		/* if the URL is not http or https then don't require a
-		 * rating.  This allows mail and news and local files
-		 * to work.  This is per marketings request, I'm not
-		 * entirely sure it's the right thing to do
-		 */
-		if(!strncasecomp(URL_s->address, "http", 4)
-		   && !PICS_CheckForValidTreeRating(URL_s->address))
-		{
-               	    /* if we just left the head and we didn't find
-               	     * any valid ratings and ratings are required
-               	     * then fail
-               	     */
-               	    status = PICS_RATINGS_FAILED;
-               	    XP_FREEIF(fail_url);
-               	    fail_url = PICS_RStoURL(NULL, URL_s->address);
-            	}
-	    }
-
-            if(status == PICS_RATINGS_FAILED)
-	        {
-                /* emit a fake script */
-                PA_Tag tmp_tag;
-                
-                tmp_tag.type = P_IMAGE;
-				tmp_tag.is_end = FALSE;
-				tmp_tag.newline_count = tag->newline_count;
-				tmp_tag.data = NULL;
-				tmp_tag.data_len = 0;
-				tmp_tag.true_len = 0;
-				tmp_tag.lo_data = NULL;
-				tmp_tag.next = NULL;
-				
-                lo_ProcessScriptTag(context, state, &tmp_tag, NULL);
-
-                top_state->in_script = SCRIPT_TYPE_MOCHA;
-                tmp_tag.is_end = TRUE;
-
-#define JS_PICS_SCRIPT "location.replace('%s');"
-
-                state->line_buf = (PA_Block)PR_smprintf(JS_PICS_SCRIPT, 
-                                    fail_url ? fail_url : "about:pics");
-                XP_FREEIF(fail_url);
-
-                if(state->line_buf)
-                {
-                    state->line_buf_len = XP_STRLEN((char*)state->line_buf);
-
-                    lo_ProcessScriptTag(context, state, &tmp_tag, NULL); 
-                }
-
-                state->hide_content = TRUE;
-	        }
-        }
-    }
-#endif /* PICS_SUPPORT */
 }
 
 #ifdef OJI

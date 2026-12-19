@@ -25,7 +25,7 @@ set(INC ${FE} ${FE}/compat ${S}/include ${S}/lib/mac/NSStdLib/include
 	${S}/nsprpub/pr/include/obsolete ${S}/nsprpub/pr/src ${S}/nsprpub/pr/src/md/mac
 	${S}/nsprpub/lib/ds ${S}/nsprpub/lib/libc/include ${S}/nsprpub/lib/msgc/include
 	${S}/cmd/macfe/include ${S}/cmd/macfe/utility
-	${S}/lib/layout ${S}/lib/libparse ${S}/lib/libstyle ${S}/lib/libmocha ${S}/lib/libpics
+	${S}/lib/layout ${S}/lib/libparse ${S}/lib/libstyle ${S}/lib/libmocha
 	${S}/lib/htmldlgs ${S}/lib/liblayer/include ${S}/lib/liblayer/src
 	${S}/modules/libimg/public ${S}/modules/libimg/src ${S}/modules/libpref/public
 	${S}/modules/libpref/src ${S}/modules/libutil/public ${S}/modules/libhook/public
@@ -54,7 +54,7 @@ target_compile_options(zlib PRIVATE -m68020 -msoft-float -O2 -Wall -Wextra)
 
 # The browser engine: parser, layout, style, network, images, JavaScript, prefs.
 set(ENGINE_DIRS cmd/stubfe dbm/src jpeg js/src lib/htmldlgs lib/layout lib/libi18n
-	lib/liblayer/src lib/libmisc lib/libmocha lib/libparse lib/libpics lib/libstyle
+	lib/liblayer/src lib/libmisc lib/libmocha lib/libparse lib/libstyle
 	lib/mac/Misc lib/xp modules/libhook/src modules/libimg/src modules/libpref/src
 	modules/libutil/src modules/security/freenav network/cache network/cnvts
 	network/main network/protocol/file network/protocol/http)

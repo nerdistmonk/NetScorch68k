@@ -787,8 +787,6 @@ lo_RelayoutJavaApp(MWContext *context, lo_DocState *state, PA_Tag *tag,
     doc_lists->applet_list_count++;
 	
 	state->current_java = java_app;
-
-	lo_PostLayoutTag ( context, state, tag, FALSE );
 }
 
 void
