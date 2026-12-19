@@ -222,6 +222,7 @@ typedef struct lo_ObjectStack_struct {
 	struct lo_DocState_struct* state;
 	PA_Tag* real_tag;
 	PA_Tag* clone_tag;
+	URL_Struct* urls;	/* data fetch in flight, fe_data pointing here */
 	Bool read_params;
 	Bool formatted_object;
 } lo_ObjectStack;

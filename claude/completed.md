@@ -1262,3 +1262,15 @@ the plan, and open issues found along the way are listed in `plan.md`.
   `--wrap=strlen` build that reported NULL callers found none at
   startup or over 35 test pages (all but `cookie` and `cookieask`).
   `memcpy` (BlockMoveData) stays for now. Host harness passes.
+- Crash after leaving `html4disabled.html` on a first load (basilisk68k
+  segfaulted on the next page). `html4audit.html` and `html4audit2.html`
+  have `<object>`s; leaving a page before such a data fetch finished freed the
+  `lo_ObjectStack` the fetch's `fe_data` pointed at, then
+  `lo_ObjectURLExit` read `stack->object` (now the allocator's free-list
+  link) and stored `LO_UNKNOWN` through it, corrupting the 48-byte free
+  list; a later `XP_NEW(lo_TableRow)` got `0xffffabfc`. Warm-cache loads
+  finished the fetch first, so didn't crash. Found with a temporary
+  `malloc68k.c` build that walked the free lists on every call and logged
+  to a file. The stack entry now records its `URL_Struct`, and
+  `lo_DeleteObjectStack` clears its `fe_data`. All 11 `html4*` pages now
+  load in one first-load batch; host harness passes.

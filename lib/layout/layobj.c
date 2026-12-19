@@ -806,6 +806,11 @@ lo_DeleteObjectStack(lo_ObjectStack* top)
   	}
 #endif /* OJI */
 	
+	/* The fetch can outlive the document; stop its exit routine from
+	 * reaching this entry. */
+	if (top->urls != NULL)
+		top->urls->fe_data = NULL;
+
 	/* Delete tag copy */
 	if (top->clone_tag != NULL)
 		PA_FreeTag(top->clone_tag);
@@ -1092,6 +1097,7 @@ lo_FetchObjectData(MWContext* context, lo_DocState* state,
         if (urls != NULL)
         {
         	urls->fe_data = (void*) top;
+        	top->urls = urls;
 	        (void) NET_GetURL(urls, FO_CACHE_AND_OBJECT,
 	        				  context, lo_ObjectURLExit);
         }
@@ -1211,6 +1217,7 @@ LO_NewObjectStream(FO_Present_Types format_out, void* type,
 			top->formatted_object = TRUE;
 
 			/* Set the FE data that libplug expects */
+			top->urls = NULL;
 		    urls->fe_data = top->object->lo_element.lo_plugin.FE_Data;
 
 		    /* Set the exit routine that libplug expects */
@@ -1250,6 +1257,8 @@ lo_ObjectURLExit(URL_Struct* urls, int status, MWContext* context)
     	{
     		lo_ObjectStack* stack = (lo_ObjectStack*) urls->fe_data;
     		LO_ObjectStruct* object = stack->object;
+
+    		stack->urls = NULL;
     		if (object != NULL)
     		{
 				/* Not if it turned out to be an image. */
