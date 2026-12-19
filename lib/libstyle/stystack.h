@@ -28,7 +28,7 @@
 #define STYLESTACK_Init(self, context)				(*self->vtable->Init)(self,context)
 #define STYLESTACK_PopTag(self,name)				(*self->vtable->PopTag)(self,name)
 #define STYLESTACK_PopTagByIndex(self,name, index)		(*self->vtable->PopTagByIndex)(self,name,index)
-#define STYLESTACK_PushTag(self,name,class_name,id)		(*self->vtable->PushTag)(self,name,class_name,id)
+#define STYLESTACK_PushTag(self,name,class_name,id,link_state)	(*self->vtable->PushTag)(self,name,class_name,id,link_state)
 #define STYLESTACK_GetTagByIndex(self, i)			(*self->vtable->GetTagByIndex)(self, i)
 #define STYLESTACK_GetTagByReverseIndex(self, i)	(*self->vtable->GetTagByReverseIndex)(self, i)
 #define STYLESTACK_GetStyleByIndex(self, i)			(*self->vtable->GetStyleByIndex)(self, i)
@@ -48,6 +48,7 @@ typedef struct {
     char *name;
     char *class_name;
     char *id;
+    uint8 link_state;	/* CSS1_NOT_LINK, CSS1_LINK or CSS1_VISITED */
 
 } TagStruct;
 
@@ -72,7 +73,8 @@ struct _StyleAndTagStackInterface {
 	void 				(*FreeTagStruct)
 			(StyleAndTagStack *self, TagStruct *tag);
 	PushTagStatus 		(*PushTag)
-			(StyleAndTagStack *self, char *name, char *class_name, char *id);
+			(StyleAndTagStack *self, char *name, char *class_name, char *id,
+			 uint8 link_state);
 	void  				(*PopTag)
 			(StyleAndTagStack *self, char *name);
 	void  				(*PopTagByIndex)
@@ -99,29 +101,10 @@ struct _StyleAndTagStackInterface {
 /* initializer */
 extern StyleAndTagStack * SML_StyleStack_Factory_Create(void);
 
-typedef enum JSSObjectTypeEnum {
-	JSSTags = 1, /* document.tags */
-	JSSIds,   	 /* document.ids */
-	JSSClasses,  /* document.classes */
-	JSSClass	 /* document.classes.<some class> */
-} JSSObjectType;
-
-typedef struct _StyleObject {
-	PRHashTable	   *table;
-	JSSObjectType	type;
-	char		   *name;  /* only used when type is JSSClass */
-} StyleObject;
-
-extern void
-SML_SetObjectRefs(StyleAndTagStack *styleStack,
-				  StyleObject	   *tags,
-				  StyleObject	   *classes,
-				  StyleObject	   *ids);
-
-/* Helper routine to assemble the JSSContext */
-struct JSSContext;
-
-extern void
-sml_GetJSSContext(StyleAndTagStack *styleStack, struct JSSContext *jc);
+/* The document's style sheets (css1.h), made when first asked for and
+ * freed with the stack.
+ */
+struct CSS1_Sheets;
+extern struct CSS1_Sheets *SML_GetSheets(StyleAndTagStack *styleStack);
 
 #endif /* SML_HEADER */

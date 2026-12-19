@@ -1,8 +1,9 @@
 #!/bin/sh
 # Builds nethost, runs it over cases.txt against a private modsrv, and
-# compares what it prints (less the timings) with expected.txt.
+# compares what it prints (less the timings) with expected.txt; and runs
+# csshost over csscases.txt and compares that with cssexpected.txt.
 #   claude/hosttest/check.sh          check
-#   claude/hosttest/check.sh -u       rewrite expected.txt from this run
+#   claude/hosttest/check.sh -u       rewrite the expected files from this run
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
 # on PORT (default 8011); Python's http.server, which sends Last-Modified
 # (modsrv doesn't, so netlib never uses the cache for its pages), on PORT+1;
@@ -25,6 +26,16 @@ if ! make -C "$BUILD" --no-print-directory >"$T/build.log" 2>&1; then
 fi
 # The build is warning-free; show any warning that turns up.
 grep -i -A3 "warning:" "$T/build.log" >&2 || true
+
+"$BUILD/csshost" "$H/csscases.txt" >"$T/cssgot" 2>&1 || echo "csshost exited $?" >>"$T/cssgot"
+CSSFAIL=0
+if [ "$1" = -u ]; then
+	cp "$T/cssgot" "$H/cssexpected.txt"
+elif diff -u "$H/cssexpected.txt" "$T/cssgot"; then
+	echo "csshost: all $(grep -c ':' "$H/cssexpected.txt") lines as expected"
+else
+	CSSFAIL=1
+fi
 
 python3 "$S/claude/tools/modsrv.py" "$S/claude/testpages" "$PORT" 2>"$T/modsrv.log" &
 SRV=$!
@@ -59,9 +70,10 @@ sed -e 's/ secs=[0-9.]*$//' -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|
 
 if [ "$1" = -u ]; then
 	cp "$T/got" "$H/expected.txt"
-	echo "expected.txt rewritten"
+	echo "expected.txt and cssexpected.txt rewritten"
 elif diff -u "$H/expected.txt" "$T/got"; then
 	echo "nethost: all $(grep -c '^url=' "$T/got") loads as expected"
 else
 	exit 1
 fi
+exit $CSSFAIL

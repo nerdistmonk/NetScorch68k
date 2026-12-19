@@ -23,7 +23,6 @@
 /* #undef ALLOW_NEG_MARGINS */
 
 /* prefix for the implicit id's needed for style attributes */
-#define NSIMPLICITID "nsImplicitID"
 #define NS_STYLE_NAME_ATTR "ns_ss_name"
 
 #define STYLE_NEED_TO_POP_TABLE 		"POP_TABLE"

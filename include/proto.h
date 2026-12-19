@@ -308,6 +308,9 @@ extern void LO_AddEmbedData(MWContext* context, LO_EmbedStruct* embed, void* dat
 extern void LO_CopySavedEmbedData(MWContext* context, SHIST_SavedData* newdata);
 extern NET_StreamClass* LO_NewObjectStream(FO_Present_Types format_out, void* type,
 				   						   URL_Struct* urls, MWContext* context);
+/* The text/css converter (laycss.c). */
+extern NET_StreamClass* LO_NewCSSStream(FO_Present_Types format_out, void* data,
+					URL_Struct* urls, MWContext* context);
 
 extern void LO_CreateReblockTag(MWContext* context, LO_Element* element);
 extern void LO_LockLayout(void);

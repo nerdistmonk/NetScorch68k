@@ -1525,3 +1525,54 @@ the plan, and open issues found along the way are listed in `plan.md`.
   unsized, broken, in a list) and the HTML 3.2 test page lay out
   correctly. Mac build warning-free; analyzer clean; 159 loads as
   expected in every harness build.
+
+## Milestone 3: The modern web, readably
+
+- **CSS Stage 1: native parser and cascade.** Style sheets used to be
+  turned into JavaScript Style Sheets and run in mocha, so with
+  JavaScript off no CSS applied at all. Now:
+  - `lib/libstyle/css1tok.c`, `css1.c`, `css1prop.c`: a tokenizer and
+    parser following CSS 2.2 section 4 (comments, escapes, `<!--`/`-->`,
+    error recovery that skips bad declarations, rules and at-rules), the
+    CSS1 selectors (type, class, id, descendant, `:link`, `:visited`,
+    `:active`, grouping; `:first-line`/`:first-letter` are parsed and
+    wait for Stage 2; a selector with anything newer is dropped whole),
+    `!important`, shorthands expanded into the longhands layout reads,
+    values checked against each property's grammar, `@import` and
+    `@media` (`all`/`screen` and media queries on width and height).
+    Rules are indexed by their rightmost id, class or tag. Class lists
+    match word by word.
+  - Cascade: matching rules applied in source order with priority =
+    importance + specificity, the `style` attribute above ids. The
+    style stack (`stystack.c`) runs it when a tag is pushed; layout reads
+    the same `StyleStruct` names as before.
+  - `lib/layout/laycss.c`: `<STYLE>` (`type` absent or `text/css`,
+    `media` honoured) is parsed at its end tag with no layout block.
+    `<LINK rel=stylesheet>` and `@import` are fetched through netlib
+    while layout is blocked; imports depth first, cycles and more than 8
+    levels skipped, 512 KB per sheet at most, a failed fetch leaves the
+    sheet out. URLs resolve against the sheet's own URL.
+  - All JSSS code is gone (`csstojs.c`, the generated `csslex.c`/
+    `csstab.c`, `jssrules.c`, `libstyle.c`, `document.tags`/`classes`/
+    `ids` in mocha).
+  - Fixed on the way: `lo_RelayoutCell` (`laytable.c`) popped one entry
+    off the style stack after reflowing a cell, left from the old
+    relayout that replayed the cell's tags and pushed a dummy for it.
+    Reflow pushes nothing, so it popped a live entry: for a CSS float
+    (drawn as a one-cell table) that was the float's own, still in use
+    by the pop that closed the table, and NetScorch hung
+    (`css1/6-layout.html`). Found by tracing entries with `fntrace.py`.
+    A GCC analyzer false positive in `layscrip.c` (a leak through
+    `top_state`) went away when the SCRIPT data setup moved into
+    `lo_NewScriptData`.
+  - Tests: `csshost` in the host harness, 184 checked lines
+    (`csscases.txt`), also under ASan/UBSan; nethost still 159 loads as
+    expected. Mac build warning-free; analyzer clean. Emulator:
+    `css1/1-selectors.html` all green but `:first-line`/`:first-letter`;
+    pages 2 to 7 load (2 s to 7 s on the fast setting) and apply what
+    layout can draw; what it can't is Stage 2 in `plan.md`.
+  - Not done (by design or for later): no quirks mode; `rem`, `inherit`
+    and `calc()` are dropped (not CSS1); `:hover` never
+    matches; `rgba()`/`hsl()` rejected; `html` selectors don't match
+    (tags before the first sheet aren't pushed); alternate style sheets
+    ignored.

@@ -3602,14 +3602,11 @@ lo_RelayoutCell(MWContext *context, lo_DocState *state,
 
 	state->top_state->force_reload = save_force;
 
-	/* pop the style stack once to get rid of the extra dummy tag
-	 * that we added to the stack to force styles on the begin
-	 * subdoc in relayout
+	/* Reflow doesn't replay the cell's tags, so nothing was pushed on the
+	 * style stack here. (The old tag-replay relayout popped a dummy tag;
+	 * doing that now pops a live entry, e.g. a CSS float box's own.)
 	 */
-	if (relayout == FALSE)
-	{
-		LO_PopStyleTagByIndex(context, &state, P_TABLE_DATA, 0);
-	}
+	(void)relayout;
 
 	return(cell_ele);
 }

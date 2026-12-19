@@ -23,10 +23,9 @@
 
 
 #include "xp.h"
-#include "libmocha.h"
 #include "stystruc.h"
 #include "stystack.h"
-#include "jsspriv.h"
+#include "css1.h"
 
 /* simple stack implementation for style/tag stack 
  * why don't we have an XP Stack?
@@ -52,9 +51,7 @@ typedef struct _SML_StyleAndTagStack {
 	int32              tag_stack_first_unused_index;
 
 	MWContext         *context;
-	StyleObject		  *tags;
-	StyleObject		  *classes;
-	StyleObject		  *ids;
+	CSS1_Sheets       *sheets;		/* the document's style sheets */
 
 } SML_StyleAndTagStack;
 
@@ -243,18 +240,26 @@ ss_add_to_stack(SML_StyleAndTagStack *self, TagAndStyleAssoc *pair)
 
 
 PushTagStatus 
-SML_PushTag(SML_StyleAndTagStack *self, char *name, char *class_name, char *id)
+SML_PushTag(SML_StyleAndTagStack *self, char *name, char *class_name, char *id,
+	uint8 link_state)
 {
 	TagStruct *new_tag;
 	StyleStruct *ss;
 	TagAndStyleAssoc *assoc;
 
-	if(!self->save_stack)
-		return PUSH_TAG_ERROR;
-
-	new_tag = SML_NewTagStruct(self, name, class_name, id);
+	/* the tag takes over name, class_name and id; free them if there is
+	 * no tag
+	 */
+	new_tag = self->save_stack ?
+		SML_NewTagStruct(self, name, class_name, id) : NULL;
 	if(!new_tag)
+	{
+		XP_FREEIF(name);
+		XP_FREEIF(class_name);
+		XP_FREEIF(id);
 		return PUSH_TAG_ERROR;
+	}
+	new_tag->link_state = link_state;
 
  	ss = STYLESTRUCT_Factory_Create();
 
@@ -275,8 +280,7 @@ SML_PushTag(SML_StyleAndTagStack *self, char *name, char *class_name, char *id)
 	
 	ss_add_to_stack(self, assoc);	
 
-	/* add call to style sheet parser here to fill in style struct */
-	jss_GetStyleForTopTag((StyleAndTagStack*)self);
+	CSS1_Cascade(self->sheets, (StyleAndTagStack*)self);
 
 	return(PUSH_TAG_SUCCESS);
 }
@@ -402,6 +406,7 @@ SML_Delete(SML_StyleAndTagStack *self)
 		return;
 
 	sml_free_stack(self);
+	CSS1_FreeSheets(self->sheets);
 
 	XP_FREE(self);
 }
@@ -427,7 +432,8 @@ const StyleAndTagStackInterface StyleAndTagStack_interface = {
 		SML_NewTagStruct,
     (void (*)(StyleAndTagStack *self, TagStruct *tag))
 		SML_FreeTagStruct,
-    (PushTagStatus (*)(StyleAndTagStack *self, char *name, char *class_name, char *id))
+    (PushTagStatus (*)(StyleAndTagStack *self, char *name, char *class_name, char *id,
+		uint8 link_state))
 		SML_PushTag,
     (void  (*)(StyleAndTagStack *self, char *name))
 		SML_PopTag,
@@ -466,125 +472,14 @@ SML_StyleStack_Factory_Create(void)
     return (StyleAndTagStack*)self;
 }
 
-void
-SML_SetObjectRefs(StyleAndTagStack *styleStack,
-				  StyleObject *tags,
-				  StyleObject *classes,
-				  StyleObject *ids)
+CSS1_Sheets *
+SML_GetSheets(StyleAndTagStack *styleStack)
 {
 	SML_StyleAndTagStack * self = (SML_StyleAndTagStack*)styleStack;
 
-	self->tags = tags;
-	self->classes = classes;
-	self->ids = ids;
+	if(!self)
+		return NULL;
+	if(!self->sheets)
+		self->sheets = CSS1_NewSheets();
+	return self->sheets;
 }
-
-/*
- * Helper routine to assemble the JSSContext
- */
-void
-sml_GetJSSContext(StyleAndTagStack *styleStack, JSSContext *jc)
-{
-	SML_StyleAndTagStack * self = (SML_StyleAndTagStack*)styleStack;
-
-	/* Lookup document.tags */
-	jc->tags = self->tags;
-	
-	/* Lookup document.classes */
-	jc->classes = self->classes;
-	
-	/* Lookup up document.ids */
-	jc->ids = self->ids;
-}
-
-#ifdef TEST_STYLESTACK
-
-typedef struct {
-    char name[100];
-    char class_name[100];
-    char id[100];
-} test_struct;
-
-test_struct test_table[] = {
-
-{"h1", "class1", "id1"},
-{"h2", "class2", "id2"},
-{"h3", "class3", "id3"},
-{"h4", "class4", "id4"},
-
-{"h5", "", "id1"},
-{"h6", "", "id2"},
-{"h7", "", "id3"},
-{"h8", "", "id4"},
-
-{"h9", "class9", ""},
-{"h10", "class10", ""},
-{"h11", "class11", ""},
-{"h12", "class12", ""},
-
-{"h13", "", ""},
-{"h14", "", ""},
-{"h15", "", ""},
-{"h16", "", ""},
-
-{"", "", ""}
-};
-
-void
-test_values(StyleAndTagStack * h)
-{
-	int i;
-
-    for(i=0; *test_table[i].name; i++)
-		;  /* null body */
-
-    for(i--; i >= 0; i--)
-	{
-		test_struct *ts = &test_table[i];
-
-		TagStruct *tag = STYLESTACK_GetTagByIndex(h, 0);
-
-		if(strcmp(tag->name, ts->name))
-			printf("Error: names do not match: %s:%s\n", tag->name, ts->name);
-		else if(*ts->class && strcmp(tag->class, ts->class))
-			printf("Error: class names do not match: %s:%s\n", tag->class_name, ts->class_name);
-		else if(*ts->id && strcmp(tag->id, ts->id))
-			printf("Error: id names do not match: %s:%s\n", tag->id, ts->id);
-		else
-			printf("Success: retreival successful: %s\n", tag->name);
-
-		STYLESTACK_PopTag(h, ts->name);
-	}
-}
-
-int
-main(int argc, char *argv[])
-{
-    int i;
-	StyleAndTagStack * h;
-	StyleStruct *style;
-
-
-	h = SML_StyleStack_Factory_Create();
-
-	if(!h)
-		exit(1);
-
-    for(i=0; *test_table[i].name; i++)
-    {
-		test_struct *ts = &test_table[i];
-
-		style = STYLESTACK_PushTag(h, ts->name, ts->class_name, ts->id);
-
-		if(!style)
-			printf("stack (or malloc) error");
-	}
-
-	test_values(h);
-
-	printf("\nAll tests complete\n");
-		
-	exit(0);
-}
-
-#endif /* TEST_STYLESTACK */

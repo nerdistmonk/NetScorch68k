@@ -238,17 +238,8 @@ ss_add_to_array(SS_StyleStruct *self, ss_pair *pair)
 		return;
 	}
 
-	{
-#if DEBUG
-		/* check for dups */
-		ss_pair *dup = ss_find_pair(self, pair->name);
-
-		if(dup)
-			XP_ASSERT(0);
-#endif
-
-		self->pair_array[self->pair_array_first_unused_index++] = pair;
-	}
+	/* callers have already removed any pair with this name */
+	self->pair_array[self->pair_array_first_unused_index++] = pair;
 }
 
 void

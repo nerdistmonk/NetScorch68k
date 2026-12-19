@@ -1,0 +1,242 @@
+# csshost cases: see csshost.c for the commands.
+# --- cascade: source order, specificity, !important, style attribute
+sheet
+p: color=#00ff00 fontSize=10pt
+p .'c': color=#000000 fontSize=10pt
+p #i: color=#00ff00 fontSize=10pt
+p .'c' #i {color: white; font-size: 20pt}: color=#000000 fontSize=10pt
+p {font-size: 30pt !important}: color=#00ff00 fontSize=30pt
+reset
+# --- selectors: descendant, grouping, case, *, links
+sheet
+div .'ctx': marginTop=0px
+span: marginTop=0px
+b: color=#ff0000 marginTop=0px
+i: fontStyle=italic marginTop=0px
+b: marginTop=0px
+div: marginTop=0px
+b: marginTop=0px
+i: fontStyle=italic marginTop=0px
+h1: marginTop=0px textAlign=center
+H2: marginTop=0px textAlign=center
+p .'X': marginTop=0px textAlign=center
+p .'x': marginTop=0px
+a :link: color=#0000ff marginTop=0px
+a :visited: color=#800080 marginTop=0px
+a: marginTop=0px
+a .'ext' :link: color=#0000ff marginTop=0px textDecoration=none
+p #a: marginTop=0px
+reset
+# --- classes: several on the element and in the selector, duplicates
+sheet
+p .'a  b a': color=#ff0000 fontStyle=italic fontWeight=bold textIndent=1em
+p .'b': fontWeight=bold
+p .'A': (none)
+reset
+# --- invalid selectors drop the whole rule
+sheet
+p: color=#008000
+b: (none)
+i: fontStyle=italic fontWeight=bold
+reset
+# --- error recovery (CSS 2.2 section 4.2)
+sheet
+p: color=#ff0000 fontStyle=italic fontWeight=bold marginLeft=1px textIndent=3em
+span: (none)
+q: color=#800000
+h3: (none)
+h4: (none)
+h5: color=#ff0000
+h6: (none)
+reset
+# a bad string drops its declaration, up to the next ';' outside the
+# string's line
+sheet
+p: color=#008000 fontStyle=italic textIndent=1em
+span: (none)
+reset
+# --- unclosed things at the end of the sheet
+sheet
+p: backgroundAttachment=scroll backgroundColor=transparent backgroundImage=url(http://h/d/x.gif) backgroundPosition=0% 0% backgroundRepeat=repeat color=#008000
+reset
+# --- comments and escapes
+sheet
+p: color=#ff0000 fontFamily=Comic" Sans,Foo fontStyle=italic
+q .'10': color=#008000
+q #x:y: color=#0000ff
+reset
+# --- colours
+sheet
+p .'a': color=#ff0000
+p .'b': color=#00ff7f
+p .'c': color=#ff0080
+p .'d': color=#ff8000
+p .'e': color=#ff000c
+p .'f': color=#ff0000
+p .'g': color=#808080
+p .'h': color=#663399
+p .'i': color=#ff0000
+p .'j': color=#ff0000
+p .'k': color=#ff0000
+p .'l': color=#ff0000
+p .'m': color=#ff0000
+p .'n': color=#020203
+p .'o': color=#ff0000
+p .'p': backgroundColor=transparent
+p .'q': color=#ff0000
+p .'r': color=#ff0000
+p .'s': color=#778899
+reset
+# --- lengths, numbers, keywords
+sheet
+p .'a': fontSize=1.2em marginLeft=0px paddingTop=0px textIndent=-1.5em
+p .'b': height=3cm letterSpacing=.1em lineHeight=1.5 width=50%
+p .'c': (none)
+p .'d': (none)
+p .'e': (none)
+p .'f': align=left display=none fontWeight=700 textAlign=center
+p .'g': (none)
+p .'h': (none)
+p .'i': marginLeft=auto verticalAlign=-2px width=auto wordSpacing=2pt
+p .'j': clear=both textTransform=uppercase whiteSpace=nowrap
+p .'k': textDecoration=underline overline verticalAlign=text-top
+p .'l': (none)
+p .'m': (none)
+p .'n': fontSize=x-large fontStyle=oblique fontVariant=small-caps
+p .'o': fontSize=1e1px marginTop=5px
+reset
+# --- urls resolve against the sheet
+sheet
+p .'a': backgroundImage=url(http://h/dir/bg.gif)
+p .'b': backgroundImage=url(http://h/img/a b.gif)
+p .'c': backgroundImage=url(http://h/root.gif)
+p .'d': listStyleImage=url(http://x/y.gif)
+p .'e': (none)
+p .'f': backgroundImage=none
+p {background-image: url(attr.gif)}: backgroundImage=url(http://h/dir/attr.gif)
+reset
+# --- font-family
+sheet
+p .'a': fontFamily=Times New Roman,Courier,serif
+p .'b': fontFamily=ab,c
+p .'c': (none)
+p .'d': (none)
+p .'e': (none)
+reset
+# --- shorthands: margin, padding, border
+sheet
+p .'a': marginBottom=1px marginLeft=1px marginRight=1px marginTop=1px
+p .'b': marginBottom=1px marginLeft=2px marginRight=2px marginTop=1px
+p .'c': marginBottom=3px marginLeft=2px marginRight=2px marginTop=1px
+p .'d': paddingBottom=3px paddingLeft=4px paddingRight=2px paddingTop=1px
+p .'e': (none)
+p .'f': (none)
+p .'g': borderBottomWidth=thin borderLeftWidth=2px borderRightWidth=2px borderTopWidth=thin
+p .'h': borderColor=#ff0000 borderBottomColor=#0000ff borderLeftColor=#008000 borderRightColor=#008000 borderTopColor=#ff0000
+p .'i': borderStyle=solid borderBottomStyle=solid borderLeftStyle=dotted borderRightStyle=dotted borderTopStyle=solid
+p .'j': borderColor=#ff0000 borderStyle=solid borderBottomColor=#ff0000 borderBottomStyle=solid borderBottomWidth=2px borderLeftColor=#ff0000 borderLeftStyle=solid borderLeftWidth=2px borderRightColor=#ff0000 borderRightStyle=solid borderRightWidth=2px borderTopColor=#ff0000 borderTopStyle=solid borderTopWidth=2px
+p .'k': borderStyle=dashed borderBottomStyle=dashed borderBottomWidth=medium borderLeftStyle=dashed borderLeftWidth=medium borderRightStyle=dashed borderRightWidth=medium borderTopStyle=dashed borderTopWidth=medium
+p .'l': borderTopColor=#0000ff borderTopStyle=none borderTopWidth=thick
+p .'m': borderLeftColor=#ff0000 borderLeftStyle=solid borderLeftWidth=3px
+p .'n': (none)
+p .'o': borderBottomColor=#ff0000 borderBottomStyle=groove borderBottomWidth=0px
+p .'p': (none)
+reset
+# --- shorthands: background, font, list-style
+sheet
+p .'a': backgroundAttachment=scroll backgroundColor=#ff0000 backgroundImage=none backgroundPosition=0% 0% backgroundRepeat=repeat
+p .'b': backgroundAttachment=fixed backgroundColor=#ffffff backgroundImage=url(http://h/d/i.gif) backgroundPosition=100% 0% backgroundRepeat=no-repeat
+p .'c': backgroundAttachment=scroll backgroundColor=transparent backgroundImage=none backgroundPosition=50% 50% backgroundRepeat=repeat
+p .'d': backgroundAttachment=scroll backgroundColor=transparent backgroundImage=none backgroundPosition=10px 20% backgroundRepeat=repeat-y
+p .'e': (none)
+p .'f': backgroundAttachment=fixed backgroundPosition=50% 100% backgroundRepeat=repeat-x
+p .'g': backgroundPosition=100% 10px
+p .'h': (none)
+p .'i': backgroundPosition=0% 0%
+p .'j': fontFamily=serif fontSize=12pt fontStyle=normal fontVariant=normal fontWeight=normal lineHeight=normal
+p .'k': fontFamily=Helvetica,sans-serif fontSize=80% fontStyle=italic fontVariant=small-caps fontWeight=bold lineHeight=1.5
+p .'l': fontFamily=a fontSize=12px fontStyle=normal fontVariant=normal fontWeight=normal lineHeight=normal
+p .'m': (none)
+p .'n': (none)
+p .'o': fontFamily=b fontSize=x-large fontStyle=normal fontVariant=normal fontWeight=700 lineHeight=2em
+p .'p': listStyleImage=none listStylePosition=inside listStyleType=square
+p .'q': listStyleImage=none listStylePosition=outside listStyleType=none
+p .'r': listStyleImage=url(http://h/d/m.gif) listStylePosition=outside listStyleType=none
+p .'s': listStyleImage=none listStylePosition=outside listStyleType=disc
+p .'t': (none)
+p .'u': listStyleImage=none listStylePosition=outside listStyleType=circle
+reset
+# --- shorthand then longhand, and the other way round
+sheet
+p .'a': marginBottom=5px marginLeft=1px marginRight=5px marginTop=5px
+p .'b': marginBottom=5px marginLeft=5px marginRight=5px marginTop=5px
+p .'c': borderColor=#ff0000 borderStyle=solid borderBottomColor=#ff0000 borderBottomStyle=solid borderBottomWidth=1px borderLeftColor=#ff0000 borderLeftStyle=solid borderLeftWidth=1px borderRightColor=#ff0000 borderRightStyle=solid borderRightWidth=1px borderTopColor=#0000ff borderTopStyle=solid borderTopWidth=1px
+reset
+# --- style attributes
+p {color: red; color: green}: color=#008000
+p {color: red; }} font-weight: bold}: color=#ff0000
+p { "x; color: red }: (none)
+p {font-weight: bold; foo: bar; text-indent: 1em !important}: fontWeight=bold textIndent=1em
+p {COLOR: Blue}: color=#0000ff
+p {@x { y } color: red}: color=#ff0000
+reset
+# --- @import: before any rules, with media, nested, missing
+sheet
+  import http://h/d/imp.css
+  import http://h/d/sub/deep.css
+  import http://h/d/imp.css (cycle)
+  import http://h/d/nothere.css (missing)
+p .'imp': color=#008000 fontStyle=italic
+p .'deep': color=#0000ff
+reset
+# --- @import inside @media is ignored
+sheet
+p: color=#008000
+reset
+# --- @media
+sheet
+p .'a': color=#008000
+p .'b': color=#008000
+p .'c': color=#008000
+p .'d': color=#008000
+p .'e': color=#008000
+p .'f': color=#008000
+p .'g': (none)
+p .'h': color=#008000 fontWeight=bold
+p .'i': color=#008000
+p .'j': (none)
+p .'k': color=#008000
+p .'l': color=#008000 fontStyle=italic
+p .'m': color=#008000 fontWeight=bold
+p .'n': color=#008000
+reset
+mq 'screen': yes
+mq 'print': no
+mq 'screen, print': yes
+mq 'SCREEN': yes
+mq 'all and (max-width: 700px)': no
+mq '(min-width: 800px) and (max-height: 600px)': yes
+mq '(min-height: 601px)': no
+mq 'only print': no
+mq 'not all': no
+mq '(color)': yes
+mq '(prefers-color-scheme: dark)': no
+mq 'tv, (max-width: 1000px)': yes
+mq 'not (width < 100px)': yes
+mq 'and': no
+mq 'screen and': no
+mq '(orientation: portrait)': yes
+mq '(max-width: 480px)': yes
+mq '(min-width: 20em)': yes
+mq '(min-width: 21em)': no
+# --- several sheets: later ones win at equal specificity
+sheet
+sheet
+p: color=#008000 fontStyle=italic
+reset
+# --- deep nesting and odd input
+sheet
+p: color=#008000 fontWeight=bold
+reset
+sheet
+p: (none)

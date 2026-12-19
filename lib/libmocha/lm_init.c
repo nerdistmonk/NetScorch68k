@@ -709,14 +709,6 @@ lm_ReallyInitMocha(void)
        we don't have to make this call into an event passage */
     NET_RegisterContentTypeConverter(js_content_type, FO_PRESENT, 0,
                                      NET_CreateMochaConverter);
-    NET_RegisterContentTypeConverter(TEXT_CSS, FO_PRESENT, 0,
-                                     NET_CreateMochaConverter);
-    NET_RegisterContentTypeConverter(TEXT_JSSS, FO_PRESENT, 0,
-                                     NET_CreateMochaConverter);
-
-    /* Associate a JS netlib "converter" with our CSS too. */
-    NET_RegisterContentTypeConverter(TEXT_CSS, FO_PRESENT, 0,
-                                     NET_CreateMochaConverter);
 
     /* Make sure the mozilla event queue is around */
     XP_ASSERT(mozilla_event_queue != NULL);

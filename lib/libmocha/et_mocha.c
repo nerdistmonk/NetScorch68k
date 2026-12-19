@@ -37,7 +37,6 @@
 #include "java.h"
 #endif
 #include "pa_tags.h"
-#include "css.h"
 #include "pa_parse.h"
 #include "jsjava.h"
 #include "intl_csi.h"
@@ -1734,36 +1733,9 @@ PR_STATIC_CALLBACK(void *)
 et_streamcomplete_handler(StreamEvent * e)
 {
     jsval result;
-    char *scope = NULL;
     JSNestingUrl * url;
 
     ET_BEGIN_EVENT_HANDLER(e);
-
-    if(e->content_type) {
-	if(!strcasecomp(e->content_type, TEXT_JSSS)) {
-	    /* scope to document */
-	    scope = lm_document_str;
-	}
-	else if(!strcasecomp(e->content_type, TEXT_CSS)) {
-	    /* convert to JS and scope to document */
-	    char *new_buffer;
-	    int32 new_buffer_length;
-
-	    CSS_ConvertToJS(e->buf, 
-			    e->len,
-			    &new_buffer,
-			    &new_buffer_length);
-
-            XP_FREE(e->buf);
-	    e->buf = new_buffer;
-	    e->len = new_buffer_length;
-
-	    if(e->len)
-		e->len--; /* hack: subtract one to remove final \n */
-
-	    scope = lm_document_str;
-	}
-    }
 
 #ifdef JSDEBUGGER
     if( LM_GetJSDebugActive() )
@@ -1771,7 +1743,7 @@ et_streamcomplete_handler(StreamEvent * e)
                                  e->buf, e->len, e->ce.context );
 #endif /* JSDEBUGGER */
 
-    LM_EvaluateBuffer(decoder, e->buf, e->len, 1, scope, NULL, 
+    LM_EvaluateBuffer(decoder, e->buf, e->len, 1, NULL, NULL, 
 		      (JSBool) e->isUnicode, &result);
 
     url = decoder->nesting_url;

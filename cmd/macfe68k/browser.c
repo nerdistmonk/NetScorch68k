@@ -2709,6 +2709,9 @@ static int start_engine(void)
 	/* Plain text is shown as HTML after a <PLAINTEXT> tag (cvmime.c). */
 	NET_RegisterContentTypeConverter(TEXT_PLAIN, FO_PRESENT, NULL,
 					 NET_PlainTextConverter);
+	/* Style sheets layout fetches; one opened as a page shows as text. */
+	NET_RegisterContentTypeConverter(TEXT_CSS, FO_PRESENT, NULL,
+					 LO_NewCSSStream);
 	/* Folder listings from file: URLs (mkfile.c) become HTML. */
 	NET_RegisterContentTypeConverter(APPLICATION_HTTP_INDEX, FO_PRESENT,
 					 NULL, NET_HTTPIndexFormatToHTMLConverter);

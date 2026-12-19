@@ -1,0 +1,623 @@
+# csshost cases: see csshost.c for the commands.
+
+# --- cascade: source order, specificity, !important, style attribute
+@sheet
+p { color: red; font-size: 12pt }
+p { color: green }
+.c { color: blue }
+p.c { color: purple }
+#i { color: navy }
+p { color: lime !important; font-size: 10pt !important }
+.c { color: black !important }
+@end
++ p
+-
++ p .c
+-
++ p #i
+-
++ p .c #i {color: white; font-size: 20pt}
+-
++ p {font-size: 30pt !important}
+-
+@reset
+
+# --- selectors: descendant, grouping, case, *, links
+@sheet
+div.ctx b { color: red }
+div b i { font-style: italic }
+H1, h2 , .X { text-align: center }
+* { margin-top: 0 }
+a:link { color: blue }
+a:visited { color: purple }
+a:hover { color: red }
+a:link:visited { color: lime }
+a.ext:link { text-decoration: none }
+#a#b { color: red }
+@end
++ div .ctx
++ span
++ b
++ i
+-
+-
+-
+-
++ b
+-
++ div
++ b
++ i
+-
+-
+-
++ h1
+-
++ H2
+-
++ p .X
+-
++ p .x
+-
++ a :link
+-
++ a :visited
+-
++ a
+-
++ a .ext :link
+-
++ p #a
+-
+@reset
+
+# --- classes: several on the element and in the selector, duplicates
+@sheet
+.a { color: red }
+.b { font-weight: bold }
+.a.b { font-style: italic }
+.a.c { text-align: right }
+p.a.b.a { text-indent: 1em }
+@end
++ p .'a  b a'
+-
++ p .'b'
+-
++ p .'A'
+-
+@reset
+
+# --- invalid selectors drop the whole rule
+@sheet
+p > b, i { color: red }
+p + b { color: red }
+a[href] { color: red }
+p:first-child { color: red }
+p:not(.x) { color: red }
+p::selection, i { font-style: italic }
+p:first-line, i { font-weight: bold }
+p:first-letter { font-size: 200% }
+.5x { color: red }
+#1a { color: red }
+p, { color: red }
+, p { color: red }
+p ~ b { color: red }
+p { color: green }
+@end
++ p
+-
++ b
+-
++ i
+-
+@reset
+
+# --- error recovery (CSS 2.2 section 4.2)
+@sheet
+<!-- p { margin-left: 1px } -->
+p { color: red; color: ; color: green }
+p { colour: red; text-indent: 3em }
+p { font-weight: bold; }}} span { color: red }
+p { color: red; @foo { a: b } font-style: italic }
+@foobar { p { color: red } }
+@unknown stuff;
+q { color: red;; ; color: maroon }
+h5 { color: red } h6 { color: yellow
+h3 { color: red(; } h4 { color: red }
+@end
++ p
+-
++ span
+-
++ q
+-
++ h3
+-
++ h4
+-
++ h5
+-
++ h6
+-
+@reset
+# a bad string drops its declaration, up to the next ';' outside the
+# string's line
+@sheet
+p { color: green; font-family: 'Courier New Times
+color: red; text-indent: 1em }
+p { font-style: italic; "junk; } span { color: red }
+span { font-weight: bold }
+@end
++ p
+-
++ span
+-
+@reset
+
+# --- unclosed things at the end of the sheet
+@sheet
+p { color: green; background: url(x.gif
+@end
++ p
+-
+@reset
+
+# --- comments and escapes
+@sheet
+/* a comment */ p /* here */ { /* and */ color /**/ : /**/ red /* x */ }
+.\31 0 { color: green }
+#x\:y { color: blue }
+\70 { font-style: italic }
+p { font-family: "Comic\" Sans", F\6f o }
+@end
++ p
+-
++ q .10
+-
++ q #x:y
+-
+@reset
+
+# --- colours
+@sheet
+.a { color: #F00 }
+.b { color: #00ff7F }
+.c { color: rgb(255, 0, 128) }
+.d { color: rgb(100%, 50%, 0%) }
+.e { color: rgb(300, -10, 12) }
+.f { color: RED }
+.g { color: grey }
+.h { color: rebeccapurple }
+.i { color: red; color: #ff }
+.j { color: red; color: rgb(1, 2) }
+.k { color: red; color: rgba(1, 2, 3, 0.5) }
+.l { color: red; color: transparent }
+.m { color: red; color: hsl(0, 100%, 50%) }
+.n { color: red; color: rgb(1.5, 2, 3) }
+.o { color: red; color: rgb(10%, 2, 3) }
+.p { background-color: transparent }
+.q { color: red; color: inherit }
+.r { color: red; color: #12345g }
+.s { color: lightslategrey }
+@end
++ p .a
+-
++ p .b
+-
++ p .c
+-
++ p .d
+-
++ p .e
+-
++ p .f
+-
++ p .g
+-
++ p .h
+-
++ p .i
+-
++ p .j
+-
++ p .k
+-
++ p .l
+-
++ p .m
+-
++ p .n
+-
++ p .o
+-
++ p .p
+-
++ p .q
+-
++ p .r
+-
++ p .s
+-
+@reset
+
+# --- lengths, numbers, keywords
+@sheet
+.a { margin-left: 0; padding-top: 0; text-indent: -1.5EM; font-size: 1.2em }
+.b { width: 50%; height: 3cm; line-height: 1.5; letter-spacing: .1em }
+.c { width: -1px; padding-left: -2px; font-size: -1pt; line-height: -1 }
+.d { margin-left: 10; font-size: 12 }
+.e { margin-top: 2rem; width: 10vw; height: calc(1px + 2px) }
+.f { font-weight: 700; text-align: CENTER; display: NONE; float: left }
+.g { font-weight: 750; font-weight: 1000 }
+.h { font-weight: 400.0 }
+.i { margin-left: auto; width: auto; vertical-align: -2px; word-spacing: 2pt }
+.j { white-space: nowrap; text-transform: uppercase; clear: both }
+.k { vertical-align: text-top; text-decoration: underline overline }
+.l { text-decoration: underline underline }
+.m { text-decoration: none blink }
+.n { font-size: x-large; font-style: oblique; font-variant: small-caps }
+.o { font-size: 1e1px; margin-top: +5px }
+@end
++ p .a
+-
++ p .b
+-
++ p .c
+-
++ p .d
+-
++ p .e
+-
++ p .f
+-
++ p .g
+-
++ p .h
+-
++ p .i
+-
++ p .j
+-
++ p .k
+-
++ p .l
+-
++ p .m
+-
++ p .n
+-
++ p .o
+-
+@reset
+
+# --- urls resolve against the sheet
+@base http://h/dir/page.html
+@sheet
+.a { background-image: url(bg.gif) }
+.b { background-image: url( "../img/a b.gif" ) }
+.c { background-image: url('/root.gif') }
+.d { list-style-image: url(http://x/y.gif) }
+.e { background-image: url(a b.gif) }
+.f { background-image: none }
+@end
++ p .a
+-
++ p .b
+-
++ p .c
+-
++ p .d
+-
++ p .e
+-
++ p .f
+-
++ p {background-image: url(attr.gif)}
+-
+@base http://h/d/p.html
+@reset
+
+# --- font-family
+@sheet
+.a { font-family: Times New Roman, "Courier", serif }
+.b { font-family: "a,b", c }
+.c { font-family: a, , b }
+.d { font-family: a, 12px }
+.e { font-family: "Gill" Sans }
+@end
++ p .a
+-
++ p .b
+-
++ p .c
+-
++ p .d
+-
++ p .e
+-
+@reset
+
+# --- shorthands: margin, padding, border
+@sheet
+.a { margin: 1px }
+.b { margin: 1px 2px }
+.c { margin: 1px 2px 3px }
+.d { padding: 1px 2px 3px 4px }
+.e { margin: 1px 2px 3px 4px 5px }
+.f { padding: 1px -2px }
+.g { border-width: thin 2px }
+.h { border-color: red green blue }
+.i { border-style: solid dotted }
+.j { border: 2px solid red }
+.k { border: dashed }
+.l { border-top: thick #00f }
+.m { border-left: red solid 3px }
+.n { border: solid solid }
+.o { border-bottom-color: red; border-bottom-style: groove; border-bottom-width: 0 }
+.p { border-style: wavy }
+@end
++ p .a
+-
++ p .b
+-
++ p .c
+-
++ p .d
+-
++ p .e
+-
++ p .f
+-
++ p .g
+-
++ p .h
+-
++ p .i
+-
++ p .j
+-
++ p .k
+-
++ p .l
+-
++ p .m
+-
++ p .n
+-
++ p .o
+-
++ p .p
+-
+@reset
+
+# --- shorthands: background, font, list-style
+@sheet
+.a { background: red }
+.b { background: url(i.gif) no-repeat fixed right top #fff }
+.c { background: center }
+.d { background: 10px 20% repeat-y }
+.e { background: red blue }
+.f { background-position: bottom; background-attachment: fixed; background-repeat: repeat-x }
+.g { background-position: right 10px }
+.h { background-position: left right }
+.i { background-position: top left }
+.j { font: 12pt serif }
+.k { font: bold italic small-caps 80%/1.5 "Helvetica", sans-serif }
+.l { font: normal normal 12px/normal a }
+.m { font: bold }
+.n { font: 12px }
+.o { font: 700 x-large/2em b }
+.p { list-style: square inside }
+.q { list-style: none }
+.r { list-style: url(m.gif) none }
+.s { list-style: none disc }
+.t { list-style: none none none }
+.u { list-style: circle }
+@end
++ p .a
+-
++ p .b
+-
++ p .c
+-
++ p .d
+-
++ p .e
+-
++ p .f
+-
++ p .g
+-
++ p .h
+-
++ p .i
+-
++ p .j
+-
++ p .k
+-
++ p .l
+-
++ p .m
+-
++ p .n
+-
++ p .o
+-
++ p .p
+-
++ p .q
+-
++ p .r
+-
++ p .s
+-
++ p .t
+-
++ p .u
+-
+@reset
+
+# --- shorthand then longhand, and the other way round
+@sheet
+.a { margin: 5px; margin-left: 1px }
+.b { margin-left: 1px; margin: 5px }
+.c { border: 1px solid red; border-top-color: blue }
+@end
++ p .a
+-
++ p .b
+-
++ p .c
+-
+@reset
+
+# --- style attributes
++ p {color: red; color: green}
+-
++ p {color: red; }} font-weight: bold}
+-
++ p { "x; color: red }
+-
++ p {font-weight: bold; foo: bar; text-indent: 1em !important}
+-
++ p {COLOR: Blue}
+-
++ p {@x { y } color: red}
+-
+@reset
+
+# --- @import: before any rules, with media, nested, missing
+@file http://h/d/imp.css
+@import "sub/deep.css";
+.imp { color: red; font-style: italic }
+@end
+@file http://h/d/sub/deep.css
+@import url(../imp.css);
+.deep { color: blue }
+@end
+@file http://h/d/print.css
+.imp { color: lime }
+@end
+@sheet
+@charset "utf-8";
+@import "imp.css";
+@import url(print.css) print;
+@import url("nothere.css") screen, print;
+@import url(late1.css) junk junk;
+.imp { color: green }
+@import "late2.css";
+@end
++ p .imp
+-
++ p .deep
+-
+@reset
+
+# --- @import inside @media is ignored
+@sheet
+@media screen { @import "imp.css"; p { color: green } }
+@end
++ p
+-
+@reset
+
+# --- @media
+@media 800 600
+@sheet
+@media screen { .a { color: green } }
+@media print { .a { color: red } }
+@media screen, print { .b { color: green } }
+@media all and (min-width: 600px) { .c { color: green } }
+@media all and (min-width: 801px) { .c { color: red } }
+@media (max-width: 50em) { .d { color: green } }
+@media (max-width: 40em) { .d { color: red } }
+@media not print { .e { color: green } }
+@media not screen { .e { color: red } }
+@media only screen and (orientation: landscape) { .f { color: green } }
+@media (orientation: portrait) { .f { color: red } }
+@media screen and (unknown: 1) { .g { color: red } }
+@media (width >= 600px) { .h { color: green } }
+@media (600px < width) { .h { font-weight: bold } }
+@media (width < 600px) { .h { color: red } }
+@media screen { @media (min-width: 100px) { .i { color: green } } }
+@media junk junk { .j { color: red } }
+@media screen and { .j { color: red } }
+@media (min-width: 100px) and (max-width: 900px) { .k { color: green } }
+@media screen { .l { color: green } } .l { font-style: italic }
+@media screen { .m { color: green } p { } } .m { font-weight: bold }
+@media screen { .n { color: green }
+@end
++ p .a
+-
++ p .b
+-
++ p .c
+-
++ p .d
+-
++ p .e
+-
++ p .f
+-
++ p .g
+-
++ p .h
+-
++ p .i
+-
++ p .j
+-
++ p .k
+-
++ p .l
+-
++ p .m
+-
++ p .n
+-
+@reset
+@mq screen
+@mq print
+@mq screen, print
+@mq SCREEN
+@mq all and (max-width: 700px)
+@mq (min-width: 800px) and (max-height: 600px)
+@mq (min-height: 601px)
+@mq only print
+@mq not all
+@mq (color)
+@mq (prefers-color-scheme: dark)
+@mq tv, (max-width: 1000px)
+@mq not (width < 100px)
+@mq and
+@mq screen and
+@media 320 480
+@mq (orientation: portrait)
+@mq (max-width: 480px)
+@mq (min-width: 20em)
+@mq (min-width: 21em)
+@media 800 600
+
+# --- several sheets: later ones win at equal specificity
+@sheet
+p { color: red; font-style: italic }
+@end
+@sheet
+p { color: green }
+@end
++ p
+-
+@reset
+
+# --- deep nesting and odd input
+@sheet
+p { color: green; x: ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))); font-weight: bold }
+@end
++ p
+-
+@reset
+@sheet
+@end
++ p
+-

@@ -255,7 +255,6 @@ lo_NewTopState(MWContext *context, char *url)
     top_state->script_tag_count = 0;
 	top_state->script_lineno = 0;
 	top_state->in_script = SCRIPT_TYPE_NOT;
-	top_state->default_style_script_type = SCRIPT_TYPE_CSS;
 	top_state->resize_reload = FALSE;
 	top_state->version = JSVERSION_UNKNOWN;
         top_state->scriptData = NULL;
@@ -2231,8 +2230,6 @@ lo_BlockTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			}
 			break;
 		case P_SCRIPT:
-		case P_STYLE:
-		case P_LINK:
 			lo_BlockScriptTag(context, new_state, tag);
 			break;
         case P_LAYER:
@@ -4576,23 +4573,6 @@ XP_TRACE(("Initializing new doc %d\n", doc_id));
         /* Reset the scoping for any JavaScript to be the top-level layer. */
         ET_SetActiveLayer(context, LO_DOCUMENT_LAYER_ID);
 
-		/* RESTORE style stack 
-		 */
-		if(top_state->resize_reload)
-		{
-			History_entry *he = SHIST_GetCurrent(&context->hist);
-			if (he)
-			{
-				if(he->savedData.style_stack)
-				{
-					if(top_state->style_stack)
-						STYLESTACK_Delete(top_state->style_stack);
-					top_state->style_stack = he->savedData.style_stack;
-					he->savedData.style_stack = NULL;
-				}
-			}
-		}
-		
 		/*
 		 * Take care of forms.
 		 * If we have been here before, we can pull the old form
@@ -6139,30 +6119,11 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 	}
 	lo_FreeTitles(state->top_state, bWholeDoc);
 
-	if(resize_reload)
-	{
-		/* LJM: Save the JSS state in the hist so that we can get it
-	 	 * once the resize is complete
-		 */
-		History_entry *he = SHIST_GetCurrent(&context->hist);
-		if (he)
-		{
-			he->savedData.style_stack = state->top_state->style_stack;
-			state->top_state->style_stack = 0;
-		}
-		else
-		{
-			if (state->top_state->style_stack != 0)
-				STYLESTACK_Delete(state->top_state->style_stack);
-			state->top_state->style_stack = 0;
-		}
-	}
-	else
-	{
-		if (state->top_state->style_stack != 0)
-			STYLESTACK_Delete(state->top_state->style_stack);
-		state->top_state->style_stack = 0;
-	}
+	/* A resize reload parses the page again, style sheets and all. */
+	lo_CSSOrphanLoad(state->top_state);
+	if (state->top_state->style_stack != 0)
+		STYLESTACK_Delete(state->top_state->style_stack);
+	state->top_state->style_stack = 0;
 
 	/* XXX all this because grid docs are never re-parsed after first load. */
 	if (!resize_reload &&

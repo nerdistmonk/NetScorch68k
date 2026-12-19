@@ -34,7 +34,6 @@
 #include "pa_parse.h"           /* included via -I../libparse */
 #include "pa_tags.h"            /* included via -I../libparse */
 #include "secnav.h"
-#include "libstyle.h"
 #include "prthread.h"
 #include "np.h"
 #ifdef JAVA
@@ -756,9 +755,6 @@ doc_resolve_name(JSContext *cx, JSObject *obj, jsval id)
                                  OBJECT_TO_JSVAL(layer_obj),
                                  NULL, NULL,
                                  JSPROP_ENUMERATE | JSPROP_READONLY);
-
-    if (!JSS_ResolveDocName(cx, doc->decoder->window_context, obj, id))
-        return JS_FALSE;
 
     return doc_list_properties(cx, obj);
 }

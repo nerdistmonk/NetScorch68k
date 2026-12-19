@@ -53,8 +53,8 @@ A new session starts with nothing installed. You need:
    /root/work/html` gives `/root/work/html/html`) and `CSS1-spec.tar.bz2`
    (the W3C CSS1 Recommendation; unpacked into `/root/work/css1` it is
    `CSS1-spec/TR/CSS1/index.html`). The CSS1 test
-   pages are in `claude/testpages/css1/` (green = pass; today nothing
-   passes, see the CSS section of `plan.md`).
+   pages are in `claude/testpages/css1/` (green = pass; page 1,
+   selectors, passes; the rest wait for CSS Stage 2, see `plan.md`).
    The original June 1998 source drop isn't used any more (see
    `plan.md`).
 2. **Host packages:** `apt install cmake gcc p7zip-full unar hfsutils hfsprogs xvfb
@@ -233,6 +233,17 @@ a new one somewhere else nearby.
   other code called `DebugStr` directly.
 - **An app that quits silently** has usually failed a C `assert`, which ends
   in `exit`.
+- **Hangs:** don't press Command-Option-Escape (by xdotool or AppleBridge):
+  the Force Quit dialog froze the whole guest every time. Use
+  `fntrace.py` (below) to find where the hang starts. To check memory
+  without stopping anything, read guest RAM from the host (the mapping
+  found as above; the 64 MB one with "NetScorch" as a Pascal string at
+  0x910, `CurApName`, is guest 0): `ApplZone` is the long at 0x2AA, its
+  zone's free byte count is at offset 12, `ApplLimit` 0x130, `HeapEnd`
+  0x114, `MemErr` 0x220. A guest that had to be killed boots to a "not
+  shut down properly" alert that blocks AppleBridge until it's clicked
+  (OK is at about +475+334 in the Mac screen); `fsck.hfs -y` a copy of
+  each disk image first.
 
 ## Tools
 
@@ -295,6 +306,13 @@ Testing section) and find its clone through `$AB_DIR` (default
   `--gdb-port 1234`, break on the named functions' returns and log each
   return value (d0) and caller. Start it at boot, launch NetScorch, then
   `touch LOG.go`; `touch LOG.stop` detaches. Steps in the script's header.
+- `fntrace.py LOG FUNC...`: the same set-up, but logs each *entry* to the
+  named functions in order, with the first four stack arguments: the way
+  to see where a hang starts (the last lines before the log goes quiet).
+  `touch LOG.exit` writes ExitToShell over the next breakpoint hit, which
+  quits a hung NetScorch cleanly if the hang still calls a traced
+  function. basilisk68k's gdb stub takes one connection only: after a
+  detach, restart the emulator to attach again.
 - `warnscan.py REGEX [FLAGS]`: recompile the Mac build's sources whose
   whole repo path matches REGEX (e.g. `'lib/layout/layform\.c'`; a
   bare `layform` matches nothing) with their real compile line, without `-w` and
@@ -443,6 +461,18 @@ What it can't show:
   have.
 
 A behaviour found with it is still confirmed on the Mac before a fix.
+
+**csshost** (built and run by `check.sh` too) runs the CSS parser and
+cascade (`lib/libstyle/css1*.c`, `stystack.c`, `stystruc.c`) over the
+script `csscases.txt` and compares what each element gets with
+`cssexpected.txt` (`check.sh -u` rewrites both expected files). The
+script's commands are in `csshost.c`'s header: `@sheet`…`@end` adds a
+sheet, `@file` serves an `@import`, `+ TAG .CLS #ID {DECLS}` pushes an
+element and prints its properties, `-` pops it. Tokenizing, error
+recovery, shorthands, specificity, `!important`, `@media` and matching
+are tested here, under ASan/UBSan as for nethost
+(`BUILD=/tmp/nhasan PORT=8051 claude/hosttest/check.sh`). Layout and
+drawing are only in the guest.
 
 ## Habits that save time
 

@@ -30,21 +30,9 @@
 #include "laylayer.h"
 #include "laystyle.h"
 #include "prefapi.h"
-#include "css.h"
+#include "css1.h"
+#include "glhist.h"
 #include "intl_csi.h"
-
-void
-LO_SetStyleObjectRefs(MWContext *context, void *tags, void *classes, void *ids)
-{
-	lo_TopState	*top_state;
-
-	LO_LockLayout();
-	top_state = lo_FetchTopState(XP_DOCID(context));
-	if (top_state && top_state->style_stack) {
-		SML_SetObjectRefs(top_state->style_stack, tags, classes, ids);
-	}
-	LO_UnlockLayout();
-}
 
 #define _STYLE_GET_WIDTH  0
 #define _STYLE_GET_HEIGHT 1
@@ -382,10 +370,11 @@ LO_CreateStyleSheetDummyTag(PA_Tag *old_tag)
 PUBLIC PushTagStatus
 LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
-	char *class_name, *id_name, *style_value, *new_name;
-	char *tag_name=NULL, *tag_name_attr = NULL;
+	char *class_name, *id_name, *style_value, *href;
+	char *tag_name, *tag_name_attr;
+	StyleAndTagStack *stack;
 	PushTagStatus rv;
-	XP_Bool style_sheets_prev_encountered;
+	uint8 link_state = CSS1_NOT_LINK;
 	char *buf;
 
 	char *tableParams[] = 
@@ -394,11 +383,10 @@ LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PARAM_CLASS,
 		PARAM_ID,
 		PARAM_STYLE,
+		PARAM_HREF,
 	};
-
-	char *temp_tag_name;
-	char *tableParamValues[4];
-	const int sizeOfParamsTable = 4;
+	char *tableParamValues[5];
+	const int sizeOfParamsTable = 5;
 	int k;
 
     INTL_CharSetInfo c = LO_GetDocumentCharacterSetInfo(context);
@@ -409,47 +397,29 @@ LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 
 	if(tag->type == P_TEXT || !state->top_state || !state->top_state->style_stack)
 		return PUSH_TAG_ERROR;
+	stack = state->top_state->style_stack;
 
 	/*
-	 * This is a performance enhancement
-	 * We put this test here to keep from calling PA_FetchRequestedNameValues so many times
-	 * as PA_FetchRequestedNameValues is a very time expensive routine
+	 * Until the document has a style sheet or a style attribute, tags
+	 * aren't pushed at all, which saves fetching their attributes.
 	 */
-	style_sheets_prev_encountered = 
-	   		STYLESTACK_IsSaveOn(state->top_state->style_stack);
-	if( !style_sheets_prev_encountered )
+	if(!STYLESTACK_IsSaveOn(stack))
 	{
+		XP_Bool found;
+
 		PA_LOCK(buf, char *, tag->data);
-		if( (!XP_STRCASESTR( buf, NS_STYLE_NAME_ATTR) && !XP_STRCASESTR( buf, PARAM_STYLE)) )
-		{
-			PA_UNLOCK(tag->data);
+		found = buf && (XP_STRCASESTR(buf, NS_STYLE_NAME_ATTR) ||
+		                XP_STRCASESTR(buf, PARAM_STYLE));
+		PA_UNLOCK(tag->data);
+		if(!found)
 			return PUSH_TAG_ERROR;
-		}
-		PA_UNLOCK(tag->data);		
 	}
 
-	/*
-	 * This is a performance enhancement
-	 * We put this test here to keep from calling PA_FetchRequestedNameValues so many times
-	 * as PA_FetchRequestedNameValues is a very time expensive rountine
+	/* we ignore unknown tags, except the ones relayout made with a
+	 * hidden tag name (see above)
 	 */
-	if( !style_sheets_prev_encountered || !state->in_relayout )
-	{
-		/* we only want ot fetch a hidden tag name from a secret attribute stored
-		 * in the state->subdoc_tags list
-		 * if state->in_relayout and style_sheets_prev_encountered  
-		 */
-		/* normally we want to ignore uknown tags
-		 * but we need to pay some special attention
-		 * to these tags in the relayout state
-		 */
-		if(tag->type == P_UNKNOWN )
-		{
-			rv = PUSH_TAG_ERROR;
-			return(rv);
-		}
-			
-	}
+	if(tag->type == P_UNKNOWN && (!STYLESTACK_IsSaveOn(stack) || !state->in_relayout))
+		return PUSH_TAG_ERROR;
 
 	for( k = 0; k < sizeOfParamsTable; k++ )
 		tableParamValues[k] = NULL;
@@ -457,74 +427,53 @@ LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
     PA_FetchRequestedNameValues( tag, tableParams, sizeOfParamsTable, tableParamValues, win_csid );  
 
 	tag_name_attr = tableParamValues[0];
-	tag_name = tag_name_attr;
 	class_name = tableParamValues[1];
 	id_name = tableParamValues[2];
 	style_value = tableParamValues[3];
+	href = tableParamValues[4];
 
-
-	/* normally we want to ignore uknown tags
-	 * but we need to pay some special attention
-	 * to these tags in the relayout state
-	 */
 	if(tag->type == P_UNKNOWN && !tag_name_attr)
 	{
-		rv = PUSH_TAG_ERROR;
+		XP_FREEIF(class_name);
+		XP_FREEIF(id_name);
 		XP_FREEIF(style_value);
-		XP_FREEIF(tag_name_attr);
-		XP_FREEIF(class_name);
-		XP_FREEIF(id_name);
-		return(rv);
+		XP_FREEIF(href);
+		return PUSH_TAG_ERROR;
 	}
 
-	/*
-	 *style_value freed in lo_ProcessStyleAttribute
-	 */
-	if(lo_ProcessStyleAttribute(context, state, tag, style_value))
-	{
-		/* enable the tag stack */
-    		STYLESTACK_SetSaveOn(state->top_state->style_stack, TRUE);
-		rv = PUSH_TAG_BLOCKED;
-		XP_FREEIF(tag_name_attr);
-		XP_FREEIF(class_name);
-		XP_FREEIF(id_name);
-		return(rv);
-	}
+	/* a style attribute turns the tag stack on */
+	if(style_value)
+		STYLESTACK_SetSaveOn(stack, TRUE);
 
-	
-	if(id_name)
+	/* :link and :visited */
+	if(tag->type == P_ANCHOR && href)
 	{
-		new_name = CSS_ConvertToJSCompatibleName(id_name, FALSE);
-		if(new_name)
+		char *url;
+
+		lo_StripTextWhitespace(href, XP_STRLEN(href));
+		url = NET_MakeAbsoluteURL(state->top_state->base_url, href);
+		if(url)
 		{
-			XP_FREE(id_name);
-			id_name = new_name;
+			link_state = GH_CheckGlobalHistory(url) != -1 ?
+				CSS1_VISITED : CSS1_LINK;
+			XP_FREE(url);
 		}
 	}
+	XP_FREEIF(href);
+
+	if(tag_name_attr)
+		tag_name = tag_name_attr;
 	else
-		id_name = PR_smprintf(NSIMPLICITID"%ld", state->top_state->tag_count);
+		tag_name = XP_STRDUP((char*)pa_PrintTagToken((int32)tag->type));
 
-    if(class_name)
-	{
-	    new_name = CSS_ConvertToJSCompatibleName(class_name, FALSE);
-		if(new_name)
-		{
-			XP_FREE(class_name);
-			class_name = new_name;
-		}
-	}
+	/* the stack takes over tag_name, class_name and id_name */
+	rv = STYLESTACK_PushTag(stack, tag_name, class_name, id_name, link_state);
 
-	if(!tag_name)
-	{
-		temp_tag_name = (char*)pa_PrintTagToken((int32)tag->type);
-		tag_name = XP_STRDUP( temp_tag_name );
-	}
-
-	/* call into the style stack class */
-	rv = STYLESTACK_PushTag(state->top_state->style_stack, 
-					   tag_name, 
-					   class_name, 
-					   id_name);
+	if(rv == PUSH_TAG_SUCCESS && style_value)
+		CSS1_ApplyStyleAttribute(STYLESTACK_GetStyleByIndex(stack, 0),
+			style_value, (int32)XP_STRLEN(style_value),
+			state->top_state->base_url, NET_MakeAbsoluteURL);
+	XP_FREEIF(style_value);
 
 	return(rv);
 }
@@ -963,14 +912,3 @@ IsJSS(MWContext *context, PA_Tag *tag)
 }
 #endif /* 0 */
 
-/* This code is just a wrapper around lo_ProcessScriptTag() */
-void
-lo_ProcessStyleTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
-{
-	if(state && state->top_state && state->top_state->style_stack)
-	{
-		STYLESTACK_SetSaveOn(state->top_state->style_stack, TRUE);		
-	}
-
-	lo_ProcessScriptTag(context, state, tag, NULL);
-}

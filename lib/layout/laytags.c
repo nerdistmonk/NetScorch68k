@@ -7363,33 +7363,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				{
 					if (strcasestr((char *)buff, "stylesheet"))
 					{
-						char *media = (char*)lo_FetchParamValue(context, tag, PARAM_MEDIA);
-
-						/* check for media=screen
-						 * don't load the style sheet if there 
-						 * is a media not equal to screen
-						 */
-						if(!media || !strcasecomp(media, "screen"))
-						{
-							if(LO_StyleSheetsEnabled(context))
-							{
-								/* set stylesheet tag stack on */
-								if(state->top_state && state->top_state->style_stack)
-								{
-									STYLESTACK_SetSaveOn(state->top_state->style_stack, TRUE);
-								}
-
-								lo_ProcessScriptTag(context, state, tag, NULL);
-								/* now end the script since
-								 * link is an empty tag 
-								 */
-								tag->is_end = TRUE;
-								lo_ProcessScriptTag(context, state, tag, NULL);
-								tag->is_end = FALSE;
-							}
-						}
-
-						XP_FREEIF(media);
+						lo_ProcessLinkTag(context, state, tag);
 					}
 					else if (!strcasecomp((char *)buff, "fontdef") &&
 						!state->top_state->resize_reload)
@@ -7991,14 +7965,8 @@ void lo_PreLayoutTag(MWContext * context, lo_DocState *state, PA_Tag *tag)
 	{
 		NET_StreamClass *stream = state->top_state->mocha_write_stream;
 
-		/* @@@ small bug here
-		 * if someone uses <script type=text/css>
-		 * it will break.
-		 */
 		if ((stream != NULL) &&
-			(state->top_state->in_script == SCRIPT_TYPE_NOT
-			 || state->top_state->in_script == SCRIPT_TYPE_CSS
-			 || state->top_state->in_script == SCRIPT_TYPE_JSSS))
+			state->top_state->in_script == SCRIPT_TYPE_NOT)
 		{
 			switch (tag->type)
 			{

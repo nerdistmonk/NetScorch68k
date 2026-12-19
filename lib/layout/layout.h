@@ -901,9 +901,6 @@ struct lo_TopState_struct {
     uint script_lineno;	/* parser newline count at last <SCRIPT> tag */
     int8 in_script;		/* script type if in script, see below */
     PRPackedBool in_blocked_script; /* inside blocked <SCRIPT> tag container */
-    int8 default_style_script_type;    /* the default script type or the last 
-					* type of script encountered 
-				 	*/
     PRPackedBool resize_reload;	/* is this a resize-induced reload? */
     PRPackedBool mocha_has_onload;
     PRPackedBool mocha_has_onunload;
@@ -923,6 +920,9 @@ struct lo_TopState_struct {
     lo_Certificate *cert_list;	/* list of certificates in doc */
 #endif
     StyleAndTagStack * style_stack;
+    struct lo_CSSLoad *css_load;	/* style sheet being fetched (laycss.c) */
+    PRPackedBool in_style;		/* inside <STYLE> */
+    PRPackedBool style_wanted;	/* and its sheet applies */
     char *small_bm_icon;
     char *large_bm_icon;
 
@@ -946,8 +946,6 @@ struct lo_TopState_struct {
 /* Script type codes, stored in top_state->in_script. */
 #define SCRIPT_TYPE_NOT		0
 #define SCRIPT_TYPE_MOCHA	1
-#define SCRIPT_TYPE_CSS		2
-#define SCRIPT_TYPE_JSSS	3
 #define SCRIPT_TYPE_UNKNOWN	4
 #ifdef DEBUG_ScriptPlugin
 #define SCRIPT_TYPE_PLUGIN  5
@@ -1615,13 +1613,6 @@ extern void
 lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag,
 					struct JSObject * /* scope to use. can be NULL */);
 
-
-extern XP_Bool
-lo_ProcessStyleAttribute(MWContext *context, lo_DocState *state, PA_Tag *tag, char *script_buff);
-
-extern void
-lo_ProcessStyleTag(MWContext *context, lo_DocState *state, PA_Tag *tag);
-
 extern void
 lo_BlockScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag);
 #endif /* MOCHA */
@@ -1637,6 +1628,14 @@ lo_CloneTagAndBlockLayout(MWContext *context, lo_DocState *state, PA_Tag *tag);
 
 void
 lo_UnblockLayout(MWContext *context, lo_TopState *top_state);
+
+/* laycss.c */
+extern void
+lo_ProcessStyleTag(MWContext *context, lo_DocState *state, PA_Tag *tag);
+extern void
+lo_ProcessLinkTag(MWContext *context, lo_DocState *state, PA_Tag *tag);
+extern void
+lo_CSSOrphanLoad(lo_TopState *top_state);
 
 void 
 lo_UnblockLayoutAndFreeExtraElement(MWContext *context);

@@ -30,7 +30,6 @@
 #include "pa_tags.h"
 #include "layout.h"
 #include "libevent.h"
-#include "css.h"
 #include "laystyle.h"
 #include "mcom_db.h"
 #include "laylayer.h"
@@ -130,8 +129,7 @@ lo_BlockScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
             /* Keep track of whether we're in a script or style container... */
 			script_type = SCRIPT_TYPE_UNKNOWN;
 			lo_ParseScriptLanguage(context, tag, &script_type, &ver);
-			if (tag->type == P_STYLE || tag->type == P_LINK || 
-				script_type != SCRIPT_TYPE_UNKNOWN)
+			if (script_type != SCRIPT_TYPE_UNKNOWN)
 				top_state->in_blocked_script = TRUE;
         }
         else if (top_state->in_blocked_script) {
@@ -248,11 +246,10 @@ lo_BuildJSArchiveURL( char *archive_name, char *filename )
  *   already blocked
  */
 static void
-lo_GetScriptFromURL(ScriptData *data, int script_type) 
+lo_GetScriptFromURL(ScriptData *data)
 {
     URL_Struct *url_struct;
     lo_TopState *top_state = data->state->top_state;
-    PA_Tag *tag = data->tag;
 
     url_struct = NET_CreateURLStruct(data->url, top_state->force_reload);
     if (url_struct == NULL) {
@@ -263,15 +260,7 @@ lo_GetScriptFromURL(ScriptData *data, int script_type)
 
     url_struct->must_cache = TRUE;
     url_struct->preset_content_type = TRUE;
-    if (script_type == SCRIPT_TYPE_CSS) {
-        StrAllocCopy(url_struct->content_type, TEXT_CSS);
-    } else {
-	if (tag->type == P_STYLE || tag->type == P_LINK) {
-	    StrAllocCopy(url_struct->content_type, TEXT_JSSS);
-	} else {
-	    StrAllocCopy(url_struct->content_type, js_content_type);
-	}
-    }
+    StrAllocCopy(url_struct->content_type, js_content_type);
 
     XP_ASSERT(top_state->layout_blocking_element);
 
@@ -510,7 +499,7 @@ lo_script_archive_exit_fn(URL_Struct *url_struct, int status, MWContext *context
                                                 data->archiveSrc);
                 XP_FREEIF(data->archiveSrc);
                 data->archiveSrc = NULL;
-                lo_GetScriptFromURL(data, data->state->top_state->in_script);
+                lo_GetScriptFromURL(data);
                 goto out;
 	    }
         } else {
@@ -564,28 +553,6 @@ lo_ScriptEvalExitFn(void * data, char * str, size_t len, char * wysiwyg_url,
 
 }
 
-/*
- * This function gets called when the LM_EvaluateBuffer() operation
- *   completes (in the mocha thread, but we run in the mozilla thread
- *   here)
- */
-PRIVATE
-void
-lo_StyleEvalExitFn(void * data, char * str, size_t len, char * wysiwyg_url, 
-                    char * base_href, Bool valid)
-{
-    (void)len; (void)valid;
-
-    /* we don't care about the strings here just kill them */
-    XP_FREEIF(str);
-    XP_FREEIF(wysiwyg_url);
-    XP_FREEIF(base_href);
-
-    lo_unblock_script_tag(data, FALSE);
-
-}
-
-
 void
 lo_UnblockLayout(MWContext *context, lo_TopState *top_state)
 {
@@ -632,150 +599,6 @@ lo_CloneTagAndBlockLayout(MWContext *context, lo_DocState *state, PA_Tag *tag)
     return lo_create_script_blockage(context, state, LO_UNKNOWN);
 }
 
-/* evaluate the buffer encompassed by the style attribute on any tag.
- * this will be JSS or CSS 
- *
- * Returns TRUE if it needs to block layout
- * Returns FALSE if not.
- */
-XP_Bool
-lo_ProcessStyleAttribute(MWContext *context, lo_DocState *state, PA_Tag *tag, char *script_buff)
-{
-    lo_TopState *top_state;
-    char *scope_to = NULL;
-    char *new_id;
-    XP_Bool in_double_quote=FALSE, in_single_quote=FALSE;
-    char *ptr, *end;
-    ETEvalStuff * stuff;
-
-    if (!state)
-  	{
-       XP_FREEIF(script_buff);
-	   return FALSE;
-	}
-
-
-    if (!script_buff)
-        return FALSE;
-
-    /* @@@ A bit of a hack.
-     * Get rid of the style attribute in the tag->data so that we don't
-     * go circular
-     *
-     * get rid of STYLE by rewriting it as SYTLE so that the parser 
-     * ignores it :)
-     */
-    for (ptr=(char*)tag->data, end = ptr+tag->data_len; ptr < end; ptr++) {
-        if (*ptr == '"') {
-            in_double_quote = !in_double_quote;
-        }
-        else if (*ptr == '\'') {
-            in_single_quote = !in_single_quote;
-        }
-        else if (!in_single_quote &&
-                 !in_double_quote &&
-                 !strncasecomp(ptr, PARAM_STYLE, sizeof(PARAM_STYLE)-1)) {
-            *ptr = 'T';    /* ttyle NOT style */
-            break;
-        }
-    }
-
-    top_state = state->top_state;
-
-    /* get the tag ID if it has one */
-    new_id = (char *)lo_FetchParamValue(context, tag, PARAM_ID);
-
-    if (!new_id)
-        new_id = PR_smprintf(NSIMPLICITID"%ld", top_state->tag_count);
-
-    if (!new_id)
-        return FALSE;
-
-    if (top_state->default_style_script_type == SCRIPT_TYPE_JSSS ||
-	top_state->default_style_script_type == SCRIPT_TYPE_MOCHA) {
-
-    	StrAllocCopy(scope_to, "document.ids.");
-    	StrAllocCat(scope_to, new_id);
-
-    	if (!scope_to) {
-    	    XP_FREE(new_id);
-	    return(FALSE);
-	}
-    }
-    else if (top_state->default_style_script_type == SCRIPT_TYPE_CSS) {
-        char *new_jss_buff;
-        int32 new_jss_buff_len;
-        char *new_css_buff;
-        int32 new_css_buff_len;
-
-        /* scope the css to the ns implicit ID */
-        new_css_buff = PR_smprintf("#%s { %s }", new_id, script_buff);
-
-        XP_FREE(script_buff);
-
-        if (!new_css_buff) {
-	    XP_FREE(new_id);
-	    return FALSE;
-	}
-
-        new_css_buff_len = XP_STRLEN(new_css_buff);
-        
-        /* convert to JSS */
-        CSS_ConvertToJS(new_css_buff,
-                        new_css_buff_len,
-                        &new_jss_buff,
-                        &new_jss_buff_len);
-
-        XP_FREE(new_css_buff);
-
-        if (!new_jss_buff) {
-	    XP_FREE(new_id);
-	    return FALSE;
-	}
-
-        script_buff = new_jss_buff;
-    }
-    else {
-        /* unknown script type, punt */
-        XP_FREE(script_buff);
-	XP_FREE(new_id);
-        return FALSE;
-    }
-
-    /* not needed anymore */
-    XP_FREE(new_id);
-
-    stuff = (ETEvalStuff *) XP_NEW_ZAP(ETEvalStuff);
-    if (!stuff) {
-	XP_FREEIF(scope_to);
-	XP_FREE(script_buff);
-        return FALSE;
-    }
-
-    if (lo_CloneTagAndBlockLayout(context, state, tag)) {
-        tag->type = P_UNKNOWN;
-	stuff->len = XP_STRLEN(script_buff);
-	stuff->line_no = top_state->script_lineno;
-	stuff->scope_to = scope_to;
-	stuff->want_result = JS_FALSE;
-	stuff->data = context;
-	stuff->version = top_state->version;
-	stuff->principals = NULL;
-
-        ET_EvaluateScript(context, script_buff, stuff, lo_StyleEvalExitFn);
-
-	/* don't free scope_to, ET_EvaluateScript has taken possession */
-        XP_FREE(script_buff);
-
-        return TRUE;
-    }
-
-    XP_FREE(stuff);
-    XP_FREEIF(scope_to);
-    XP_FREE(script_buff);
-    
-    return FALSE;
-}
 
 #ifdef DEBUG_ScriptPlugin
 #include "np.h"
@@ -923,12 +746,66 @@ normal_exit:
 }
 #endif /* DEBUG_ScriptPlugin */
 
+/*
+ * Replaces top_state->scriptData with the continuation data for a SCRIPT
+ * SRC= or inline signed script. Takes over the strings; FALSE if out of
+ * memory.
+ */
+static Bool
+lo_NewScriptData(MWContext *context, lo_DocState *state, PA_Tag *tag,
+		 char *url, char *archiveSrc, char *id, char *codebase)
+{
+    lo_TopState *top_state = state->top_state;
+    ScriptData *data;
+    PA_Tag *clone;
+
+    lo_DestroyScriptData(top_state->scriptData);
+    top_state->scriptData = NULL;
+    clone = PA_CloneMDLTag(tag);
+    data = clone ? XP_NEW_ZAP(ScriptData) : NULL;
+    if (data == NULL) {
+	if (clone)
+	    PA_FreeTag(clone);
+	XP_FREEIF(url);
+	XP_FREEIF(id);
+	XP_FREEIF(archiveSrc);
+	XP_FREEIF(codebase);
+	return FALSE;
+    }
+    data->tag = clone;
+    data->context = context;
+    data->state = state;
+    data->url = url;
+    data->archiveSrc = archiveSrc;
+    data->id = id;
+    if (codebase == NULL) {
+	StrAllocCopy(codebase, top_state->base_url);
+    }
+    data->codebase = codebase;
+    data->buffer = NULL;
+    data->bufferSize = 0;
+    data->version = top_state->version;
+
+    /*
+     * Only SCRIPT ARCHIVE= ID= without SRC= is an inline signed
+     * script -- if there is a SRC= attribute, archiveSrc will be
+     * non-null.
+     */
+    data->inlineSigned = (JSBool)
+	(url != NULL && archiveSrc == NULL && id != NULL);
+    /*
+     * Through state: after StrAllocCopy took &codebase, GCC's analyzer
+     * no longer trusts the top_state local and reports data as leaked.
+     */
+    state->top_state->scriptData = data;
+    return TRUE;
+}
+
 void
 lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObject *obj)
 {
     lo_TopState *top_state;
     pa_DocData *doc_data;
-    XP_Bool saw_archive=FALSE;
     (void)obj;
 #ifdef DEBUG_ScriptPlugin
 	char * mimebuf = NULL;
@@ -944,15 +821,10 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
 
         /* Controversial default language value. */
         top_state->version = JSVERSION_DEFAULT;
-        if (tag->type == P_STYLE || tag->type == P_LINK) {
-            top_state->in_script = top_state->default_style_script_type;
-        }
-        else {
-            /* in order to get old script behaviour, pretend
-             * that the content-type is explicitly set for all scripts
-             */
-            top_state->in_script = SCRIPT_TYPE_MOCHA;
-        }
+        /* in order to get old script behaviour, pretend
+         * that the content-type is explicitly set for all scripts
+         */
+        top_state->in_script = SCRIPT_TYPE_MOCHA;
 
         /* XXX account for HTML comment bytes and  "lost" newlines */
         if (lo_IsAnyCurrentAncestorSourced(state))
@@ -998,42 +870,14 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
             PA_LOCK(str, char *, buff);
             if ((XP_STRCASECMP(str, js_content_type) == 0) ||
                 (!XP_STRCASECMP(str, "text/javascript"))) {
-		if(tag->type == P_STYLE || tag->type == P_LINK)
-		{
-		    top_state->in_script = SCRIPT_TYPE_JSSS;
-		    top_state->default_style_script_type = SCRIPT_TYPE_JSSS;
-		}
-		else
-		{
-		    top_state->in_script = SCRIPT_TYPE_MOCHA;                    
-		}
-            } 
-            else if ((XP_STRCASECMP(str, TEXT_CSS) == 0)) {
-                top_state->in_script = SCRIPT_TYPE_CSS;
-                top_state->default_style_script_type = SCRIPT_TYPE_CSS;
+		top_state->in_script = SCRIPT_TYPE_MOCHA;
             } 
             else {
                 top_state->in_script = SCRIPT_TYPE_UNKNOWN;
-                top_state->default_style_script_type = SCRIPT_TYPE_UNKNOWN;
             }
             PA_UNLOCK(buff);
             PA_FREE(buff);
         } 
-
-	/* check for media=screen
-	 * don't load the style sheet if there 
-	 * is a media not equal to screen
-	 */
-	buff = lo_FetchParamValue(context, tag, PARAM_MEDIA);
-	if (buff) {
-	    if (strcasecomp((char*)buff, "screen")) {
-		/* set the script type to UNKNOWN
-		 * so that it will get thrown away
-		 */
-		top_state->in_script = SCRIPT_TYPE_UNKNOWN;
-	    }
-	    PA_FREE(buff);
-	}
 
         /*
          * Flush the line buffer so we can start storing Mocha script
@@ -1048,7 +892,6 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
              */
             buff = lo_FetchParamValue(context, tag, PARAM_ARCHIVE);
             if (buff != NULL) {
-                saw_archive = TRUE;
                 PA_LOCK(str, char *, buff);
                 url = NET_MakeAbsoluteURL(top_state->base_url, str);
                 PA_UNLOCK(buff);
@@ -1144,87 +987,25 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
          */
         top_state->script_lineno = tag->newline_count + 1;
 
-        /* if we got here as a result of a LINK tag
-         * check to make sure rel=stylesheet and then
-         * check for an HREF and if one does not exist
-         * fail
-         */
-        if (tag->type == P_LINK) {
-            char *cbuff = (char*)lo_FetchParamValue(context, tag, PARAM_REL);
-                        
-            if (cbuff && !strcasecomp(cbuff, "stylesheet")) {
-                XP_FREE(cbuff);
-
-                cbuff = (char*)lo_FetchParamValue(context, tag, PARAM_HREF);
-
-                if (cbuff) {
-                    if (saw_archive && url) {
-                        archiveSrc = XP_STRDUP(cbuff);
-                    } else {
-		        XP_FREEIF(url);
-                        url = NET_MakeAbsoluteURL(top_state->base_url, cbuff);
-                    }
-		}
-            }
-
-            XP_FREEIF(cbuff);
-        }
-
         if (url != NULL || id != NULL || codebase != NULL) {
             if ((doc_data != NULL) &&
                 (state->in_relayout == FALSE) &&
                 SCRIPT_EXEC_OK(top_state, state, tag->type, P_SCRIPT)) {
-                ScriptData *data;
-
-                data = XP_NEW_ZAP(ScriptData);
-                if (data != NULL)
-                    data->tag = PA_CloneMDLTag(tag);
-                if (data == NULL || data->tag == NULL) {
-                    top_state->out_of_memory = TRUE;
-                    XP_FREEIF(data);
-                    XP_FREEIF(url);
-                    XP_FREEIF(id);
-                    XP_FREEIF(archiveSrc);
-                    XP_FREEIF(codebase);
-                    return;
-                }
-                data->context = context;
-                data->state = state;
-                data->url = url;
-                data->archiveSrc = archiveSrc;
-                data->id = id;
-                if (codebase == NULL) {
-                    StrAllocCopy(codebase, top_state->base_url);
-                }
-                data->codebase = codebase;
-                data->buffer = NULL;
-                data->bufferSize = 0;
-                data->version = top_state->version;
-
-		/*
-		 * Only SCRIPT ARCHIVE= ID= without SRC= is an inline signed
-		 * script -- if there is a SRC= attribute, archiveSrc will be
-		 * non-null.
-		 */
-                data->inlineSigned = (JSBool)
-		    (url != NULL && archiveSrc == NULL && id != NULL);
-
-                /* Reset version accumulator */
-                top_state->version = JSVERSION_UNKNOWN;
-
-                XP_ASSERT (tag->type == P_SCRIPT || tag->type == P_STYLE || 
-			   tag->type == P_LINK);
-
 	        /* 
 		 * Out-of-line included (by src=) or inline signed script.
 		 * Save continuatation data on top_state.  If it's signed,
 		 * we'll verify the signature once we see </script> and
 		 * have the inline script to verify.
+		 * Free one left over from a script that never ran.
 		 */
-		/* One left over from a script that never ran. */
-		lo_DestroyScriptData(top_state->scriptData);
-		top_state->scriptData = data;
+		if (!lo_NewScriptData(context, state, tag,
+				      url, archiveSrc, id, codebase)) {
+		    top_state->out_of_memory = TRUE;
+		    return;
+		}
 
+                /* Reset version accumulator */
+                top_state->version = JSVERSION_UNKNOWN;
             } 
 	    else {
                 XP_FREEIF(url);
@@ -1242,8 +1023,6 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
 
         size_t line_buf_len;
         intn script_type;
-        char *scope_to=NULL;
-        char *untransformed = NULL;
 
         script_type = top_state->in_script;
         top_state->in_script = SCRIPT_TYPE_NOT;
@@ -1251,39 +1030,6 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
 	/* guard against superfluous end tags */
 	if (script_type == SCRIPT_TYPE_NOT)
 	    goto end_tag_out;
-
-	/* convert from CSS to JavaScript here */
-        if (tag->type != P_LINK && script_type == SCRIPT_TYPE_CSS) {
-            char *new_buffer;
-            int32 new_buffer_length;
-
-            CSS_ConvertToJS((char *)state->line_buf, 
-                            state->line_buf_len,
-                            &new_buffer,
-                            &new_buffer_length);
-
-            if (!new_buffer) {
-                /* css translator error, unblock layout and return */
-                state->text_divert = P_UNKNOWN;
-                state->line_buf_len = 0; /* clear script text */
-                goto end_tag_out;
-            }
-
-            untransformed = (char *) state->line_buf;
-            state->line_buf = (PA_Block) new_buffer;
-            state->line_buf_len = new_buffer_length;
-            state->line_buf_size = new_buffer_length;
-
-            if (state->line_buf_len)
-                state->line_buf_len--; /* hack: subtract one to remove final \n */
-
-            script_type = SCRIPT_TYPE_JSSS;
-        }
-
-        if (tag->type == P_STYLE) {
-            /* mocha scoped to document == jsss */
-            scope_to = "document";
-        }
 
         /*
          * Reset these before potentially recursing indirectly through
@@ -1353,7 +1099,7 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
                             StrAllocCopy(data->buffer, (char *) state->line_buf);
                             data->bufferSize = line_buf_len;
 			}
-			lo_GetScriptFromURL(data, script_type);
+			lo_GetScriptFromURL(data);
                     }
 		    else {
                         JSPrincipals *principals = NULL;
@@ -1362,13 +1108,6 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
                         if (data) {
 			    principals = LM_NewJSPrincipals(NULL, data->id, 
 							    data->codebase);
-                            if (untransformed &&
-				!LM_SetUntransformedSource(principals, 
-                                                           untransformed,
-                                                           (char *) state->line_buf))
-                            {
-                                top_state->out_of_memory = TRUE;
-                            }
                             lo_DestroyScriptData(data);
 			}
 
@@ -1392,10 +1131,7 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
 
 			stuff->len = line_buf_len;
 			stuff->line_no = top_state->script_lineno;
-			if (scope_to)
-			    stuff->scope_to = XP_STRDUP(scope_to);
-			else
-			    stuff->scope_to = NULL;
+			stuff->scope_to = NULL;
 			stuff->want_result = JS_FALSE;
 			stuff->data = context;
 			stuff->version = top_state->version;
@@ -1422,7 +1158,6 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
             lo_DestroyScriptData(top_state->scriptData);
 	    top_state->scriptData = NULL;
 	}
-        XP_FREEIF(untransformed);
     }
 }
 

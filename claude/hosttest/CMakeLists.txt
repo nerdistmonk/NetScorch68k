@@ -88,3 +88,16 @@ target_compile_options(nethost PRIVATE -std=gnu99 ${WARN} -DXP_UNIX -DLINUX
 	-DDEBUG -fno-strict-aliasing
 	-DNETHOST_PREFDIR="${S}/modules/libpref/src" "SHELL:-include ${H}/include/hostprefix.h")
 target_link_libraries(nethost -Wl,--start-group netold hostzlib -Wl,--end-group)
+
+# csshost: the CSS parser and cascade (lib/libstyle/css1*.c) with the style
+# stack they fill, run over csscases.txt.
+file(GLOB CSS1_SRC ${S}/lib/libstyle/css1*.c)
+add_library(cssold STATIC ${CSS1_SRC} ${S}/lib/libstyle/stystack.c
+	${S}/lib/libstyle/stystruc.c ${S}/lib/xp/xp_rgb.c ${S}/lib/xp/xp_alloc.c)
+target_include_directories(cssold PRIVATE ${INC})
+target_compile_options(cssold PRIVATE ${OLDC})
+add_executable(csshost ${H}/csshost.c ${H}/prshim.c)
+target_include_directories(csshost PRIVATE ${INC})
+target_compile_options(csshost PRIVATE -std=gnu99 ${WARN} -DXP_UNIX -DLINUX
+	-DDEBUG -fno-strict-aliasing "SHELL:-include ${H}/include/hostprefix.h")
+target_link_libraries(csshost cssold netold)

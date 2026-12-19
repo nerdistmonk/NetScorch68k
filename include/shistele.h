@@ -47,7 +47,6 @@ typedef struct SHIST_SavedData {
 	void*		OnDragDrop;		/* JavaScript ondragdrop event handler source */
 	void*		OnMove;			/* JavaScript onmove event handler source */
 	void*		OnResize;		/* JavaScript onresize event handler source */
-	void*           style_stack;            /* JSSS style stack info */
 #endif
 } SHIST_SavedData;
 
