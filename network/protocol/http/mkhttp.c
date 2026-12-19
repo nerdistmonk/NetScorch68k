@@ -1187,7 +1187,7 @@ net_build_http_request (URL_Struct * URL_s,
 			if(URL_s->real_content_length)
             	sprintf(&line_buffer[PL_strlen(line_buffer)], 
 							"; length=%ld" CRLF,
-							URL_s->real_content_length);
+							(long) URL_s->real_content_length);
             BlockAllocCat(*command, csize, line_buffer, PL_strlen(line_buffer));
 			csize += PL_strlen(line_buffer);
 

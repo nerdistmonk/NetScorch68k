@@ -62,24 +62,6 @@ typedef struct LO_SelectionHackStruct {
 } LO_SelectionHackStruct;
 
 static void
-lo_selection_hack_painter_func(void *drawable, 
-                               CL_Layer *layer, 
-                               FE_Region update_region)
-{
-    LO_SelectionHackStruct *hack = (LO_SelectionHackStruct *)CL_GetLayerClientData(layer);
-    (void)update_region;
-
-    FE_SetDrawable(hack->context, drawable);
-    
-    /* For layers, we don't ever need to clear the background */
-    FE_DisplaySubtext(hack->context, FE_VIEW,
-                      hack->text, hack->start_pos, hack->end_pos,
-                      FALSE);
-
-    FE_SetDrawable(hack->context, NULL);
-}
-
-static void
 lo_NormalizeStartAndEndOfSelection(LO_TextStruct *text, int32 *start,
 	int32 *end)
 {

@@ -112,14 +112,6 @@ JSClass lm_form_array_class = {
     JSCLASS_NO_OPTIONAL_MEMBERS
 };
 
-PR_STATIC_CALLBACK(JSBool)
-FormArray(JSContext *cx, JSObject *obj,
-	  uint argc, jsval *argv, jsval *rval)
-{
-    (void)cx; (void)obj; (void)argc; (void)argv; (void)rval;
-    return JS_TRUE;
-}
-
 JSObject *
 lm_GetFormArray(MochaDecoder *decoder, JSObject *document)
 {

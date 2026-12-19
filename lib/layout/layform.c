@@ -3873,6 +3873,7 @@ lo_SaveFormElementState(MWContext *context, lo_DocState *state,
 }
 
 
+#ifdef OLD_WAY
 #ifdef XP_MAC
 PRIVATE
 #endif
@@ -3908,6 +3909,7 @@ lo_RedoHistoryForms(MWContext *context)
 		}
 	}
 }
+#endif
 
 
 #ifdef XP_MAC

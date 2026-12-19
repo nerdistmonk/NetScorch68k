@@ -1078,11 +1078,13 @@ lo_rl_FitTable( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 	return next;
 }
 
+#ifdef FAST_TABLES
 static void lo_rl_ReHookupCellStructs(lo_TableRec *table)
 {
 	(void)table;
 	
 }
+#endif
 
 static void lo_rl_BeginTableRelayout( MWContext *context, lo_DocState *state, lo_TableRec *table)
 {

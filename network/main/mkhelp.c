@@ -353,7 +353,7 @@ NET_ParseNetHelpURL(URL_Struct *URL_s)
 
 		while (*pCharacter)
 		{
-			*pCharacter = (char) NET_TO_LOWER((unsigned int) *pCharacter);
+			*pCharacter = (char) NET_TO_LOWER(*pCharacter);
 			pCharacter++;
 		}
 

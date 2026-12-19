@@ -50,14 +50,6 @@ extern int ParseDebug;
 extern int SEC_ERROR_NO_MEMORY;
 /* --- BEGIN added by mharmsen@netscape.com on 7/9/97 --- */
 
-PRIVATE
-CSError_t spit(char* text, CSLabel_t * pCSMR, BOOL closed)
-{
-    (void)pCSMR;
-    printf("%s %s\n", text, closed ? "closed" : "opened");
-    return CSError_OK;
-}
-
 LabelTargetCallback_t targetCallback;
 StateRet_t targetCallback(CSLabel_t * pCSMR, CSParse_t * pCSParse, CSLLTC_t target, BOOL closed, void * pVoid)
 {

@@ -76,78 +76,11 @@ typedef struct _JSACF_QueuedState {
 } JSACF_QueuedState;
 
 PRIVATE Bool	jsacf_loading      = FALSE;
-PRIVATE Bool	jsacf_ok           = FALSE;
 PRIVATE char *	jsacf_url          = NULL;
 PRIVATE char *	jsacf_src_buf      = NULL;
 PRIVATE int	jsacf_src_len      = 0;
 
 
-/*
- * Saves out the proxy autoconfig file to disk, in case the server
- * is down the next time.
- *
- * Returns 0 on success, -1 on failure.
- *
- */
-PRIVATE int jsacf_save_config(void)
-{
-    XP_File fp;
-	int32 len = 0;
-
-	// TODO: jonm
-    if(!(fp = XP_FileOpen("", xpProxyConfig, XP_FILE_WRITE)))
-	return -1;
-
-    len = XP_FileWrite(jsacf_src_buf, jsacf_src_len, fp);
-    XP_FileClose(fp);
-	if (len != jsacf_src_len)
-		return -1;
-
-    return 0;
-}
-
-
-/*
- * Reads the proxy autoconfig file from disk.
- * This is called if the config server is not responding.
- *
- * returns 0 on success -1 on failure.
- *
- */
-PRIVATE int jsacf_read_config(void)
-{
-    XP_StatStruct st;
-    XP_File fp;
-
-    if (XP_Stat("", &st, xpProxyConfig) == -1)
-	return -1;
-
-    if (!(fp = XP_FileOpen("", xpProxyConfig, XP_FILE_READ)))
-	return -1;
-
-    jsacf_src_len = st.st_size;
-    jsacf_src_buf = (char *)PR_Malloc(jsacf_src_len + 1);
-    if (!jsacf_src_buf) {
-	XP_FileClose(fp);
-	jsacf_src_len = 0;
-	return -1;
-    }
-
-    if ((jsacf_src_len = XP_FileRead(jsacf_src_buf, jsacf_src_len, fp)) > 0)
-      {
-	  jsacf_src_buf[jsacf_src_len] = '\0';
-      }
-    else
-      {
-	  PR_Free(jsacf_src_buf);
-	  jsacf_src_buf = NULL;
-	  jsacf_src_len = 0;
-      }
-
-    XP_FileClose(fp);
-
-    return 0;
-}
 
 
 

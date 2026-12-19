@@ -276,7 +276,6 @@ YY_BUFFER_STATE yy_scan_string YY_PROTO(( yyconst char *str ));
 YY_BUFFER_STATE yy_scan_bytes YY_PROTO(( yyconst char *bytes, int len ));
 
 static void *yy_flex_alloc YY_PROTO(( yy_size_t ));
-static void *yy_flex_realloc YY_PROTO(( void *, yy_size_t ));
 static void yy_flex_free YY_PROTO(( void * ));
 
 #define yy_new_buffer yy_create_buffer
@@ -2462,7 +2461,9 @@ extern void *malloc (size_t size); \
 extern void *realloc (void *, size_t);
 #endif
 
-static int input(void);
+/* The rules never call input() or unput(). */
+#define YY_NO_INPUT 1
+#define YY_NO_UNPUT 1
 
 /* We never take input off of the command line. */
 #define YY_NEVER_INTERACTIVE 1
@@ -2546,6 +2547,12 @@ static int yy_top_state YY_PROTO(( void ));
 #define YY_NO_PUSH_STATE 1
 #define YY_NO_POP_STATE 1
 #define YY_NO_TOP_STATE 1
+#endif
+
+/* Only buffer growth without REJECT and the start-state stack realloc. */
+#if !defined(YY_USES_REJECT) || !defined(YY_NO_PUSH_STATE)
+#define YY_NEED_FLEX_REALLOC 1
+static void *yy_flex_realloc YY_PROTO(( void *, yy_size_t ));
 #endif
 
 #ifdef YY_MALLOC_DECL
@@ -3512,6 +3519,7 @@ register char *yy_bp;
 #endif	/* ifndef YY_NO_UNPUT */
 
 
+#ifndef YY_NO_INPUT
 #ifdef __cplusplus
 static int yyinput()
 #else
@@ -3579,6 +3587,7 @@ static int input()
 
 	return c;
 	}
+#endif /* ifndef YY_NO_INPUT */
 
 
 #ifdef YY_USE_PROTOS
@@ -3974,6 +3983,7 @@ yy_size_t size;
 	return (void *) malloc( size );
 	}
 
+#ifdef YY_NEED_FLEX_REALLOC
 #ifdef YY_USE_PROTOS
 static void *yy_flex_realloc( void *ptr, yy_size_t size )
 #else
@@ -3991,6 +4001,7 @@ yy_size_t size;
 	 */
 	return (void *) realloc( (char *) ptr, size );
 	}
+#endif
 
 #ifdef YY_USE_PROTOS
 static void yy_flex_free( void *ptr )

@@ -914,11 +914,11 @@ NET_ClearAllConverters(void)
 	for (i = 0; i < MAX_FORMATS_OUT; i++) {
 		theList = net_converter_list[i];
 		/* Traverse it, removing each converter, and freeing its data */
-		while( aConverter = (net_ConverterStruct *) XP_ListRemoveTopObject(theList) )
+		while( (aConverter = (net_ConverterStruct *) XP_ListRemoveTopObject(theList)) )
 		{
 			FREEIF(aConverter->format_in);
 			FREEIF(aConverter->encoding_in);
-			while( aConverterStackElement = XP_ListRemoveTopObject(aConverter->converter_stack) )
+			while( (aConverterStackElement = XP_ListRemoveTopObject(aConverter->converter_stack)) )
 			{
 #ifdef XP_UNIX
 				if(aConverterStackElement->converter == NET_ExtViewerConverter)
@@ -937,11 +937,11 @@ NET_ClearAllConverters(void)
 	for (i = 0; i < MAX_FORMATS_OUT; i++) {
 		theList = net_decoder_list[i];
 		/* Traverse it, removing each converter, and freeing its data */
-		while( aConverter = (net_ConverterStruct *) XP_ListRemoveTopObject(theList) )
+		while( (aConverter = (net_ConverterStruct *) XP_ListRemoveTopObject(theList)) )
 		{
 			FREEIF(aConverter->format_in);
 			FREEIF(aConverter->encoding_in);
-			while( aConverterStackElement = XP_ListRemoveTopObject(aConverter->converter_stack) )
+			while( (aConverterStackElement = XP_ListRemoveTopObject(aConverter->converter_stack)) )
 			{
 #ifdef XP_UNIX
 				if(aConverterStackElement->converter == NET_ExtViewerConverter)

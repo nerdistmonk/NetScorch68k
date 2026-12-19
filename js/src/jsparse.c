@@ -242,46 +242,6 @@ out:
     return ok;
 }
 
-/*
- * Insist on a final return before control flows out of pn, but don't be too
- * smart about loops (do {...; return e2;} while(0) at the end of a function
- * that contains an early return e1 will get an error XXX should be warning
- * option).
- */
-static JSBool
-CheckFinalReturn(JSParseNode *pn)
-{
-    JSBool ok;
-    JSParseNode *pn2, *pn3;
-
-    switch (pn->pn_type) {
-      case TOK_LC:
-      	if (!pn->pn_head)
-	    return JS_FALSE;
-	return CheckFinalReturn(PN_LAST(pn));
-      case TOK_IF:
-      	ok = CheckFinalReturn(pn->pn_kid2);
-	ok &= pn->pn_kid3 && CheckFinalReturn(pn->pn_kid3);
-	return ok;
-      case TOK_SWITCH:
-	/* If a final switch has no default case, we judge it harshly. */
-      	ok = pn->pn_kid3 && CheckFinalReturn(pn->pn_kid3);
-      	for (pn2 = pn->pn_kid2->pn_head; ok && pn2; pn2 = pn2->pn_next) {
-	    pn3 = pn2->pn_right;
-	    PR_ASSERT(pn3->pn_type == TOK_LC);
-	    if (pn3->pn_head)
-		ok &= CheckFinalReturn(PN_LAST(pn3));
-	}
-	return ok;
-      case TOK_WITH:
-	return CheckFinalReturn(pn->pn_right);
-      case TOK_RETURN:
-      	return JS_TRUE;
-      default:
-      	return JS_FALSE;
-    }
-}
-
 static char badreturn_str[] = "function does not always return a value";
 
 static JSParseNode *

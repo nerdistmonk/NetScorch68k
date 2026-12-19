@@ -42,6 +42,7 @@ typedef struct {
 	
 	 */
 
+#if defined(MOZ_MAIL_COMPOSE) || defined(MOZ_MAIL_NEWS)
 PRIVATE cs_csid_map_t	cs_mime_csidmap_tbl[] = {
 			{CS_ASCII,		CS_ASCII	},
 			
@@ -82,6 +83,7 @@ PRIVATE cs_csid_map_t	cs_mime_csidmap_tbl[] = {
 			{CS_UCS2_SWAP,	CS_UTF7		},
 			{0,				0,			}
 };
+#endif
 
 #define MAXLINELEN 72
 #define IS_MAIL_SEPARATOR(p) ((*(p) == ',' || *(p) == ' ' || *(p) == '\"' || *(p) == ':' || \

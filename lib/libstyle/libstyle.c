@@ -190,6 +190,7 @@ is_valid_jsss_prop(char *prop)
 		case 'Z':
 			if(!strcasecomp(prop, "zIndex"))
 				return TRUE;
+			break;
 		default:
 			XP_ASSERT(0);
 			break;

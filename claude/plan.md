@@ -105,23 +105,10 @@ Open issues found along the way:
   icon has).
 - The download disk-full alert has never been seen: no test fills the
   disk.
-- **Warnings in the 1998 code.** `OLDC` in `CMakeLists.txt` builds it
-  with `-w`, which hides them. `claude/tools/warnscan.py` (or the same
-  idea over all of `compile_commands.json`) with `-Wall -Wextra` found
-  3,723 in 233 files. Fix them class by class, likely bugs first
-  (int-conversion, format, incompatible-pointer-types, and so on), then
-  the mechanical ones (unused-parameter, missing-field-initializers),
-  then drop `-w`. Done so far: implicit declarations, int-conversion,
-  format, the other small classes, char-subscripts,
-  misleading-indentation, sign-compare, unused-but-set-variable,
-  cast-function-type, unused-variable, unused-function, comment,
-  unknown-pragmas, unused-parameter, the untagged warnings and
-  missing-field-initializers (see `completed.md`). Those scans used
-  `-fsyntax-only`, which skips the passes that report unused static
-  functions, fallthrough, use-after-free and similar; a full compile
-  found 90 more. The likely bugs among them are fixed; 67 are left:
-  46 unused-function, 17 implicit-fallthrough and 4 unused-variable.
-  Fix those, then drop `-w` from `OLDC`.
+- **Cached image not drawn on a revisit.** Load `html4audit.html`, then
+  `html4forms.html`, then `html4audit.html` again: section 2's
+  `<img src="test.gif">` leaves its space blank (Done, never draws).
+  Reload draws it. Also happens at 8e2292c, so predates the OBJECT fix.
 - **PICS parser leaks.** Parsing one PICS label still leaks 340 bytes
   (host LSan): `LabelOptions_new`, `XP_ListNew` in
   `PICS_ParsePICSLable`, the `XP_STRDUP` in `picsapi.c`

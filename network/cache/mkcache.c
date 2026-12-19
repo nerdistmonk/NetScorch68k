@@ -345,7 +345,7 @@ net_OpenCacheFatDB(void)
 	/* return non-zero if the cache_database pointer is
 	 * non-zero
 	 */
-	return((int) cache_database);
+	return(cache_database != NULL);
 
 }
 
@@ -1367,7 +1367,7 @@ PRIVATE int net_CacheWrite (NET_StreamClass *stream, CONST char* buffer, int32 l
 	  {
 		/* increase the global cache size counter
 		 */
-        if(XP_FileWrite((char *) buffer, len, obj->fp) < (uint32)len)
+        if((uint32) XP_FileWrite((char *) buffer, len, obj->fp) < (uint32)len)
 		  {
 			TRACEMSG(("Error writing to cache file"));
 			XP_FileClose(obj->fp);
@@ -3166,10 +3166,10 @@ if(cur_entry->status < 0)												\
 "</TR>\n"
 "</TABLE>\n"
 "<HR>",
-net_MaxDiskCacheSize,
-net_DiskCacheSize,
-net_NumberInDiskCache,
-net_NumberInDiskCache ? net_DiskCacheSize/net_NumberInDiskCache : 0);
+(long) net_MaxDiskCacheSize,
+(long) net_DiskCacheSize,
+(long) net_NumberInDiskCache,
+(long) (net_NumberInDiskCache ? net_DiskCacheSize/net_NumberInDiskCache : 0));
 
 	PUT_PART(buffer);
 
@@ -3261,14 +3261,14 @@ PUT_PART(buffer);
 			TABLE_BOTTOM;
 
 			TABLE_TOP( XP_GetString(MK_CACHE_CONTENT_LENGTH) );
-			sprintf(buffer, "%lu", cache_obj->content_length);
+			sprintf(buffer, "%lu", (unsigned long) cache_obj->content_length);
 			PUT_PART(buffer);
 			TABLE_BOTTOM;
 
 			if(cache_obj->content_length != cache_obj->real_content_length)
 			  {
 				TABLE_TOP( XP_GetString(MK_CACHE_REAL_CONTENT_LENGTH) );
-				sprintf(buffer, "%lu", cache_obj->real_content_length);
+				sprintf(buffer, "%lu", (unsigned long) cache_obj->real_content_length);
 				PUT_PART(buffer);
 				TABLE_BOTTOM;
 			  }

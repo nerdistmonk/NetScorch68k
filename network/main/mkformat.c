@@ -1140,7 +1140,6 @@ NET_CleanupFileFormat(char *filename)
 	XP_File fp = 0;
 	int len = 0;
 	XP_Bool failed = FALSE;
-	Bool file_open = FALSE;
 	XP_List *modifiedList = NULL;
 	char buffer[512];
 	Bool first = TRUE;
@@ -1156,7 +1155,6 @@ NET_CleanupFileFormat(char *filename)
 
 		if ( fp )
 		{
-			file_open = TRUE;
 			modifiedList = XP_ListNew();
 			while((cdata = (NET_cdataStruct *) XP_ListRemoveEndObject(NET_ciMasterList)))
 			{

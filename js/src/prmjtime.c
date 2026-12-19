@@ -80,8 +80,10 @@ extern void MyReadLocation(MachineLocation* l);
 #define PRMJ_DAY_SECONDS  (24L * PRMJ_HOUR_SECONDS)
 #define PRMJ_YEAR_SECONDS (PRMJ_DAY_SECONDS * 365L)
 #define PRMJ_MAX_UNIX_TIMET 2145859200L /*time_t value equiv. to 12/31/2037 */
+#ifndef XP_MAC
 /* function prototypes */
 static void PRMJ_basetime(PRInt64 tsecs, PRMJTime *prtm);
+#endif
 /*
  * get the difference in seconds between this time zone and UTC (GMT)
  */
@@ -395,6 +397,7 @@ PRMJ_FormatTime(char *buf, int buflen, char *fmt, PRMJTime *prtm)
 #endif
 }
 
+#ifndef XP_MAC
 /* table for number of days in a month */
 static int mtab[] = {
   /* jan, feb,mar,apr,may,jun */
@@ -514,3 +517,4 @@ PRMJ_basetime(PRInt64 tsecs, PRMJTime *prtm)
     prtm->tm_year  = (PRInt16)year;
     prtm->tm_yday  = (PRInt16)yday;
 }
+#endif

@@ -96,6 +96,8 @@ static int32 GetPseudoClass(StyleBuffer sb);
 
 #if (ALLOW_IMPORT || ALLOW_FONTDEF)
 static void ConvertToLink(css_node ruleset, int rel_type, StyleBuffer sb);
+#endif
+#if ALLOW_IMPORT
 static void EchoCSS(char * src, int32 src_count, StyleBuffer sb);
 #endif
 
@@ -804,7 +806,6 @@ static void ConvertURLValue(char * url_value, StyleBuffer sb)
 #if (ALLOW_IMPORT || ALLOW_FONTDEF)
 
 static char * open_call   = "document.write('";
-static char * close_call   = "');\n";
 
 static void ConvertToLink(css_node rule, int rel_type, StyleBuffer sb)
 {
@@ -850,6 +851,8 @@ static void ConvertToLink(css_node rule, int rel_type, StyleBuffer sb)
     }
 }
 
+#if ALLOW_IMPORT
+static char * close_call   = "');\n";
 static char * open_style = "<style type=text/css>\\n";
 static char * close_style = "</style>";
 static char * disable_at_rules = "HI { donna : lou }\\n";
@@ -916,6 +919,7 @@ static void EchoCSS(char * src, int32 src_count, StyleBuffer sb)
     StyleBufferWrite(close_call, 0, sb);
 
 }
+#endif
 #endif
 
 #ifdef TEST_CSS_TRANSLATION

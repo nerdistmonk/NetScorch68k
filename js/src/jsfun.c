@@ -771,11 +771,13 @@ fun_getProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 #endif /* !JS_HAS_ARGS_OBJECT */
 
       case ARGS_LENGTH:
-	if (!JSVERSION_IS_ECMA(cx->version))
+	if (!JSVERSION_IS_ECMA(cx->version)) {
 	    *vp = INT_TO_JSVAL((jsint)(fp->fun ? fp->argc : fun->nargs));
-	else
+	    break;
+	}
+	/* fall through */
       case FUN_ARITY:
-	    *vp = INT_TO_JSVAL((jsint)fun->nargs);
+	*vp = INT_TO_JSVAL((jsint)fun->nargs);
 	break;
 
       case ARGS_CALLER:

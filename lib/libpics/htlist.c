@@ -191,22 +191,3 @@ PUBLIC void * HTList_objectAt  (HTList * me, int position)
     }
     return NULL;		/* Reached the end of the list */
 }
-
-PRIVATE void * HTList_removeObjectAt  (HTList * me, int position)
-{
-    if (position < 0)
-	return NULL;
-    if (me) {
-	HTList * prevNode;
-	prevNode = me;
-	while ((me = me->next) != NULL) {
-	    if (position == 0) {
-		prevNode->next = me->next;
-		return me->object;
-	    }
-	    prevNode = me;
-	    position--;
-	}
-    }
-    return NULL;  /* Reached the end of the list */
-}

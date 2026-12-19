@@ -64,8 +64,10 @@ typedef struct {
 #define MAX(x, y)	(((x) > (y)) ? (x) : (y))
 #endif
 
+#ifdef MOZ_MAIL_NEWS
 static int
 net_buffer_output_fn ( const char *buf, int32 size, void *closure);
+#endif
 
 extern int MK_OUT_OF_MEMORY;
 extern int MK_UNABLE_TO_LOCATE_FILE;
@@ -1367,6 +1369,8 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 			/* NetScorch: Age and Cache-Control max-age are applied by
 			 * mkhttp.c (net_set_freshness) once all the headers are in.
 			 */
+            break;
+
         case 'C':
 			if (!PL_strncasecmp(name,"CACHE-CONTROL:",14))
 			{
@@ -1814,6 +1818,7 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
                 strtok(value, ";"); /* terminate at ';' */
                 StrAllocCopy(URL_s->transfer_encoding, value);
 			  }
+            break;
 
         case 'W':
             if(!PL_strncasecmp(name,"WWW-AUTHENTICATE:",17))
@@ -2528,7 +2533,9 @@ NET_AddLOSubmitDataToURLStruct(LO_FormSubmitData * sub_data,
 	char **name_array;
 	char **value_array;
 	uint8 *type_array;
+#ifdef XP_MAC
     uint8 *encoding_array;
+#endif
 	char *esc_string;
 	int32 len = 0;
 
@@ -2550,7 +2557,9 @@ NET_AddLOSubmitDataToURLStruct(LO_FormSubmitData * sub_data,
 	PA_LOCK(name_array,  char**, sub_data->name_array);
 	PA_LOCK(value_array, char**, sub_data->value_array);
 	PA_LOCK(type_array,  uint8*, sub_data->type_array);
+#ifdef XP_MAC
     PA_LOCK(encoding_array, uint8*, sub_data->encoding_array);
+#endif
 	PA_LOCK(encoding, char*, sub_data->encoding);
 
 	/* A file's contents are only sent as multipart/form-data. Otherwise
@@ -2826,7 +2835,7 @@ NET_AddLOSubmitDataToURLStruct(LO_FormSubmitData * sub_data,
 		 */
 		total_size += boundary_len+2;
 
-		sprintf(buffer, "Content-Length: %ld%s", total_size, CRLF);
+		sprintf(buffer, "Content-Length: %ld%s", (long) total_size, CRLF);
 		len = XP_FileWrite(buffer, PL_strlen(buffer), fp);
 
 		for(i=0; (len >= 0) && (i < sub_data->value_cnt); i++)
@@ -3125,7 +3134,7 @@ NET_AddLOSubmitDataToURLStruct(LO_FormSubmitData * sub_data,
 	        url_struct->post_data_size = PL_strlen(url_struct->post_data);
 			sprintf(buffer, 
 					   "Content-length: %ld" CRLF, 
-					   url_struct->post_data_size);
+					   (long) url_struct->post_data_size);
             StrAllocCat(url_struct->post_headers, buffer);
 
 #ifdef ADD_EXTRA_CRLF_TO_POSTS
@@ -3159,7 +3168,7 @@ NET_AddCoordinatesToURLStruct(URL_Struct * url_struct, int32 x_coord, int32 y_co
 	  {
 		char buffer[32];
 
-		sprintf(buffer, "?%ld,%ld", x_coord, y_coord);
+		sprintf(buffer, "?%ld,%ld", (long) x_coord, (long) y_coord);
 
         /* get rid of ? or # in the url string since we are adding it
          */
@@ -3321,6 +3330,7 @@ NET_URL_Type (CONST char *URL)
 		    return(NEWS_TYPE_URL);
 		else if (!PL_strncasecmp(URL,"search-libmsg:",14))
 			return(MSG_SEARCH_TYPE_URL);
+		break;
 	case 't':
 	case 'T':
 		if(!PL_strncasecmp(URL,"telnet:",7))
@@ -3463,6 +3473,7 @@ NET_IsLocalFileURL(char *address)
 	  }
 }
 
+#ifdef MOZ_MAIL_NEWS
 static int
 net_buffer_output_fn ( const char *buf, int32 size, void *closure)
 {
@@ -3494,6 +3505,7 @@ net_buffer_output_fn ( const char *buf, int32 size, void *closure)
   bs->pos += size;
   return 0;
 }
+#endif
 
 PRIVATE int32
 net_URNProtoLoad(ActiveEntry *ce)

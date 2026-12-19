@@ -1804,25 +1804,6 @@ lm_ClearDecoderStream(MochaDecoder *decoder, JSBool fromDiscard)
     return(stream);
 }
 
-PRIVATE void
-LM_ClearContextStream(MWContext *context)
-{
-    MochaDecoder *decoder;
-
-    if (!context->mocha_context) {
-        /* Don't impose cost on non-JS contexts. */
-        return;
-    }
-    decoder = LM_GetMochaDecoder(context);
-    if (!decoder) {
-        /* XXX how can this happen?  If lm_InitWindow fails or if the user
-               turns off JS in the middle of a load.  Return false! */
-        return;
-    }
-    lm_ClearDecoderStream(decoder, JS_FALSE);
-    LM_PutMochaDecoder(decoder);
-}
-
 JSBool
 lm_SaveParamString(JSContext *cx, PA_Block *bp, const char *str)
 {

@@ -191,6 +191,7 @@ static void AddBlockReference ( Block * block );
 static void RemoveBlockReference ( Block * block );
 #endif
 
+#if BUILD_TRACKER
 static void AddNewBlockToAllocationSet ( AllocationSet * set, Block * block );
 static void MarkBlockFreeFromSet ( AllocationSet * set, Block * block );
 static void BlockFreedFromSite ( AllocationSite * site, unsigned long blockSize );
@@ -198,6 +199,7 @@ static void BlockFreedFromSite ( AllocationSite * site, unsigned long blockSize 
 
 static unsigned long AllocationSiteHash( void ** stackCrawl );
 static Boolean AllocationSiteHashCompare ( void ** site1, void ** site2 );
+#endif
 
 void InitializeMemoryTracker ( void )
 {
@@ -622,6 +624,7 @@ AllocationSite * NewAllocationSite ( void ** stackCrawl, UInt32 tag, UInt32 bloc
 }
 
 
+#if BUILD_TRACKER
 void BlockFreedFromSite ( AllocationSite * site, unsigned long blockSize )
 {
 	if ( site != NULL )
@@ -665,6 +668,7 @@ static Boolean AllocationSiteHashCompare ( void ** site1, void ** site2 )
 	
 	return matched;
 }
+#endif
 
 
 AllocationSet * NewAllocationSet ( unsigned long trackingOptions, char * name )
@@ -741,9 +745,9 @@ void DisableAllocationSet ( AllocationSet * set )
 }
 
 
+#if BUILD_TRACKER
 void AddNewBlockToAllocationSet ( AllocationSet * set, Block * block )
 {
-#if BUILD_TRACKER
 	unsigned long	blockID;
 	unsigned long	blockMask;
 	unsigned long *	blockSetLong;
@@ -775,15 +779,13 @@ void AddNewBlockToAllocationSet ( AllocationSet * set, Block * block )
 		
 	*blockSetLong |= blockMask;
 	AddBlockReference ( block );
-#else
-	(void)set; (void)block;
-#endif
 }
+#endif
 
 
+#if BUILD_TRACKER
 void MarkBlockFreeFromSet ( AllocationSet * set, Block * block )
 {
-#if BUILD_TRACKER
 	unsigned long	blockID;
 	unsigned long	blockMask;
 	unsigned long *	blockSetLong;
@@ -804,10 +806,8 @@ void MarkBlockFreeFromSet ( AllocationSet * set, Block * block )
 	set->currentAllocation -= block->blockSize;
 
 	RemoveBlockReference ( block );
-#else
-	(void)set; (void)block;
-#endif
 }
+#endif
 
 
 void LogAllocationSetState ( AllocationSet * set )

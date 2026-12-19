@@ -1337,6 +1337,7 @@ lo_process_header_tag(MWContext *context, lo_DocState *state, PA_Tag *tag, int t
 	}
 }
 
+#ifdef DOM
 static void
 lo_process_span_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -1395,30 +1396,7 @@ lo_process_span_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 #endif
 }
-
-static void
-lo_process_div_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
-{
-  LO_DivStruct *div;
-
-  div = (LO_DivStruct*)lo_NewElement(context, state, LO_DIV, NULL, 0);
-  XP_ASSERT(div);
-  if (!div) return;
-
-  div->lo_any.type = LO_DIV;
-  div->lo_any.ele_id = NEXT_ELEMENT;
-  div->is_end = tag->is_end;
-
-  div->lo_any.x = state->x;
-  div->lo_any.y = state->y;
-  div->lo_any.x_offset = 0;
-  div->lo_any.y_offset = 0;
-  div->lo_any.width = 0;
-  div->lo_any.height = 0;
-  div->lo_any.line_height = 0;
-
-  lo_AppendToLineList(context, state, (LO_Element*)div, 0);
-}
+#endif
 
 PRIVATE Bool lo_do_underline = TRUE;
 
@@ -2664,21 +2642,6 @@ lo_add_leading_bullets(MWContext *context, lo_DocState *state,
     }
         
     XP_UNLOCK_BLOCK(state->line_array);
-}
-
-PRIVATE
-char *
-lo_MakeAttrLowerCase(char *ptr)
-{
-	char *tmp_ptr;
-
-	if(!ptr)
-		return NULL;
-
-	for(tmp_ptr = ptr; *tmp_ptr; tmp_ptr++)
-		*tmp_ptr = tolower(*tmp_ptr);
-
-	return(ptr);
 }
 
 /* finds the first token in a space separated list 

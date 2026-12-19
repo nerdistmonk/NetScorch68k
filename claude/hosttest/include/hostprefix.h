@@ -11,6 +11,11 @@
 #define MOCHA 1
 #define LAYERS 1
 #define mkstemp moz_mkstemp
+int moz_mkstemp(char *path);
+/* glibc's strcasestr is declared nonnull, which would let GCC drop
+   xp_str.c's NULL check; declare glibc's first, then rename ours. */
+#include <string.h>
+#define strcasestr moz_strcasestr
 typedef unsigned char boolean;
 #ifndef O_BINARY
 #define O_BINARY 0

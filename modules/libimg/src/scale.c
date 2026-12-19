@@ -268,59 +268,6 @@ il_scale_RGB_row(
 }
 
 #ifdef M12N
-/*-----------------------------------------------------------------------------
- * Scale a row of single-byte pixels using the Bresenham algorithm.
- * Output is also single-byte pixels.
- *---------------------------------------------------------------------------*/
-static void
-il_scale_CI_row(
-    uint8 XP_HUGE *src, /* Source row of packed RGB pixels */
-    int src_len,        /* Number of pixels in source row  */
-    uint8 *dest,        /* Destination, packed RGB pixels */
-    int dest_len,       /* Length of target row, in pixels */
-    uint8* indirect_map,/* image-to-FE color mapping */
-    int transparent_pixel_color)
-{
-    int src_pixel, mapped_src_pixel;
-    uint8 *dest_end = dest + dest_len;
-    int n = 0;
-    
-    XP_ASSERT(dest);
-    XP_ASSERT(src_len != dest_len);
-
-    /* Two cases */
-
-    /* Scaling down ? ... */
-    if (src_len > dest_len)
-    {
-        while (dest < dest_end) {
-            if (*src != transparent_pixel_color)
-                *dest = indirect_map[*src];
-            dest ++;
-            n += src_len;
-            while (n >= dest_len) {
-                src ++;
-                n -= dest_len;
-            }
-        }
-    }
-    else
-    /* Scaling up. */
-    {
-        while (dest < dest_end) {
-            n += dest_len;
-            src_pixel = *src;
-            mapped_src_pixel = indirect_map[src_pixel];
-            while (n >= src_len) {
-                if (src_pixel != transparent_pixel_color)
-                    *dest = mapped_src_pixel;
-                dest ++;
-                n -= src_len;
-            }
-            src++;
-        }
-    }
-}
 #endif /* M12N */
 
 /* Convert row coordinate from image space to display space. */

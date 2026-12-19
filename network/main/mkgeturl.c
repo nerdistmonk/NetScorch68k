@@ -221,14 +221,6 @@ extern int gethostname(char *, int);
 #define TIME_BOMB_WARNING_TIME  857203203       /* 3/01/97 + 3 secs */
 #endif
 
-#ifndef XP_UNIX
-#ifdef NADA_VERSION
-static char *https_security = "SECURITY_VERSION: -https";
-#else
-static char *https_security = "SECURITY_VERSION: +https";
-#endif
-#endif
-
 #ifdef EDITOR
 /* 
  * Strings used for new, empty document creation
@@ -1401,6 +1393,7 @@ net_AbortWaitingURL(MWContext * window_id, Bool all, XP_List *list)
 }
 
 
+#ifdef XP_UNIX
 /* Helper function for NET_SanityCheckDNS() */
 PRIVATE Bool
 net_IsHostResolvable (CONST char *hostname, MWContext *context)
@@ -1424,6 +1417,7 @@ net_IsHostResolvable (CONST char *hostname, MWContext *context)
 	return(FALSE);
 #endif
 }
+#endif
 
 
 #if defined(__sun) && !defined(__svr4__)
@@ -1537,14 +1531,13 @@ NET_SanityCheckDNS (MWContext *context)
 	    local2 = 0;
 #else
           local2 = 0;
-	  if (local &&
-	      (PR_GetHostByName (local, dbbuf, sizeof(dbbuf), &hpbuf) == PR_SUCCESS)) { 
+	  if ((PR_GetHostByName (local, dbbuf, sizeof(dbbuf), &hpbuf) == PR_SUCCESS)) {
 	  hent = &hpbuf;
 	  if (PL_strcmp (local, hent->h_name))
 	    local2 = PL_strdup (hent->h_name);
       }
 #endif
-	  if (local && *local && !net_IsHostResolvable (local, context))
+	  if (*local && !net_IsHostResolvable (local, context))
 	    losers [loser_count++] = local;
 	  if (local2 && *local2 && !net_IsHostResolvable (local2, context))
 	    losers [loser_count++] = local2;
@@ -1562,7 +1555,7 @@ NET_SanityCheckDNS (MWContext *context)
 	      if (loser_count > 1)
 		{
 		  int i;
-		  sprintf(message, XP_GetString(XP_UNKNOWN_HOSTS));
+		  PL_strcpy(message, XP_GetString(XP_UNKNOWN_HOSTS));
 		  for (i = 0; i < loser_count; i++)
 		    {
 		      PL_strcat (message, "                    ");
@@ -4874,6 +4867,7 @@ int32 net_MailtoLoad (ActiveEntry * cur_entry)
 						  CE_URL_S->internal_url) {
 						StrAllocCopy(html_part, value);
 					  }
+					break;
 				  case 'N': case 'n':
 					if (!PL_strcasecmp (token, "newsgroups"))
 					  StrAllocCopy (newsgroups, value);

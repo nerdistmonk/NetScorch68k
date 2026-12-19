@@ -1274,3 +1274,45 @@ the plan, and open issues found along the way are listed in `plan.md`.
   to a file. The stack entry now records its `URL_Struct`, and
   `lo_DeleteObjectStack` clears its `fe_data`. All 11 `html4*` pages now
   load in one first-load batch; host harness passes.
+- The last 67 warnings in the 1998 code (a full compile, not
+  `-fsyntax-only`), then `-w` replaced by `-Wall -Wextra` in `OLDC`; a
+  clean Mac build is warning-free.
+  - Implicit fallthrough: intended ones annotated (`jcmaster.c`,
+    `prdtoa.c`, `xp_reg.c`, `glhist.c`), `jsfun.c`'s `else case`
+    untangled, and missing `break`s added (all harmless before):
+    `libstyle.c` 'Z', `mkgeturl.c` 'H', `mkutils.c` 'A'/'T'/'s',
+    `mkaccess.c` `JSCF_accept`, `macsockotpt.c` `T_UDERR`.
+  - Unused functions and variables with no callers removed (e.g.
+    `CheckFinalReturn`, `lo_free_stream`, six `laysel.c` helpers,
+    `lo_SkipCharacter`, `hot_FindLastItem`, `LM_ClearContextStream`,
+    `HTList_removeObjectAt`, `Hexify`, `il_scale_CI_row`, `jsacf_*`,
+    `NET_SetFileSortMethod`); ones whose callers are compiled out moved
+    under the same condition (`PRMJ_basetime` `!XP_MAC`, `DumpRegExp`,
+    `lo_RedoHistoryForms` `OLD_WAY`, `lo_rl_ReHookupCellStructs`
+    `FAST_TABLES`, `lo_process_span_tag` `DOM`, `csstojs.c`
+    `ALLOW_IMPORT`, `xp_tracker.c` `BUILD_TRACKER`, `mkutils.c`/
+    `mime2fun.c` mail-news, `net_IsHostResolvable` `XP_UNIX`, `bin2hex`
+    `SIMPLE_MD5`, the `laysel.c` debug dumps `#if 0`).
+  - `csslex.c` (generated, no `.l`): `YY_NO_INPUT`/`YY_NO_UNPUT` and
+    `yy_flex_realloc` only when used.
+  - Host harness and the 11 `html4*` pages pass.
+- The host harness's 1998 code also builds with `-Wall -Wextra` now (was
+  `-w`); its 40 warnings fixed, keeping the Mac build warning-free.
+  - 64-bit bugs: `hsearch.c` `hcreate` and `mkcache.c`
+    `net_OpenCacheFatDB` returned a pointer cast to `int` (could read as
+    0); now `!= NULL`. `jscookie.c` passed a 4-byte `PRInt32` as `long *`
+    to `JS_ValueToInt32`; now an `int32`.
+  - `hostprefix.h`: declares `moz_mkstemp`, and renames `strcasestr`
+    after including glibc's, whose `nonnull` let GCC drop `xp_str.c`'s
+    NULL check.
+  - `int32`/`uint32` passed to `%ld`/`%lu` cast to `long`/`unsigned long`
+    (`mkcache.c`, `mkmemcac.c`, `mkutils.c`, `mkhttp.c`); `cvactive.c`
+    compares `data_object` as `PRUptrdiff`.
+  - Smaller ones: `cdefs.h` `__P` only if undefined; `xp_file.c`
+    includes `unistd.h` (`fsync`), drops an unused variable, fixes an
+    indent and a sign compare; `mkgeturl.c` drops always-true tests of
+    an array and a non-literal format; `mkstream.c` parenthesised
+    assignments; `mkformat.c` unused `file_open`; `mkutils.c`
+    `encoding_array` only under `XP_MAC` (its only reader); `mkhelp.c`
+    `NET_TO_LOWER` cast; `plarena.c` unused `ap`.
+  - Host harness passes; Mac build warning-free.

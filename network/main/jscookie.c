@@ -158,7 +158,7 @@ cookie_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 {
     JSCookieData *data;
     jsint slot;
-    PRInt32 i;
+    int32 i;
     JSBool b;
 
     data = (JSCookieData *)JS_GetPrivate(cx, obj);
@@ -183,7 +183,7 @@ cookie_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 		data->data->cookie_from_header = JS_GetStringBytes(JSVAL_TO_STRING(*vp));
 	}
 	else if (slot == COOKIE_EXPIRES) {
-		if( !JS_ValueToInt32(cx, *vp, (long *)&i) )
+		if( !JS_ValueToInt32(cx, *vp, &i) )
             return JS_FALSE;
         data->data->expires = i;
 	}

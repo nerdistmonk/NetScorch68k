@@ -1772,10 +1772,10 @@ if(cur_entry->status < 0)												\
 "</TR>\n"
 "</TABLE>\n"
 "<HR>",
-net_MaxMemoryCacheSize,
-net_MemoryCacheSize,
-number_in_memory_cache,
-number_in_memory_cache ? net_MemoryCacheSize/number_in_memory_cache : 0);
+(long) net_MaxMemoryCacheSize,
+(long) net_MemoryCacheSize,
+(long) number_in_memory_cache,
+(long) (number_in_memory_cache ? net_MemoryCacheSize/number_in_memory_cache : 0));
 
 	PUT_PART(buffer);
 
@@ -1834,7 +1834,7 @@ PUT_PART(buffer);
 		TABLE_BOTTOM;
 
 		TABLE_TOP("Content Length:");
-		sprintf(buffer, "%lu", cache_obj->content_length);
+		sprintf(buffer, "%lu", (unsigned long) cache_obj->content_length);
 		PUT_PART(buffer);
 		TABLE_BOTTOM;
 

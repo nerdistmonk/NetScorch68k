@@ -1904,9 +1904,8 @@ GH_GetContext( enum                 gh_SortColumn enGHSort,
                  break;
               }
               
-              /* Fall through if old format (i.e., sort by last_accessed) */
            }
-           
+           /* Fall through - old format, sort by last_accessed */
            case eGH_LastDateSort:           
            default:           
            {

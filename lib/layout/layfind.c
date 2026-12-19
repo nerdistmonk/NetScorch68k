@@ -46,6 +46,7 @@
  * The following is to speed up case conversion
  * to allow faster checking of caseless equal among strings.
  *************************/
+#ifndef INTL_FIND
 #ifdef NON_ASCII_STRINGS
 # define TOLOWER(x) (tolower((int)(x)))
 #else /* ASCII TABLE LOOKUP */
@@ -67,6 +68,7 @@ static unsigned char lower_lookup[256]={
     255};
 # define TOLOWER(x)      (lower_lookup[(unsigned int)(x)])
 #endif /* NON_ASCII_STRINGS */
+#endif /* !INTL_FIND */
 
 
 static void

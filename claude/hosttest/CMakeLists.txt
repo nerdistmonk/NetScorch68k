@@ -11,10 +11,10 @@ project(nethost C)
 get_filename_component(S ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 set(H ${CMAKE_CURRENT_SOURCE_DIR})
 
-# The 1998 code built as in the Mac build (gnu89, warnings off, CodeWarrior
+# The 1998 code built as in the Mac build (gnu89, -Wall -Wextra, CodeWarrior
 # spellings faked), but as XP_UNIX on 64-bit Linux: prcpucfg.h is NSPR's
 # 64-bit little-endian DEC Alpha config, which matches x86_64.
-set(OLDC -w -std=gnu89 -DXP_UNIX -DLINUX -DDEBUG -DFEATURE_CUSTOM_BRAND
+set(OLDC -Wall -Wextra -std=gnu89 -DXP_UNIX -DLINUX -DDEBUG -DFEATURE_CUSTOM_BRAND
 	-fmacro-prefix-map=${S}/= -Ddprintf=moz_dprintf -fno-strict-aliasing
 	"SHELL:-include ${H}/include/hostprefix.h")
 set(INC ${H}/include ${S}/cmd/macfe68k ${S}/include

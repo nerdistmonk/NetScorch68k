@@ -1577,6 +1577,7 @@ net_remove_oldest_cookie(void)
 	net_unlock_cookie_list();
 }
 
+#if defined(CookieManagement)
 /* Remove any expired cookies from memory 
 ** This routine should only be called while holding the cookie list lock
 */
@@ -1606,6 +1607,7 @@ net_remove_expired_cookies(void)
 		}
 	  }
 }
+#endif
 
 /* checks to see if the maximum number of cookies per host
  * is being exceeded and deletes the oldest one in that
@@ -2314,6 +2316,7 @@ net_IntSetCookieString(MWContext * context,
 				return;
 				case JSCF_accept:
 					accept=TRUE;
+					break;
 				case JSCF_error:
 				case JSCF_ask:
 					ask=TRUE;
@@ -3116,6 +3119,7 @@ NET_ReadCookies(char * filename)
 }
 
 
+#ifdef SIMPLE_MD5
 /*
  * Turns binary data of given lenght into a newly-allocated HEX string.
  *
@@ -3138,6 +3142,7 @@ bin2hex(unsigned char *data, int len)
     *p = '\0';
     return buf;
 }
+#endif
 
 
 #ifdef SIMPLE_MD5

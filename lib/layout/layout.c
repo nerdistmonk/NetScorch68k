@@ -1012,6 +1012,7 @@ lo_calc_push_right_for_justify(lo_DocState *state, int32 *remainder)
 	}
 }
 
+#if 0
 PRIVATE void
 lo_add_to_y_for_all_elements_in_line(lo_DocState *state, int32 y_add)
 {
@@ -1033,6 +1034,7 @@ lo_add_to_y_for_all_elements_in_line(lo_DocState *state, int32 y_add)
 		tptr = tptr->lo_any.next;
 	}
 }
+#endif
 
 void
 lo_use_default_doc_background(MWContext *context, lo_DocState *state)

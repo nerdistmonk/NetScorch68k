@@ -31,6 +31,7 @@
 
 #ifdef XP_UNIX
 #include <fcntl.h>
+#include <unistd.h>
 #include "prefapi.h"
 #endif
 
@@ -483,7 +484,7 @@ int XP_FileWrite (const void* source, int32 count, XP_File file)
     else
         realCount = count;
 
-	return( fwrite( source, 1, realCount, file ) );
+    return( fwrite( source, 1, realCount, file ) );
 }
 
 /* The user can set these on the preferences dialogs; the front end
@@ -1124,7 +1125,6 @@ xp_FileName (const char *name, XP_FileType type, char* buf, char* configBuf)
          char *policyFN = "moz40p3";
          char *mozHome  = getenv("MOZILLA_HOME");
          char *lang     = getenv("LANG");
-         int   result;
          char  dirName[1024];
 
          name = buf;
@@ -1319,7 +1319,7 @@ xp_TempName (XP_FileType type, const char * prefix, char* buf, char* buf2, unsig
 
 	  /* The name of the subdirectory is the bottom 5 bits of the time part,
 		 in hex (giving a total of 32 directories.) */
-	  sprintf (s, "%02X", (now & 0x1F));
+	  sprintf (s, "%02X", (unsigned) (now & 0x1F));
 
 	  if (XP_Stat (buf, &st, xpURL))		/* create the dir if necessary */
 		XP_MakeDirectory (buf, type);
@@ -1475,7 +1475,7 @@ XP_GetNewsRCFiles(void)
 			char host [255];
 			PRHostEnt *ok, hpbuf;
 			char dbbuf[PR_NETDB_BUF_SIZE];
-			if (port - suffix >= sizeof (host))
+			if ((size_t) (port - suffix) >= sizeof (host))
 			  continue;
 			strncpy (host, suffix + 1, port - suffix - 1);
 			host [port - suffix - 1] = 0;

@@ -1,9 +1,9 @@
 """Compile Mac build sources again with warnings on.
 
-The Mac build passes -w to the 1998 code, so a clean build proves nothing
-about warnings. This reruns the compile line CMake wrote for each matching
-source (its target's flags and any per-file flags such as stubctxt.c's
--include), drops -w, adds the given flags, and prints the warnings.
+The Mac build already uses -Wall -Wextra; this is for extra flags. It
+reruns the compile line CMake wrote for each matching source (its
+target's flags and any per-file flags such as stubctxt.c's -include),
+drops any -w, adds the given flags, and prints the warnings.
 
 Run from the repo after `make -C build`:
     python3 claude/tools/warnscan.py 'cmd/stubfe/.*\\.c' -Wreturn-type

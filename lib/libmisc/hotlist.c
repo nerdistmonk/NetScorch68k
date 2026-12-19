@@ -737,19 +737,6 @@ HOT_UnfoldedIndexOf(int index)
 }
 
 
-PRIVATE HotlistStruct *
-hot_FindLastItem(HotlistStruct * item)
-{
-	if(item->type == HOT_HeaderType)
-	  {
-		HotlistStruct * rv = (HotlistStruct *)XP_ListGetEndObject(item->children);
-		if(rv)
-		   return(hot_FindLastItem(rv));
-	  }
-
-	return(item);
-}
-
 /* move an item up in the list
  */
 PUBLIC void

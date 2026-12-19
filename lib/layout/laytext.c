@@ -3559,47 +3559,6 @@ lo_PushFont(lo_DocState *state, intn tag_type, LO_TextAttr *attr)
 }
 
 
-/*************************************
- * Function: lo_PopFontStack
- *
- * Description: This function pops the next font
- *	off the font stack, and return the text attribute of the
- *	previous font.
- *	The last font on the font stack cannot be popped off.
- *
- * Params: Document state, and the tag type that caused the change.
- *
- * Returns: The LO_TextAttr structure of the font just passed.
- *************************************/
-PRIVATE
-LO_TextAttr *
-lo_PopFontStack(lo_DocState *state, intn tag_type)
-{
-	LO_TextAttr *attr;
-	lo_FontStack *fptr;
-
-	if (state->font_stack->next == NULL)
-	{
-#ifdef LOCAL_DEBUG
-XP_TRACE(("Popped too many fonts!\n"));
-#endif /* LOCAL_DEBUG */
-		return(NULL);
-	}
-
-	fptr = state->font_stack;
-	attr = fptr->text_attr;
-	if (fptr->tag_type != tag_type)
-	{
-#ifdef LOCAL_DEBUG
-XP_TRACE(("Warning:  Font popped by different TAG than pushed it %d != %d\n", fptr->tag_type, tag_type));
-#endif /* LOCAL_DEBUG */
-	}
-	state->font_stack = fptr->next;
-	XP_DELETE(fptr);
-
-	return(attr);
-}
-
 
 LO_TextAttr *
 lo_PopFont(lo_DocState *state, intn tag_type)
@@ -5294,7 +5253,6 @@ static uint8 * lo_GetPrevTextPosition ( LO_TextBlock * block, uint32 * outWordLe
 static uint8 * lo_RestoreBreakState ( LO_TextBlock * block, BreakState * state, uint32 * lineLength );
 static void lo_SetLineBreak ( LO_TextBlock * block, Bool skipSpace );
 static uint8 * lo_GetLineStart ( LO_TextBlock * block );
-static void lo_SkipCharacter ( LO_TextBlock * block );
 static Bool lo_SkipInitialSpace ( LO_TextBlock * block );
 
 static Bool lo_SetBreakPosition ( LO_TextBlock * block );
@@ -8189,12 +8147,6 @@ lo_GetLineStart ( LO_TextBlock * block )
 	return &block->text_buffer[ block->last_line_break ];
 }
 
-
-static void
-lo_SkipCharacter ( LO_TextBlock * block )
-{
-	++block->buffer_read_index;
-}
 
 
 static void

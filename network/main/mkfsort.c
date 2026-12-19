@@ -55,12 +55,6 @@ NET_PrintFileType(int special_type)
 	  }
 }
 
-PRIVATE void 
-NET_SetFileSortMethod(int method)
-{
-	net_file_sort_method = method;
-}
-
 MODULE_PRIVATE void NET_FreeEntryInfoStruct(NET_FileEntryInfo *entry_info)
 {
     if(entry_info) 

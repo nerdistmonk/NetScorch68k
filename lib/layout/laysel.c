@@ -369,6 +369,7 @@ lo_ElementToCharOffset2(MWContext *context, lo_DocState *state,
 	return(cpos);
 }
 
+#if 0
 /*
  * For clients that don't care about the bounds of what they hit.
  */
@@ -379,6 +380,7 @@ lo_ElementToCharOffset(MWContext *context, lo_DocState *state,
 {
     return lo_ElementToCharOffset2(context, state, element, x, NULL, NULL);
 }
+#endif
 
 void
 LO_StartSelection(MWContext *context, int32 x, int32 y, CL_Layer *layer)
@@ -498,38 +500,8 @@ void LO_StartSelectionFromElement( MWContext *context, LO_Element *eptr, int32 n
     state->selection_layer = layer;
 }
 
-#ifdef DEBUG
-
-PRIVATE
-void
-LO_DUMP_SELECTIONSTATE(MWContext *context)
-{
-	int32 doc_id;
-	lo_TopState *top_state;
-	lo_DocState *state;
-
-	/*
-	 * Get the unique document ID, and retreive this
-	 * documents layout state.
-	 */
-	doc_id = XP_DOCID(context);
-	top_state = lo_FetchTopState(doc_id);
-	if ((top_state == NULL)||(top_state->doc_state == NULL))
-	{
-		return;
-	}
-	state = top_state->doc_state;
-
-    XP_TRACE(("selection 0x%08x %d 0x%08x %d new 0x%08x %d extending_start %d\n",
-        state->selection_start,
-	    state->selection_start_pos,
-	    state->selection_end,
-	    state->selection_end_pos,
-    	state->selection_new,
-	    state->selection_new_pos,
-        state->extending_start));
-}
-
+/* Debug dumps; only LO_DUMP_HIT_RESULT, whose call is disabled, uses them. */
+#if 0
 PRIVATE
 void
 LO_DUMP_INSERT_POINT(char* s, LO_Element* element, int32 position)
@@ -636,7 +608,6 @@ LO_DUMP_HIT_RESULT(LO_HitResult* result)
         break;
     }
 }
-
 #endif
 
 Bool
@@ -895,13 +866,6 @@ lo_compare_selections(LO_Element *sel1, int32 pos1,
 	assert (FALSE);
 #endif
 	return(-1);
-}
-
-PRIVATE
-intn
-lo_ComparePositions(LO_Position* a, LO_Position* b)
-{
-    return lo_compare_selections( a->element, a->position, b->element, b->position);
 }
 
 PRIVATE
@@ -1194,25 +1158,6 @@ lo_bump_position(MWContext *context, lo_DocState *state,
 
 	*new_sel = eptr;
 	*new_pos = position;
-}
-
-PRIVATE
-Bool
-lo_BumpPosition(MWContext *context, lo_DocState *state, LO_Position* position, Bool forward)
-{
-    LO_Element* newElement;
-    int32 newPosition;
-    lo_bump_position(context, state, position->element, position->position,
-        &newElement, &newPosition, forward);
-    if ( newElement == NULL
-            || lo_compare_selections(newElement, newPosition, position->element, position->position) == 0)
-    {
-        /* We ran out of room. */
-        return FALSE;
-    }
-    position->element = newElement;
-    position->position = newPosition;
-    return TRUE;
 }
 
 PRIVATE
@@ -1848,14 +1793,6 @@ lo_IsEndOfParagraph2(MWContext *context, LO_Element* element, int32 position)
         return TRUE;
     }
     return FALSE;
-}
-
-PRIVATE
-Bool
-lo_IsEndOfParagraph(MWContext *context, LO_Position* position)
-{
-    XP_ASSERT( position );
-    return lo_IsEndOfParagraph2(context, position->element, position->position);
 }
 
 PRIVATE
@@ -3708,24 +3645,6 @@ LO_HaveSelection(MWContext *context)
 
 /* return true if there is a current selection */
 
-PRIVATE
-Bool
-lo_GetSelection(MWContext *context, LO_Selection* selection)
-{
-    int32 beginPosition;
-    int32 endPosition;
-    CL_Layer *sel_layer;
-    /* LO_GetSelectionEndPoints uses int32. LO_Selection uses intn. So we need to
-     * do the conversion here.
-     */
-
-    LO_GetSelectionEndpoints(context, &selection->begin.element, &selection->end.element,
-        &beginPosition, &endPosition, &sel_layer);
-    selection->begin.position = (intn) beginPosition;
-    selection->end.position = (intn) endPosition;
-    return selection->begin.element != NULL && selection->end.element != NULL;
-}
-
 void
 LO_GetSelectionEndpoints(MWContext *context, LO_Element **start, LO_Element **end,
 	int32 *start_pos, int32 *end_pos, CL_Layer **sel_layer)
@@ -4354,24 +4273,6 @@ void lo_FullHitElement(MWContext *context, lo_DocState* state, int32 x, int32 y,
          * search from the beginning, we start from the linefeed.
          */
         lo_HitLine2(context, state, eptr, 0, x, result);
-    }
-}
-
-PRIVATE
-void lo_HitCellWideMatch(MWContext *context, lo_DocState *state, LO_CellStruct* cellPtr, int32 x, int32 y, Bool requireCaret, LO_HitResult* result)
-{
-#if 0
-    LO_Element* eptr = lo_XYToNearestCellElement(context, state, cellPtr, x, y);
-#endif
-    /*
-     * The last argument is FALSE so that we search upwards. This helps us in tables
-     * in the editor.
-     */
-
-    LO_Element* eptr = lo_search_element_list_WideMatch(context, cellPtr->cell_list, NULL, x, y, FALSE);
-    if ( eptr )
-    {
-        lo_FullHitElement(context, state, x, y, requireCaret, eptr, x, y, result);
     }
 }
 

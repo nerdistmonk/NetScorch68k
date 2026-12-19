@@ -195,7 +195,7 @@ NewRENode(CompilerState *state, REOp op, void *kid)
     return ren;
 }
 
-#ifdef DEBUG
+#ifdef DEBUG_notme
 
 #include <stdio.h>
 
@@ -384,7 +384,7 @@ out:
     return ok;
 }
 
-#endif /* DEBUG */
+#endif /* DEBUG_notme */
 
 static JSBool
 FixNext(CompilerState *state, RENode *ren1, RENode *ren2, RENode *oldnext)

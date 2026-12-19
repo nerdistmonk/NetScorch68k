@@ -200,8 +200,8 @@ PR_IMPLEMENT(void) PL_FinishArenaPool(PLArenaPool *pool)
 
 PR_IMPLEMENT(void) PL_CompactArenaPool(PLArenaPool *ap)
 {
-#if XP_MAC
     (void)ap;
+#if XP_MAC
 #if 0
     PRArena *curr = &(ap->first);
     while (curr) {

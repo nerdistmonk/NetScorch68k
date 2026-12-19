@@ -328,6 +328,7 @@ pascal void  NotifierRoutine(void * contextPtr, OTEventCode code, OTResult resul
 // UDP Send error; clear the error
 		case T_UDERR:
 			(void) OTRcvUDErr((EndpointRef) cookie, NULL);
+			break;
 		default:
 			PR_ASSERT(0);
 	}

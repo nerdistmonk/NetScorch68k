@@ -87,38 +87,6 @@ char *XP_PrettySecurityStatus(int level, char *cipher, int keySize,
     return rv;
 }
 
-static char *hex = "0123456789ABCDEF";
-
-/*
-** Convert a der-encoded integer to a hex printable string form
-*/
-static char *Hexify(SECItem *i)
-{
-    unsigned char *cp, *end;
-    char *rv, *o;
-
-    if (!i->len) {
-	return XP_STRDUP("00");
-    }
-
-    rv = o = (char*) XP_ALLOC(i->len * 3);
-    if (!rv) return rv;
-
-    cp = i->data;
-    end = cp + i->len;
-    while (cp < end) {
-	unsigned char ch = *cp++;
-	*o++ = hex[(ch >> 4) & 0xf];
-	*o++ = hex[ch & 0xf];
-	if (cp != end) {
-	    *o++ = ':';
-	} else {
-	    *o++ = 0;
-	}
-    }
-    return rv;
-}
-
 /*
 ** Return a static string (NOT MALLOC'D) which describes what security
 ** version the application supports: domestic or international.

@@ -47,6 +47,7 @@ _valid_subexp(char *exp, char stop)
           case '~':
             if(tld) return INVALID_SXP;
             else ++tld;
+            /* fall through */
           case '*':
           case '?':
           case '^':
@@ -225,6 +226,7 @@ _shexp_match(char *str, char *exp, Bool case_insensitive)
                 break;
               case '\\':
                 ++y;
+                /* fall through */
               default:
 				if(case_insensitive)
 				  {

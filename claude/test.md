@@ -68,13 +68,9 @@ A new session starts with nothing installed. You need:
     cmake -DCMAKE_TOOLCHAIN_FILE=<retro68>/m68k-apple-macos/cmake/retro68.toolchain.cmake -B build .
     make -C build -j$(nproc)
 
-Netscape's own code builds with `-w`. Our code in `cmd/macfe68k` must have
-no warnings under `-Wall -Wextra`. To check it:
-
-1. Run `make VERBOSE=1` and save the output.
-2. For each `cmd/macfe68k/*.c`, take its compile line, swap `-w` for
-   `-Wall -Wextra` and `-o x.obj` for `-o /dev/null`, and run it.
-3. Ignore warnings from Netscape headers; ours must be zero.
+The whole app, Netscape's code included, builds with `-Wall -Wextra` and
+must stay warning-free. Check with
+`make -C build 2>&1 | grep -c warning:` after a clean build.
 
 ## Run
 
@@ -287,7 +283,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   whole repo path matches REGEX (e.g. `'lib/layout/layform\.c'`; a
   bare `layform` matches nothing) with their real compile line, without `-w` and
   with FLAGS (e.g. `-Wreturn-type`, `-Wall -Wextra`), and print the
-  warnings. The Mac build hides them with `-w`. Run after `make -C build`.
+  warnings. The Mac build already uses `-Wall -Wextra`, so this is for
+  extra flags. Run after `make -C build`.
 - `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
   an odd offset (the cause of the -192 launch failure).
 - `modsrv.py DIR [PORT]`: a modern HTTP/1.1 server (port 8001 by
@@ -388,8 +385,8 @@ read the new line in `expected.txt` before committing it. By hand:
   (a JavaScript literal: `-p 'browser.cache.disk_cache_size=0'`).
 - **Debugging:** `NETHOST_LOG=1` prints netlib's trace. It is a normal
   Linux program, so gdb, ASan and UBSan work on netlib directly.
-- **Build flags:** the harness's own files build with `-Wall -Wextra`,
-  warning-free. The 1998 code builds with `-w`, as on the Mac.
+- **Build flags:** everything, the 1998 code included, builds with
+  `-Wall -Wextra`, warning-free; `check.sh` prints any warning.
 
 What it can't show:
 - **Anything the Mac does:** Open Transport timing, Mac file names (the

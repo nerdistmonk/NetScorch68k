@@ -37,33 +37,6 @@ int DebugMessages = 1;
 	before it.
 -----------------------------------------------------------------------------*/
 
-INLINE xpm_Integer
-integer_argument (xpm_Args * args, int arg)
-{
-	va_list stack;
-	xpm_Integer value;
-	int i;
-	
-#ifdef VA_START_UGLINESS
-	stack = args->stack;
-#else
-	va_start (stack, (*(args->start)));
-#endif
-#ifdef DEBUG
-	XP_ASSERT (stack == args->stack);
-#endif
-	for (i = 0; i <= arg; i++) {
-		if (args->types[i] == matInteger)
-			value = va_arg (stack, xpm_Integer);
-		else
-			va_arg (stack, char*);
-	}
-	va_end (stack);
-	
-	XP_LTRACE(DebugMessages,1,("message: integer %i is %i\n", arg, value));
-	return value;
-}
-
 INLINE char *
 stack_string (xpm_Args * args, int arg)
 {
