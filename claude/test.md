@@ -384,7 +384,15 @@ read the new line in `expected.txt` before committing it. By hand:
   embeds (`modules/libpref/src`), with JavaScript off; `-p` overrides one
   (a JavaScript literal: `-p 'browser.cache.disk_cache_size=0'`).
 - **Debugging:** `NETHOST_LOG=1` prints netlib's trace. It is a normal
-  Linux program, so gdb, ASan and UBSan work on netlib directly.
+  Linux program, so gdb, ASan and UBSan work on netlib directly. For a
+  leak check, build it with ASan in its own folder and run the cases
+  there: `cmake -S claude/hosttest -B /tmp/nhasan
+  -DCMAKE_C_FLAGS="-fsanitize=address -g -O0"`, then
+  `BUILD=/tmp/nhasan PORT=8051 claude/hosttest/check.sh`. The harness
+  frees its own context at exit, so any leak report is netlib's. The
+  diff also shows the View Source sums changed, as the port is in the
+  page title. Optimised builds (`-O1`, `-O2`, with or without ASan and
+  UBSan) are warning-free too.
 - **Build flags:** everything, the 1998 code included, builds with
   `-Wall -Wextra`, warning-free; `check.sh` prints any warning.
 

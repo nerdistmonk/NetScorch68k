@@ -163,3 +163,8 @@ url=http://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9d
 alert: Warning: the following hosts are unknown:                      home.netscape.com                     home6.netscape.com                     internic.net  This means that some or all hosts will be unreachable.  Perhaps there is a problem with your name server? If your site must use a non-root name server, you will need to set the $SOCKS_NS environment variable to point at the appropriate name server.  It may (or may not) be necessary to set this variable, or the SOCKS host preference, to the IP address of the host in question rather than its name.  Consult your system administrator.
 alert: NetScorch is unable to locate the server:   no.such.host.invalid The server does not have a DNS entry.  Check the server name in the Location (URL) and try again.
 url=http://no.such.host.invalid/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=view-source:http://@/long.html status=1 http=0 type=internal/parser enc=- len=2898 bytes=13302 sum=df260f67
+url=view-source:http://@/nope.html status=1 http=404 type=internal/parser enc=- len=35 bytes=319 sum=68c810a0
+url=view-source:http://@/plain.txt status=1 http=0 type=internal/parser enc=- len=111 bytes=201 sum=a62aea94
+url=view-source:http://@/test.gif status=1 http=200 type=internal/parser enc=- len=508 bytes=597 sum=d51f5704
+url=view-source:http://@/ranged/bg.html status=-201 http=200 type=internal/parser enc=- len=467 bytes=639 sum=b3429cb2

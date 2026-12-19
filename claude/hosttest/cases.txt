@@ -215,3 +215,14 @@ http://@/download/notes.txt?type=text/plain&cd=attachment&enc=gzip
 # Errors: a blocked port, a host with no DNS entry
 http://127.0.0.1:9/
 http://no.such.host.invalid/
+
+# View Source: HTML is coloured (more bytes out than in), a 404's page
+# too, anything else is shown as plain text after a short header; one
+# stopped part way. Run under ASan to see the colouring stream freed.
+view-source:http://@/long.html
+view-source:http://@/nope.html
+view-source:http://@/plain.txt
+view-source:http://@/test.gif
+-s
+100
+view-source:http://@/ranged/bg.html

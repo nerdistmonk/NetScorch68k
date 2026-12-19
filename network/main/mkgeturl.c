@@ -4160,6 +4160,13 @@ NET_FreeURLStruct (URL_Struct * URL_s)
 	return;
 
     FREEIF(URL_s->address);
+    FREEIF(URL_s->destination);
+    FREEIF(URL_s->range_header);
+    FREEIF(URL_s->content_name);
+    FREEIF(URL_s->transfer_encoding);
+    FREEIF(URL_s->proxy_authenticate);
+    FREEIF(URL_s->etag);
+    FREEIF(URL_s->origin_url);
     FREEIF(URL_s->username);
     FREEIF(URL_s->password);
     FREEIF(URL_s->IPAddressString);

@@ -209,9 +209,7 @@ NET_DebugNetWrite (PRFileDesc *fildes, CONST void *buf, unsigned nbyte)
   if(MKLib_trace_flag && nbyte > 0)
     {
 #ifdef XP_UNIX
-       write(2, "Tx: ", 4);
-       write(2, buf, nbyte);
-       write(2, "\n", 1);
+       fprintf(stderr, "Tx: %.*s\n", (int)nbyte, (const char *)buf);
 #endif
     }
 
@@ -229,12 +227,10 @@ NET_DebugNetRead (PRFileDesc *fildes, void * buf, unsigned nbyte)
 
   status = PR_Read (fildes, buf, nbyte);
 
-  if(MKLib_trace_flag && status != PR_SUCCESS)
+  if(MKLib_trace_flag && status > 0)
     {
 #ifdef XP_UNIX
-      write(2,"Rx: ", 4);
-      write(2, (const char *)buf, status);
-      write(2, "\n", 1);
+      fprintf(stderr, "Rx: %.*s\n", status, (const char *)buf);
 #endif
     }
 

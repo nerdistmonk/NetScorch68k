@@ -1024,7 +1024,12 @@ PUBLIC int CACHE_RemoveCache(ExtCacheDBInfo *db)
 		if(!PL_strcmp(db->path, db_info->path) && !PL_strcmp(db->filename, db_info->filename)) break;
 	}
 
+	/* Not in the list: nothing to remove or free. */
+	if (!db_info)
+		return -1;
+
 	/* Remove the cache from SAR_cache_database_list */
+	ret = -1;
 	if ( XP_ListRemoveObject(SAR_cache_database_list, db_info) )
 		ret = XP_FileRemove(db->filename, xpSARCache);
 

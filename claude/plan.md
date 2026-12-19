@@ -108,6 +108,8 @@ Open issues found along the way:
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
+Passed: the user ran it for an hour, reloading constantly, with no crash;
+the one memory leak it showed has been fixed.
 
 ### 2. HTTPS without a proxy
 

@@ -444,12 +444,16 @@ PRIVATE void net_ColorHTMLComplete (NET_StreamClass *stream)
 {
 	DataObject *obj=stream->data_object;	
 	(*obj->next_stream->complete)(obj->next_stream);
+	PR_Free(obj->next_stream);
+	PR_Free(obj);
 }
 
 PRIVATE void net_ColorHTMLAbort (NET_StreamClass *stream, int status)
 {
 	DataObject *obj=stream->data_object;	
 	(*obj->next_stream->abort)(obj->next_stream, status);
+	PR_Free(obj->next_stream);
+	PR_Free(obj);
 }
 
 PUBLIC NET_StreamClass *

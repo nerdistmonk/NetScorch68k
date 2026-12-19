@@ -165,8 +165,12 @@ long new_lseek(int fd, long offset, int origin)
 	   	memset(&buffer, 0, 1024);
 	   	while(len > 0)
 	      {
-	        write(fd, (char*)&buffer, (1024 > len ? len : 1024));
-		    len -= 1024;
+	        long n = write(fd, (char*)&buffer, (1024 > len ? len : 1024));
+
+	        /* a failed write would leave a short file behind the seek */
+	        if (n <= 0)
+	          return(-1);
+		    len -= n;
 		  }
 		return(lseek(fd, seek_pos, SEEK_SET));
 	  }		
@@ -983,7 +987,7 @@ overflow_page(HTAB *hashp)
 	if (offset > SPLITMASK) {
 		if (++splitnum >= NCACHED) {
 #ifndef macintosh
-			(void)write(STDERR_FILENO, OVMSG, sizeof(OVMSG) - 1);
+			(void)fputs(OVMSG, stderr);
 #endif
 			return (0);
 		}
@@ -998,7 +1002,7 @@ overflow_page(HTAB *hashp)
 		free_page++;
 		if (free_page >= NCACHED) {
 #ifndef macintosh
-			(void)write(STDERR_FILENO, OVMSG, sizeof(OVMSG) - 1);
+			(void)fputs(OVMSG, stderr);
 #endif
 			return (0);
 		}
@@ -1024,8 +1028,7 @@ overflow_page(HTAB *hashp)
 		if (offset > SPLITMASK) {
 			if (++splitnum >= NCACHED) {
 #ifndef macintosh
-				(void)write(STDERR_FILENO, OVMSG,
-				    sizeof(OVMSG) - 1);
+				(void)fputs(OVMSG, stderr);
 #endif
 				return (0);
 			}

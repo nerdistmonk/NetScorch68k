@@ -30,6 +30,7 @@
 #include "libevent.h"
 #include "il_strm.h"
 #include "nethost.h"
+#include "pa_tags.h"
 
 MWContext *STUBFE_CreateMWContext(void);
 
@@ -630,4 +631,48 @@ XP_Bool INTL_CanAutoSelect(int16 csid)
 {
 	(void)csid;
 	return FALSE;
+}
+
+/* view-source's colouring stream (cvcolor.c) copies the page's charset
+ * to the window it opens, which here are both the one context, and asks
+ * the parser what each tag is. */
+static INTL_CharSetInfo doc_csi;
+
+INTL_CharSetInfo LO_GetDocumentCharacterSetInfo(MWContext *context)
+{
+	(void)context;
+	if (!doc_csi)
+		doc_csi = INTL_CSICreate();
+	return doc_csi;
+}
+
+int16 INTL_GetCSIDocCSID(INTL_CharSetInfo obj)
+{
+	(void)obj;
+	return 0;
+}
+
+void INTL_SetCSIDocCSID(INTL_CharSetInfo obj, int16 csid)
+{
+	(void)obj;
+	(void)csid;
+}
+
+int16 INTL_GetCSIWinCSID(INTL_CharSetInfo obj)
+{
+	(void)obj;
+	return 0;
+}
+
+void INTL_SetCSIWinCSID(INTL_CharSetInfo obj, int16 csid)
+{
+	(void)obj;
+	(void)csid;
+}
+
+/* Every tag is unknown, so the source comes out uncoloured. */
+intn pa_tokenize_tag(char *str)
+{
+	(void)str;
+	return P_UNKNOWN;
 }

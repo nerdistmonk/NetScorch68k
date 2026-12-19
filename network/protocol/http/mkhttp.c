@@ -345,6 +345,7 @@ net_check_for_company_hostname(ActiveEntry *ce)
 			 */
 			add_www = TRUE;
 		  }
+		PR_FREEIF(host);
 
 		if(add_www) {
 		  /* no dots in hostname */

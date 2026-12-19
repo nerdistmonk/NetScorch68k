@@ -1351,3 +1351,43 @@ the plan, and open issues found along the way are listed in `plan.md`.
   redraws buttons as last shown and leaves changes to `update_buttons`.
   Ten Page Source/Back cycles and a typed `view-source:` URL checked in
   the emulator.
+- Memory leaks in netlib, found with the host harness under ASan
+  (LeakSanitizer) and fixed:
+  - Every HTML View Source leaked the colouring stream's state and the
+    stream it feeds: `net_ColorHTMLComplete` and `net_ColorHTMLAbort`
+    (`cvcolor.c`) didn't free them as the other converters do.
+  - `NET_FreeURLStruct` never freed seven of the URL's strings:
+    `content_name` (every Content-Disposition file name), `etag` (every
+    page with an ETag), `transfer_encoding`, `proxy_authenticate`,
+    `range_header` (a resumed load), and `destination` and `origin_url`
+    (never set here). Each is only ever set to a copy the URL owns.
+  - `net_check_for_company_hostname` (`mkhttp.c`) leaked the host name
+    on each failed host lookup.
+  The harness now registers the View Source converters as the Mac does
+  (less the charset converter), has View Source cases (HTML, a 404, plain
+  text, a GIF, one stopped part way), and frees its context at exit, so
+  all 119 loads run under ASan with no report. The `html4*` pages, plain
+  pages and View Source checked in the emulator.
+- The host harness's optimised builds (`-O1`, `-O2`, ASan, ASan with
+  UBSan) gave 18 warnings that `-O0` hides; all fixed, several of them
+  bugs:
+  - `mkconect.c`: a host lookup's answer lived in buffers scoped to the
+    lookup block, and was read after the block ended (undefined; the
+    stack could be reused). The Mac uses this path for every host name.
+    The buffers now belong to the enclosing block.
+  - `mkcache.c`: the old cache-index check searched the first line of
+    the file even when reading it failed (an uninitialised buffer); and
+    on Unix, trimming a `.gz` suffix walked back to a pointer that was
+    never set when the name came from Content-Disposition.
+  - `mkextcac.c`: removing an external cache not in the list read a
+    NULL entry and returned an unset value.
+  - `h_page.c`: extending a database file ignored failed writes; the
+    seek now fails instead of leaving a short file.
+  - `mksockrw.c` (Unix trace only): a failed read was echoed with a
+    length of -1.
+  - The rest needed no fix: `hash_buf.c`'s variables are always set
+    before use (now initialised), and Unix-only messages to stderr use
+    `fputs`/`fprintf` rather than an unchecked `write`.
+  Harness cases pass in every build, with ASan/UBSan reporting nothing;
+  a lookup of `localhost` checked under ASan.
+

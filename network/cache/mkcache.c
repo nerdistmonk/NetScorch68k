@@ -287,11 +287,11 @@ net_OpenCacheFatDB(void)
 
                     if(fp)
                       {
-                        XP_FileReadLine(buffer, BUFF_SIZE, fp);
+                        char *line = XP_FileReadLine(buffer, BUFF_SIZE, fp);
 
                         XP_FileClose(fp);
 
-                        if(PL_strstr(buffer, 
+                        if(line && PL_strstr(buffer,
 								     "Cache-file-allocation-table-format"))
                           XP_FileRemove("", xpCacheFAT);
 
@@ -1701,16 +1701,18 @@ net_CacheConverter (FO_Present_Types format_out,
 			  {
 				
 				char *tail;
+				char *base;	/* the string suffix points into */
 				char *suffix;
 				char *allocSuffix; /* in case we have to allocate a suffix */
 				char *end;
 				char *junk;
 				char old_char;
 
-				suffix = allocSuffix = NULL;
+				suffix = allocSuffix = base = NULL;
 
 				if (URL_s->content_name){
-					suffix = (URL_s->content_name ? PL_strrchr (URL_s->content_name, '.') : 0);
+					base = URL_s->content_name;
+					suffix = PL_strrchr (base, '.');
 				}
 				else if ((URL_s->address) && 
 						(!PL_strncasecmp(URL_s->address, "mailbox:", 8)
@@ -1728,13 +1730,14 @@ net_CacheConverter (FO_Present_Types format_out,
 					if (regSuffix)
 					{
 						suffix = PR_smprintf(".%s", regSuffix);
-						allocSuffix = suffix; /* we allocated it here, we delete it below */
+						allocSuffix = base = suffix; /* we allocated it here, we delete it below */
 					}
 				}
 				
 				if (!suffix)
 				{
 				    tail = PL_strrchr (cache_object->address, '/');
+					base = tail;
 					suffix = (tail ? PL_strrchr (tail, '.') : 0);
 				}
 				end = suffix + (suffix ? PL_strlen (suffix) : 0);
@@ -1751,7 +1754,7 @@ net_CacheConverter (FO_Present_Types format_out,
 						  {
 							end = suffix;
 							suffix--;
-							while (suffix > tail && *suffix != '.')
+							while (suffix > base && *suffix != '.')
 							  suffix--;
 							if (*suffix != '.')
 							  suffix = 0;

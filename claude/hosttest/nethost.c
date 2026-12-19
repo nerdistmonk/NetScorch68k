@@ -222,6 +222,14 @@ static void register_converters(void)
 					 NET_CacheConverter);
 	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_INTERNAL_IMAGE, NULL,
 					 NET_CacheConverter);
+	/* view-source: as in browser.c, less the charset converter (libi18n
+	 * isn't built here): the coloured markup goes to the parser's type. */
+	NET_RegisterContentTypeConverter(TEXT_HTML, FO_VIEW_SOURCE, TEXT_HTML,
+					 (NET_Converter *)net_ColorHTMLStream);
+	NET_RegisterContentTypeConverter("*", FO_VIEW_SOURCE, TEXT_PLAIN,
+					 (NET_Converter *)net_ColorHTMLStream);
+	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_PRESENT, NULL,
+					 sink_converter);
 	NET_RegisterUniversalEncodingConverter("chunked", NULL,
 					       NET_ChunkedDecoderStream);
 	NET_RegisterContentDecoder(ENCODING_GZIP, ENCODING_GZIP,
@@ -412,5 +420,7 @@ int main(int argc, char **argv)
 		fflush(stdout);
 		url_index++;
 	}
+	/* So that under ASan a leak report means netlib leaked. */
+	XP_DeleteContext(cx);
 	return failed;
 }

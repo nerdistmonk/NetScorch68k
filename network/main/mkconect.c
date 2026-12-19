@@ -701,6 +701,12 @@ net_FindAddress (const char *host_ptr,
     } else {
 		int32 addressCount=0;
 	    char *remapped_host_port=0;
+#ifndef ASYNC_DNS
+		/* The lookup's answer lives here, and is read after the lookup
+		 * block below, so these belong to this block, not that one. */
+		char dbbuf[PR_NETDB_BUF_SIZE];
+		PRHostEnt dpbuf;
+#endif
 
 		/* randomly remap home.netscape.com to home1.netscape.com through
 		 * home32.netscape.com
@@ -758,10 +764,6 @@ net_FindAddress (const char *host_ptr,
 
 		{
 			int status;
-#ifndef ASYNC_DNS
-			char dbbuf[PR_NETDB_BUF_SIZE];
-			PRHostEnt dpbuf;
-#endif
 			/* malloc the string to prevent overflow */
 			char *msg = PR_smprintf(XP_GetString(XP_PROGRESS_LOOKUPHOST), host_port);
 
