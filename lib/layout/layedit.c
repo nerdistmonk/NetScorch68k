@@ -1861,7 +1861,7 @@ lo_PrintLayoutElement(MWContext *pContext, lo_TopState* top_state,
                   "FORM_TYPE_ISINDEX",
                   "FORM_TYPE_IMAGE",
                   "FORM_TYPE_FILE",
-                  "FORM_TYPE_KEYGEN",
+                  "FORM_TYPE_16",
                   "FORM_TYPE_READONLY",
 				  "FORM_TYPE_OBJECT"
                   };

@@ -945,8 +945,7 @@ the plan, and open issues found along the way are listed in `plan.md`.
       reset, Return in its text fields does nothing, and it isn't in
       Page Info. Values survive table relayout and Back. Radios with
       the same name group only within one implicit form, so a FORM
-      between two splits them. KEYGEN still needs a real FORM. Test
-      page: `html4formless.html`.
+      between two splits them. Test page: `html4formless.html`.
 - Preferences (Edit > Preferences…, `prefsdlg.c`, `prefsdlg.r`): a
   movable modal dialog, a popup choosing among seven panels, saved to
   the prefs file on OK and discarded on Cancel.
@@ -1443,3 +1442,9 @@ the plan, and open issues found along the way are listed in `plan.md`.
   expected in every build, ASan and UBSan included. Emulator: prefs
   load and save, and the test pages draw as before; the JS and CSS
   fixes wait for JavaScript to be turned on.
+- `<KEYGEN>` dropped, as the HTML Living Standard did: it is parsed as
+  a void element and ignored, so a form with one draws no key-size
+  popup and submits no key field. The form type, its element data, the
+  SECNAV key-choice stubs and the `challenge`/`keytype`/`pqg`
+  attributes are gone; form type 16 stays unused so the type-name
+  tables keep their order. See `unimplemented.md`.

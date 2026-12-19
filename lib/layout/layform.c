@@ -1460,7 +1460,7 @@ lo_form_input_minimal(MWContext *context, lo_DocState *state,
 	}
 
 #ifdef NEED_ISO_BACK_TRANSLATE
-	if ((type != FORM_TYPE_HIDDEN)&&(type != FORM_TYPE_KEYGEN))
+	if (type != FORM_TYPE_HIDDEN)
 	{
 		char *tptr;
 		int16 charset;
@@ -1797,49 +1797,6 @@ lo_form_select(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	/* needs to be moved */
 	lo_ReflectFormElement(context, state, tag, form_element);
 #endif
-
-	return(form_element);
-}
-
-
-static LO_FormElementStruct *
-lo_form_keygen(MWContext *context, lo_DocState *state, PA_Tag *tag)
-{
-	LO_FormElementStruct *form_element;
-	lo_FormElementKeygenData *form_data;
-
-	form_element = new_form_element(context, state, FORM_TYPE_KEYGEN, tag);
-	if (form_element == NULL)
-	{
-		return(NULL);
-	}
-
-	form_element->element_data = lo_next_element_data(state, FORM_TYPE_KEYGEN);
-	if (form_element->element_data == NULL)
-	{
-		lo_FreeElement(context, (LO_Element *)form_element, FALSE);
-		return(NULL);
-	}
-	form_element->element_index =
-		state->top_state->savedData.FormList->data_index - 1;
-	form_data = (lo_FormElementKeygenData *)form_element->element_data;
-
-	/*
-	 * IF our starting type is NONE, this is a new element,
-	 * and we need to initialize the locations that will later
-	 * hold persistent data.
-	 */
-	if (form_data->type == FORM_TYPE_NONE)
-	{
-		form_data->value_str = NULL;
-	}
-
-	form_data->type = FORM_TYPE_KEYGEN;
-	form_data->name = lo_FetchParamValue(context, tag, PARAM_NAME);
-	form_data->challenge = lo_FetchParamValue(context, tag, PARAM_CHALLENGE);
-	form_data->pqg = lo_FetchParamValue(context, tag, PARAM_PQG);
-	form_data->key_type = lo_FetchParamValue(context, tag, PARAM_KEYTYPE);
-	form_data->dialog_done = PR_FALSE;
 
 	return(form_element);
 }
@@ -3072,7 +3029,6 @@ lo_get_form_element_data(MWContext *context,
 #endif /* XP_WIN16 */
 
 	if ((form_element->element_data->type != FORM_TYPE_HIDDEN)&&
-	    (form_element->element_data->type != FORM_TYPE_KEYGEN)&&
 	    (form_element->element_data->type != FORM_TYPE_SUBMIT)&&
 	    (form_element->element_data->type != FORM_TYPE_RESET)&&
 	    (form_element->element_data->type != FORM_TYPE_READONLY)&&
@@ -3262,129 +3218,6 @@ lo_get_form_element_data(MWContext *context,
 				return PR_FALSE;
 			    }
 			}
-		    }
-			break;
-		case FORM_TYPE_KEYGEN:
-		    {
-			lo_FormElementKeygenData *form_data;
-			char *cstr;	/* challenge */
-			char *nstr;	/* name */
-			char *tstr;	/* temp */
-			char *vstr;	/* value */
-			char *kstr; /* key type */
-			char *pstr; /* pqg */
-
-			/*
-			 * A KEYGEN element means that the previous
-			 * name/value pair should be diverted to
-			 * key-generation.
-			 */
-
-			form_data = (lo_FormElementKeygenData *)
-				form_element->element_data;
-			if (form_data->name == NULL)
-			{
-				break;
-			}
-
-			/*
-			 * Check that our name matches the previous name;
-			 * this is just a sanity check.
-			 */
-			if (*array_cnt < 1)
-			{
-				/* no previous element at all */
-				break;
-			}
-			PA_LOCK(tstr, char *, form_data->name);
-			PA_LOCK(nstr, char *, name_array[*array_cnt - 1]);
-			if (XP_STRCMP(nstr, tstr) == 0)
-			{
-				value = value_array[*array_cnt - 1];
-			}
-			PA_UNLOCK(name_array[*array_cnt - 1]);
-			PA_UNLOCK(form_data->name);
-
-			if (value == NULL)
-			{
-				/* name did not match; punt */
-				break;
-			}
-
-			if (form_data->dialog_done == PR_FALSE)
-			{
-				PRBool wait;
-
-				/*
-				 * If value_str is not null, then we have an
-				 * old string there which we should free
-				 * before replacing.
-				 * XXX This does not seem like quite the
-				 * right location for this, but neither
-				 * does any place else I can think of.
-				 */
-				if (form_data->value_str != NULL)
-				{
-					XP_FREE(form_data->value_str);
-					form_data->value_str = NULL;
-				}
-
-				/*
-				 * The value of the previous element is
-				 * the key-size string.
-				 */
-				PA_LOCK(vstr, char *, value);
-				PA_LOCK(cstr, char *, form_data->challenge);
-				PA_LOCK(kstr, char *, form_data->key_type);
-				PA_LOCK(pstr, char *, form_data->pqg);
-				wait = SECNAV_GenKeyFromChoice(context,
-						(LO_Element *)submit_element,
-						vstr, cstr, kstr, pstr,
-						&form_data->value_str,
-						&form_data->dialog_done);
-				PA_UNLOCK(form_data->pqg);
-				PA_UNLOCK(form_data->key_type);
-				PA_UNLOCK(form_data->challenge);
-				PA_UNLOCK(value);
-
-				/*
-				 * We may have put up a dialog and be waiting
-				 * now for the user to interact with it; if so,
-				 * just return and the dialog code will call
-				 * back later to really do the submit.
-				 */
-				if (wait != PR_FALSE)
-				{
-					return PR_TRUE;
-				}
-			}
-
-			/*
-			 * "erase" the previous entry, hanging onto the
-			 * name which is already a good duplicate to use
-			 */
-			name = name_array[*array_cnt - 1];
-			PA_FREE(value);
-			value = NULL;
-			*array_cnt = *array_cnt - 1;
-
-			if (form_data->value_str == NULL)
-			{
-				/* something went wrong */
-				break;
-			}
-
-			/*
-			 * The real value, finally...
-			 */
-			value = PA_ALLOC(XP_STRLEN(form_data->value_str) + 1);
-			if (value != NULL)
-			{
-				PA_LOCK(vstr, char *, value);
-				XP_STRCPY(vstr, form_data->value_str);
-				PA_UNLOCK(value);
-			}
-			type = (uint8)form_data->type;
 		    }
 			break;
 #ifdef JAVA
@@ -3806,8 +3639,7 @@ lo_save_form_element_data(MWContext *context, LO_Element *element,
 		return;
 	}
 
-	if ((form_element->element_data->type != FORM_TYPE_HIDDEN)&&
-	    (form_element->element_data->type != FORM_TYPE_KEYGEN))
+	if (form_element->element_data->type != FORM_TYPE_HIDDEN)
 	{
 		FE_GetFormElementValue(context, form_element, discard_element);
 	}
@@ -3992,7 +3824,6 @@ form_reset_closure(MWContext * context, LO_Element * ele, int32 event,
 		}
 
 		if ((form_ele->element_data->type != FORM_TYPE_HIDDEN)&&
-		    (form_ele->element_data->type != FORM_TYPE_KEYGEN)&&
 		    (form_ele->element_data->type != FORM_TYPE_SUBMIT)&&
 		    (form_ele->element_data->type != FORM_TYPE_RESET)&&
 		    (form_ele->element_data->type != FORM_TYPE_READONLY)&&
@@ -4255,128 +4086,6 @@ lo_ProcessIsIndexTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 
 
 void
-lo_ProcessKeygenTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
-{
-	LO_FormElementStruct *fe;
-	lo_FormElementKeygenData *keygen_data;
-	lo_FormElementSelectData *select_data;
-	PA_Tag ttag;
-	PA_Block buff;
-	char **keylist;
-	intn len;
-	char *str;
-	char *kstr;
-	char *pstr;
-
-	/*
-	 * To produce what we want, we first create a SELECT element
-	 * that allows the user to select the key size, then we
-	 * add a dummy/hidden element which is a marker that the
-	 * *previous* element is the key information.  At the time
-	 * of the submit, this will cause the option data to get
-	 * figured out first, and then the KEYGEN element is our
-	 * cue to take that an pass it to the security library for
-	 * processing.
-	 */
-
-	/*
-	 * A fake/empty tag for use during the creation of the selection
-	 * choices.
-	 */
-	ttag.is_end = FALSE;
-	ttag.newline_count = tag->newline_count;
-	ttag.data = NULL;
-	ttag.data_len = 0;
-	ttag.true_len = 0;
-	ttag.lo_data = NULL;
-	ttag.next = NULL;
-
-	/*
-	 * Create a SELECT element whose options are the available key sizes.
-	 * This will get displayed so the user can choose the key size, but
-	 * it will get turned into a key generation on submit.
-	 */
-	/*
-	 * XXX Get any necessary attributes out of "tag" for limiting or
-	 * advising the SEC function list of choices.  (Or just pass the
-	 * "tag" to SECNAV_GetKeyChoiceList?)  We could also use the
-	 * attributes to describe whether the choices should be listed
-	 * as select/options or as radio buttons or if there is only one
-	 * choice then we don't show anything at all, etc.
-	 */
-	kstr = (char *)lo_FetchParamValue(context, tag, PARAM_KEYTYPE);
-	pstr = (char *)lo_FetchParamValue(context, tag, PARAM_PQG);
-	keylist = SECNAV_GetKeyChoiceList(kstr, pstr);
-	if (kstr != NULL)
-		PA_FREE((PA_Block)kstr);
-	if (pstr != NULL)
-		PA_FREE((PA_Block)pstr);
-
-	/*
-	 * Like lo_BeginSelectTag, but a LABEL or ID refers to the KEYGEN
-	 * tag itself, not to the attribute-less fake one.
-	 */
-	ttag.type = P_SELECT;
-	fe = lo_form_select(context, state, &ttag);
-	if (fe == NULL || fe->element_data == NULL)
-	{
-		return;
-	}
-	select_data = (lo_FormElementSelectData *)fe->element_data;
-	if (select_data->saved_tag == NULL)
-		select_data->saved_tag = PA_CloneMDLTag(&ttag);
-	lo_LabelNoteControl(context, state, tag, fe);
-	state->current_ele = (LO_Element *)fe;
-	state->cur_ele_type = LO_FORM_ELE;
-
-	ttag.type = P_OPTION;
-	while (keylist != NULL && *keylist != NULL)
-	{
-		str = *keylist;
-		len = XP_STRLEN(str);
-		buff = PA_ALLOC(len + 1);
-		if (buff != NULL)
-		{
-			char *tptr;
-
-			PA_LOCK(tptr, char *, buff);
-			XP_BCOPY(str, tptr, len);
-			tptr[len] = '\0';
-			PA_UNLOCK(buff);
-		}
-		lo_BeginOptionTag(context, state, &ttag);
-		lo_EndOptionTag(context, state, buff);
-
-		keylist++;
-	}
-
-	lo_EndSelectTag(context, state);
-
-	/*
-	 * Now create and add an INPUT element of type KEYGEN.
-	 * This is actually a hidden element which is a marker that the
-	 * previous element is the key information selection field.
-	 */
-	fe = lo_form_keygen(context, state, tag);
-	if (fe == NULL)
-		return;
-
-	keygen_data = (lo_FormElementKeygenData *)fe->element_data;
-	if (keygen_data != NULL && keygen_data->name != NULL)
-	{
-		PA_Block name;
-
-		name = lo_dup_block(keygen_data->name);
-		if (select_data->name != NULL)
-			PA_FREE(select_data->name);
-		select_data->name = name;
-	}
-
-	(void)lo_add_element_to_form_list(context, state, fe);
-}
-
-
-void
 LO_SaveFormData(MWContext *context)
 {
 	int32 doc_id;
@@ -4538,7 +4247,6 @@ lo_clone_form_element_data(LO_FormElementData *element_data)
 			case FORM_TYPE_RESET:
 			case FORM_TYPE_BUTTON:
 			case FORM_TYPE_HIDDEN:
-			case FORM_TYPE_KEYGEN:
 			case FORM_TYPE_READONLY:
 				{
 					lo_FormElementMinimalData *form_data, *new_form_data;

@@ -106,7 +106,6 @@ typedef struct lo_FormElementTextareaData_struct lo_FormElementTextareaData;
 typedef struct lo_FormElementMinimalData_struct lo_FormElementMinimalData;
 typedef struct lo_FormElementToggleData_struct lo_FormElementToggleData;
 typedef struct lo_FormElementObjectData_struct lo_FormElementObjectData;
-typedef struct lo_FormElementKeygenData_struct lo_FormElementKeygenData;
 
 typedef struct LO_Any_struct LO_Any;
 typedef struct LO_FormSubmitData_struct LO_FormSubmitData;

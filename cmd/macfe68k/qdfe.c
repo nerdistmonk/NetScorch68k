@@ -958,7 +958,7 @@ static ctl_box form_box(LO_FormElementData *d)
 	case FORM_TYPE_SELECT_MULT:
 		b = list_box(&d->ele_select);
 		break;
-	default: /* hidden, keygen, object, ...: nothing to show */
+	default: /* hidden, object, ...: nothing to show */
 		break;
 	}
 	return b;

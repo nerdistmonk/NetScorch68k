@@ -12,6 +12,13 @@ Spec features NetScorch68k leaves out on purpose, and why.
 
 ## Other standards
 
+- **KEYGEN** (Netscape, then HTML5): a form control that generated a
+  key pair and submitted the public key, for client certificates. The
+  HTML Living Standard removed it and no current browser supports it;
+  NetScorch has no key store to put the private key in anyway. The
+  tag is parsed as a void element and ignored: nothing is drawn and
+  nothing is submitted.
+
 - **PICS** (W3C, 1996): content-rating labels (`<META
   http-equiv="PICS-Label">` or a `PICS-Label` header) for parental
   controls. Nobody labels pages any more, the rating services shut down

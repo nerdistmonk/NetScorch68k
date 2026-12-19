@@ -443,7 +443,7 @@ static char *typenames[] = {
     "isindex",
     S_FORM_TYPE_IMAGE,
     S_FORM_TYPE_FILE,
-    "keygen",
+    "none",			/* 16: was keygen */
     S_FORM_TYPE_READONLY
 };
 

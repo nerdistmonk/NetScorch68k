@@ -7321,22 +7321,10 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			break;
 
 		/*
-		 * Generate a public/private key pair.  The user sees
-		 * a selection of key sizes to choose from; an ascii
-		 * representation of the public key becomes the form
-		 * field value.
+		 * KEYGEN is obsolete (HTML Living Standard): parsed as a
+		 * void element, but it draws nothing and submits nothing.
 		 */
 		case P_KEYGEN:
-			/*
-			 * Keygen tags only inside an open form.
-			 */
-			if ((state->top_state->in_form != FALSE)&&
-			    (lo_InImplicitForm(state) == FALSE)&&
-			    (tag->is_end == FALSE)&&
-				(!state->hide_content))
-			{
-				lo_ProcessKeygenTag(context, state, tag);
-			}
 			break;
 
 		/*

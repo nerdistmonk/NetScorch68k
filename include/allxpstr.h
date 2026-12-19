@@ -1370,9 +1370,6 @@ Private Keys has not been initialized.  Either your key database\n\
 is corrupt or has been deleted.  There is no key associated with\n\
 this certificate.")
 
-ResDef(SEC_ERROR_KEYGEN_FAIL,			(SEC_ERROR_BASE + 100),
-"Unable to generate Public/Private Key Pair.")
-
 ResDef(SEC_ERROR_INVALID_PASSWORD,		(SEC_ERROR_BASE + 101),
 "The password you entered is invalid.  Please pick a different one.")
 

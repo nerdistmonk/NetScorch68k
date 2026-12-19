@@ -1141,7 +1141,6 @@ extern int16 lo_TabIndexParam(MWContext *, PA_Tag *);
 extern void lo_FreeTitles(lo_TopState *top_state, Bool whole_doc);
 extern void lo_BeginSelectTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndSelectTag(MWContext *, lo_DocState *);
-extern void lo_ProcessKeygenTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_BeginSubDoc(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_EndSubDoc(MWContext *, lo_DocState *,lo_DocState *,LO_Element *);
 extern void lo_BeginCell(MWContext *, lo_DocState *, PA_Tag *);

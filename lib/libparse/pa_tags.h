@@ -436,8 +436,3 @@
 #define PARAM_ONDRAGDROP	"ondragdrop"
 #define PARAM_ONMOVE		"onmove"
 #define PARAM_ONRESIZE		"onresize"
-
-/* Security (keygen) attributes */
-#define PARAM_CHALLENGE		"challenge"
-#define PARAM_PQG		"pqg"
-#define PARAM_KEYTYPE		"keytype"

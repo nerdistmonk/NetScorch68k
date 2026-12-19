@@ -61,24 +61,6 @@ SECNAV_UnMungeString(const char *munged_string)
 }
 
 PRBool
-SECNAV_GenKeyFromChoice(void *proto_win, LO_Element *form,
-			char *choiceString, char *challenge,
-			char *typeString, char *pqgString,
-			char **pValue, PRBool *pDone)
-{
-    (void)proto_win; (void)form; (void)choiceString; (void)challenge; (void)typeString; (void)pqgString; (void)pValue; (void)pDone;
-    return(PR_FALSE);
-}
-
-
-char **
-SECNAV_GetKeyChoiceList(char *type, char *pqgString)
-{
-    (void)type; (void)pqgString;
-    return(NULL);
-}
-
-PRBool
 SECNAV_SecurityDialog(MWContext *context, int state)
 {
 	(void)context;

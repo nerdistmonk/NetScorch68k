@@ -592,7 +592,7 @@ struct LO_SubDocStruct_struct {
 #define FORM_TYPE_ISINDEX       13
 #define FORM_TYPE_IMAGE         14
 #define FORM_TYPE_FILE          15
-#define FORM_TYPE_KEYGEN        16
+/* 16 was FORM_TYPE_KEYGEN (removed: obsolete in HTML) */
 #define FORM_TYPE_READONLY      17
 #define FORM_TYPE_OBJECT        18
 
@@ -725,21 +725,6 @@ struct lo_FormElementObjectData_struct {
 };
 
 
-/*
- * This is the element_data structure for elements whose
- * element_type = FORM_TYPE_KEYGEN.
- */
-struct lo_FormElementKeygenData_struct {
-    int32 type;
-    PA_Block name;
-    PA_Block challenge;
-    PA_Block key_type;
-    PA_Block pqg; /* DSA only */
-    char *value_str;
-    PRBool dialog_done;
-};
-
-
 /* A keyboard focus stop: ele, or AREA number area (from 1) of image ele. */
 typedef struct LO_TabStop_struct {
     LO_Element *ele;
@@ -760,7 +745,6 @@ union LO_FormElementData_struct {
     lo_FormElementToggleData ele_toggle;
     lo_FormElementObjectData ele_object;
     lo_FormElementSelectData ele_select;
-    lo_FormElementKeygenData ele_keygen;
 };
 
 

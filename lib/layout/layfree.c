@@ -206,26 +206,6 @@ lo_FreeFormElementData(LO_FormElementData *element_data)
 				}
 			}
 			break;
-		case FORM_TYPE_KEYGEN:
-			{
-				lo_FormElementKeygenData *form_data;
-
-				form_data = (lo_FormElementKeygenData *)
-						element_data;
-				if (form_data->name != NULL)
-				{
-					PA_FREE(form_data->name);
-				}
-				if (form_data->challenge != NULL)
-				{
-					PA_FREE(form_data->challenge);
-				}
-				if (form_data->value_str != NULL)
-				{
-					XP_FREE(form_data->value_str);
-				}
-			}
-			break;
 		case FORM_TYPE_OBJECT:
 			{
 				lo_FormElementObjectData *form_data;
@@ -395,29 +375,6 @@ lo_CleanFormElementData(LO_FormElementData *element_data)
 				    PA_FREE(form_data->options);
 				}
 */
-			}
-			break;
-		case FORM_TYPE_KEYGEN:
-			{
-				lo_FormElementKeygenData *form_data;
-
-				form_data = (lo_FormElementKeygenData *)
-						element_data;
-				if (form_data->name != NULL)
-				{
-					PA_FREE(form_data->name);
-					form_data->name = NULL;
-				}
-				if (form_data->challenge != NULL)
-				{
-					PA_FREE(form_data->challenge);
-					form_data->challenge = NULL;
-				}
-				if (form_data->value_str != NULL)
-				{
-					XP_FREE(form_data->value_str);
-					form_data->value_str = NULL;
-				}
 			}
 			break;
 		case FORM_TYPE_OBJECT:
