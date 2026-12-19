@@ -1333,3 +1333,21 @@ the plan, and open issues found along the way are listed in `plan.md`.
   `lm_url.c` and the `browser.PICS.*` default prefs. `lo_PostLayoutTag`
   only did PICS outside the editor build, so it went too. A page with a
   PICS label and the 11 `html4*` pages checked in the emulator.
+- `view-source:` URLs gave "did not find a converter or decoder":
+  nothing on the Mac registered the `FO_VIEW_SOURCE` converters
+  (Netscape did it in `cvmime.c`, which isn't built). `browser.c` now
+  registers them: HTML goes through the charset converter and then the
+  colouring stream (`cvcolor.c`), anything else is coloured as plain
+  text, and the cache variant uses the cache converter. The source shows
+  in the current window, titled "Source of: URL", and Back returns to
+  the page. View > Page Source (Command-U) opens it for the current page
+  (greyed on a source page). Cached and fresh HTML, plain text, a GIF
+  and `utf8.html` (characters as on the page itself) checked in the
+  emulator.
+- A toolbar button could stay drawn in its old state, e.g. Stop lit for
+  10-20 s after a page had loaded. An update event redrew the toolbar
+  clipped to the update region but recorded each button's new state as
+  shown, so a change outside the region was never drawn. The toolbar now
+  redraws buttons as last shown and leaves changes to `update_buttons`.
+  Ten Page Source/Back cycles and a typed `view-source:` URL checked in
+  the emulator.

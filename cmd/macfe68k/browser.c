@@ -78,7 +78,7 @@ enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_QUIT = 5 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
        EDIT_PREFS = 9 };
 enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
-enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4 };
+enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_SOURCE = 6 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
        DLOG_LOGIN = 131 };
 enum { OPEN_FIELD = 4 };
@@ -327,10 +327,9 @@ static void btn_rect(int i, Rect *r)
 }
 
 /* In chrome state. */
-static void draw_button(int i, int pressed)
+static void plot_button(int i, int on, int pressed)
 {
 	Rect r, icon;
-	int on = btn_enabled(i);
 
 	btn_rect(i, &r);
 	EraseRect(&r);
@@ -340,6 +339,14 @@ static void draw_button(int i, int pressed)
 		   !on ? kTransformDisabled :
 		   pressed ? kTransformSelected : kTransformNone,
 		   (short)(BTN_ICON + i));
+}
+
+/* In chrome state. */
+static void draw_button(int i, int pressed)
+{
+	int on = btn_enabled(i);
+
+	plot_button(i, on, pressed);
 	B->btn_shown[i] = (signed char)on;
 }
 
@@ -360,13 +367,18 @@ static void update_buttons(void)
 		page_state();
 }
 
-/* In chrome state. */
+/* In chrome state, during an update. Only the update region is drawn, so
+ * the buttons are drawn as they were last drawn, and update_buttons shows
+ * any change on the whole button; recording a new state here would leave
+ * the old one on screen outside the region (the Stop button stayed lit
+ * when a page finished while its area was being redrawn). */
 static void draw_toolbar(void)
 {
 	int i;
 
 	for (i = 0; i < BTN_N; i++)
-		draw_button(i, 0);
+		if (B->btn_shown[i] >= 0)
+			plot_button(i, B->btn_shown[i], 0);
 	FrameRect(&B->loc_frame);
 	TEUpdate(&(**B->loc).viewRect, B->loc);
 	MoveTo(B->win->portRect.left, TOOL_H - 1);
@@ -1190,6 +1202,34 @@ static void load_images(void)
 {
 	B->cx->loadImages = TRUE;
 	resize_reload();
+}
+
+/* The page View > Page Source shows the source of, or NULL. */
+static const char *source_page(void)
+{
+	History_entry *h = B ? SHIST_GetCurrent(&B->cx->hist) : NULL;
+
+	if (!h || !h->address ||
+	    !strncasecomp(h->address, VIEW_SOURCE_URL_PREFIX,
+			  sizeof VIEW_SOURCE_URL_PREFIX - 1))
+		return NULL;
+	return h->address;
+}
+
+/* View > Page Source: the current page's source, in this window, as a
+ * typed view-source: URL shows it (from the cache when it is there). */
+static void view_source(void)
+{
+	const char *addr = source_page();
+	char *url;
+
+	if (!addr)
+		return;
+	url = PR_smprintf("%s%s", VIEW_SOURCE_URL_PREFIX, addr);
+	if (url) {
+		go(url, NULL);
+		PR_smprintf_free(url);
+	}
 }
 
 static int autoload_images(void)
@@ -2089,6 +2129,7 @@ static void update_view_menu(void)
 	enable(m, VIEW_STOP, B && btn_enabled(BTN_STOP));
 	enable(m, VIEW_IMAGES, B && SHIST_GetCurrent(&B->cx->hist) &&
 	       !B->cx->loadImages && !autoload_images());
+	enable(m, VIEW_SOURCE, source_page() != NULL);
 }
 
 /* Brings the menus up to date for the front window, which becomes B. */
@@ -2146,6 +2187,8 @@ static void do_menu(long choice)
 			stop_load();
 		else if (item == VIEW_IMAGES)
 			load_images();
+		else if (item == VIEW_SOURCE)
+			view_source();
 		break;
 	case MENU_GO:
 		if (!B)
@@ -2408,7 +2451,7 @@ static void make_menus(void)
 			   "Select All/A;(-;Preferences\311"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_VIEW, PSTR("\pView"));
-	AppendMenu(m, PSTR("\pReload/R;Stop Loading/.;(-;Load Images"));
+	AppendMenu(m, PSTR("\pReload/R;Stop Loading/.;(-;Load Images;(-;Page Source/U"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_GO, PSTR("\pGo"));
 	AppendMenu(m, PSTR("\pBack/[;Forward/];Home/H"));
@@ -2706,6 +2749,18 @@ static int start_engine(void)
 	NET_RegisterContentTypeConverter("*", FO_OBJECT, NULL,
 					 LO_NewObjectStream);
 	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_OBJECT, NULL,
+					 NET_CacheConverter);
+	/* view-source: URLs (mkgeturl.c) show the source coloured (cvcolor.c),
+	 * HTML marked up and anything else as plain text (also from cvmime.c).
+	 * HTML goes through the charset converter first, as for display, so
+	 * its characters come out right. */
+	NET_RegisterContentTypeConverter(TEXT_HTML, FO_VIEW_SOURCE, NULL,
+					 INTL_ConvCharCode);
+	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_VIEW_SOURCE,
+					 TEXT_HTML, net_ColorHTMLStream);
+	NET_RegisterContentTypeConverter("*", FO_VIEW_SOURCE, TEXT_PLAIN,
+					 net_ColorHTMLStream);
+	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_VIEW_SOURCE, NULL,
 					 NET_CacheConverter);
 	/* HTTP/1.1 servers send most pages chunked (also from cvmime.c). */
 	NET_RegisterUniversalEncodingConverter("chunked", NULL,
