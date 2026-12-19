@@ -105,10 +105,6 @@ Open issues found along the way:
   icon has).
 - The download disk-full alert has never been seen: no test fills the
   disk.
-- **Cached image not drawn on a revisit.** Load `html4audit.html`, then
-  `html4forms.html`, then `html4audit.html` again: section 2's
-  `<img src="test.gif">` leaves its space blank (Done, never draws).
-  Reload draws it. Also happens at 8e2292c, so predates the OBJECT fix.
 - **PICS parser leaks.** Parsing one PICS label still leaks 340 bytes
   (host LSan): `LabelOptions_new`, `XP_ListNew` in
   `PICS_ParsePICSLable`, the `XP_STRDUP` in `picsapi.c`

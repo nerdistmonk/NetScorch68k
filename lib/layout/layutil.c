@@ -1785,7 +1785,29 @@ lo_FindLineMargins(MWContext *context, lo_DocState *state, Bool updateFE)
 				CL_UpdateDocumentRect(context->compositor,
 										  &rect, (PRBool)FALSE);
 
-			}			
+			}
+			/*
+			 * Without a compositor only a repaint draws floats, and
+			 * a cached image never asks for one, so draw it now. Cells
+			 * draw their own floats.
+			 */
+			else if (updateFE &&
+				(state->display_blocked == FALSE)&&
+				(state->is_a_subdoc == SUBDOC_NOT))
+			{
+				XP_Rect rect;
+				int32 bottom = expose_y + eptr->lo_any.y_offset +
+					expose_height;
+
+				lo_GetElementBbox(eptr, &rect);
+				if (rect.top > expose_y + eptr->lo_any.y_offset)
+					rect.top = expose_y + eptr->lo_any.y_offset;
+				if (rect.bottom < bottom)
+					rect.bottom = bottom;
+				lo_RefreshDocumentArea(context, state, rect.left, rect.top,
+					(uint32)(rect.right - rect.left),
+					(uint32)(rect.bottom - rect.top));
+			}
 
 			/*
 			 * In case these floating elements are the only thing in the

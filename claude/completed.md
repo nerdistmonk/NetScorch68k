@@ -1316,3 +1316,12 @@ the plan, and open issues found along the way are listed in `plan.md`.
     `encoding_array` only under `XP_MAC` (its only reader); `mkhelp.c`
     `NET_TO_LOWER` cast; `plarena.c` unused `ap`.
   - Host harness passes; Mac build warning-free.
+- A floating image (`align=left`/`right`) whose image was already in the
+  image cache was never drawn (e.g. `html4audit.html` section 2 on a
+  revisit). Without a compositor layout draws floats only on a repaint,
+  and the only repaint after layout came from a freshly decoded image
+  (`qdimg.c` `IL_RELEASE_BITS`); a cached one doesn't decode. With a
+  compositor `lo_FindLineMargins` updates the float's area when it places
+  it; without one it now redraws that area (top-level documents only;
+  cells draw their own floats). Cached left/right floats and the 11
+  `html4*` pages checked in the emulator.
