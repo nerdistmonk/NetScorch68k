@@ -28,6 +28,7 @@
 
 #include "xp.h"
 #include "xp_str.h"
+#include "plstr.h"
 #include "htmparse.h"
 #include "prtypes.h"
 #include "pa_tags.h"

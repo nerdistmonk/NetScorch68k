@@ -27,6 +27,7 @@
 	isn't defined in the "1.1" headers.
 */
 #include <OpenTransport.h>
+#include <string.h>
 #ifdef kOTInvalidStreamRef
 /* old */
 #define GESTALT_OPEN_TPT_PRESENT		gestaltOpenTptPresent

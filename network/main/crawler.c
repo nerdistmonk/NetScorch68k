@@ -58,6 +58,7 @@
 
 #include "xp.h"
 #include "xp_str.h"
+#include "plstr.h"
 #include "xpassert.h"
 #include "prio.h"
 #include "prmem.h"
@@ -1148,7 +1149,7 @@ crawl_removeDanglingLinksFromCache(CRAWL_Crawler crawler) {
 						PR_Close(fd);
 						return;
 					}
-					PL_strcat(line, buf + n, status);
+					PL_strncat(line, buf + n, status);
 					n += status;
 				} else {
 					/* end of line detected so copy line up to there */
@@ -1159,7 +1160,7 @@ crawl_removeDanglingLinksFromCache(CRAWL_Crawler crawler) {
 						PR_Close(fd);
 						return;
 					}
-					PL_strcat(line, buf + n, len);
+					PL_strncat(line, buf + n, len);
 					if (crawl_processCacheInfoLine(crawler, line) != 0) {
 						PR_Close(fd); /* abort on bad data */
 						return;

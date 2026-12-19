@@ -105,6 +105,13 @@ Open issues found along the way:
   icon has).
 - The download disk-full alert has never been seen: no test fills the
   disk.
+- **Warnings in the 1998 code.** `OLDC` in `CMakeLists.txt` builds it
+  with `-w`, which hides them. `claude/tools/warnscan.py` (or the same
+  idea over all of `compile_commands.json`) with `-Wall -Wextra` found
+  3,723 in 233 files. Fix them class by class, likely bugs first
+  (int-conversion, format, incompatible-pointer-types, and so on), then
+  the mechanical ones (unused-parameter, missing-field-initializers),
+  then drop `-w`. Done so far: implicit declarations (see `completed.md`).
 
 **Exit test:** browse the local test pages and the plain-HTTP retro sites
 (see Testing) for an hour on the IIci setting with no crash.
@@ -381,5 +388,6 @@ test list.
 - Check `claude/completed.md` first: the problem may have been met before.
 - When an item is done, move its notes to `completed.md` and leave a line
   for it in the milestone's Done list here.
-- Our code must have no warnings under `-Wall -Wextra`.
+- Every build must be warning-free under `-Wall -Wextra`, the 1998 code
+  included; fix a warning when it appears, never call it "known".
 - Commit only when asked.

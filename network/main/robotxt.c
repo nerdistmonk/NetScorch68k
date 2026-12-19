@@ -28,6 +28,7 @@
 
 #include "xp.h"
 #include "xp_str.h"
+#include "plstr.h"
 #include "ntypes.h" /* for MWContext */
 #include "net.h"
 #include "robotxt.h"

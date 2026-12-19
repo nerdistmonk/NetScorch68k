@@ -1025,3 +1025,15 @@ the plan, and open issues found along the way are listed in `plan.md`.
   first. Now children are matched as whole entries, names may be any
   length, and the list doubles as it grows (freed if it can't). The
   Helpers list was checked in the emulator afterwards.
+- Implicit function declarations in the 1998 code: all 88 gone (seen only
+  with `-w` removed). Header fixes: `compat/unix.h` now includes
+  `unistd.h` (for `dbm`), `plstr.h` in the crawler files, `xp_qsort.h` in
+  `laysel.c`, `string.h`/`TextUtils.h` in NSPR's Mac files, prototypes
+  for the Mac `_MD_*` functions in `_macos.h` (with an empty `_MD_YIELD`,
+  as there are no native threads) and `compat/nsprtoolbox.h` for
+  `nsprtoolbox.c`. The prototypes showed two bugs: `_MD_CloseDir`
+  returned nothing, so `PR_CloseDir` read D0 left by `PR_Free` (seen in
+  the generated code; nothing calls it yet), and `crawler.c` called
+  `PL_strcat` with three arguments for `PL_strncat` (unreached code).
+  Path parameters are `const`, as NSPR declares them. Pages, images and
+  revisits checked in the emulator.

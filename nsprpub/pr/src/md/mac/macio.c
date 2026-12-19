@@ -20,11 +20,14 @@
 #include <Files.h>
 #include <Folders.h>
 #include <Errors.h>
+#include <TextUtils.h>
+#include <string.h>
 
 #include <fcntl.h>
 
 #include "primpl.h"
 #include "MacErrorHandling.h"
+#include "nsprtoolbox.h"
 
 /* forward declarations */
 #if defined(MAC_NSPR_STANDALONE)
@@ -615,14 +618,15 @@ ErrorExit:
 }
 
 
-void _MD_CloseDir(_MDDir *mdDir)
+PRInt32 _MD_CloseDir(_MDDir *mdDir)
 {
 	// Emulate the Unix closedir() routine
 
 	PR_DELETE(mdDir->currentEntryName);
+	return 0;
 }
 
-PRInt32 _MD_MkDir(char *unixPath, PRIntn mode)
+PRInt32 _MD_MkDir(const char *unixPath, PRIntn mode)
 {
 	HFileParam		fpb;
 	Str255			pascalName = "\p";
@@ -655,7 +659,7 @@ ErrorExit:
     return -1;
 }
 
-PRInt32 _MD_Delete(char *unixPath)
+PRInt32 _MD_Delete(const char *unixPath)
 {
 	HFileParam		fpb;
 	Str255			pascalName = "\p";
@@ -686,7 +690,7 @@ ErrorExit:
     return -1;
 }
 
-PRInt32 _MD_Rename(char *fromUnixPath, char *toUnixPath)
+PRInt32 _MD_Rename(const char *fromUnixPath, const char *toUnixPath)
 {
 	OSErr			err;
 	FSSpec			fromSpec;
@@ -737,7 +741,7 @@ ErrorExit:
 }
 
 #define kWriteAccessAllowed (0x100)
-PRInt32 _MD_Access(char *unixPath, int amode)
+PRInt32 _MD_Access(const char *unixPath, int amode)
 {
 	//
 	// Emulate the Unix access routine
@@ -808,7 +812,7 @@ ErrorExit:
     return -1;
 }
 
-PRInt32 _MD_GetFileInfo(char *unixPath, PRFileInfo *info)
+PRInt32 _MD_GetFileInfo(const char *unixPath, PRFileInfo *info)
 {
 	CInfoPBRec		pb;
 	OSErr			err;

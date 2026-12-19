@@ -4,6 +4,7 @@
 #include <Files.h>
 #include <CodeFragments.h>
 #include <string.h>
+#include "nsprtoolbox.h"
 
 long _MD_MacCloseFile(long refNum)
 {
@@ -12,7 +13,7 @@ long _MD_MacCloseFile(long refNum)
 
 /* Mac full path ("Vol:dir:file") to FSSpec, like MoreFiles' version. A
    missing file in an existing folder gives fnfErr with a valid spec. */
-long FSpLocationFromFullPath(long len, const char *path, FSSpec *spec)
+OSErr FSpLocationFromFullPath(short len, const void *path, FSSpec *spec)
 {
 	Str255 p;
 
@@ -24,7 +25,8 @@ long FSpLocationFromFullPath(long len, const char *path, FSSpec *spec)
 }
 
 /* 68k has no Code Fragment Manager, so NSPR's dynamic loading cannot find symbols. */
-long NSFindSymbol(long connID, const unsigned char *name, void **addr, long *symClass)
+OSErr NSFindSymbol(CFragConnectionID connID, ConstStr255Param name,
+                   Ptr *addr, CFragSymbolClass *symClass)
 {
 	(void)connID; (void)name; (void)addr; (void)symClass;
 	return cfragNoSymbolErr;

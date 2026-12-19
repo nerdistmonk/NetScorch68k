@@ -45,6 +45,11 @@
 #include <stddef.h>
 #include <setjmp.h>
 #include <Errors.h>
+#include <Types.h>
+
+/* String helpers from mdmac.c. */
+extern void PStrFromCStr(const char *src, Str255 dst);
+extern void CStrFromPStr(ConstStr255Param pString, char **cString);
 
 struct _MDProcess {
     PRInt8 notused;
@@ -92,6 +97,8 @@ struct _MDFileDesc {
 ** Iinitialization Related definitions
 */
 
+extern void _MD_EarlyInit(void);
+extern void _MD_FinalInit(void);
 #define _MD_EARLY_INIT		_MD_EarlyInit
 #define _MD_FINAL_INIT		_MD_FinalInit
 
@@ -99,6 +106,8 @@ struct _MDFileDesc {
 ** Interrupts Related definitions
 */
 
+extern void _MD_StartInterrupts(void);
+extern void _MD_StopInterrupts(void);
 #define _MD_START_INTERRUPTS			_MD_StartInterrupts
 #define _MD_STOP_INTERRUPTS	    		_MD_StopInterrupts
 #define _MD_BLOCK_CLOCK_INTERRUPTS()
@@ -109,6 +118,7 @@ struct _MDFileDesc {
 ** CPU Related definitions
 */
 
+extern void _MD_PauseCPU(PRIntervalTime timeout);
 #define _MD_PAUSE_CPU		_MD_PauseCPU
 #define _MD_CLEANUP_BEFORE_EXIT()
 #define _MD_EXIT(status)	exit(status)
@@ -145,6 +155,8 @@ extern PRStatus _MD_KillProcess(PRProcess *process);
 ** Thread Stacks Debugging Related definitions
 */
 
+extern void _MD_InitStack(PRThreadStack *ts, int redZoneBytes);
+extern void _MD_ClearStack(PRThreadStack *ts);
 #define _MD_INIT_STACK		_MD_InitStack
 #define _MD_CLEAR_STACK		_MD_ClearStack
 
@@ -279,6 +291,8 @@ extern PRStatus _MD_wait(PRThread *thread, PRIntervalTime timeout);
 #define _MD_CREATE_THREAD(a,b,c,d,e,f) (PR_SUCCESS)
 #define _MD_WAKEUP_WAITER(a)
 #define _MD_SET_PRIORITY(a,b)
+/* No native threads on the Mac, so nothing to yield to. */
+#define _MD_YIELD()
 
 /*
 ** File I/O Related definitions
@@ -306,6 +320,21 @@ typedef enum IOOperation {
 
 
 #define _MD_INIT_IO()
+
+struct stat;
+extern PRInt32 _MD_Open(const char *path, PRIntn oflag, int mode);
+extern PRInt32 ReadWriteProc(PRFileDesc *fd, void *buf, PRUint32 bytes, IOOperation op);
+extern PRInt32 WriteSyncProc(PRFileDesc *fd, void *buf, PRUint32 bytes);
+extern PRInt32 _MD_LSeek(PRFileDesc *fd, PRInt32 offset, int how);
+extern PRInt32 _MD_FSync(PRFileDesc *fd);
+extern PRInt32 _MD_Rename(const char *fromUnixPath, const char *toUnixPath);
+extern PRInt32 _MD_Access(const char *unixPath, int amode);
+extern PRInt32 _MD_GetFileInfo(const char *unixPath, PRFileInfo *info);
+extern PRInt32 _MD_GetOpenFileInfo(const PRFileDesc *fd, PRFileInfo *info);
+extern PRInt32 _MD_Stat(const char *path, struct stat *buf);
+extern PRInt32 _MD_Delete(const char *unixPath);
+extern PRInt32 _MD_CloseDir(struct _MDDir *mdDir);
+extern PRInt32 _MD_MkDir(const char *unixPath, PRIntn mode);
 
 #define _MD_OPEN 					_MD_Open
 #ifdef __GNUC__
@@ -369,6 +398,25 @@ extern char* _MD_ReadDir(struct _MDDir *md,PRIntn flags);
 /*
 ** Socket I/O Related definitions
 */
+
+extern PRInt32 _MD_socket(int domain, int type, int protocol);
+extern PRInt32 _MD_bind(PRFileDesc *fd, PRNetAddr *addr, PRUint32 addrlen);
+extern PRInt32 _MD_listen(PRFileDesc *fd, PRIntn backlog);
+extern PRInt32 _MD_getsockname(PRFileDesc *fd, PRNetAddr *addr, PRUint32 *addrlen);
+extern PRInt32 _MD_socketavailable(PRFileDesc *fd);
+extern PRInt32 _MD_accept(PRFileDesc *fd, PRNetAddr *addr, PRUint32 *addrlen, PRIntervalTime timeout);
+extern PRInt32 _MD_connect(PRFileDesc *fd, PRNetAddr *addr, PRUint32 addrlen, PRIntervalTime timeout);
+extern PRInt32 _MD_send(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, PRIntervalTime timeout);
+extern PRInt32 _MD_recv(PRFileDesc *fd, void *buf, PRInt32 amount, PRIntn flags, PRIntervalTime timeout);
+extern PRInt32 _MD_closesocket(PRInt32 osfd);
+extern PRInt32 _MD_sendto(PRFileDesc *fd, const void *buf, PRInt32 amount, PRIntn flags, PRNetAddr *addr, PRUint32 addrlen, PRIntervalTime timeout);
+extern PRInt32 _MD_recvfrom(PRFileDesc *fd, void *buf, PRInt32 amount, PRIntn flags, PRNetAddr *addr, PRUint32 *addrlen, PRIntervalTime timeout);
+extern PRInt32 _MD_poll(PRPollDesc *pds, PRIntn npds, PRIntervalTime timeout);
+extern void _MD_makenonblock(PRFileDesc *fd);
+extern PRInt32 _MD_writev(PRFileDesc *fd, struct PRIOVec *iov, PRInt32 iov_size, PRIntervalTime timeout);
+PR_EXTERN(PRInt32) _MD_shutdown(PRFileDesc *fd, PRIntn how);
+PR_EXTERN(PRStatus) _MD_getpeername(PRFileDesc *fd, PRNetAddr *addr, PRUint32 *addrlen);
+extern void _MD_InitNetAccess(void);
 
 #define _MD_SOCKET 			_MD_socket
 #define _MD_BIND			_MD_bind
@@ -434,6 +482,8 @@ extern PRStatus _MD_gethostname(char *name, int namelen);
 */
 
 #define _MD_INIT_SEGS()		
+extern PRStatus _MD_AllocSegment(struct PRSegment *seg, PRUint32 size, void *vaddr);
+extern void _MD_FreeSegment(struct PRSegment *seg);
 #define _MD_ALLOC_SEGMENT	_MD_AllocSegment
 #define _MD_FREE_SEGMENT	_MD_FreeSegment
 
@@ -442,6 +492,8 @@ extern PRStatus _MD_gethostname(char *name, int namelen);
 */
 
 #define kMacTimerInMiliSecs				(1UL)
+extern PRIntervalTime _MD_GetInterval(void);
+extern void MacintoshInitializeTime(void);
 #define _MD_GET_INTERVAL 				_MD_GetInterval
 #define _MD_INTERVAL_PER_SEC() 			(PR_MSEC_PER_SEC/kMacTimerInMiliSecs)
 #define _MD_INTERVAL_INIT()
@@ -500,6 +552,7 @@ typedef short PROSFD;
 
 
 // Alias a few names
+PR_EXTERN(char*) PR_GetEnv(const char *var);
 #define getenv	PR_GetEnv
 #define putenv	_MD_PutEnv
 

@@ -23,6 +23,7 @@
 #include "libi18n.h"
 #include "edt.h"
 #include "layers.h"
+#include "xp_qsort.h"
 #include <ctype.h> /* For lo_CharacterClassOf */
 
 #ifndef XP_TRACE

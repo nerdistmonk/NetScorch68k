@@ -25,6 +25,7 @@
 #include <TextUtils.h>
 #include <Types.h>
 #include <Strings.h>
+#include "nsprtoolbox.h"
 #endif
 
 #ifdef XP_UNIX
