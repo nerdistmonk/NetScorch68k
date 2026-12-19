@@ -194,7 +194,8 @@ are sent over HTTPS only.
   - Attributes are found with a substring search, so `secure` anywhere
     after the first `;`, even inside another attribute's value, marks
     the cookie secure. Parse the attributes properly.
-- PNG images. Today they are stubbed: `if.c` recognises PNGs and hands
+- PNG images (then add a `PNGf` FREF to `bundle.r` so they can be
+  dropped, like GIF and JPEG). Today they are stubbed: `if.c` recognises PNGs and hands
   them to `il_png_*` stubs in `fe68k.c`, so each shows the broken-image
   icon. The drop has Netscape's glue, `modules/libimg/src/ipng.c` (and
   `png_png.c`, `ipng.h`), which the restructure left out; bring it back

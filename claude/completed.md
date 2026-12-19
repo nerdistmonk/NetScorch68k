@@ -997,3 +997,15 @@ the plan, and open issues found along the way are listed in `plan.md`.
   NetScorch is brought forward; a Quit meanwhile skips it. The cursor is
   left alone in the background. Open Documents was checked both ways
   (dropped at launch and while running).
+- Images on their own. A GIF, JPEG or XBM loaded directly (a link to an
+  image, an image URL, a local file) was offered as a download, because
+  no presentation converter was registered for images and `mkstream.c`
+  turns those into Save As. `IL_ViewStream` is now registered for
+  `FO_PRESENT` on them (`browser.c`), so they show in the window, titled
+  e.g. "GIF image 64x64 pixels", as in Netscape.
+- GIF and JPEG files can be dropped on NetScorch (`bundle.r`: FREFs for
+  `GIFf` and `JPEG`, sharing the document icon), as Netscape's
+  ChooseDocument allowed. Checked in the Finder both ways: a GIF dropped
+  on the closed app and a JPEG on the running one. `mkfile.c` sniffs the
+  content, so the file needn't have an extension. `PNGf` waits for PNG
+  decoding.

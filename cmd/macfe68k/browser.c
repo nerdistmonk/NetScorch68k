@@ -2681,6 +2681,17 @@ static int start_engine(void)
 					 (void *)IL_XBM, IL_NewStream);
 	NET_RegisterContentTypeConverter("*", FO_INTERNAL_IMAGE,
 					 (void *)IL_UNKNOWN, IL_NewStream);
+	/* An image loaded as a page (a link to it, or a file dropped on the
+	 * app) is shown on a page of its own, as mkinit.c registered for
+	 * Netscape's "internal" helpers; without these it would be saved. */
+	NET_RegisterContentTypeConverter(IMAGE_GIF, FO_PRESENT, NULL,
+					 IL_ViewStream);
+	NET_RegisterContentTypeConverter(IMAGE_JPG, FO_PRESENT, NULL,
+					 IL_ViewStream);
+	NET_RegisterContentTypeConverter(IMAGE_PJPG, FO_PRESENT, NULL,
+					 IL_ViewStream);
+	NET_RegisterContentTypeConverter(IMAGE_XBM, FO_PRESENT, NULL,
+					 IL_ViewStream);
 	/* Pages go through the memory cache too, as in Netscape, so going back
 	 * to one restores its form contents rather than refetching it. */
 	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_PRESENT, NULL,

@@ -165,6 +165,17 @@ no warnings under `-Wall -Wextra`. To check it:
   image is a placeholder until Load Images, which is then greyed; page 2's
   image stays a placeholder, and the server log shows no fetch of
   `test.gif?loadimg2`.
+- `test.gif` on its own (`http://10.0.2.2:8000/test.gif`): must show
+  in the window, titled "GIF image 64x64 pixels", not a Save dialog.
+- Dropping in the Finder (FREFs in `bundle.r`): with the emulator
+  stopped, delete `Desktop DB` and `Desktop DF` (hfsutils; `hls` may hide
+  them) so the Finder relearns the bundle, then `hrename` NetScorch and a
+  GIF (type `GIFf`) and a JPEG (`JPEG`) into `:Desktop Folder:` so they
+  sit on the desktop to drag. The first boot's Finder may hang while it
+  rebuilds; `SHUTDOWN` and boot again. Drag slowly (stepwise `xdotool`
+  moves) after a priming click. Afterwards move everything back (or
+  delete it and run `install.sh`): NetScorch makes its cache, history
+  and preferences beside itself.
 - `http://10.0.2.2:1/`: port 1 is blocked by netlib, so it should show the
   "access to the port number given has been disabled" alert.
 
