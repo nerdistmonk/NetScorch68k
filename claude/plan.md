@@ -114,10 +114,10 @@ Open issues found along the way:
   then drop `-w`. Done so far: implicit declarations, int-conversion,
   format, the other small classes, char-subscripts,
   misleading-indentation, sign-compare, unused-but-set-variable,
-  cast-function-type and unused-variable (see `completed.md`); 2,989
-  left: unused-parameter, missing-field-initializers, unknown-pragmas
-  (92 `#pragma unused`, missed by earlier counts because GCC gives no
-  column), unused-function and comment.
+  cast-function-type, unused-variable and unused-function (see
+  `completed.md`); 2,958 left: unused-parameter,
+  missing-field-initializers, unknown-pragmas (92 `#pragma unused`,
+  missed by earlier counts because GCC gives no column) and comment.
 - **PICS parser leaks.** Parsing one PICS label still leaks 340 bytes
   (host LSan): `LabelOptions_new`, `XP_ListNew` in
   `PICS_ParsePICSLable`, the `XP_STRDUP` in `picsapi.c`

@@ -84,10 +84,12 @@ struct HashTable {
 
 
 
+#if BUILD_TRACKER
 static void HashInitialize ( HashTable * table, HashFunction hash, HashCompare compare );
 static HashBlock * HashFind ( HashTable * table, void * key );
 static void HashInsert ( HashTable * table, HashBlock * block );
 static void HashRemove ( HashTable * table, HashBlock * block );
+#endif
 
 
 /*
@@ -179,14 +181,15 @@ static PRFileHandle	gLogFile = NULL;
 #endif
 
 
+#if BUILD_TRACKER
 static Block * AllocateBlockFromPool ( void );
 static void FreeBlockFromPool ( Block * block );
-static Block * FindBlock ( void * address );
 static void InsertBlock ( Block * block );
 static void RemoveBlock ( Block * block );
 static Block * FindBlockBucket ( void * address, Bucket ** bucket );
 static void AddBlockReference ( Block * block );
 static void RemoveBlockReference ( Block * block );
+#endif
 
 static void AddNewBlockToAllocationSet ( AllocationSet * set, Block * block );
 static void MarkBlockFreeFromSet ( AllocationSet * set, Block * block );

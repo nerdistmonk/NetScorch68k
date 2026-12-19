@@ -90,6 +90,7 @@ PRIVATE cs_csid_map_t	cs_mime_csidmap_tbl[] = {
 /*
 	Prototype for Private Function
 */
+#if defined(MOZ_MAIL_COMPOSE) || defined(MOZ_MAIL_NEWS)
 PRIVATE void    intlmime_init_csidmap();
 PRIVATE XP_Bool	intlmime_only_ascii_str(const char *s);
 PRIVATE char *	intlmime_encode_mail_address(int wincsid, const char *src, CCCDataObject obj, 
@@ -97,22 +98,25 @@ PRIVATE char *	intlmime_encode_mail_address(int wincsid, const char *src, CCCDat
 PRIVATE char *	intlmime_encode_next8bitword(int wincsid, char *src);
 PRIVATE int16	intlmime_get_outgoing_mime_csid(int16);
 PRIVATE int16	intlmime_map_csid(cs_csid_map_t *csmimep, int16	csid_key);
+#endif
 
 /*	we should consider replace this base64 decodeing and encoding function with a better one */
 PRIVATE int		intlmime_decode_base64 (const char *in, char *out);
-PRIVATE char *	intlmime_decode_qp(char *in);
 PRIVATE int		intlmime_encode_base64 (const char *in, char *out);
 PRIVATE char *	intlmime_decode_base64_buf(char *subject);
 PRIVATE char *	intlmime_encode_base64_buf(char *subject, size_t size);
+
+
+#if defined(MOZ_MAIL_COMPOSE) || defined(MOZ_MAIL_NEWS)
+PRIVATE char *	intlmime_decode_qp(char *in);
 PRIVATE char *	intlmime_encode_qp_buf(char *subject);
-
-
 PRIVATE XP_Bool intlmime_is_hz(const char *header);
 PRIVATE XP_Bool intlmime_is_mime_part2_header(const char *header);
 PRIVATE XP_Bool intlmime_is_iso_2022_xxx(const char *, int16 );
 PRIVATE	char *	intl_decode_mime_part2_str(const char *, int , XP_Bool );
 PRIVATE	char *	intl_DecodeMimePartIIStr(const char *, int16 , XP_Bool );
 PRIVATE char *	intl_EncodeMimePartIIStr(char *subject, int16 wincsid, XP_Bool bUseMime, int maxLineLen);
+#endif
 
 
 #if 0

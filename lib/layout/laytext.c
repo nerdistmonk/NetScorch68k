@@ -5305,9 +5305,7 @@ static uint32  lo_FindLineBreak ( MWContext * context, lo_DocState * state, LO_T
 
 /* the parsers */
 static void lo_ParseSingleText ( lo_DocState * state, LO_TextBlock * block, Bool parseAllText, char * text );
-static void lo_ParseSinglePreformattedText ( lo_DocState * state, LO_TextBlock * block, Bool parseAllText, char * text );
 static void lo_ParseDoubleText ( lo_DocState * state, LO_TextBlock * block, Bool parseAllText, char * text );
-static void lo_ParseDoublePreformattedText ( lo_DocState * state, LO_TextBlock * block, Bool parseAllText, char * text );
 
 extern int32 lo_correct_text_element_width(LO_TextInfo *text_info);
 

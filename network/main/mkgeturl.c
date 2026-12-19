@@ -255,8 +255,6 @@ PRIVATE void add_slash_to_URL (URL_Struct *URL_s);
 PRIVATE Bool override_proxy (CONST char * URL);
 PRIVATE int net_output_security_url(ActiveEntry * this_entry, MWContext *cx);
 PRIVATE void net_FreeURLAllHeaders(URL_Struct * URL_s);
-PRIVATE void NET_InitAboutProtocol(void);
-PRIVATE void NET_InitSecurityProtocol(void);
 
 PRIVATE int NET_TimeBombActive = FALSE;
 

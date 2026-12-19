@@ -1158,3 +1158,15 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Where a removed local was a parameter's only use (5 stream
     callbacks), the parameter is marked `(void)`.
   - Host harness and emulator pages pass.
+- unused-function in the 1998 code (31 warnings, now 0). All were
+  static prototypes with no definition in this build.
+  - `mime2fun.c` and `xp_tracker.c`: the prototypes are now under the
+    same condition as their definitions (`MOZ_MAIL_COMPOSE ||
+    MOZ_MAIL_NEWS`, `BUILD_TRACKER`).
+  - Never defined anywhere, so removed: `FindBlock` (`xp_tracker.c`);
+    `lo_ParseSinglePreformattedText` and
+    `lo_ParseDoublePreformattedText` (`laytext.c`);
+    `NET_InitAboutProtocol` and `NET_InitSecurityProtocol`
+    (`mkgeturl.c`); `TagReferencedBlocks` (`TypesAndSwitches.h`).
+  - The 68k code is unchanged apart from `__LINE__` constants;
+    host harness passes.

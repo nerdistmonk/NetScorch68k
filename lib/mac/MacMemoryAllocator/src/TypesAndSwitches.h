@@ -295,7 +295,6 @@ extern AllocMemoryBlockDescriptor gFastMemSmallSizeAllocators[];
 //	trailers that have been overwritten.
 extern void InstallMemoryManagerPatches();
 extern void VerifyMallocHeapIntegrity();
-static void TagReferencedBlocks();
 extern void DumpMemoryStats();
 
 //##############################################################################
