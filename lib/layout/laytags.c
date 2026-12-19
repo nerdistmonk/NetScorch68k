@@ -4188,16 +4188,19 @@ lo_SetStyleSheetRandomProperties(MWContext *context,
 		if (!strcasecomp(property, "left"))
 		{
 			lo_HardLineBreak(context, state, FALSE);
+			lo_FindLineMargins(context, state, TRUE);
 			lo_ClearToLeftMargin(context, state);
 		}
 		else if (!strcasecomp(property, "right"))
 		{
 			lo_HardLineBreak(context, state, FALSE);
+			lo_FindLineMargins(context, state, TRUE);
 			lo_ClearToRightMargin(context, state);
 		}
 		else if (!strcasecomp(property, "both"))
 		{
 			lo_HardLineBreak(context, state, FALSE);
+			lo_FindLineMargins(context, state, TRUE);
 			lo_ClearToBothMargins(context, state);
 		}
 		/* note that "none" means to not clear or BR at all */
@@ -6334,7 +6337,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		case P_LINEBREAK:
 		  
 		  {
-			uint8 clear_type;
+			uint8 clear_type = LO_CLEAR_NONE;
 
 			if(state->hide_content)
 				break;  /* skip the whole tag */
@@ -6368,12 +6371,6 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				}
 				PA_UNLOCK(buff);
 				PA_FREE(buff);
-				/*
-				 * Reset the margins properly in case
-				 * we are inside a list.
-				 */
-				lo_FindLineMargins(context, state, TRUE);
-				state->x = state->left_margin;
 			    }
 			}
 
@@ -6397,6 +6394,14 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
             }
 #endif
 
+			/*
+			 * Place floats from the line just ended first, so
+			 * the clear moves below them instead of over them.
+			 */
+			if (clear_type != LO_CLEAR_NONE)
+			{
+				lo_FindLineMargins(context, state, TRUE);
+			}
 			switch(clear_type) 
 			  {
 			  case LO_CLEAR_TO_LEFT:

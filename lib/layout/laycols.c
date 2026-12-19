@@ -619,8 +619,10 @@ lo_EndMulticolumn(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	multicol->end_y = state->y;
 
 	/*
-	 * Break to clear all left and right margins.
+	 * Break to clear all left and right margins, after placing
+	 * the ended line's floats so the clear moves below them.
 	 */
+	lo_FindLineMargins(context, state, !relayout);
 	lo_ClearToBothMargins(context, state);
 
 	/*

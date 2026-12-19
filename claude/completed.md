@@ -1513,3 +1513,15 @@ the plan, and open issues found along the way are listed in `plan.md`.
   `about:blank#top` and `about:foo` cases; 159 loads as expected in every
   harness build. Mac build warning-free; analyzer clean. Emulator: typed
   `about:blank` shows a blank page with "Document: Done".
+- A left or right float (`<img align=left>`) that comes after text on a
+  line, followed by `<br clear=…>`, was drawn over that line, for real
+  images and broken-image placeholders alike. Such a float waits for the
+  next line; `<br clear>` placed it at the current line's y before
+  breaking. Floats are now placed after the break and before the clear
+  (also for CSS `clear`, relayout, multicolumn and the end of the
+  document), so the float starts on the next line and the clear moves
+  below it. `<br>` without `clear` read an uninitialised `clear_type`.
+  Emulator: `<br clear=left|right|all>` after mid-line floats (sized,
+  unsized, broken, in a list) and the HTML 3.2 test page lay out
+  correctly. Mac build warning-free; analyzer clean; 159 loads as
+  expected in every harness build.

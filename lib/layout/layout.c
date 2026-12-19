@@ -3196,6 +3196,8 @@ lo_CloseOutLayout(MWContext *context, lo_DocState *state)
 	}
 
 	lo_SetLineBreakState( context, state, FALSE, LO_LINEFEED_BREAK_SOFT, 1, FALSE);
+	/* Place the last line's floats so the doc ends below them. */
+	lo_FindLineMargins(context, state, TRUE);
 	lo_ClearToBothMargins(context, state);
 
 	/* Dummy Floating elements on a new line at the end of a document were not getting put into
@@ -3223,6 +3225,7 @@ void lo_EndLayoutDuringReflow( MWContext *context, lo_DocState *state )
 	
 
 	lo_SetLineBreakState( context, state, FALSE, LO_LINEFEED_BREAK_SOFT, 1, TRUE);
+	lo_FindLineMargins(context, state, FALSE);
 	lo_ClearToBothMargins(context, state);
 }
 

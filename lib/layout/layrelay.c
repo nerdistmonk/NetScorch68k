@@ -776,6 +776,10 @@ lo_rl_FitLineFeed( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 					   linefeed, linefeed->break_type, linefeed->clear_type, TRUE, FALSE);
 
 
+	  /* Place the ended line's floats so the clear moves below them. */
+	  if (linefeed->clear_type != LO_CLEAR_NONE)
+	    lo_FindLineMargins(relay_state->context, relay_state->doc_state, TRUE);
+
 	  switch(linefeed->clear_type)
 	    {
 	    case LO_CLEAR_TO_LEFT:
