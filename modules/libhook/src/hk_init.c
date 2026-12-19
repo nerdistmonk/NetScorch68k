@@ -165,7 +165,7 @@ hk_SetFunctionExistence(char *func_name, XP_Bool exists)
 		return;
 	}
 	len = XP_STRLEN(func_name);
-	if (len < XP_STRLEN("_hook"))
+	if ((size_t)len < XP_STRLEN("_hook"))
 	{
 		return;
 	}

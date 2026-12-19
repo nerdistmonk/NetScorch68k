@@ -750,13 +750,13 @@ static void StripURLValue(char ** url_return, int * url_length_return)
     len = *url_length_return;
 
     /* Skip leading whitespace */
-    while (len > 0 && isspace(*ptr)) {
+    while (len > 0 && isspace((unsigned char)*ptr)) {
         ptr++;
         len--;
     }
 
     /* Skip trailing whitespace */
-    while (len > 0 && isspace(*(ptr + len - 1)))
+    while (len > 0 && isspace((unsigned char)*(ptr + len - 1)))
         len--;
 
     /* Skip enclosing quotation marks */

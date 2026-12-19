@@ -2983,7 +2983,7 @@ NET_ReadCookies(char * filename)
     if(!(fp = XP_FileOpen(filename, xpHTTPCookie, XP_FILE_READ)))
         return(-1);
 
-	net_lock_cookie_list();
+    net_lock_cookie_list();
 	list_ptr = net_cookie_list;
 
     /* format is:
@@ -3069,9 +3069,9 @@ NET_ReadCookies(char * filename)
         if(!PL_strcmp(is_domain, "TRUE"))
         	new_cookie->is_domain = TRUE;
         else
-        	new_cookie->is_domain = FALSE;
+            new_cookie->is_domain = FALSE;
 
-		if(!net_cookie_list)
+        if(!net_cookie_list)
 		  {
 			net_cookie_list = XP_ListNew();
 		    if(!net_cookie_list)

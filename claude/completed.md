@@ -1071,3 +1071,37 @@ the plan, and open issues found along the way are listed in `plan.md`.
     result maps to `NowIn_ENGINE` either way, so behaviour is the same.
   - The rest are register and stack layout, assert line numbers and the
     narrower `printf` arguments. Host harness and emulator pages pass.
+- char-subscripts, misleading-indentation and sign-compare in the 1998
+  code are gone (3,468 to 3,214). Object code diffed before and after:
+  - `xp_str.c` `XP_TO_UPPER`/`XP_TO_LOWER` indexed their 256-entry
+    tables with a signed `char`, so any byte above 0x7f read before the
+    table (host ASan: `strcasecomp("café", "CAFÉ")` overflowed). They
+    now index with the unsigned value.
+  - Raw `isspace`, `isdigit` and similar calls take `(unsigned char)`.
+    newlib tolerates negative indices, so only sign- versus
+    zero-extension changed.
+  - `lm_event.c` `event_setProperty`: an `else if` without braces made
+    every unhandled slot (and `event.type`) store an uninitialised value
+    into `event->modifiers` (seen in the 68k disassembly; JavaScript
+    isn't on yet, see `jsevent.html`). Braces added.
+  - The 1998 files mix tab widths: layout, network and Mac code use 4,
+    JavaScript, mocha, PICS and NSPR use 8. No other indentation warning
+    was a real control-flow bug; flagged lines had their leading tabs
+    expanded (whitespace only).
+  - sign-compare: each implicit conversion is now an explicit cast with
+    the same meaning, and the object code is unchanged except in
+    `xp_qsort.c`, which now follows FreeBSD (`pn - pd - (long)es`, a
+    signed minimum). Three unsigned comparisons looked wrong but are
+    not bugs:
+    - `laytext.c` `lo_LayoutTextBlock`: x past the right margin does
+      happen (gdb: a space after an over-wide image), and the unsigned
+      test then leaves the line alone. A signed test was tried in the
+      emulator: it added a blank line before a `NOBR` run and changed
+      nothing else, so the unsigned test stays, with a comment.
+      `overflow.html` covers it.
+    - `laydisp.c`: its only caller, `lo_ClipImage`, never passes an x
+      left of the image, which is never negative.
+    - `prefapi.c` `PREF_GetCharPref`: a zero `*length` is handled
+      before the copy; only a negative one (a caller bug) would
+      overflow.
+  - Host harness and emulator pages pass.

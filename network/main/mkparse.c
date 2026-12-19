@@ -132,7 +132,7 @@ net_ReduceURL (char *url)
     if(!url)
         return(url);
 
-	if(url_type == HTTP_TYPE_URL || url_type == FILE_TYPE_URL ||
+    if(url_type == HTTP_TYPE_URL || url_type == FILE_TYPE_URL ||
 	   url_type == FTP_TYPE_URL ||
 	   url_type == SECURE_HTTP_TYPE_URL ||
 	   url_type == MARIMBA_TYPE_URL)

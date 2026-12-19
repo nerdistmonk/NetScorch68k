@@ -147,7 +147,7 @@ LO_SetDefaultColor(intn type, uint8 red, uint8 green, uint8 blue)
 {
 	LO_Color *color;
 
-	if (type < sizeof lo_master_colors / sizeof lo_master_colors[0])
+	if ((size_t)type < sizeof lo_master_colors / sizeof lo_master_colors[0])
 	{
 		color = &lo_master_colors[type];
 		color->red = red;
@@ -644,7 +644,7 @@ lo_InitDocState(lo_DocState *state, MWContext *context,
     if (!is_for_new_layer)
         state->line_num = 1;
 
-	state->win_left = margin_width;
+    state->win_left = margin_width;
 	state->win_right = margin_width;
 
 	state->max_width = state->win_left + state->win_right;
@@ -818,12 +818,12 @@ lo_InitDocState(lo_DocState *state, MWContext *context,
     if (!is_for_new_layer)
         state->layer_nest_level = 0;
 
-	/*
-	 * These values are saved into the (sub)doc here
-	 * so that if it gets Relayout() later, we know where
-	 * to reset the from counts to.
-	 */
-	if (doc_lists->form_list != NULL)
+    /*
+     * These values are saved into the (sub)doc here
+     * so that if it gets Relayout() later, we know where
+     * to reset the from counts to.
+     */
+    if (doc_lists->form_list != NULL)
 	{
 		lo_FormData *form_list;
 
@@ -921,7 +921,7 @@ void LO_SetBackgroundImage( MWContext *context, char *pUrl )
     if (!top_state->doc_layer)
         return;
 
-	top_state->doc_specified_bg = TRUE;
+    top_state->doc_specified_bg = TRUE;
 
     LO_SetLayerBackdropURL(top_state->doc_layer, pUrl);
 }
@@ -3837,7 +3837,7 @@ lo_FinishLayout(MWContext *context, lo_DocState *state, int32 mocha_event)
     if (context->compositor)
         CL_CompositeNow(context->compositor);
 
-	if (state->is_a_subdoc == SUBDOC_NOT && state->top_state && !state->top_state->have_title)
+    if (state->is_a_subdoc == SUBDOC_NOT && state->top_state && !state->top_state->have_title)
 	{
 		/* We never got a title. We better notify the FE that the title is blank */
 		
@@ -5414,7 +5414,7 @@ LO_XYToElement(MWContext *context, int32 x, int32 y, CL_Layer *layer)
         tptr = lo_XYToDocumentElement(context, state, x, y, TRUE, TRUE, TRUE,
                                       &ret_x, &ret_y);
 
-	if ((tptr == NULL)&&(top_state->is_grid != FALSE))
+    if ((tptr == NULL)&&(top_state->is_grid != FALSE))
 	{
 		tptr = lo_XYToGridEdge(context, state, x, y);
 	}
@@ -7934,12 +7934,12 @@ void lo_UpdateStateAfterFlushingLine( MWContext *context, lo_DocState *state, LO
         lo_DisplayLine(context, state, (state->line_num - 2),
                        0, 0, 0x3fffffffL, 0x3fffffffL);
 
-	/*
-	 * We are starting a new line.  Clear any old break
-	 * positions left over, clear the line_list, and increase
-	 * the line number.
-	 */
-	state->old_break = NULL;
+    /*
+     * We are starting a new line.  Clear any old break
+     * positions left over, clear the line_list, and increase
+     * the line number.
+     */
+    state->old_break = NULL;
 	state->old_break_block = NULL;
 	state->old_break_pos = -1;
 	state->old_break_width = 0;

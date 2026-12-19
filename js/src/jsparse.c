@@ -2181,7 +2181,7 @@ PrimaryExpr(JSContext *cx, JSTokenStream *ts, JSTreeContext *tc)
 	matched = js_MatchToken(cx, ts, TOK_RB);
 	ts->flags &= ~TSF_REGEXP;
 	if (!matched) {
-	    for (atomIndex = 0; atomIndex < ATOM_INDEX_LIMIT; atomIndex++) {
+	    for (atomIndex = 0; (size_t)atomIndex < ATOM_INDEX_LIMIT; atomIndex++) {
 		ts->flags |= TSF_REGEXP;
 		tt = js_PeekToken(cx, ts);
 		ts->flags &= ~TSF_REGEXP;

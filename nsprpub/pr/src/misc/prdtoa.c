@@ -2071,7 +2071,7 @@ PR_dtoa(double d, int mode, int ndigits,
 			i = 1;
 	}
 	j = sizeof(unsigned Long);
-	for(result_k = 0; sizeof(Bigint) - sizeof(unsigned Long) <= i - j;
+	for(result_k = 0; sizeof(Bigint) - sizeof(unsigned Long) <= (size_t)(i - j);
 		j <<= 1) result_k++;
 	result = Balloc(result_k);
 	s = s0 = (char *)result;

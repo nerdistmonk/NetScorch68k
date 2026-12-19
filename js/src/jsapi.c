@@ -106,7 +106,7 @@ JS_ConvertArguments(JSContext *cx, uintN argc, jsval *argv, const char *format,
     i = 0;
     required = JS_TRUE;
     for (cp = format; *cp != '\0'; cp++) {
-    	if (isspace(*cp))
+    	if (isspace((unsigned char)*cp))
 	    continue;
     	if (*cp == '/') {
 	    required = JS_FALSE;

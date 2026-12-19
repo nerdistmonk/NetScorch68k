@@ -201,7 +201,7 @@ FAIL:
 	if (!buf) return MK_OUT_OF_MEMORY;
 	
 	/* Truncate a copy: addr belongs to the caller. */
-	if ( ( XP_STRLEN (addr) > address_max_length ) && ( context != NULL ) )
+	if ( ( XP_STRLEN (addr) > (size_t)address_max_length ) && ( context != NULL ) )
 	{
 	 	INTL_MidTruncateString( default_csid, addr, shortAddr, address_max_length );
 	 	addr = shortAddr;

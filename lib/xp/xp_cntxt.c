@@ -496,7 +496,7 @@ void XP_InterruptContext(MWContext * context)
 	NET_InterruptWindow(context);
     if (context->img_cx)
         IL_InterruptContext(context->img_cx);
-	ET_InterruptContext(context);
+    ET_InterruptContext(context);
 }
 
 Bool XP_IsContextBusy(MWContext * context)

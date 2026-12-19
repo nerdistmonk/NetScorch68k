@@ -96,7 +96,7 @@ il_remove_container_from_context(IL_GroupContext *img_cx, il_container *ic)
     if (!current)
         return PR_FALSE;
     
-	if (current->ic == ic) {
+    if (current->ic == ic) {
 		img_cx->container_list = current->next;
         XP_FREE(current);
         return PR_TRUE;
@@ -332,8 +332,8 @@ il_image_match(il_container *ic,          /* Candidate for match. */
         return FALSE;
 
     if((ic->display_type==IL_Printer) &&
-	(ic->dest_width != ic->image->header.width) &&
-	(ic->dest_height != ic->image->header.height ))
+	((uint32)ic->dest_width != ic->image->header.width) &&
+	((uint32)ic->dest_height != ic->image->header.height ))
         return FALSE;
 
     /* XXX - temporary */
@@ -573,7 +573,7 @@ il_scour_container(il_container *ic)
 	ic->stream = NULL;
     if (ic->net_cx)
         IL_DestroyDummyNetContext(ic->net_cx);
-	ic->net_cx     = NULL;
+    ic->net_cx     = NULL;
 
 	ic->forced                  = FALSE;
 
@@ -957,7 +957,7 @@ do {                                                                        \
     if (output)
         XP_FREE(output);
      
-	if(status < 0)
+    if(status < 0)
 		(*stream->abort)(stream, status);
 	else
 		(*stream->complete)(stream);
@@ -1046,7 +1046,7 @@ il_addtocache(il_container *ic)
     /* Image storage is added in when image is sized */
     if (ic->sized)
         il_cache.bytes += (uint32)img_header->widthBytes * img_header->height;
-	il_cache.items++;
+    il_cache.items++;
 }
 
 

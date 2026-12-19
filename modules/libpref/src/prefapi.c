@@ -270,7 +270,7 @@ XP_Bool pref_VerifyLockFile(char* buf, long buflen)
 
 	/* Unobscure file by subtracting some value from every char. */
 	unsigned int i;
-	for (i = 0; i < buflen; i++) {
+	for (i = 0; i < (unsigned long)buflen; i++) {
 		buf[i] -= obscure_value;
 	}
 
@@ -900,7 +900,7 @@ PREF_SavePrefFileWith(const char *filename, PRHashEnumerator heSaveProc) {
 		
 		/* Sort the preferences to make a readable file on disk */
 		XP_QSORT (valueArray, m_HashTable->nentries, sizeof(char*), pref_CompareStrings);
-		for (valueIdx = 0; valueIdx < m_HashTable->nentries; valueIdx++)
+		for (valueIdx = 0; (PRUint32)valueIdx < m_HashTable->nentries; valueIdx++)
 		{
 			if (valueArray[valueIdx])
 			{
@@ -968,7 +968,7 @@ int pref_GetCharPref(const char *pref_name, char * return_buffer, int * length, 
 				*length = strlen(stringVal) + 1;
 			}
 			else {
-				strncpy(return_buffer, stringVal, PR_MIN(*length - 1, strlen(stringVal) + 1));
+				strncpy(return_buffer, stringVal, PR_MIN((size_t)(*length - 1), strlen(stringVal) + 1));
 				return_buffer[*length - 1] = '\0';
 			}
 			result = PREF_OK;
@@ -1310,7 +1310,7 @@ pref_DeleteItem(PRHashEntry *he, int i, void *arg)
 	/* note if we're deleting "ldap" then we want to delete "ldap.xxx"
 		and "ldap" (if such a leaf node exists) but not "ldap_1.xxx" */
 	if (to_delete && (XP_STRNCMP(he->key, to_delete, len) == 0 ||
-		(len-1 == strlen(he->key) && XP_STRNCMP(he->key, to_delete, len-1) == 0)))
+		((size_t)(len-1) == strlen(he->key) && XP_STRNCMP(he->key, to_delete, len-1) == 0)))
 		return HT_ENUMERATE_REMOVE;
 	else
 		return HT_ENUMERATE_NEXT;
@@ -1985,7 +1985,7 @@ pref_printDebugInfo(PRHashEntry *he, int i, void *arg)
 		buf2 = PR_smprintf("%s %s</font><br>", buf1, val.boolVal ? "true" : "false");
 	}
 	
-	if ((strlen(buf2) + strlen(pcs->childList) + 1) > pcs->bufsize) {
+	if ((strlen(buf2) + strlen(pcs->childList) + 1) > (size_t)pcs->bufsize) {
 		pcs->bufsize *= 3;
 		pcs->childList = (char*) realloc(pcs->childList, sizeof(char) * pcs->bufsize);
 		if (!pcs->childList)

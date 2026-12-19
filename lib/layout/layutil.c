@@ -2263,7 +2263,7 @@ lo_BindNamedAnchorToElement(lo_DocState *state, PA_Block name,
     if (name_rec == NULL)
         return FALSE;
 
-	if (eptr == NULL)
+    if (eptr == NULL)
 	{
 		name_rec->x = 0;
 		name_rec->y = 0;
@@ -3322,7 +3322,7 @@ LO_CellStruct *lo_GetParentCell(MWContext * pContext, LO_Element *pElement)
     if( pElement && pElement->type == LO_CELL )
         return (LO_CellStruct*)pElement;
 
-	if( pContext == NULL || pElement == NULL || top_state == NULL || top_state->doc_state == NULL )
+    if( pContext == NULL || pElement == NULL || top_state == NULL || top_state->doc_state == NULL )
 		return NULL;
 	
     state = top_state->doc_state;

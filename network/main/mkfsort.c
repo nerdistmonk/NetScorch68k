@@ -207,7 +207,7 @@ NET_PrintDirectory(SortStruct **sort_base, NET_StreamClass * stream, char * path
 	PR_FREEIF(esc_path);
     if(status < 0)
         return(status);
-	return(MK_DATA_LOADED);
+    return(MK_DATA_LOADED);
 }
 
 #ifdef PROFILE

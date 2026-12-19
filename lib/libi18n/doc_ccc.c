@@ -43,7 +43,7 @@ INTL_CreateDocumentCCC(INTL_CharSetInfo c, uint16 default_doc_csid)
 	obj = INTL_CreateCharCodeConverter();;
     if (obj == NULL)
         return(NULL);
-	INTL_SetCCCDefaultCSID(obj, default_doc_csid);
+    INTL_SetCCCDefaultCSID(obj, default_doc_csid);
 
 	/*
 	 * if we know the doc_csid then get the converter

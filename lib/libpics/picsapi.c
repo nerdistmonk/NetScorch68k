@@ -595,7 +595,7 @@ PICS_CompareToUserSettings(PICS_RatingsStruct *rs, char *cur_page_url)
     if(!pref_string)
         goto cleanup;
 
-	if(!PREF_GetBoolPref(pref_string, &bool_pref))
+    if(!PREF_GetBoolPref(pref_string, &bool_pref))
 	{
 		if(!bool_pref)
 		{

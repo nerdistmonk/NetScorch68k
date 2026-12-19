@@ -265,7 +265,7 @@ putStringToStream(HTMLDialogStream *stream, char *string, PRBool quote)
 	    }
 
 	    tmpptr++;
-	    if ( curcount >= ( maxsize - 1 ) ) {
+	    if ( (unsigned int)curcount >= ( maxsize - 1 ) ) {
 		stream->curlen = curcount;
 		rv = writeOrBuffer(stream);
 		if ( rv != SECSuccess ) {
@@ -292,7 +292,7 @@ putStringToStream(HTMLDialogStream *stream, char *string, PRBool quote)
 	    curcount++;
 	    tmpptr++;
 
-	    if ( curcount >= ( maxsize - 1 ) ) {
+	    if ( (unsigned int)curcount >= ( maxsize - 1 ) ) {
 		stream->curlen = curcount;
 		rv = writeOrBuffer(stream);
 		if ( rv != SECSuccess ) {

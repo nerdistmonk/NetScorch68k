@@ -570,7 +570,7 @@ PRIVATE char * CSParse_subState2str(SubState_t subState)
         int i;
 	SubState_t comp;
 	char ch[] = "A";
-	for (i = 1, comp = SubState_A; i < (sizeof(SubState_t)*8 - 1); i++, (*ch)++, comp<<=1)
+	for (i = 1, comp = SubState_A; (size_t)i < (sizeof(SubState_t)*8 - 1); i++, (*ch)++, comp<<=1)
 	    if (comp & subState)
 	        XP_STRCAT(space, ch);
     }
@@ -664,7 +664,7 @@ static NowIn_t lastRet = NowIn_END;
 			return NowIn_ERROR;
     
 	if (pStateToken->command & (Command_OPEN|Command_CLOSE) && pCSParse->pParseContext->pTargetChangeCallback) {
-	    ParseTrace("%3d", pStateToken->command & Command_CLOSE ? -(int)pTargetObject->targetChange : pTargetObject->targetChange);
+	    ParseTrace("%3d", pStateToken->command & Command_CLOSE ? -(int)pTargetObject->targetChange : (int)pTargetObject->targetChange);
 	    if ((*pCSParse->pParseContext->pTargetChangeCallback)(pCSParse, pTargetObject, pTargetObject->targetChange, 
 		(BOOL)(pStateToken->command & Command_CLOSE), pVoid) == StateRet_ERROR)
 		return NowIn_ERROR;

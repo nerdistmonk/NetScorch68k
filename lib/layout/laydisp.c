@@ -473,10 +473,10 @@ lo_DisplaySubImageWithoutCompositor(MWContext *context, LO_ImageStruct *image,
         sub_h = height;
     }
 
-    if (x + width > x_pos + image->width)
+    if (x + width > (uint32)(x_pos + image->width))
         sub_w += (x_pos + image->width - x - width);
             
-    if (y + height > y_pos + image->height)
+    if (y + height > (uint32)(y_pos + image->height))
         sub_h += (y_pos + image->height - y - height);            
 
     image->ele_attrmask |= LO_ELE_DRAWN;

@@ -1533,7 +1533,7 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 				 * value in seconds
 				 */
 				for(cp = expires; *cp != '\0'; cp++)
-					if(!isdigit(*cp))
+					if(!isdigit((unsigned char)*cp))
 					  {
 						is_number=FALSE;
 						break;
@@ -2502,7 +2502,7 @@ NET_ContainsHTML(char * string, int32 length)
 
 			if(count > 2 && 
 				toupper(*(ptr+1)) == 'H' 
-						&& isdigit(*(ptr+2)) && *(ptr+3) == '>')
+						&& isdigit((unsigned char)*(ptr+2)) && *(ptr+3) == '>')
 				return(TRUE);
 		  }
 
@@ -3242,9 +3242,9 @@ NET_URL_Type (CONST char *URL)
 		break;
 	case 'g':
 	case 'G':
-    	if(!PL_strncasecmp(URL,"gopher:",7)) 
-	        return(GOPHER_TYPE_URL);
-		break;
+        if(!PL_strncasecmp(URL,"gopher:",7)) 
+            return(GOPHER_TYPE_URL);
+        break;
 	case 'h':
 	case 'H':
 		if(!PL_strncasecmp(URL,"http:",5))

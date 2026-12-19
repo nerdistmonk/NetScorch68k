@@ -856,7 +856,7 @@ net_read_file_chunk(ActiveEntry * cur_entry)
 			NET_ClearFileReadSelect(CE_WINDOW_ID, XP_Fileno(CD_FILE_PTR));
             if (!CE_URL_S->load_background)
                 NET_Progress(CE_WINDOW_ID, XP_GetString(XP_PROGRESS_FILEDONE));
-        	XP_FileClose(CD_FILE_PTR);
+            XP_FileClose(CD_FILE_PTR);
 			CE_SOCK = NULL;
         	CD_FILE_PTR = 0;
         	CD_NEXT_STATE = NET_FILE_FREE;

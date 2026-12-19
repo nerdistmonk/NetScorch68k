@@ -272,26 +272,26 @@ lo_FilterTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
     if (top_state->ignore_tag_nest_level > 0)
         return FALSE;
 
-	/*
-	 * If we're inside an object, check to see whether we
-	 * should be filtering the contents or not:
-	 *
-	 * + If we know how to handle the object, we should filter
-	 *	 (except for PARAMs and nested OBJECTs, which we let
-	 *	 pass the filter so the code in lo_LayoutTag can keep
-	 *	 track of which parameters go with which object).
-	 *
-	 * + If we don't know how to handle the object (type is
-	 *	 LO_UNKNOWN), or don't yet know if we know how to
-	 *	 handle the object (type is LO_NONE), we don't filter.
-	 *
-	 * To determine if we're in a known object, we need to
-	 * look up the whole object stack for a known object at
-	 * any level.
-	 * 
-	 * Also adding P_JAVA_APPLET to the list - support for applet redirect to obj tag
-	 */
-	if (top_state->object_stack != NULL &&
+    /*
+     * If we're inside an object, check to see whether we
+     * should be filtering the contents or not:
+     *
+     * + If we know how to handle the object, we should filter
+     *	 (except for PARAMs and nested OBJECTs, which we let
+     *	 pass the filter so the code in lo_LayoutTag can keep
+     *	 track of which parameters go with which object).
+     *
+     * + If we don't know how to handle the object (type is
+     *	 LO_UNKNOWN), or don't yet know if we know how to
+     *	 handle the object (type is LO_NONE), we don't filter.
+     *
+     * To determine if we're in a known object, we need to
+     * look up the whole object stack for a known object at
+     * any level.
+     * 
+     * Also adding P_JAVA_APPLET to the list - support for applet redirect to obj tag
+     */
+    if (top_state->object_stack != NULL &&
 	    tag->type != P_PARAM && tag->type != P_OBJECT
 #ifdef OJI
 	    && tag->type != P_JAVA_APPLET
@@ -1718,7 +1718,7 @@ lo_process_anchor_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			{
                 if(style_struct)
                     property = STYLESTRUCT_GetString(style_struct, LINK_COLOR);
-	            if (property)
+                if (property)
                 {
                		LO_ParseStyleSheetRGB(property, &tmp_attr.fg.red, &tmp_attr.fg.green, &tmp_attr.fg.blue);
                         lo_make_link_color_different_than_default(state, &tmp_attr);
@@ -1735,7 +1735,7 @@ lo_process_anchor_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			{
                 if(style_struct)
                     property = STYLESTRUCT_GetString(style_struct, VISITED_COLOR);
-	            if (property)
+                if (property)
                 {
                         LO_ParseStyleSheetRGB(property, &tmp_attr.fg.red, &tmp_attr.fg.green, &tmp_attr.fg.blue);
                         lo_make_link_color_different_than_default(state, &tmp_attr);
@@ -2696,10 +2696,10 @@ lo_find_first_style_token(char *string_ptr, char **end_token)
 	if(!string_ptr)
 		return NULL;
 
-	while(isspace(*string_ptr)) 
+	while(isspace((unsigned char)*string_ptr)) 
 		string_ptr++;
 
-	for(*end_token = string_ptr; **end_token && !isspace(**end_token); (*end_token)++)
+	for(*end_token = string_ptr; **end_token && !isspace((unsigned char)**end_token); (*end_token)++)
 		; /* null body */
 
 	if(!**end_token)
@@ -3281,8 +3281,8 @@ lo_ProcessPicsLabel(MWContext *context, lo_DocState *state, char **fail_url)
                     if(*ptr == '\r' || *ptr == '\n')
                         *ptr = ' ';
 
-			/* parse it */
-			rs = PICS_ParsePICSLable(URL_s->all_headers.value[i]);
+            /* parse it */
+            rs = PICS_ParsePICSLable(URL_s->all_headers.value[i]);
 
             /* compare to the prefs
 	         */
@@ -3452,9 +3452,9 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 	        LO_ParseStyleSheetRGB(property, &tmp_attr.bg.red, &tmp_attr.bg.green, &tmp_attr.bg.blue);
             if(strcasecomp(property, "transparent"))
                 tmp_attr.no_background = FALSE;  /* force layout to show the background color */
-	    else
+        else
                 tmp_attr.no_background = TRUE;  /* no background */
-	        XP_FREE(property);
+            XP_FREE(property);
 	        push_font = TRUE;
         }
     }
@@ -3725,11 +3725,11 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
     if(!style_struct)
         return;
 
-	/* if we get in here and the tag->type is UKNOWN then this must
-	 * be a dummy tag inserted for the sake of table relayout passes
-	 * Mark it as such
-	 */
-	if(tag->type == P_UNKNOWN)
+    /* if we get in here and the tag->type is UKNOWN then this must
+     * be a dummy tag inserted for the sake of table relayout passes
+     * Mark it as such
+     */
+    if(tag->type == P_UNKNOWN)
 		is_table_relayout_begin_dummy_tag = TRUE;
 
 	page_break_property = STYLESTRUCT_GetString(style_struct, PAGE_BREAK_BEFORE_STYLE);

@@ -53,7 +53,7 @@ xp_get_tolower_table()
         first_time = FALSE;
 
         /* build the tolower_table */
-        for(i=0; i < sizeof(tolower_table); i++)
+        for(i=0; (size_t)i < sizeof(tolower_table); i++)
         {
             tolower_table[i] = (uint8) tolower((char)i);
         }
@@ -74,7 +74,7 @@ xp_get_toupper_table()
         first_time = FALSE;
 
         /* build the tolower_table */
-        for(i=0; i < sizeof(toupper_table); i++)
+        for(i=0; (size_t)i < sizeof(toupper_table); i++)
         {
             toupper_table[i] = (uint8) toupper((char)i);
         }
@@ -83,8 +83,9 @@ xp_get_toupper_table()
 	return toupper_table;
 }
 
-#define XP_STR_TOUPPER(c) (c < TOLOWER_TABLE_SIZE ? toupper_table[c] : c)
-#define XP_STR_TOLOWER(c) (c < TOLOWER_TABLE_SIZE ? tolower_table[c] : c)
+/* Bytes >= 0x80 (negative as char) and EOF pass through unchanged. */
+#define XP_STR_TOUPPER(c) ((unsigned int)(c) < TOLOWER_TABLE_SIZE ? toupper_table[(unsigned int)(c)] : (c))
+#define XP_STR_TOLOWER(c) ((unsigned int)(c) < TOLOWER_TABLE_SIZE ? tolower_table[(unsigned int)(c)] : (c))
 
 /* fast table driven tolower routine 
  *

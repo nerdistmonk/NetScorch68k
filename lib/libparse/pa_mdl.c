@@ -316,7 +316,7 @@ pa_eval_javascript_expression(pa_DocData *doc_data,
     *return_value = eval_str && !XP_STRCMP(eval_str, "true");
     if (eval_str)
         XP_FREE(eval_str);
-	LM_UnlockJS();
+    LM_UnlockJS();
     return PR_TRUE;
 }
 

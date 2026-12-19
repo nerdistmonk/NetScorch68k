@@ -49,9 +49,9 @@ static PRInt32 PR_CALLBACK FileRead(PRFileDesc *fd, void *buf, PRInt32 amount)
 	rv = -1;
     }
     if (rv == -1)
-    	return rv;
+        return rv;
 
-	rv = _PR_MD_READ(fd, buf, amount);
+    rv = _PR_MD_READ(fd, buf, amount);
 	if (rv < 0) {
 		PR_ASSERT(rv == -1);
 	}
@@ -184,7 +184,7 @@ static PRStatus PR_CALLBACK FileClose(PRFileDesc *fd)
 {
     PRInt32 rv;
 
-    if (!fd || fd->secret->state != _PR_FILEDESC_OPEN) {
+    if (!fd || (PRUint32)fd->secret->state != _PR_FILEDESC_OPEN) {
         PR_SetError(PR_BAD_DESCRIPTOR_ERROR, 0);
         return PR_FAILURE;
     }

@@ -1,0 +1,10 @@
+<html><head><title>JS event</title></head><body>
+<p>Click the button. Setting event.type must leave event.modifiers alone,
+so the field must show "before 0 after 0".</p>
+<form name="f"><input type="button" name="b" value="Test" onClick="
+e = arguments[0] ? arguments[0] : event;
+e.modifiers = 0; var a = e.modifiers;
+e.type = 'mouseup';
+document.f.t.value = 'before ' + a + ' after ' + e.modifiers;">
+<input type="text" name="t" size="30"></form>
+</body></html>

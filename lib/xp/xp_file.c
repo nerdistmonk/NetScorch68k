@@ -208,8 +208,8 @@ extern XP_Bool XP_FileNameContainsBadChars (const char *name)
 	char *badChars = "/";
 #endif
 	int i, j;
-	for (i = 0; i < XP_STRLEN(name); i++)
-		for (j = 0; j < XP_STRLEN(badChars); j++)
+	for (i = 0; (size_t)i < XP_STRLEN(name); i++)
+		for (j = 0; (size_t)j < XP_STRLEN(badChars); j++)
 			if (name[i] == badChars[j])
 				return TRUE;
 	return FALSE;

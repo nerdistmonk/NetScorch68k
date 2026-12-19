@@ -4896,7 +4896,7 @@ lo_BeginTableRowAttributes(MWContext *context,
     if (background_attr)
         table_row->backdrop.url = XP_STRDUP(background_attr);
 
-	XP_FREEIF(bgcolor_from_style);
+    XP_FREEIF(bgcolor_from_style);
 
 
 	/*
@@ -5631,7 +5631,7 @@ lo_BeginTableAttributes(MWContext *context,
 
     if (background_attr)
         table->backdrop.url = XP_STRDUP(background_attr);
-	if (!context->compositor && table->backdrop.url != NULL)
+    if (!context->compositor && table->backdrop.url != NULL)
 		lo_LoadBackdrop(context, state->top_state, &table->backdrop,
 				&table->bg_image);
 	XP_FREEIF(bgcolor_from_style);

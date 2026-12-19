@@ -432,7 +432,7 @@ net_DBDataToCacheStruct(DBT * db_obj)
 {												\
     if(cur_ptr > max_ptr)                       \
         return(rv);                             \
-	COPY_INT32(&rv->number, cur_ptr);			\
+    COPY_INT32(&rv->number, cur_ptr);			\
 	cur_ptr += sizeof(int32);					\
 }
 
@@ -478,7 +478,7 @@ net_DBDataToCacheStruct(DBT * db_obj)
 	 */
     if(cur_ptr > max_ptr)
         return(rv);
-	COPY_INT32(&version, cur_ptr);
+    COPY_INT32(&version, cur_ptr);
 	cur_ptr += sizeof(int32);
 
 	if(version != CACHE_FORMAT_VERSION)
@@ -506,7 +506,7 @@ net_DBDataToCacheStruct(DBT * db_obj)
     /* security info */
     if(cur_ptr > max_ptr)
         return(rv);
-	COPY_INT32(&len, cur_ptr);
+    COPY_INT32(&len, cur_ptr);
 	cur_ptr += sizeof(int32);
 
     if ( len == 0 ) {
@@ -776,7 +776,7 @@ net_SetTimeInCacheDBT(DBT *data, int byte_position, time_t date)
     if(data->size < byte_position+sizeof(int32))
         return;
 
-	if(!net_IsValidCacheDBT(data))
+    if(!net_IsValidCacheDBT(data))
 		return;
 
     COPY_INT32(ptr+byte_position, &date32);
@@ -805,18 +805,18 @@ net_GetFilenameInCacheDBT(DBT *data)
     if(data->size < FILENAME_BYTE_POSITION)
         return(NULL);
 
-	if(!net_IsValidCacheDBT(data))
+    if(!net_IsValidCacheDBT(data))
 		return(0);
 
     COPY_INT32(&size, ptr+FILENAME_SIZE_BYTE_POSITION);
 
     if(data->size < FILENAME_BYTE_POSITION+size 
-		|| size > MAX_FILE_SIZE)
+        || size > MAX_FILE_SIZE)
         return(NULL);
 
-	rv = (char *)PR_Malloc(size);
-	if(!rv)
-		return(NULL);
+    rv = (char *)PR_Malloc(size);
+    if(!rv)
+        return(NULL);
     memcpy(rv, ptr+FILENAME_BYTE_POSITION, size);
 
 	TRACEMSG(("Got filename: %s from DBT", rv));

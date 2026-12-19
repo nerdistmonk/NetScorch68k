@@ -383,7 +383,7 @@ PRIVATE Bool fill_return_values(PACF_Type   type,
 	    node->socks_port = 1080;
 	}
 
-	if (isdigit(*host)) {
+	if (isdigit((unsigned char)*host)) {
 	    /*
 	     * Some systems return a number instead of a struct
 	     */
@@ -1035,9 +1035,9 @@ MODULE_PRIVATE int NET_LoadProxyConfig(char *autoconf_url,
 	char * global_url = NULL;
 
     if (!autoconf_url)
-	return -1;
+    return -1;
 
-	if (!PL_strcmp(autoconf_url,"BAD-NOAUTOADMNLIB")) {
+    if (!PL_strcmp(autoconf_url,"BAD-NOAUTOADMNLIB")) {
 	    FE_Alert(window_id, XP_GetString( XP_AUTOADMIN_MISSING ));
 		return -1;
 	}

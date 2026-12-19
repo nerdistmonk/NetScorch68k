@@ -485,7 +485,7 @@ pa_check_for_new_doc(MWContext *window_id, pa_DocData *doc_data)
     if (doc_data->is_inline_stream)
         return;
 
-	/* call to see if top_state has unload or we're resizing */
+    /* call to see if top_state has unload or we're resizing */
 	if (LO_CheckForUnload(window_id) ||
             doc_data->url_struct->resize_reload)
 	{

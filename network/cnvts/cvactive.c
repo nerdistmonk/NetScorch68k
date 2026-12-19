@@ -440,7 +440,7 @@ CV_MakeMultipleDocumentStream (int         format_out,
     if (obj == NULL) 
         return(NULL);
 
-	memset(obj, 0, sizeof(DataObject));
+    memset(obj, 0, sizeof(DataObject));
 
 	if(CVACTIVE_SIGNAL_AT_END_OF_MULTIPART == (int) data_object)
 		obj->signal_at_end_of_multipart = PR_TRUE;

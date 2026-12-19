@@ -118,10 +118,10 @@ long new_lseek(int fd, long offset, int origin)
 
 	if(origin == SEEK_CUR)
       {	
-      	if(offset < 1)							  
-	    	return(lseek(fd, offset, SEEK_CUR));
+        if(offset < 1)							  
+            return(lseek(fd, offset, SEEK_CUR));
 
-		cur_pos = lseek(fd, 0, SEEK_CUR);
+        cur_pos = lseek(fd, 0, SEEK_CUR);
 
 		if(cur_pos < 0)
 			return(cur_pos);
@@ -754,7 +754,7 @@ __get_page(HTAB *hashp,
 	     		 * the maximum number of entries
 	     		 * in the array
 	     		 */
-				if(max > (size / sizeof(uint16)))
+				if((size_t)max > (size / sizeof(uint16)))
 					return(DATABASE_CORRUPTED_ERROR);
 
 				/* do the byte order swap
@@ -848,7 +848,7 @@ __put_page(HTAB *hashp, char *p, uint32 bucket, int is_bucket, int is_bitmap)
              * the maximum number of entries
              * in the array
              */
-            if(max > (size / sizeof(uint16)))
+            if((size_t)max > (size / sizeof(uint16)))
                 return(DATABASE_CORRUPTED_ERROR);
 
 			for (i = 0; i <= max; i++)
@@ -960,16 +960,16 @@ overflow_page(HTAB *hashp)
 
 	/* Look through all the free maps to find the first free block */
 	first_page = hashp->LAST_FREED >>(hashp->BSHIFT + BYTE_SHIFT);
-	for ( i = first_page; i <= free_page; i++ ) {
+	for ( i = first_page; i <= (uint32)free_page; i++ ) {
 		if (!(freep = (uint32 *)hashp->mapp[i]) &&
 		    !(freep = fetch_bitmap(hashp, i)))
 			return (0);
-		if (i == free_page)
+		if (i == (uint32)free_page)
 			in_use_bits = free_bit;
 		else
 			in_use_bits = (hashp->BSIZE << BYTE_SHIFT) - 1;
 		
-		if (i == first_page) {
+		if (i == (uint32)first_page) {
 			bit = hashp->LAST_FREED &
 			    ((hashp->BSIZE << BYTE_SHIFT) - 1);
 			j = bit / BITS_PER_MAP;
@@ -1078,7 +1078,7 @@ found:
 		hashp->LAST_FREED = bit - 1;
 
 	/* Calculate the split number for this page */
-	for (i = 0; (i < splitnum) && (bit > hashp->SPARES[i]); i++) {}
+	for (i = 0; (i < (uint32)splitnum) && (bit > hashp->SPARES[i]); i++) {}
 	offset = (i ? bit - hashp->SPARES[i - 1] : bit);
 	if (offset >= SPLITMASK)
 		return (0);	/* Out of overflow pages */
@@ -1113,7 +1113,7 @@ __free_ovflpage(HTAB *hashp, BUFHEAD *obufp)
 	ndx = (((uint16)addr) >> SPLITSHIFT);
 	bit_address =
 	    (ndx ? hashp->SPARES[ndx - 1] : 0) + (addr & SPLITMASK) - 1;
-	 if (bit_address < hashp->LAST_FREED)
+	 if (bit_address < (uint32)hashp->LAST_FREED)
 		hashp->LAST_FREED = bit_address;
 	free_page = (bit_address >> (hashp->BSHIFT + BYTE_SHIFT));
 	free_bit = bit_address & ((hashp->BSIZE << BYTE_SHIFT) - 1);
@@ -1205,7 +1205,7 @@ squeeze_key(uint16 *sp, const DBT * key, const DBT * val)
 static uint32 *
 fetch_bitmap(HTAB *hashp, uint32 ndx)
 {
-	if (ndx >= hashp->nmaps)
+	if (ndx >= (uint32)hashp->nmaps)
 		return (NULL);
 	if ((hashp->mapp[ndx] = (uint32 *)malloc(hashp->BSIZE)) == NULL)
 		return (NULL);

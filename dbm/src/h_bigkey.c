@@ -155,7 +155,7 @@ __big_insert(HTAB *hashp, BUFHEAD *bufp, const DBT *key, const DBT *val)
 		 * Here's the hack to make sure that if the data ends on the
 		 * same page as the key ends, FREESPACE is at least one.
 		 */
-		if (space == val_size && val_size == val->size)
+		if (space == val_size && (size_t)val_size == val->size)
 			move_bytes--;
 		off = OFFSET(p) - move_bytes;
 		memmove(cp + off, val_data, move_bytes);
@@ -338,7 +338,7 @@ __find_last_page(HTAB *hashp, BUFHEAD **bpp)
 
 		/* LJM bound the size of n to reasonable limits
 		 */
-		if(n > hashp->BSIZE/sizeof(uint16))
+		if((size_t)n > hashp->BSIZE/sizeof(uint16))
 			return(0);
 
 		pageno = bp[n - 1];
@@ -435,7 +435,7 @@ __big_return(
 		}
 
 	val->size = collect_data(hashp, bufp, (int)len, set_current);
-	if (val->size == -1)
+	if (val->size == (size_t)-1)
 		return (-1);
 	if (save_p->addr != save_addr) {
 		/* We are pretty short on buffers. */
@@ -521,7 +521,7 @@ __big_keydata(
 	int set)
 {
 	key->size = collect_key(hashp, bufp, 0, val, set);
-	if (key->size == -1)
+	if (key->size == (size_t)-1)
 		return (-1);
 	key->data = (uint8 *)hashp->tmp_key;
 	return (0);

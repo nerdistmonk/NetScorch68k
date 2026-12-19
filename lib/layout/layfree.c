@@ -58,7 +58,7 @@ lo_FreeNVListItems(struct lo_NVList* list)
   {
     int32 	current;
     
-    for (current=0; current<list->n; current++)
+    for (current=0; (uint32)current<list->n; current++)
     {
         PA_FREE(list->values[current]);
         list->values[current] = NULL;

@@ -169,7 +169,7 @@ il_load_image(MWContext *cx, char *image_url, NET_ReloadMethod cache_reload_poli
     if (!obs_list)
         return PR_FALSE;    
 
-	net_cx = IL_NewDummyNetContext(cx, cache_reload_policy);
+    net_cx = IL_NewDummyNetContext(cx, cache_reload_policy);
 	if (!net_cx) {
 		XP_DisposeObserverList(obs_list);
 		return PR_FALSE;

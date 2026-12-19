@@ -142,7 +142,7 @@ init_fs_dither(il_container *ic)
     if (! fs)
         return NULL;
 
-	fs->width = ic->image->header.width;
+    fs->width = ic->image->header.width;
 	fs->direction = 1;
 	fs->err1 = (long*) XP_CALLOC(fs->width+2, sizeof(long));
 	fs->err2 = (long*) XP_CALLOC(fs->width+2, sizeof(long));
@@ -188,7 +188,7 @@ ConvertRGBToBW(il_container *ic,
     if (! fs)
         return;
 
-	gp = fs->greypixels;
+    gp = fs->greypixels;
 	for(col=0; col<fs->width; col++)
 	{
         /* CCIR 709 */

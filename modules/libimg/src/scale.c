@@ -686,7 +686,7 @@ il_emit_row(
    
 	XP_ASSERT(row >= 0);
 
-	if(row >= src_header->height) {
+	if((uint32)row >= src_header->height) {
 		ILTRACE(2,("il: ignoring extra row (%d)", row));
 		return;
 	}
@@ -712,13 +712,13 @@ il_emit_row(
              * Except that the bottom line of pixels can never be
              * overwritten by a subsequent line.
              */
-            if (d != (src_header->height - 1))
+            if ((uint32)d != (src_header->height - 1))
                 return;
             else
                 drow_end = drow_start;
         } else {
             drow_end = next_drow_start - 1;
-            if (drow_end >= img_header->height)
+            if ((uint32)drow_end >= img_header->height)
                 drow_end = img_header->height - 1;
         }
     }
@@ -739,13 +739,13 @@ il_emit_row(
              * Except that the right column of pixels can never be
              * overwritten by a subsequent column.
              */
-            if (d != (src_header->width - 1))
+            if ((uint32)d != (src_header->width - 1))
                 return;
             else
                 dcolumn_end = dcolumn_start;
         } else {
             dcolumn_end = next_dcolumn_start - 1;
-            if (dcolumn_end >= img_header->width)
+            if ((uint32)dcolumn_end >= img_header->width)
                 dcolumn_end = img_header->width - 1;
         }
     }
@@ -1026,7 +1026,7 @@ il_emit_row(
 
         /* Duplicate the mask also. */
         if (maskp) {
-            if (column_count == img_header->width) /* easy case */
+            if ((uint32)column_count == img_header->width) /* easy case */
                 XP_MEMCPY(mp, maskp, mask_header->widthBytes);
             else
                 il_generate_scaled_transparency_mask(

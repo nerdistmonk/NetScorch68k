@@ -2585,7 +2585,7 @@ lo_JumpCellWall(MWContext *context, lo_DocState *state, LO_Element *eptr)
         cell = lo_XYToDocumentElement(context, state,
                                       x, y, TRUE, FALSE, FALSE, 
                                       &ret_x, &ret_y);
-	while ((cell != NULL)&&(cell != stop_eptr)&&(cell->type == LO_CELL))
+    while ((cell != NULL)&&(cell != stop_eptr)&&(cell->type == LO_CELL))
 	{
 		parent = cell;
 		cell = lo_XYToCellElement(context, state, (LO_CellStruct *)cell,

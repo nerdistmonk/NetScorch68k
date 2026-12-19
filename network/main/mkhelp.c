@@ -520,7 +520,7 @@ net_ParseHTMLHelpLine(HTMLHelpParseObj *obj, char *line_data)
 			char *cp = token + sizeof(FRAME_GROUP_TOKEN)-1;
 			frame_set_struct * fgs = PR_NEW(frame_set_struct);
 
-			while(isspace(*cp)) cp++;
+			while(isspace((unsigned char)*cp)) cp++;
 
 			if(fgs)
 			  {
@@ -551,13 +551,13 @@ net_ParseHTMLHelpLine(HTMLHelpParseObj *obj, char *line_data)
 					  {
 						/* unknown attribute.  Skip to next whitespace
 						 */ 
-						while(*cp && !isspace(*cp)) 
+						while(*cp && !isspace((unsigned char)*cp)) 
 							cp++;
 
 
 						if(*cp)
 						  {
-							while(isspace(*cp)) cp++;
+							while(isspace((unsigned char)*cp)) cp++;
 							next_word = cp;
 						  }
 						else
@@ -664,12 +664,12 @@ net_ParseHTMLHelpLine(HTMLHelpParseObj *obj, char *line_data)
 					  {
                         /* unknown attribute.  Skip to next whitespace
                          */
-                        while(*cp && !isspace(*cp))
+                        while(*cp && !isspace((unsigned char)*cp))
                             cp++;
 
                         if(*cp)
                           {
-                            while(isspace(*cp)) cp++;
+                            while(isspace((unsigned char)*cp)) cp++;
                             next_word = cp;
                           }
                         else

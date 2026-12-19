@@ -96,7 +96,7 @@ PRIntervalTime timeout)
     for (index = 0; index < iov_size; index++)
         sz += iov[index].iov_len;
 
-	iov_cnt = iov_size;
+    iov_cnt = iov_size;
 
 	while (sz > 0) {
 
@@ -527,7 +527,7 @@ static PRStatus PR_CALLBACK SocketClose(PRFileDesc *fd)
 {
 	PRInt32 rv;
 
-	if (!fd || fd->secret->state != _PR_FILEDESC_OPEN) {
+	if (!fd || (PRUint32)fd->secret->state != _PR_FILEDESC_OPEN) {
 		PR_SetError(PR_BAD_DESCRIPTOR_ERROR, 0);
 		return PR_FAILURE;
 	}
@@ -866,7 +866,7 @@ static PRStatus PR_CALLBACK SocketGetSockOpt(
      */
     if (PR_SockOpt_Nonblocking == optname)
     {
-        PR_ASSERT(sizeof(PRIntn) <= *optlen);
+        PR_ASSERT(sizeof(PRIntn) <= (PRUint32)*optlen);
         *((PRIntn *) optval) = (PRIntn) fd->secret->nonblocking;
         *optlen = sizeof(PRIntn);
         return PR_SUCCESS;

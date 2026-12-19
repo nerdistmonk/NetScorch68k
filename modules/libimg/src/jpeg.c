@@ -157,7 +157,7 @@ il_error_exit (j_common_ptr cinfo)
     else
         error_code = MK_IMAGE_LOSSAGE;
         
-	/* Return control to the setjmp point. */
+    /* Return control to the setjmp point. */
 	longjmp(err->setjmp_buffer, error_code);
 }
 

@@ -726,9 +726,9 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 		/* flush the line to get the alignment correct */
 		lo_SetSoftLineBreakState(context, *state, FALSE, 1);
 		lptr = lo_PopAlignment(*state);
-       	if (lptr != NULL)
-       		XP_DELETE(lptr);
-		XP_FREE(property);
+        if (lptr != NULL)
+            XP_DELETE(lptr);
+        XP_FREE(property);
 	}
 
 	/* pop the last List */
@@ -772,9 +772,9 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	{
 		lo_LineHeightStack *lptr;
 		lptr = lo_PopLineHeight(*state);
-       	if (lptr != NULL)
-       		XP_DELETE(lptr);
-		XP_FREE(property);
+        if (lptr != NULL)
+            XP_DELETE(lptr);
+        XP_FREE(property);
 	}
 
 	/* pop layers last since they get pushed first */
@@ -887,7 +887,7 @@ lo_get_width_or_height_from_style_sheet(MWContext *context,
 	/* get the most current style struct */
     if ( ! state->top_state->style_stack )
         return 0;
-	top_style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+    top_style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
 
 	if(!top_style)
 		return 0;

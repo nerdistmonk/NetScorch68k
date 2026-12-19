@@ -197,8 +197,8 @@ _shexp_match(char *str, char *exp, Bool case_insensitive)
                 if (neg)
                     ++y;
                 
-                if ((isalnum(exp[y])) && (exp[y+1] == '-') && 
-                   (isalnum(exp[y+2])) && (exp[y+3] == ']'))
+                if ((isalnum((unsigned char)exp[y])) && (exp[y+1] == '-') && 
+                   (isalnum((unsigned char)exp[y+2])) && (exp[y+3] == ']'))
                     {
                         int start = exp[y], end = exp[y+2];
                         

@@ -948,7 +948,7 @@ NET_cdataCommit(char * mimeType, char * cdataString)
 	  return;
 	while (*citer != 0)    /* Parse the string. Skip all non-c*/
 	  {
-		if (isalnum(*citer) && (newExIndex < 29)) /* NET_IS_ALPHA(*citer) */
+		if (isalnum((unsigned char)*citer) && (newExIndex < 29)) /* NET_IS_ALPHA(*citer) */
 		  newExtension[newExIndex++] = *citer;
 		else if (PL_strlen(newExtension) > 0)
 		  {

@@ -143,7 +143,7 @@ extern jschar js_ToLower(jschar c);
 #define JS7_ISDEC(c)    ((c) < 128 && isdigit(c))
 #define JS7_UNDEC(c)    ((c) - '0')
 #define JS7_ISHEX(c)    ((c) < 128 && isxdigit(c))
-#define JS7_UNHEX(c)    (uintN)(isdigit(c) ? (c) - '0' : 10 + tolower(c) - 'a')
+#define JS7_UNHEX(c)    (isdigit(c) ? (uintN)((c) - '0') : (uintN)(10 + tolower(c) - 'a'))
 #define JS7_ISLET(c)    ((c) < 128 && isalpha(c))
 
 /* Initialize truly global state associated with JS strings. */

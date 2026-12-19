@@ -342,7 +342,7 @@ event_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 	if (!JSVAL_IS_STRING(*vp) || !(str = JS_ValueToString(cx, *vp)))
 	    return JS_FALSE;
 	name = JS_GetStringBytes(str);
-	for (i = 0; i < NUM_EVENTS; i++) {
+	for (i = 0; (size_t)i < NUM_EVENTS; i++) {
 	    if (!XP_STRCASECMP(event_names[i].lowerName, name))
 		event->type = PR_BIT(i);
 	}
@@ -361,10 +361,11 @@ event_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
 	return JS_ValueToInt32(cx, *vp, &event->screeny);
     else if (slot==EVENT_WHICH)
 	return GetUint32(cx, *vp, &event->which);
-    else if (slot==EVENT_MODIFIERS)
+    else if (slot==EVENT_MODIFIERS) {
 	GetUint32(cx, *vp, &temp);
 	event->modifiers = temp;
 	return JS_TRUE;
+    }
     /* Win16 hack */
     /*else if (slot==EVENT_DATA) {
 	GetUint32(cx, *vp, &temp);

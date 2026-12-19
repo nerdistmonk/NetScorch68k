@@ -128,7 +128,7 @@ _pr_strtoull(const char *str, char **endptr, int base)
     }
 
     cPtr = str;
-    while (isspace(*cPtr)) {
+    while (isspace((unsigned char)*cPtr)) {
         ++cPtr;
     }
 
@@ -543,10 +543,10 @@ DoScanf(ScanfState *state, const char *fmt)
     state->nChar = 0;
     cPtr = fmt;
     while (1) {
-        if (isspace(*cPtr)) {
+        if (isspace((unsigned char)*cPtr)) {
             do {
                 cPtr++;
-            } while (isspace(*cPtr));
+            } while (isspace((unsigned char)*cPtr));
             do {
                 ch = GET(state);
             } while (isspace(ch));
@@ -567,7 +567,7 @@ DoScanf(ScanfState *state, const char *fmt)
             if (*cPtr == '*') {
                 state->assign = PR_FALSE;
             }
-            for (state->width = 0; isdigit(*cPtr); cPtr++) {
+            for (state->width = 0; isdigit((unsigned char)*cPtr); cPtr++) {
                 state->width = state->width * 10 + *cPtr - '0';
             }
             state->sizeSpec = _PR_size_none;

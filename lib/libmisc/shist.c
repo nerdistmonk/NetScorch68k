@@ -1059,7 +1059,7 @@ SHIST_GetList(MWContext * ctxt)
     if(!ctxt)
         return NULL;
 
-	return(ctxt->hist.list_ptr);
+    return(ctxt->hist.list_ptr);
 
 } /* SHIST_GetList */
 

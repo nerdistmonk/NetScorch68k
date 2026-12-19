@@ -1124,9 +1124,9 @@ lo_form_input_text(MWContext *context, lo_DocState *state,
     /* Text fields need this info which needs to be carried across table cell relayouts.
        Only the mac FE checks the event_handler_present bit. */
     if (keydown || keypress || keyup)
-	form_element->event_handler_present = TRUE;
-	
-	if (keydown)
+    form_element->event_handler_present = TRUE;
+    
+    if (keydown)
 		PA_FREE(keydown);
 	if (keypress)
 		PA_FREE(keypress);
@@ -1262,9 +1262,9 @@ lo_form_textarea(MWContext *context, lo_DocState *state,
     /* Text fields need this info which needs to be carried across table cell relayouts.
        Only the mac FE checks the event_handler_present bit. */
     if (keydown || keypress || keyup)
-	form_element->event_handler_present = TRUE;
-	
-	if (keydown)
+    form_element->event_handler_present = TRUE;
+    
+    if (keydown)
 		PA_FREE(keydown);
 	if (keypress)
 		PA_FREE(keypress);

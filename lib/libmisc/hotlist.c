@@ -378,7 +378,7 @@ HOT_InsertItemInHeaderOrAfterItem(HotlistStruct * insert_after,
     if(!insertee)
         return;
 
-	if(insert_after && insert_after->type == HOT_HeaderType)
+    if(insert_after && insert_after->type == HOT_HeaderType)
 	  {
 		XP_ListAddObject(insert_after->children, insertee);
         if(insert_after != hot_list)
@@ -1045,7 +1045,7 @@ hot_ReadSaveList(XP_File fp, HotlistStruct * item, char *buffer, char * relative
 				*quote = '"';
 			  }
 		  }
-		else if(((ptr = strcasestr(buffer_ptr, "<H"))!=0) && isdigit(*(ptr+2)))
+		else if(((ptr = strcasestr(buffer_ptr, "<H"))!=0) && isdigit((unsigned char)*(ptr+2)))
 		  {
 			/* find the beginning of the name
 			 */	
@@ -1063,10 +1063,10 @@ hot_ReadSaveList(XP_File fp, HotlistStruct * item, char *buffer, char * relative
             	new_item = HOT_CreateEntry(HOT_HeaderType, gtr_than+1, NULL, NULL, 0);
 				item_saved = FALSE;
 
-            	if(!new_item)
-                	return;
+                if(!new_item)
+                    return;
 
-	    		if(strcasestr(buffer_ptr, "FOLDED"))
+                if(strcasestr(buffer_ptr, "FOLDED"))
 			        new_item->is_folded = TRUE;
 				else
 			        new_item->is_folded = FALSE;
@@ -1150,9 +1150,9 @@ hot_ReadSaveList(XP_File fp, HotlistStruct * item, char *buffer, char * relative
 			    if(end)
 			      {
 				    *end = '\0';
-			        if(new_item)
-			            new_item->addition_date = (time_t) atol(ptr+10);
-				    *end = '"';
+                    if(new_item)
+                        new_item->addition_date = (time_t) atol(ptr+10);
+                    *end = '"';
 			      }
 		      }
 

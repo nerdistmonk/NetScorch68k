@@ -220,15 +220,15 @@ XP_ProgressText( unsigned long total_bytes,
            chouck 18-Sep-95
          */
         if ( bytes_per_sec < 0 )
-        	return NULL;
+            return NULL;
 
-		if ( elapsed_time < ENOUGH_TIME_TO_GUESS )
+        if ( elapsed_time < ENOUGH_TIME_TO_GUESS )
 			;
 		else if (bytes_per_sec != 0)
 		{
 			secs_left = (long)( size_known ? ( (float)bytes_remaining / bytes_per_sec ) : 0);
 	
-			if ( secs_left > last_secs_left )
+			if ( (unsigned long)secs_left > last_secs_left )
 				secs_left = last_secs_left;		
 			else
 				last_secs_left = secs_left;

@@ -639,8 +639,8 @@ lo_GetStyleSheetBodyBackgroundAndColor(MWContext *context,
     if(!state->top_state->style_stack)
         return;
   
-	/* get the top style */
-	ss = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+    /* get the top style */
+    ss = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
 
 	/* see if it has a bgcolor attribute */
 	if(!ss)
@@ -857,14 +857,14 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
     if (!image_url)
         image_url = lo_ParseBackgroundAttribute(context, state, tag, from_user);
 
-	/*
-	 * Get the BGCOLOR parameter.  This is for a color background
-	 * instead of an image backdrop.  BACKGROUND if it exists overrides
-	 * the BGCOLOR specification.
-	 *
-	 * If color_str is already set then we got the color from a stylesheet
-	 */
-	if(!color_str)
+    /*
+     * Get the BGCOLOR parameter.  This is for a color background
+     * instead of an image backdrop.  BACKGROUND if it exists overrides
+     * the BGCOLOR specification.
+     *
+     * If color_str is already set then we got the color from a stylesheet
+     */
+    if(!color_str)
 	{
 		buff = lo_FetchParamValue(context, tag, PARAM_BGCOLOR);
         if (buff) {
@@ -999,7 +999,7 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
     image = lo_new_image_element(context, state, tag->edit_element, NULL);
     if (!image)
         return;
-	image->ele_id = NEXT_ELEMENT;
+    image->ele_id = NEXT_ELEMENT;
 
 	image->border_width = -1;
 	image->border_vert_space = IMAGE_DEF_VERTICAL_SPACE;
@@ -1482,7 +1482,7 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
     image_obs_list = lo_NewImageObserverList(context, image);
     if (!image_obs_list)
         return;
-	lo_GetImage(context, context->img_cx, image, image_obs_list,
+    lo_GetImage(context, context->img_cx, image, image_obs_list,
                 state->top_state->force_reload);
 
 	tag->lo_data = (void *)image;
@@ -1670,13 +1670,13 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
     if (!image)
         return;
 
-	
-	/*
-	image->ele_id = NEXT_ELEMENT;
-	image->x = state->x;
-	image->y = state->y;
-	*/
-	image->anchor_href = state->current_anchor;
+    
+    /*
+    image->ele_id = NEXT_ELEMENT;
+    image->x = state->x;
+    image->y = state->y;
+    */
+    image->anchor_href = state->current_anchor;
 	image->label = LO_OPEN_LABEL(state);
 	image->title = LO_OPEN_TITLE(state);
 	image->tabindex = lo_TabIndexParam(context, tag);
@@ -2239,7 +2239,7 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
     image_obs_list = lo_NewImageObserverList(context, image);
     if (!image_obs_list)
         return;
-	lo_GetImage(context, context->img_cx, image, image_obs_list,
+    lo_GetImage(context, context->img_cx, image, image_obs_list,
                     state->top_state->force_reload);
 
     /* During relayout the editor is not allowed to block. */
@@ -2837,7 +2837,7 @@ lo_frame_complete(MWContext *context, LO_ImageStruct *lo_image)
     if (!lo_image->layer)
         return;
 
-	if (is_backdrop) {
+    if (is_backdrop) {
         /* Only update cell/layer/doc backdrops when the image has completed
            loading, not when the pixmap is updated. */
         XP_Rect rect = CL_MAX_RECT;

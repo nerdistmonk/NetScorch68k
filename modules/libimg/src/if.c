@@ -371,7 +371,7 @@ il_init_scaling(il_container *ic)
     int scaled_width = ic->image->header.width;
         
     /* Allocate temporary scale space */
-    if (scaled_width != ic->src_header->width)
+    if ((uint32)scaled_width != ic->src_header->width)
 	{
         if (ic->scalerow)
             XP_FREE(ic->scalerow);
@@ -515,7 +515,7 @@ il_size(il_container *ic)
     if (ic->dest_height == 0) ic->dest_height = 1;
 
     /* Determine if the image will be displayed at its natural size. */
-    if (ic->dest_width == src_width && ic->dest_height == src_height)
+    if ((uint32)ic->dest_width == src_width && (uint32)ic->dest_height == src_height)
         ic->natural_size = PR_TRUE;
 
     /* Check that the target image dimensions are reasonable. */
@@ -1613,7 +1613,7 @@ il_setup_icon_table(void)
 	il_icon_table[inum++] = il_hash("internal-attachment-icon");
     il_icon_table[inum++] = IL_MSG_ATTACH;
 
-    XP_ASSERT(inum <= (sizeof(il_icon_table) / sizeof(il_icon_table[0])));
+    XP_ASSERT((size_t)inum <= (sizeof(il_icon_table) / sizeof(il_icon_table[0])));
 }
 
 
@@ -1625,7 +1625,7 @@ il_internal_image(const char *image_url)
 	if (il_icon_table[0]==0)
 		il_setup_icon_table();
 
-	for (i=0; i< (sizeof(il_icon_table) / sizeof(il_icon_table[0])); i++)
+	for (i=0; (size_t)i< (sizeof(il_icon_table) / sizeof(il_icon_table[0])); i++)
 	{
 		if (il_icon_table[i<<1] == hash)
 		{

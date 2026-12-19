@@ -299,7 +299,7 @@ static PRStatus _MW_PollInternal(PRWaitGroup *group)
 
         PR_Lock(group->ml);
 
-        if (-1 == count_ready) goto failed_poll;  /* that's a shame */
+        if ((PRUintn)-1 == count_ready) goto failed_poll;  /* that's a shame */
         for (poll_list = group->polling_list; count > 0; poll_list++, count--)
         {
             if (poll_list->out_flags != 0)

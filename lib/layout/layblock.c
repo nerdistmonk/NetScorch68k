@@ -371,7 +371,7 @@ lo_DeleteLayerState(MWContext *context, lo_DocState *state,
         XP_FREE(layer_state->doc_lists);
     if (layer_state->temp_block)
         lo_DeleteBlock(layer_state->temp_block);
-	XP_FREE(layer_state);
+    XP_FREE(layer_state);
 }
 
 /* Number of entries to grow layers array when it is too small */
@@ -394,18 +394,18 @@ lo_append_to_layer_array(MWContext *context, lo_TopState *top_state,
     if (!top_state)
         return NULL;
 
-	id = ++top_state->current_layer_num;
+    id = ++top_state->current_layer_num;
     layer_state->id = id;
 
     if (state)
         state->current_layer_num_max = id;
 
-	/*
-	 * If we're doing table relayout, we find the corresponding layer in
-	 * the layer list from a previous pass and replace it with the current
-	 * layer.
-	 */
-	if (state && state->in_relayout) {
+    /*
+     * If we're doing table relayout, we find the corresponding layer in
+     * the layer list from a previous pass and replace it with the current
+     * layer.
+     */
+    if (state && state->in_relayout) {
         lo_LayerDocState **old_layer_statep = &top_state->layers[id];
         lo_LayerDocState *old_layer_state = *old_layer_statep;
 
@@ -938,7 +938,7 @@ lo_SetStyleSheetLayerProperties(MWContext *context,
     if(!style_struct)
         return;
 
-	prop = STYLESTRUCT_GetString(style_struct, POSITION_STYLE);
+    prop = STYLESTRUCT_GetString(style_struct, POSITION_STYLE);
 	src_prop = STYLESTRUCT_GetString(style_struct, LAYER_SRC_STYLE);
 
 	if(!prop && !src_prop)
@@ -1208,7 +1208,7 @@ lo_SetupDocStateForLayer(lo_DocState *state,
     if (!lo_SaveDocState(block, state))
         return PR_FALSE;
 
-	state->float_list = NULL;
+    state->float_list = NULL;
 	state->line_list = NULL;
 
 	if (state->top_state->base_url)
@@ -1526,11 +1526,11 @@ lo_begin_layer_internal(MWContext *context,
     else
         block_wrap_width = state->right_margin - state->x;
 
-	/*
-	 * Parse the comma separated coordinate list into an
-	 * array of integers.
-	 */
-	if (param->clip)
+    /*
+     * Parse the comma separated coordinate list into an
+     * array of integers.
+     */
+    if (param->clip)
 	{
         bbox = *param->clip;
 
@@ -1582,10 +1582,10 @@ lo_begin_layer_internal(MWContext *context,
         (layer_name[0] != '_'))
         block->name = XP_STRDUP(layer_name);
 
-	/*
-	 * Get the optional "above" name for the layer we are above.
-	 */
-	if(param->above)
+    /*
+     * Get the optional "above" name for the layer we are above.
+     */
+    if(param->above)
 		block->above = XP_STRDUP(param->above);
 
 	/*
@@ -1915,7 +1915,7 @@ lo_BeginLayer(MWContext *context,
     if (!context->compositor || !param)
         return TRUE;
 
-	if (state->top_state->resize_reload && !state->in_relayout &&
+    if (state->top_state->resize_reload && !state->in_relayout &&
         !lo_IsAnyCurrentAncestorDynamic(state) && LM_CanDoJS(context)) {
 		lo_RestoreLayerClosure *closure;
 		PA_Tag *new_tag;
@@ -2190,7 +2190,7 @@ lo_destroy_ancillary_child_layers(CL_Layer *layer, void *unused)
 	type = LO_GetLayerType(layer);
     if (type == LO_GROUP_LAYER)
         return PR_TRUE;
-	CL_DestroyLayer(layer);
+    CL_DestroyLayer(layer);
     return PR_TRUE;
 }
 
@@ -2729,8 +2729,8 @@ LO_SetLayerSrc(MWContext *context, int32 layer_id, char *str,
     if (layer_state && layer_state->temp_block)
         layer_state->temp_block->is_inline = FALSE;
 
-	/* Ask netlib to start loading the new URL */
-	url = NET_MakeAbsoluteURL(top_state->base_url, str);
+    /* Ask netlib to start loading the new URL */
+    url = NET_MakeAbsoluteURL(top_state->base_url, str);
 	if (url == NULL) {
 	  /*lo_Block *block;*/
 

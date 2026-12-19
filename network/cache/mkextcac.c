@@ -690,7 +690,7 @@ CACHE_GetCache(ExtCacheDBInfo *db)
     if (!db_info)
         return NULL ;
 
-	/* Open or create the db file they specified */
+    /* Open or create the db file they specified */
 	db_info->database = dbopen(filename,
                            		O_RDWR | O_CREAT,
                            		0600,
@@ -1499,7 +1499,7 @@ cache_DBDataToExtCacheDBInfoStruct(DBT * db_obj)
 {												\
     if(cur_ptr > max_ptr)                       \
         return(rv);                             \
-	COPY_INT32(&rv->number, cur_ptr);			\
+    COPY_INT32(&rv->number, cur_ptr);			\
 	cur_ptr += sizeof(int32);					\
 }
 

@@ -4509,11 +4509,11 @@ PRIVATE Bool override_proxy (CONST char * URL)
 	int templ_port = 0;
 	int t_len;
 
-	while (*no_proxy && (isspace(*no_proxy) || *no_proxy==','))
+	while (*no_proxy && (isspace((unsigned char)*no_proxy) || *no_proxy==','))
 	no_proxy++;                 /* Skip whitespace and separators */
 
 	end = no_proxy;
-	while (*end && !isspace(*end) && *end != ',')   /* Find separator */
+	while (*end && !isspace((unsigned char)*end) && *end != ',')   /* Find separator */
 		  {
 	    if (*end==':') colon = end;                 /* Port number given */
 	    end++;

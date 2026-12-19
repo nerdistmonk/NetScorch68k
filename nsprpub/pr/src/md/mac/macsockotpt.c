@@ -1595,7 +1595,7 @@ PRStatus _MD_gethostname(char *name, int namelen)
 	 */
 
 	/* Make sure the string is as long as the longest possible address */
-	if (namelen < strlen("123.123.123.123")) {
+	if ((size_t)namelen < strlen("123.123.123.123")) {
 		err = kEINVALErr;
 		goto ErrorExit;
 	}
@@ -1628,9 +1628,9 @@ PR_IMPLEMENT(struct protoent *) getprotobyname(const char * name)
     	return (&sTCPProto);
     	
     if (strcmp(name, kUDPName) == 0)
-    	return (&sUDPProto);
-    	
-	macsock_map_error(kEINVALErr);
+        return (&sUDPProto);
+        
+    macsock_map_error(kEINVALErr);
     return NULL;
 }
 
@@ -1644,9 +1644,9 @@ PR_IMPLEMENT(struct protoent *) getprotobynumber(int number)
     	return (&sTCPProto);
     	
     if (number == INET_UDP)
-    	return (&sUDPProto);
-    	
-	macsock_map_error(kEINVALErr);
+        return (&sUDPProto);
+        
+    macsock_map_error(kEINVALErr);
     return NULL;
 }
 

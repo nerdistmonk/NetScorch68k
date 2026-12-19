@@ -1412,13 +1412,13 @@ BM_SetNickName(MWContext* context, BM_Entry* entry, const char* value)
 			{
 				char* ptr;
 				for (ptr = pName ; *ptr ; ptr++) {
-					if (!isalnum(*ptr) && (*ptr != '-') && (*ptr != '_')) {
+					if (!isalnum((unsigned char)*ptr) && (*ptr != '-') && (*ptr != '_')) {
 						FE_Alert(context, XP_GetString(XP_BKMKS_INVALID_NICKNAME));
 						XP_FREE(pName);
 						return(FALSE);
 					}
 					/* convert to lowercase */
-					if (isupper(*ptr)) {
+					if (isupper((unsigned char)*ptr)) {
 						*ptr = (char)tolower(*ptr);
 					}
 				}
@@ -2051,7 +2051,7 @@ bm_tokenize_line(MWContext* context, char* buffer, char** ptr)
 {
   if ((*ptr = strcasestr(buffer, "HREF=\""))) {
 	return context->type == MWContextBookmarks ? BM_TYPE_URL : BM_TYPE_ADDRESS;
-  } else if ((*ptr = strcasestr(buffer, "<H")) && isdigit(*(*ptr + 2))) {
+  } else if ((*ptr = strcasestr(buffer, "<H")) && isdigit((unsigned char)*(*ptr + 2))) {
 	return BM_TYPE_HEADER;
   } else if ((*ptr = strcasestr(buffer, "<HR>"))) {
 	return BM_TYPE_SEPARATOR;
@@ -2633,9 +2633,9 @@ bm_StringMatches(MWContext* context, BM_FindInfo* findInfo, const char* str) {
   if (findInfo->matchWholeWord) {
 	XP_ASSERT(ptr >= str);
 	XP_ASSERT(ptr + XP_STRLEN(findInfo->textToFind) <= str + XP_STRLEN(str));
-	if (ptr != str && !isspace(ptr[-1]) && !ispunct(ptr[-1])) return FALSE;
+	if (ptr != str && !isspace((unsigned char)ptr[-1]) && !ispunct((unsigned char)ptr[-1])) return FALSE;
 	ptr += XP_STRLEN(findInfo->textToFind);
-	if (*ptr != '\0' && !isspace(*ptr) && !ispunct(*ptr)) return FALSE;
+	if (*ptr != '\0' && !isspace((unsigned char)*ptr) && !ispunct((unsigned char)*ptr)) return FALSE;
   }
   return TRUE;
 }
@@ -5021,7 +5021,7 @@ bm_parse_mailto(const char* url, char** name, char** addr)
   if (strncasecomp(url, "mailto:?to=", 11) != 0) return;
   url += 11;
   ptr = XP_STRCHR(url, '&');
-  L = (ptr ? (ptr - url) : XP_STRLEN(url));
+  L = (ptr ? (size_t)(ptr - url) : XP_STRLEN(url));
   buf = (char *) XP_ALLOC(L+1);
   if (!buf) return;
   XP_MEMCPY (buf, url, L);
@@ -7006,7 +7006,7 @@ BM_ExpandHeaderString(MWContext* context, const char* value,
 		if (pTempStr) {
 			/* now the buffer is loaded with the string, change the string to lowercase */
 			for (j = 0; j < curlen; j++) {
-				if (isupper(pTempStr[j])) {
+				if (isupper((unsigned char)pTempStr[j])) {
 					pTempStr[j] = (char)tolower(pTempStr[j]);
 				}
 			}

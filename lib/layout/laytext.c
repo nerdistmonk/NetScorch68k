@@ -4549,8 +4549,8 @@ void lo_FillInLineFeed( MWContext *context,
         linefeed->width = 0;
     }
     else
-	linefeed->width = state->right_margin - state->x;
-	if (linefeed->width < 0)
+    linefeed->width = state->right_margin - state->x;
+    if (linefeed->width < 0)
 	{
 		linefeed->width = 0;
 	}
@@ -6357,7 +6357,11 @@ void lo_LayoutTextBlock ( MWContext * context, lo_DocState * state, Bool flushLa
 		 * element. If we can't do either of those then we just have
 		 * to make the line too big */
 		
-		if ( ( width > ( state->right_margin - state->x ) ) && ( state->x > state->left_margin ) )
+		/* Unsigned on purpose: once x is past the right margin (after an
+		 * over-wide image or NOBR run) the difference wraps and this test
+		 * fails, so the line is left alone. A signed test breaks at an old
+		 * element there and adds a blank line (see overflow.html). */
+		if ( ( width > (uint32)( state->right_margin - state->x ) ) && ( state->x > state->left_margin ) )
 			{
 			/* could we have broken at the start of this line? */
 			if ( canBreakAtStart )
@@ -6955,7 +6959,7 @@ lo_FindLineBreak ( MWContext * context, lo_DocState * state, LO_TextBlock * bloc
 			}
 		else
 		/* have we gone too far? */
-		if ( runLength > docWidth )
+		if ( runLength > (uint32)docWidth )
 			{
 #ifdef LOG
 			PR_LogPrint ( "Too long\n" );
@@ -7011,7 +7015,7 @@ lo_FindLineBreak ( MWContext * context, lo_DocState * state, LO_TextBlock * bloc
 			}
 		else
 		/* have we not gone far enough? */
-		if ( runLength < docWidth )
+		if ( runLength < (uint32)docWidth )
 			{
 #ifdef LOG
 			PR_LogPrint ( "Too short\n" );
@@ -7110,7 +7114,7 @@ lo_FindLineBreak ( MWContext * context, lo_DocState * state, LO_TextBlock * bloc
 	 * we move backwards from our initial break guess. To correct
 	 * this, we need to back up from our current break point, get the
 	 * new position and then move forward again.  */
-	if ( ( oldBreakPos != -1 ) && ( oldBreakPos >= lineLength ) )
+	if ( ( oldBreakPos != -1 ) && ( (uint32)oldBreakPos >= lineLength ) )
 		{
 		uint32	dummyWordLength;
 		uint32	prevBreakPos;
@@ -7823,7 +7827,7 @@ lo_SetMultiByteRun ( LO_TextBlock * block, int32 charSize, Bool breakable, Bool 
 	 *	every char, but we only have one char in the run */
 	if ( breakable )
 		{
-		if ( !eachCharBreakable || ( charSize == w_length ) )
+		if ( !eachCharBreakable || ( (uint32)charSize == w_length ) )
 			{
 			return lo_SetBreakPosition ( block );
 			}
@@ -8349,7 +8353,7 @@ lo_CopyTextToLineBuffer ( lo_DocState * state, uint8 * src, uint32 length )
 	char *	text_buf;
 
 	/* do we need to grow the buffer? */
-	if ( ( state->line_buf_len + length + 1 ) > state->line_buf_size )
+	if ( ( state->line_buf_len + length + 1 ) > (size_t)state->line_buf_size )
 		{
 		state->line_buf = PA_REALLOC ( state->line_buf, ( state->line_buf_size + length + LINE_BUF_INC ) );
 		if ( state->line_buf == NULL )

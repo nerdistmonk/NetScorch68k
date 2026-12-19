@@ -1619,7 +1619,7 @@ static OSErr GetFullPath(short vRefNum, long dirID, char **fullPath, int *strSiz
 		memcpy(&cDirName, &pascalDirName, 256);
 		p2cstr((unsigned char *)&cDirName);							// Changes in place!
 		
-		if ((strlen(cDirName) + strlen(*fullPath)) > *strSize) {
+		if ((strlen(cDirName) + strlen(*fullPath)) > (size_t)*strSize) {
 			// We need to grow the string, do it in 256 byte chunks
 			(*strSize) += 256;										
 			*fullPath = PR_REALLOC(*fullPath, *strSize);
@@ -1786,7 +1786,7 @@ static OSErr ConvertUnixPathToMacPath(const char *unixPath, char **macPath)
 		if (err == noErr){
 			
 			// copy over the remaining file name, converting
-			if (pathBufferSize < (strlen(*macPath) + strlen(unixPath))) {
+			if ((size_t)pathBufferSize < (strlen(*macPath) + strlen(unixPath))) {
 				// need to grow string
 				*macPath = PR_REALLOC(*macPath, (strlen(*macPath) + strlen(unixPath) + 
 					(isNetscapeDir ? strlen("Netscape Ä:") : 0)));
@@ -1830,7 +1830,7 @@ ConvertUnixPathToFSSpec(const char *unixPath, FSSpec *fileSpec)
 
     if (*macPath == PR_PATH_SEPARATOR)
     {
-        if (len < sizeof(Str255))
+        if ((size_t)len < sizeof(Str255))
         {
             short   vRefNum;
             long    dirID;

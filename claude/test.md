@@ -179,6 +179,14 @@ no warnings under `-Wall -Wextra`. To check it:
   moves) after a priming click. Afterwards move everything back (or
   delete it and run `install.sh`): NetScorch makes its cache, history
   and preferences beside itself.
+- `overflow.html`: text after an image and `NOBR` runs wider than the
+  window. Each word after them must start the next line; an unbreakable
+  run (`bar<img>baz`, `bar<nobr>...</nobr>baz`) moves as a unit, and
+  there must be no blank line between "4:" and its run. `#c4` jumps to
+  the lower cases.
+- `jsevent.html` (milestone 4, once JavaScript runs): clicking sets
+  `event.type` in a handler; the page must then show "before 0 after 0"
+  (the modifiers must not change).
 - `http://10.0.2.2:1/`: port 1 is blocked by netlib, so it should show the
   "access to the port number given has been disabled" alert.
 

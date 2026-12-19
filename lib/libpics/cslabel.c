@@ -947,7 +947,7 @@ static const char versionPrefix[] = "PICS-";
         return StateRet_WARN_NO_MATCH;
     if (strncasecomp(token, versionPrefix, sizeof(versionPrefix)-1))
         return StateRet_WARN_NO_MATCH;
-	token += sizeof(versionPrefix)-1;
+    token += sizeof(versionPrefix)-1;
     CHECK_CAR_SET(CharSet_NUMBER)
     FVal_readVal(&pCSLabel->pCSLLData->version, token);
     return StateRet_OK;
@@ -1177,7 +1177,7 @@ PRIVATE StateRet_t LabelRatingRange_get(CSParse_t * pCSParse, StateToken_t * pSt
         return StateRet_WARN_NO_MATCH;
     if (Punct_badDemark(pStateToken->validPunctuation, demark))
         return StateRet_WARN_BAD_PUNCT;
-	if ((me = (Range_t *) HT_CALLOC(1, sizeof(Range_t))) == NULL)
+    if ((me = (Range_t *) HT_CALLOC(1, sizeof(Range_t))) == NULL)
 	    HT_OUTOFMEM("Range_t");
 /*    me = Range_new(); */
     HTList_appendObject(pLabelRating->ranges, (void *)me);

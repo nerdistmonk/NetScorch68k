@@ -243,7 +243,7 @@ net_remove_last_memory_cache_object(void)
     if(!mem_cache_obj)
         return -1;
 
-	/* we can't remove it if we have external locks or if it's not completed -
+    /* we can't remove it if we have external locks or if it's not completed -
 	 * try removing another one 
 	 */
 	if(mem_cache_obj->external_locks || !mem_cache_obj->completed)
@@ -270,7 +270,7 @@ net_ReduceMemoryCacheTo(uint32 size)
     if(net_cache_adding_object)
         return;
 
-	while(net_MemoryCacheSize > size)
+    while(net_MemoryCacheSize > size)
 	  {
 		if(0 > net_remove_last_memory_cache_object())
 			break;
@@ -372,7 +372,7 @@ PRIVATE int net_CacheHashComp(net_MemoryCacheObject * obj1,
     if(obj1->cache_obj.method != obj2->cache_obj.method)
         return(obj1->cache_obj.method - obj2->cache_obj.method);
 
-	/* If this is a "news:" or "snews:" URL, then any search data in the URL
+    /* If this is a "news:" or "snews:" URL, then any search data in the URL
 	 * (the stuff after '?') should be ignored for cache-comparison purposes,
 	 * so that "news:MSGID" and "news:MSGID?headers=all" share the same cache
 	 * file.
