@@ -1596,3 +1596,44 @@ the plan, and open issues found along the way are listed in `plan.md`.
     image's width no longer resets the line to the left edge.
   - Tests: build and analyzer warning-free, check.sh passes; css1 pages
     1–7 and index.html checked in the emulator.
+- **CSS Stage 2: fonts.**
+  - `font-family` is drawn (`qdfe.c` set_font): the first usable entry
+    of the list wins. Generic families map to the user's proportional
+    font (`serif`, `cursive`, `fantasy`), Helvetica or else Geneva
+    (`sans-serif`, `system-ui`, `-apple-system`) and the user's fixed
+    font (`monospace`). Arial, Times New Roman and Courier New map to
+    Helvetica, Times and Courier. Other names are looked up with
+    GetFNum. Results are cached (8 lists), and the cache is cleared when
+    Preferences change the fonts.
+  - `font-weight`: numbers, `bolder` and `lighter` follow CSS Fonts 4;
+    600 and up draws bold (QuickDraw has no light or black). The
+    starting weight comes from the bold bit, so `lighter` inside `<b>`
+    works.
+  - `oblique` draws as italic (QuickDraw's italic is a slanted roman).
+  - `font-variant: small-caps` (new `LO_FONT_SMALLCAPS` bit): the front
+    end draws and measures lowercase letters as capitals at 70% size
+    (`qdfe.c` sc_text). Lowercase means "UppercaseText changes it", so
+    accented letters work too.
+  - Tests: build and analyzer warning-free; `css1/2-fonts.html` (line 6
+    now mixes bold and accented letters) checked in the emulator.
+- CSS Stage 2: line-height.
+  - Each line box now gets the CSS leading (line-height minus the font's
+    line height), half above and half below, when the line is flushed
+    (`layout.c` lo_apply_leading). Before, the whole difference went
+    above the first line only. Negative leading is allowed.
+  - Removed the old `#if 0` line-height code in `layout.c`.
+  - Tests: build and analyzer warning-free; host tests pass;
+    `css1/4-text.html` items 15 and 16 space every line 30 px apart in
+    the emulator; fonts, layout and index pages unchanged.
+- CSS Stage 2: word-spacing, letter-spacing, overline.
+  - `letter_spacing` and `word_spacing` (pixels) are new text attribute
+    fields, inherited through the font stack (`laytags.c`
+    lo_set_text_spacing; em uses the element's own font). The Mac front
+    end applies them with QuickDraw CharExtra/SpaceExtra inside sc_text
+    and clears them after, so the status bar and location field stay
+    normal. Negative values work.
+  - `text-decoration: overline` sets the new LO_ATTR_OVERLINE; the front
+    end draws a rule at the top of the ascent.
+  - Tests: build and analyzer warning-free; host tests pass;
+    `css1/4-text.html` items 1-4 checked in the emulator; selectors,
+    fonts, colour and index pages unchanged.

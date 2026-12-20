@@ -134,6 +134,7 @@
 #define LO_FONT_BOLD        0x0001
 #define LO_FONT_ITALIC      0x0002
 #define LO_FONT_FIXED       0x0004
+#define LO_FONT_SMALLCAPS   0x0008  /* font-variant: small-caps */
 
 #define LO_ATTR_ANCHOR      0x0008
 #define LO_ATTR_UNDERLINE   0x0010
@@ -153,6 +154,7 @@
 #define LO_ATTR_INLINEINPUTTHICK     0x00040000
 #define LO_ATTR_INLINEINPUTDOTTED    0x00080000
 #define	LO_ATTR_LAYER_BACKDROP       0x00100000
+#define LO_ATTR_OVERLINE    0x00200000
 
 /*
  * Different bullet types.   The front end should only ever see
@@ -282,6 +284,8 @@ struct LO_TextAttr_struct {
     char *font_face;
     double point_size;   /* 1.0pt through 72.0pt and above */
     uint16 font_weight;  /* 100, 200, ... 900 */
+    int16 letter_spacing; /* CSS extra pixels after each character */
+    int16 word_spacing;   /* CSS extra pixels per space */
     void *FE_Data;     /* For the front end to store font IDs */
     struct LO_TextAttr_struct *next; /* to chain in hash table */
     int16 charset;

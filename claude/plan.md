@@ -224,12 +224,10 @@ precisely.
 **Stage 2: layout gaps**, found with the CSS1 test pages
 (`claude/testpages/css1/`, one page per area, green = pass). Seen in the
 guest after Stage 1 (backgrounds and sizes now done, see completed.md):
-`display` (inline/list-item), `vertical-align`,
-`overline`, `word-spacing`/`letter-spacing`, `font-family` (everything
-draws in Times), `oblique`, weights 100/900 and `lighter`, inline
+`display` (inline/list-item), `vertical-align`, inline
 borders and margins, per-side border styles and colours, margin
-collapsing and `margin: auto` don't render; `line-height` spaces only
-the first line; justify indents the first line. Ordered by how
+collapsing and `margin: auto` don't render; justify indents the first
+line. Ordered by how
 much real pages need them: `display:none`; colour, fonts and text
 properties; margins and padding on blocks; `background-color` and
 `background-image` on blocks (today faked by wrapping the block in a

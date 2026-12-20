@@ -1012,29 +1012,6 @@ lo_calc_push_right_for_justify(lo_DocState *state, int32 *remainder)
 	}
 }
 
-#if 0
-PRIVATE void
-lo_add_to_y_for_all_elements_in_line(lo_DocState *state, int32 y_add)
-{
-	LO_Element *tptr;
-
-	if(!state)
-		return;
-
-	tptr = state->line_list;
-
-	while (tptr != NULL)
-	{
-		tptr->lo_any.y_offset += y_add;
-
-		if (tptr->type == LO_CELL)
-		{
-			lo_ShiftCell((LO_CellStruct *)tptr, 0, y_add);
-		}
-		tptr = tptr->lo_any.next;
-	}
-}
-#endif
 
 void
 lo_use_default_doc_background(MWContext *context, lo_DocState *state)
@@ -1229,59 +1206,6 @@ lo_FlushLineList(MWContext *context, lo_DocState *state, uint32 break_type, uint
 		}
 	}
 	*/
-#if 0
-	/* apply line-height stack mods (if exists) */
-	if(state->line_height_stack && state->end_last_line) 
-	{
-		LO_LinefeedStruct *linefeed = (LO_LinefeedStruct*)state->end_last_line;
-		int32 cur_line_height;
-		int32 new_line_height;
-		int32 line_height_diff;
-
-		if(state->line_height == 0)
-		{
-        	int32 new_height = state->text_info.ascent +
-            						state->text_info.descent;
-			int32 new_baseline = state->text_info.ascent;
-
-        	if ((new_height <= 0)&&(state->font_stack != NULL)&&
-            	(state->font_stack->text_attr != NULL))
-			{
-				lo_fillin_text_info(context, state);
-
-            	new_height = state->text_info.ascent + state->text_info.descent;
-				new_baseline = state->text_info.ascent;
-
-			}
-
-			if(new_height <= 0)
-			{
-				new_height = state->default_line_height;
-				new_baseline = state->default_line_height;
-			}
-
-			state->line_height = new_height;
-			state->baseline = new_baseline;
-		}
-
-		cur_line_height = (state->y + state->baseline) - 
-								(linefeed->y + linefeed->baseline);
-
-		new_line_height = state->line_height_stack->height;
-		line_height_diff = new_line_height - cur_line_height;
-
-		/* only allow increasing line heights 
-		 * explicitly disallow negative diffs	
-		 */
-		if(line_height_diff > 0)
-		{
-			lo_add_to_y_for_all_elements_in_line(state, line_height_diff);
-
-			state->baseline += line_height_diff;
-			state->line_height += line_height_diff;
-		}
-	}
-#endif
 
 
 	/*
@@ -7452,6 +7376,71 @@ LO_LayingOut(MWContext * context)
 }
 
 
+/* The layer an element draws in, if any, and its border width. */
+static CL_Layer *
+lo_element_layer(LO_Element *tptr, int32 *border_width)
+{
+	*border_width = 0;
+	switch (tptr->type)
+	{
+	case LO_IMAGE:
+		*border_width = tptr->lo_image.border_width;
+		return tptr->lo_image.layer;
+#ifdef JAVA
+	case LO_JAVA:
+		*border_width = tptr->lo_java.objTag.border_width;
+		return tptr->lo_java.objTag.layer;
+#endif
+#ifdef SHACK
+	case LO_BUILTIN:
+		*border_width = tptr->lo_builtin.border_width;
+		return tptr->lo_builtin.layer;
+#endif
+	case LO_EMBED:
+		*border_width = tptr->lo_embed.objTag.border_width;
+		return tptr->lo_embed.objTag.layer;
+	case LO_FORM_ELE:
+		return tptr->lo_form.layer;
+	default:
+		return NULL;
+	}
+}
+
+/* CSS line-height: the line box is the content's height plus the
+ * leading, half above and half below, so the line's elements move down
+ * by half and the line grows by all of it.
+ */
+static void
+lo_apply_leading(lo_DocState *state)
+{
+	LO_Element *tptr;
+	int32 leading, half;
+
+	if (state->line_height_stack == NULL || state->cur_ele_type == LO_SUBDOC
+	    || state->line_list == NULL || state->line_height <= 0)
+		return;
+	leading = state->line_height_stack->leading;
+	if (state->line_height + leading < 1)
+		leading = 1 - state->line_height;
+	half = leading / 2;
+	for (tptr = state->line_list; tptr != NULL; tptr = tptr->lo_any.next)
+	{
+		CL_Layer *layer;
+		int32 border_width;
+
+		tptr->lo_any.y_offset += half;
+		if (tptr->type == LO_CELL)
+			lo_ShiftCell((LO_CellStruct *)tptr, 0, half);
+		layer = lo_element_layer(tptr, &border_width);
+		if (layer)
+			CL_MoveLayer(layer,
+				tptr->lo_any.x + tptr->lo_any.x_offset + border_width,
+				tptr->lo_any.y + tptr->lo_any.y_offset + border_width);
+	}
+	state->baseline += half;
+	state->line_height += leading;
+}
+
 void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 {
   int32 justification_remainder=0;
@@ -7561,36 +7550,7 @@ void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 		y = tptr->lo_any.y;
 		x_offset = tptr->lo_any.x_offset;
 		y_offset = tptr->lo_any.y_offset;
-
-		switch (tptr->type)
-		  {
-		  case LO_IMAGE:
-		    layer = tptr->lo_image.layer;
-		    border_width = tptr->lo_image.border_width;
-		    break;
-#ifdef JAVA
-		  case LO_JAVA:
-		    layer = tptr->lo_java.objTag.layer;
-		    border_width = tptr->lo_java.objTag.border_width;
-		    break;
-#endif
-#ifdef SHACK
-		  case LO_BUILTIN:
-		    layer = tptr->lo_builtin.layer;
-		    border_width = tptr->lo_builtin.border_width;
-		    break;
-#endif
-		  case LO_EMBED:
-		    layer = tptr->lo_embed.objTag.layer;
-		    border_width = tptr->lo_embed.objTag.border_width;
-		    break;
-		  case LO_FORM_ELE:
-		    layer = tptr->lo_form.layer;
-		    break;
-		  default:
-		    layer = NULL;
-		    break;
-		  }
+		layer = lo_element_layer(tptr, &border_width);
 
 		if (layer)
 		  CL_MoveLayer(layer,
@@ -7631,6 +7591,8 @@ void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 	    state->x += push_right;
 	}
     }
+
+  lo_apply_leading(state);
 }
 
 /* Add line feed to line list, update doc state, and set line height of

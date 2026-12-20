@@ -22,6 +22,7 @@
 #include <string.h>
 #include <Quickdraw.h>
 #include <Fonts.h>
+#include <TextUtils.h>
 #include <Events.h>
 #include <Menus.h>
 #include <TextEdit.h>
@@ -108,6 +109,14 @@ static short font_prop = 20, font_fixed = 22; /* Times, Courier */
 static short size_prop = 14, size_fixed = 14;
 static LO_Color default_bg = { 255, 255, 255 };
 
+#define FACE_CACHE 8
+static struct {
+	char list[64];
+	short id;
+	int mono;
+} face_cache[FACE_CACHE];
+static int face_cache_next;
+
 void qdfe_set_fonts(short prop, short prop_size, short fixed,
 		    short fixed_size)
 {
@@ -115,6 +124,7 @@ void qdfe_set_fonts(short prop, short prop_size, short fixed,
 	size_prop = prop_size;
 	font_fixed = fixed;
 	size_fixed = fixed_size;
+	memset(face_cache, 0, sizeof face_cache);
 }
 
 void qdfe_set_bg(unsigned char r, unsigned char g, unsigned char b)
@@ -124,17 +134,120 @@ void qdfe_set_bg(unsigned char r, unsigned char g, unsigned char b)
 	default_bg.blue = b;
 }
 
+/* An installed font by name, or -1. Font 0 is the system font, which
+ * GetFNum also returns for a name it doesn't know. */
+static short installed_font(const char *name, size_t len)
+{
+	Str255 p, sys;
+	short id;
+
+	if (len == 0 || len > 63)
+		return -1;
+	p[0] = (unsigned char)len;
+	memcpy(p + 1, name, len);
+	GetFNum(p, &id);
+	if (id == 0) {
+		GetFontName(0, sys);
+		if (!EqualString(p, sys, false, false))
+			return -1;
+	}
+	return id;
+}
+
+static int name_is(const char *name, size_t len, const char *lit)
+{
+	return strlen(lit) == len && !strncasecomp(name, lit, (int)len);
+}
+
+/* One font-family entry: a generic family, a metric-compatible stand-in
+ * for a Windows core font, or an installed Mac font. -1 if none. */
+static short family_font(const char *name, size_t len, int *mono)
+{
+	short id;
+
+	*mono = 0;
+	if (name_is(name, len, "serif"))
+		return font_prop;
+	if (name_is(name, len, "sans-serif") || name_is(name, len, "system-ui")
+	    || name_is(name, len, "-apple-system")) {
+		id = installed_font("Helvetica", 9);
+		return id >= 0 ? id : installed_font("Geneva", 6);
+	}
+	if (name_is(name, len, "monospace") || name_is(name, len, "ui-monospace")) {
+		*mono = 1;
+		return font_fixed;
+	}
+	if (name_is(name, len, "cursive") || name_is(name, len, "fantasy"))
+		return font_prop;
+	if (name_is(name, len, "Arial"))
+		return family_font("sans-serif", 10, mono);
+	if (name_is(name, len, "Times New Roman"))
+		return installed_font("Times", 5);
+	if (name_is(name, len, "Courier New") || name_is(name, len, "Courier")) {
+		*mono = 1;
+		return installed_font("Courier", 7);
+	}
+	if (name_is(name, len, "Monaco"))
+		*mono = 1;
+	return installed_font(name, len);
+}
+
+/* The first usable font in a CSS font-family list (layout passes it as
+ * "a,b,c" with quotes gone), or -1. GetFNum walks the font resources,
+ * and text is measured constantly, so lists are cached. */
+
+static short face_font(const char *list, int *mono)
+{
+	const char *p, *e;
+	short id = -1;
+	int i;
+
+	for (i = 0; i < FACE_CACHE; i++)
+		if (face_cache[i].list[0] && !strcmp(face_cache[i].list, list)) {
+			*mono = face_cache[i].mono;
+			return face_cache[i].id;
+		}
+	*mono = 0;
+	for (p = list; *p && id < 0; p = *e ? e + 1 : e) {
+		while (*p == ' ')
+			p++;
+		for (e = p; *e && *e != ','; e++)
+			;
+		{
+			const char *t = e;
+
+			while (t > p && t[-1] == ' ')
+				t--;
+			id = family_font(p, (size_t)(t - p), mono);
+		}
+	}
+	if (strlen(list) < sizeof face_cache[0].list) {
+		i = face_cache_next;
+		face_cache_next = (face_cache_next + 1) % FACE_CACHE;
+		strcpy(face_cache[i].list, list);
+		face_cache[i].id = id;
+		face_cache[i].mono = *mono;
+	}
+	return id;
+}
+
+static short sc_big, sc_small;
+static int sc_on;
+static short sp_letter, sp_word;
+
 static void set_font(const LO_TextAttr *a)
 {
-	short face = 0, size, base;
+	short face = 0, size, base, id = -1;
+	int mono = 0;
 
-	if (a->fontmask & LO_FONT_FIXED) {
-		TextFont(font_fixed);
-		base = size_fixed;
-	} else {
-		TextFont(font_prop);
-		base = size_prop;
+	if (a->font_face)
+		id = face_font(a->font_face, &mono);
+	if (id < 0) {
+		mono = (a->fontmask & LO_FONT_FIXED) != 0;
+		id = mono ? font_fixed : font_prop;
 	}
+	TextFont(id);
+	base = mono ? size_fixed : size_prop;
 	if (a->fontmask & LO_FONT_BOLD)
 		face |= bold;
 	if (a->fontmask & LO_FONT_ITALIC)
@@ -149,6 +262,72 @@ static void set_font(const LO_TextAttr *a)
 	if (size < 6)
 		size = 6;
 	TextSize(size);
+	sc_big = size;
+	sc_small = (short)((size * 7 + 5) / 10);
+	if (sc_small < 6)
+		sc_small = 6;
+	sc_on = (a->fontmask & LO_FONT_SMALLCAPS) != 0;
+	sp_letter = a->letter_spacing;
+	sp_word = a->word_spacing;
+}
+
+/* font-variant: small-caps. QuickDraw has none, so lowercase letters
+ * are drawn as capitals at 70% size (CSS Fonts allows this synthesis).
+ * A letter is lowercase if the Script Manager uppercases it. With
+ * draw FALSE, only measures. Leaves the full size set. */
+static short sc_run(const char *s, short start, short len, int draw)
+{
+	char up[128];
+	short w = 0;
+
+	if (!sc_on) {
+		if (draw)
+			DrawText(s, start, len);
+		return TextWidth(s, start, len);
+	}
+	s += start;
+	while (len > 0) {
+		short n = len > (short)sizeof up ? (short)sizeof up : len, i = 0;
+
+		memcpy(up, s, (size_t)n);
+		UppercaseText(up, n, smSystemScript);
+		while (i < n) {
+			int small = up[i] != s[i];
+			short j = i;
+
+			while (j < n && (up[j] != s[j]) == small)
+				j++;
+			TextSize(small ? sc_small : sc_big);
+			if (draw)
+				DrawText(up, i, (short)(j - i));
+			w = (short)(w + TextWidth(up, i, (short)(j - i)));
+			i = j;
+		}
+		s += n;
+		len = (short)(len - n);
+	}
+	TextSize(sc_big);
+	return w;
+}
+
+static short sc_text(const char *s, short start, short len, int draw)
+{
+	short w;
+	int spaced = sp_letter || sp_word;
+
+	/* letter-spacing and word-spacing: QuickDraw adds them while it
+	 * draws and measures. Cleared again so the window's other text
+	 * (status bar, location field) isn't spaced. */
+	if (spaced) {
+		CharExtra((Fixed)sp_letter * 65536L);
+		SpaceExtra((Fixed)sp_word * 65536L);
+	}
+	w = sc_run(s, start, len, draw);
+	if (spaced) {
+		CharExtra(0);
+		SpaceExtra(0);
+	}
+	return w;
 }
 
 /* QuickDraw italic leans 1 pixel right per 2 rows above the baseline and
@@ -172,7 +351,7 @@ static int qdfe_GetTextInfo(MWContext *cx, LO_TextStruct *text,
 	set_font(text->text_attr);
 	GetFontInfo(&fi);
 	s = (char *)text->text;
-	info->max_width = s ? TextWidth(s, 0, text->text_len) : 0;
+	info->max_width = s ? sc_text(s, 0, (short)text->text_len, 0) : 0;
 	info->ascent = fi.ascent;
 	info->descent = fi.descent;
 	info->lbearing = 0;
@@ -199,8 +378,8 @@ static void qdfe_GetTextFrame(MWContext *cx, LO_TextStruct *text, int32 start,
 	set_font(text->text_attr);
 	GetFontInfo(&fi);
 	if (s && start >= 0 && start <= end && end < text->text_len) {
-		left = TextWidth(s, 0, (short)start);
-		width = TextWidth(s, (short)start, (short)(end - start + 1));
+		left = sc_text(s, 0, (short)start, 0);
+		width = sc_text(s, (short)start, (short)(end - start + 1), 0);
 	}
 	frame->left += left;
 	frame->right = frame->left + width;
@@ -222,10 +401,10 @@ static int qdfe_MeasureText(MWContext *cx, LO_TextStruct *text, short *locs)
 	GetFontInfo(&fi);
 	extra = italic_extra(text->text_attr, &fi);
 	for (i = 0; i < text->text_len; i++)
-		locs[i] = TextWidth(s, 0, i);
+		locs[i] = sc_text(s, 0, (short)i, 0);
 	/* Only the run's end gets the overhang; lines that wrap mid-run end
 	 * at the window edge where it doesn't matter. */
-	locs[i] = TextWidth(s, 0, i) + extra;
+	locs[i] = sc_text(s, 0, (short)i, 0) + extra;
 	return 0;
 }
 
@@ -247,24 +426,31 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 	SetPort(V->port);
 	set_font(text->text_attr);
 	GetFontInfo(&fi);
-	x = (short)(text->x + text->x_offset + TextWidth(s, 0, (short)start));
+	x = (short)(text->x + text->x_offset + sc_text(s, 0, (short)start, 0));
 	base = (short)(text->y + text->y_offset + fi.ascent);
 	/* !no_background: a CSS background-color on an inline element */
 	if (need_bg || !text->text_attr->no_background) {
 		SetRect(&r, x, (short)(text->y + text->y_offset),
-			(short)(x + TextWidth(s, (short)start,
-					      (short)(end - start + 1))),
+			(short)(x + sc_text(s, (short)start,
+				      (short)(end - start + 1), 0)),
 			(short)(text->y + text->y_offset + text->height));
 		fill_rect(&r, &text->text_attr->bg);
 	}
 	set_color(&text->text_attr->fg, 1);
 	MoveTo(x, base);
-	DrawText(s, (short)start, (short)(end - start + 1));
+	(void)sc_text(s, (short)start, (short)(end - start + 1), 1);
 	/* QuickDraw has no strikeout style: rule through the middle of the
 	 * lowercase letters, about a third of the ascent up. */
 	if (text->text_attr->attrmask & LO_ATTR_STRIKEOUT) {
 		short y = (short)(base - (fi.ascent + 1) / 3);
-		short w = TextWidth(s, (short)start, (short)(end - start + 1));
+		short w = sc_text(s, (short)start, (short)(end - start + 1), 0);
+
+		MoveTo(x, y);
+		LineTo((short)(x + w - 1), y);
+	}
+	if (text->text_attr->attrmask & LO_ATTR_OVERLINE) {
+		short y = (short)(base - fi.ascent);
+		short w = sc_text(s, (short)start, (short)(end - start + 1), 0);
 
 		MoveTo(x, y);
 		LineTo((short)(x + w - 1), y);

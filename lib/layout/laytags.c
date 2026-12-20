@@ -3252,6 +3252,79 @@ lo_adjust_border_thickness_for_style(StyleStruct *style_struct, SS_Number *width
 	}
 }
 
+/* letter-spacing or word-spacing in pixels. "normal" is 0; em and ex
+ * use the element's own font, so the font is already pushed. Returns
+ * FALSE if the property isn't set. */
+static Bool
+lo_get_text_spacing(MWContext *context, lo_DocState *state,
+					StyleStruct *style_struct, char *name, int16 *px)
+{
+	char *property = STYLESTRUCT_GetString(style_struct, name);
+	SS_Number *num;
+	double v;
+
+	if(!property)
+		return FALSE;
+	if(!strcasecomp(property, "normal"))
+	{
+		XP_FREE(property);
+		*px = 0;
+		return TRUE;
+	}
+	XP_FREE(property);
+	num = STYLESTRUCT_GetNumber(style_struct, name);
+	if(!num)
+		return FALSE;
+	LO_AdjustSSUnits(num, name, context, state);
+	v = num->value;
+	STYLESTRUCT_FreeSSNumber(style_struct, num);
+	if(v > 1000.0)
+		v = 1000.0;
+	else if(v < -1000.0)
+		v = -1000.0;
+	*px = (int16)(v < 0 ? v - 0.5 : v + 0.5);
+	return TRUE;
+}
+
+/* Inherited like the other font properties, so it rides on the text
+ * attributes. Replaces the font just pushed, or pushes one. */
+static void
+lo_set_text_spacing(MWContext *context, lo_DocState *state,
+					StyleStruct *style_struct, XP_Bool pushed)
+{
+	LO_TextAttr *cur, *attr;
+	LO_TextAttr tmp_attr;
+	int16 letter, word;
+	Bool set;
+
+	if(!state->font_stack || !state->font_stack->text_attr)
+		return;
+	cur = state->font_stack->text_attr;
+	letter = cur->letter_spacing;
+	word = cur->word_spacing;
+	set = lo_get_text_spacing(context, state, style_struct,
+							  LETTERSPACING_STYLE, &letter);
+	set = lo_get_text_spacing(context, state, style_struct,
+							  WORDSPACING_STYLE, &word) || set;
+	if(!set || (letter == cur->letter_spacing && word == cur->word_spacing))
+		return;
+	lo_CopyTextAttr(cur, &tmp_attr);
+	tmp_attr.letter_spacing = letter;
+	tmp_attr.word_spacing = word;
+	attr = lo_FetchTextAttr(state, &tmp_attr);
+	if(!attr)
+		return;
+	if(pushed)
+	{
+		state->font_stack->text_attr = attr;
+	}
+	else
+	{
+		lo_PushFont(state, P_UNKNOWN, attr);
+		STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_FONT, "1", 0);
+	}
+}
+
 PRIVATE
 void
 lo_SetStyleSheetFontProperties(MWContext *context, 
@@ -3405,46 +3478,45 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 	property = STYLESTRUCT_GetString(style_struct, FONTWEIGHT_STYLE);
 	if(property)
 	{
+		/* The weight now. The bold bit is what draws, and HTML's B, TH
+		 * and headings set only that, so it decides; font_weight just
+		 * refines it.
+		 */
+		int32 weight;
+
+		if(tmp_attr.fontmask & LO_FONT_BOLD)
+			weight = tmp_attr.font_weight >= 600 ? tmp_attr.font_weight : 700;
+		else
+			weight = (tmp_attr.font_weight && tmp_attr.font_weight < 600)
+				? tmp_attr.font_weight : 400;
+
 		push_font = TRUE;
 
+		/* bolder and lighter per CSS Fonts 4 */
 		if(!strcasecomp(property, "normal"))
-			tmp_attr.font_weight = 400;
+			weight = 400;
 		else if(!strcasecomp(property, "bold"))
-			tmp_attr.font_weight = 700;
+			weight = 700;
 		else if(!strcasecomp(property, "bolder"))
-		{
-			if(!tmp_attr.font_weight)
-				tmp_attr.font_weight = 400;  /* normal */
-			tmp_attr.font_weight += 100;
-			if(tmp_attr.font_weight < 100)
-				tmp_attr.font_weight = 100;
-		}
-   		else if(!strcasecomp(property, "lighter"))
-		{
-			if(!tmp_attr.font_weight)
-				tmp_attr.font_weight = 400;  /* normal */
-			tmp_attr.font_weight -= 100;
-			if(tmp_attr.font_weight > 900)
-				tmp_attr.font_weight = 900;
-		}
+			weight = weight < 350 ? 400 : weight < 550 ? 700 : 900;
+		else if(!strcasecomp(property, "lighter"))
+			weight = weight < 100 ? weight : weight < 550 ? 100
+				: weight < 750 ? 400 : 700;
 		else
 		{
 			ss_num = STYLESTRUCT_StringToSSNumber(style_struct, property);
 
-			if(ss_num && ss_num->value > 0)
-			{
-				/* normalize value */
-				/* 100, 200, 300, 400, 500, 600, 700, 800, or 900 */
-				uint32 weight = (int32) ss_num->value;
-				weight = weight - (weight % 100);
-
-				if(weight > 0)
-				{
-					tmp_attr.font_weight = (uint16)weight;
-				}
-				STYLESTRUCT_FreeSSNumber(style_struct, ss_num);
-			}
+			if(ss_num && ss_num->value >= 1 && ss_num->value <= 1000)
+				weight = (int32)ss_num->value;
+			STYLESTRUCT_FreeSSNumber(style_struct, ss_num);
 		}
+
+		/* QuickDraw has plain and bold only: 600 and up is bold */
+		tmp_attr.font_weight = (uint16)weight;
+		if(weight >= 600)
+			tmp_attr.fontmask |= LO_FONT_BOLD;
+		else
+			tmp_attr.fontmask &= ~LO_FONT_BOLD;
 
 		XP_FREE(property);
 	}
@@ -3464,8 +3536,20 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 		}
 		else if(!strcasecomp(property, OBLIQUE_STYLE))
 		{
-			/* no oblique property yet */
+			/* QuickDraw's italic is a slanted roman: an oblique */
+			tmp_attr.fontmask |= LO_FONT_ITALIC;
 		}
+		XP_FREE(property);
+		push_font = TRUE;
+	}
+
+	property = STYLESTRUCT_GetString(style_struct, FONTVARIANT_STYLE);
+	if(property)
+	{
+		if(!strcasecomp(property, "small-caps"))
+			tmp_attr.fontmask |= LO_FONT_SMALLCAPS;
+		else
+			tmp_attr.fontmask &= ~LO_FONT_SMALLCAPS;
 		XP_FREE(property);
 		push_font = TRUE;
 	}
@@ -3475,7 +3559,7 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 	{
 		char *token, *end_token;
 			
-		tmp_attr.attrmask &= (~(LO_ATTR_BLINK | LO_ATTR_STRIKEOUT | LO_ATTR_UNDERLINE));
+		tmp_attr.attrmask &= (~(LO_ATTR_BLINK | LO_ATTR_STRIKEOUT | LO_ATTR_UNDERLINE | LO_ATTR_OVERLINE));
 
 		/* parse out separate tokens */
 		token = lo_find_first_style_token(property, &end_token);
@@ -3496,6 +3580,10 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 			else if(!strcasecomp(token, UNDERLINE_STYLE))
 			{
 				tmp_attr.attrmask |= LO_ATTR_UNDERLINE;
+			}
+			else if(!strcasecomp(token, OVERLINE_STYLE))
+			{
+				tmp_attr.attrmask |= LO_ATTR_OVERLINE;
 			}
 			else   
 			{
@@ -3518,6 +3606,7 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 		STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_FONT, "1", 0);
 	}
 
+	lo_set_text_spacing(context, state, style_struct, push_font);
 }
 
 static SS_Number *
@@ -3869,7 +3958,6 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		SS_Number *ss_num=NULL;
 		char *line_height_char_prop;
 		SS_Number *top_margin;
-		int32 line_height_diff = 0;
 
 		line_height_char_prop = STYLESTRUCT_GetString(style_struct, LINE_HEIGHT_STYLE);
 
@@ -3900,35 +3988,15 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			/* adjust line-height for printing */
 			ss_num->value = FEUNITS_Y(ss_num->value, context);
 
-			line_height_diff = ((int32)ss_num->value) - cur_line_height;
-
-#ifndef ALLOW_NEG_MARGINS
-			/* only allow increasing line heights 
-			 * explicitly disallow negative diffs
-			 * NOTE: this is different than an explicit negative line-height.
+			/* the leading, half above and half below every line of the
+			 * element (lo_UpdateStateWhileFlushingLine); it may be
+			 * negative, and then lines overlap, as CSS allows
 			 */
-			if(line_height_diff < 0)
-			{
-				line_height_diff = 0;
-			}
-			else
-#endif
-			{
-				/* push the height onto the line height stack so that it can be used
-				 * at the beginning of every line
-				 * Note: this wont happen if the margin would cause negative spacing.
-				 */
-				lo_PushLineHeight(state, (int32)ss_num->value);
-				STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_LINE_HEIGHT, "1", 0);
-			}
+			lo_PushLineHeight(state, (int32)ss_num->value,
+				(int32)ss_num->value - cur_line_height);
+			STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_LINE_HEIGHT, "1", 0);
 
 			STYLESTRUCT_FreeSSNumber(style_struct, ss_num);
-
-			/* don't apply y offset if we are in the table
-			 * relayout step
-			 */
-			if(!is_table_relayout_begin_dummy_tag)
-				state->y += line_height_diff;
 		}
 
 		top_margin = STYLESTRUCT_GetNumber(style_struct, TOPMARGIN_STYLE);

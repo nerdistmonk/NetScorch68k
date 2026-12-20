@@ -230,6 +230,7 @@ typedef struct lo_ObjectStack_struct {
 
 typedef struct lo_LineHeightStack_struct {
 	int32  height;
+	int32  leading;	/* height less the font's own line height */
 	struct lo_LineHeightStack_struct *next;
 } lo_LineHeightStack;
 
@@ -1034,7 +1035,7 @@ extern lo_ListStack *lo_PopList(lo_DocState *, PA_Tag *);
 extern void lo_PushAlignment(lo_DocState *, intn, int32);
 extern lo_AlignStack *lo_PopAlignment(lo_DocState *);
 
-extern void lo_PushLineHeight(lo_DocState *, int32);
+extern void lo_PushLineHeight(lo_DocState *, int32, int32);
 extern lo_LineHeightStack *lo_PopLineHeight(lo_DocState *);
 
 extern Bool lo_InitDocLists(MWContext *context, lo_DocLists *doc_lists);

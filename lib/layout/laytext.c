@@ -250,6 +250,8 @@ lo_SetDefaultFontAttr(lo_DocState *state, LO_TextAttr *tptr,
 	tptr->FE_Data = NULL;
 	tptr->point_size = 0;
 	tptr->font_weight = 0;
+	tptr->letter_spacing = 0;
+	tptr->word_spacing = 0;
 }
 
 
@@ -340,7 +342,7 @@ lo_PopAlignment(lo_DocState *state)
 }
 
 void
-lo_PushLineHeight(lo_DocState *state, int32 height)
+lo_PushLineHeight(lo_DocState *state, int32 height, int32 leading)
 {
 	lo_LineHeightStack *aptr;
 
@@ -352,6 +354,7 @@ lo_PushLineHeight(lo_DocState *state, int32 height)
 	}
 
 	aptr->height = height;
+	aptr->leading = leading;
 
 	aptr->next = state->line_height_stack;
 	state->line_height_stack = aptr;
@@ -4395,15 +4398,8 @@ void lo_UpdateStateAfterLineBreak( MWContext *context,
 		state->max_width = line_width;
 	}
 
-	/* if LineHeightStack exists use it to offset the new Y value */
-    if(state->cur_ele_type != LO_SUBDOC && state->line_height_stack)
-	{
-		state->y += state->line_height_stack->height;
-	}
-	else
-	{
-		state->y = state->y + state->line_height;
-	}
+	/* line-height's leading is already in line_height */
+	state->y = state->y + state->line_height;
 
 	state->x = state->left_margin;
 	state->width = 0;

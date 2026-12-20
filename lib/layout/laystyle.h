@@ -42,6 +42,9 @@
 #define FONTWEIGHT_STYLE		"fontWeight"
 
 #define FONTSTYLE_STYLE			"fontStyle"
+#define FONTVARIANT_STYLE		"fontVariant"
+#define LETTERSPACING_STYLE		"letterSpacing"
+#define WORDSPACING_STYLE		"wordSpacing"
 #define NORMAL_STYLE			"normal"
 #define ITALIC_STYLE			"italic"
 #define OBLIQUE_STYLE			"oblique"
@@ -68,6 +71,7 @@
 #define UNDERLINE_STYLE 		"underline"
 #define OVERLINE_STYLE  		"overline"
 #define STRIKEOUT_STYLE  		"line-through"
+#define OVERLINE_STYLE  		"overline"
 
 
 /* box properties */
