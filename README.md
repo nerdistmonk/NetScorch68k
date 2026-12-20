@@ -7,6 +7,8 @@ A web browser for 68k Macs running System 7, using a heavily modified NetScape
 engine in it's core along with a large amount of in-house custom code. It is 
 cross-compiled on Linux with the Retro68 GCC toolchain.
 
+![Alt text describing the image](css.png)
+
 ## What it does
 
 NetScorch loads pages over HTTP through Open Transport and draws them with
@@ -15,12 +17,12 @@ QuickDraw. It handles:
 - GIF and JPEG images
 - HTML 3.2 and HTML 4.01 Fully supported as per W3C Specifications
 - HTTP 1.0 and HTTP 1.1 supported
+- CSS 1.X fully supported as per W3C Specifications
 - Gopher and FTP protocols supported
 - Supports multiple windows/basic GUI
 
 Not yet:
 
-- CSS 1.X (in progress now)
 - HTTPS (Milestone 2)
 - bookmarks
 - PNG format
