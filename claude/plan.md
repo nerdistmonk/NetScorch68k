@@ -77,8 +77,37 @@ practice), HTTP/2 and HTTP/3.
 elinks68k (nerdistmonk/elinks68k) already does this on the same machines,
 so we follow it.
 
+Done right from the start: certificate checks and the random pool are in
+from the first HTTPS load, not added afterwards. Order of work:
+
+1. BearSSL in the Mac build and the host harness, warning-free (analyzer
+   and ASan/UBSan too), not position-independent on the Mac.
+2. Trust anchors: a C file from curl's root bundle (`brssl ta`), with a
+   script to regenerate it.
+3. Random pool and seed file; no entropy means no TLS. Time from
+   `BR_USE_UNIX_TIME`.
+4. The netlib glue (record pump, SNI, name and date checks), first in
+   `nethost` on Linux against a local test CA with good, wrong-name,
+   expired and self-signed servers, under ASan/UBSan, plus a stress build
+   that forces short reads and blocked writes (as elinks68k did).
+5. The certificate error page and its "load anyway" choice. Loading
+   anyway trusts that certificate for that host until NetScorch quits
+   (kept in memory only; nothing saved).
+6. On the Mac: the entropy sources, then the exit-test servers in the
+   emulator; handshake times on the IIci and Quadra 650.
+7. Session resumption and connection reuse, measured before and after.
+8. The secure mark, the insecure-image check, secure cookies and the SSL
+   proxy field. An `http:` image on an HTTPS page loads in the clear and
+   drops the page's secure mark (no upgrade to `https:`, which costs a
+   handshake per host). An `https:` image with a bad certificate shows the
+   broken-image icon; only the page itself offers "load anyway".
+9. TLS 1.3 with picotls (below).
+
 - **Library:** BearSSL (MIT), as vendored in elinks68k's
-  `third_party/bearssl`. TLS 1.2 at most; TLS 1.3-only servers fail.
+  `third_party/bearssl`: commit `7bea48e` (2026-04-06), the newest
+  upstream. TLS 1.2 at most; TLS 1.3 comes later, with picotls (below).
+  Rejected: MacSSL (a proof-of-concept Mbed TLS 2 port for CodeWarrior:
+  TLS 1.1, two RSA-CBC suites, one built-in root).
 - **Speed, measured by elinks68k** with the emulator's speed limit on: an
   HTTPS connection with the full certificate chain checked takes about 30 s
   on a IIci and 10 s on a Quadra 650. Session resumption and connection
@@ -101,6 +130,13 @@ so we follow it.
 - An SSL proxy field in the Proxies panel of Preferences.
 - **Licence:** elinks68k's glue code is GPL and can't go into this NPL
   source. We copy BearSSL and the approach, and write our own glue.
+- **TLS 1.3, once the above works:** picotls (MIT) for 1.3, with
+  BearSSL's primitives as its crypto (AES-GCM, ChaCha20-Poly1305,
+  SHA-256/384 for HKDF, X25519, P-256, ECDSA, X.509 chain checks). Try
+  1.3 first, fall back to BearSSL's TLS 1.2. Check that our BearSSL has
+  RSA-PSS, which TLS 1.3 requires. Rejected: Mbed TLS 3 (several times
+  larger, unproven on 68k), wolfSSL (GPL) and a home-made TLS 1.3 client
+  (unreviewed security code).
 
 **Exit test:** as elinks68k's: a test CA with servers for a good
 certificate, a wrong name, an expired one and a self-signed one (an OT
@@ -310,14 +346,9 @@ test list.
 - **HTTPS speed.** About 30 s per new connection on a IIci (elinks68k's
   measurement). A page with images on several hosts multiplies that;
   session resumption and connection reuse are essential, not optional.
-- **TLS 1.3-only servers** can't be reached with BearSSL. They are few, so
-  this may never matter; act only if the site test list shows real failures.
-  If it does: add picotls (MIT) for TLS 1.3 only, with BearSSL's primitives
-  as its crypto (AES-GCM, ChaCha20-Poly1305, SHA-256/384 for HKDF, X25519,
-  P-256, ECDSA, X.509 chain checks). Try 1.3 first, fall back to BearSSL's
-  TLS 1.2. Check that our BearSSL has RSA-PSS, which TLS 1.3 requires.
-  Rejected: Mbed TLS (much larger, unproven on 68k) and a home-made TLS 1.3
-  client (unreviewed security code).
+- **TLS 1.3-only servers** can't be reached until picotls is in
+  (milestone 2's last step). They are few today: in June 2025 Qualys SSL
+  Pulse had 75% of top sites offering 1.3, nearly all still taking 1.2.
 - **Modern pages.** The goal is CSS1 plus a few CSS 2.1 parts (milestone
   3, "CSS"); no flexbox or grid. Pages built on those will look plain,
   and heavy sites may be unusable. The test list defines what must work.
