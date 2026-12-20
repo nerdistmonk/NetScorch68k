@@ -3916,6 +3916,82 @@ lo_border_style_code(char *value)
 	return BORDER_SOLID;
 }
 
+/* each side's border-style and border-color names: top, right, bottom,
+ * left */
+static char *const lo_bstyle_keys[4] = { "borderTopStyle", "borderRightStyle",
+										 "borderBottomStyle", "borderLeftStyle" };
+static char *const lo_bcolor_keys[4] = { "borderTopColor", "borderRightColor",
+										 "borderBottomColor", "borderLeftColor" };
+
+/* TRUE if a side has a border style: its own, else the all-sides one
+ * (also set by script), and not none or hidden */
+PRIVATE Bool
+lo_side_has_border(StyleStruct *style_struct, int side)
+{
+	char *value = STYLESTRUCT_GetString(style_struct, lo_bstyle_keys[side]);
+	Bool rv;
+
+	if(!value)
+		value = STYLESTRUCT_GetString(style_struct, BORDER_STYLE_STYLE);
+	rv = value && strcasecomp(value, "none") && strcasecomp(value, "hidden");
+	XP_FREEIF(value);
+	return rv;
+}
+
+/* As CSS says, a side with no border style has no border whatever its
+ * width, and a styled side with no width is medium. width[] is top,
+ * right, bottom, left; all is the all-sides width. */
+PRIVATE void
+lo_resolve_side_widths(MWContext *context, lo_DocState *state,
+					   StyleStruct *style_struct, SS_Number **width[4],
+					   SS_Number *all)
+{
+	int side;
+
+	for(side = 0; side < 4; side++)
+	{
+		if(!lo_side_has_border(style_struct, side))
+		{
+			if(*width[side])
+				(*width[side])->value = 0;
+			else
+				*width[side] = STYLESTRUCT_StringToSSNumber(style_struct, "0px");
+		}
+		else if(!*width[side] && !all)
+		{
+			*width[side] = STYLESTRUCT_StringToSSNumber(style_struct, "3px");
+			LO_AdjustSSUnits(*width[side], BORDERWIDTH_STYLE, context, state);
+		}
+	}
+}
+
+/* Give a box table each side's own border style and colour; a side
+ * without one keeps the table's. */
+PRIVATE void
+lo_set_side_borders(StyleStruct *style_struct, LO_TableStruct *table_ele)
+{
+	int side;
+
+	for(side = 0; side < 4; side++)
+	{
+		char *value = STYLESTRUCT_GetString(style_struct, lo_bstyle_keys[side]);
+		uint8 red, green, blue;
+
+		if(value)
+			table_ele->border_side_style[side] = lo_border_style_code(value);
+		XP_FREEIF(value);
+
+		value = STYLESTRUCT_GetString(style_struct, lo_bcolor_keys[side]);
+		if(value && LO_ParseStyleSheetRGB(value, &red, &green, &blue))
+		{
+			table_ele->border_side_color[side].red = red;
+			table_ele->border_side_color[side].green = green;
+			table_ele->border_side_color[side].blue = blue;
+		}
+		XP_FREEIF(value);
+	}
+}
+
 PRIVATE int32
 lo_clamp_px(SS_Number *n, int32 max)
 {
@@ -4228,6 +4304,16 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 
 	border_style_value = STYLESTRUCT_GetString(style_struct, BORDER_STYLE_STYLE);
 	border_color_value = STYLESTRUCT_GetString(style_struct, BORDER_COLOR_STYLE);
+	{
+		SS_Number **side_width[4];
+
+		side_width[0] = &bordertopwidth_value;
+		side_width[1] = &borderrightwidth_value;
+		side_width[2] = &borderbottomwidth_value;
+		side_width[3] = &borderleftwidth_value;
+		lo_resolve_side_widths(context, state, style_struct, side_width,
+							   borderwidth_value);
+	}
 
 	/* an inline element (not floated) keeps to the line: its border,
 	 * padding and side margins are laid out with its text, and its width,
@@ -4264,9 +4350,20 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	{
 		use_table_for_box = TRUE;
 
-		/* use a solid border as the default */
+		/* a side with no style has no width by now, so this only
+		 * keeps the table's default bevel away */
 		if(!border_style_value)
 			border_style_value = XP_STRDUP("solid");
+
+		/* the border colour defaults to the element's text colour */
+		if(!border_color_value && state->font_stack)
+		{
+			LO_TextAttr *fattr = state->font_stack->text_attr;
+
+			border_color_value = PR_smprintf("#%02x%02x%02x",
+											 fattr->fg.red, fattr->fg.green,
+											 fattr->fg.blue);
+		}
 	}
 	else if(!inline_box)
 	{
@@ -4646,6 +4743,9 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 
 		if(state->sub_state)
 			state = state->sub_state;
+
+	    if(state->current_table && state->current_table->table_ele)
+			lo_set_side_borders(style_struct, state->current_table->table_ele);
 
 	    if(state->current_table)
 		{

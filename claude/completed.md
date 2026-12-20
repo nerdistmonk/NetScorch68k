@@ -1704,3 +1704,21 @@ the plan, and open issues found along the way are listed in `plan.md`.
     bold, vertical padding, text-align and margin-bottom on a span)
     checked in the emulator; selectors, text, layout and index pages
     unchanged.
+- CSS Stage 2: per-side border styles and colours on blocks.
+  - A box table keeps each side's style and colour (`lo_ele.h`
+    border_side_style/border_side_color, filled from the table's own in
+    `laytable.c`, then from border-top-style, border-left-color and the
+    like in `laytags.c` lo_set_side_borders).
+  - Border defaults now follow CSS (`laytags.c`
+    lo_resolve_side_widths): a side with no style, or `none` or
+    `hidden`, has no border whatever its width (it used to draw solid);
+    a styled side with no width is `medium`, 3px (it used to draw
+    nothing); a block's border with no colour is its text colour (it
+    used to be black). Inline boxes already used the text colour.
+  - The front end (`qdfe.c` qdfe_DisplayTable) draws each side on its
+    own when they differ, keeping the diagonal corners; HTML tables
+    draw as before.
+  - Tests: build and analyzer warning-free; host tests pass;
+    `css1/5-box.html` items 8-18 and new items 24 (double top, dashed
+    right, red groove bottom, no left) and 25-27 (the defaults) checked in the emulator; HTML
+    table, colour/background and index pages unchanged.

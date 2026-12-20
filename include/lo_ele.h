@@ -940,6 +940,9 @@ struct LO_TableStruct_struct {
     int32 alignment;
     LO_Color border_color;
     int32 border_style;
+    /* each side's style and colour: top, right, bottom, left */
+    int32 border_side_style[4];
+    LO_Color border_side_color[4];
     int32 border_width;
     int32 border_top_width;
     int32 border_right_width;

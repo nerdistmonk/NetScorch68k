@@ -730,6 +730,10 @@ static void shade(const LO_Color *c, int light, RGBColor *out)
 /* One band of a border: lines i = 0..n-1 inward from the edge of r, starting
  * at inset `from`. The ends of each line step inward with the neighbouring
  * sides' widths so the corners meet on a diagonal. */
+/* The sides border_band draws, as bits of w[] (1 top, 2 left, 4 bottom,
+ * 8 right), so each side of a box can have its own style and colour. */
+static short band_sides = 0xF;
+
 static void border_band(const Rect *r, short from, short n, const short w[4],
 			const RGBColor *tl, const RGBColor *br)
 {
@@ -737,20 +741,20 @@ static void border_band(const Rect *r, short from, short n, const short w[4],
 
 	for (i = from; i < from + n; i++) {
 		RGBForeColor(tl);
-		if (i < w[0]) { /* top */
+		if (i < w[0] && (band_sides & 1)) { /* top */
 			l = (short)(r->left + i * w[1] / w[0]);
 			rt = (short)(r->right - 1 - i * w[3] / w[0]);
 			MoveTo(l, (short)(r->top + i));
 			LineTo(rt, (short)(r->top + i));
 		}
-		if (i < w[1]) { /* left */
+		if (i < w[1] && (band_sides & 2)) { /* left */
 			t = (short)(r->top + i * w[0] / w[1]);
 			b = (short)(r->bottom - 1 - i * w[2] / w[1]);
 			MoveTo((short)(r->left + i), t);
 			LineTo((short)(r->left + i), b);
 		}
 		RGBForeColor(br);
-		if (i < w[2]) { /* bottom */
+		if (i < w[2] && (band_sides & 4)) { /* bottom */
 			/* the corner pixel is the left side's, if it has one */
 			d = (short)(i * w[1] / w[2]);
 			l = (short)(r->left + d + (w[1] ? 1 : 0));
@@ -758,7 +762,7 @@ static void border_band(const Rect *r, short from, short n, const short w[4],
 			MoveTo(l, (short)(r->bottom - 1 - i));
 			LineTo(rt, (short)(r->bottom - 1 - i));
 		}
-		if (i < w[3]) { /* right */
+		if (i < w[3] && (band_sides & 8)) { /* right */
 			t = (short)(r->top + i * w[0] / w[3] + (w[0] ? 1 : 0));
 			b = (short)(r->bottom - 1 - i * w[2] / w[3]);
 			MoveTo((short)(r->right - 1 - i), t);
@@ -824,8 +828,9 @@ static void draw_border(const Rect *r, const short w[4], int32 style,
 
 static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
 {
+	static const short order[4] = { 0, 3, 2, 1 };
 	Rect r;
-	short w[4];
+	short w[4], i, side;
 
 	USE_VIEW(cx);
 	if (!V->port)
@@ -838,7 +843,27 @@ static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
 	SetRect(&r, (short)(t->x + t->x_offset), (short)(t->y + t->y_offset),
 		(short)(t->x + t->x_offset + t->width),
 		(short)(t->y + t->y_offset + t->height));
-	draw_border(&r, w, t->border_style, &t->border_color);
+	/* the table's sides in w[] order: top, left, bottom, right */
+	for (i = 0; i < 4; i++) {
+		side = order[i];
+		if (t->border_side_style[side] != t->border_side_style[0] ||
+		    t->border_side_color[side].red != t->border_side_color[0].red ||
+		    t->border_side_color[side].green != t->border_side_color[0].green ||
+		    t->border_side_color[side].blue != t->border_side_color[0].blue)
+			break;
+	}
+	if (i == 4) {
+		draw_border(&r, w, t->border_side_style[0],
+			    &t->border_side_color[0]);
+		return;
+	}
+	for (i = 0; i < 4; i++) {
+		side = order[i];
+		band_sides = (short)(1 << i);
+		draw_border(&r, w, t->border_side_style[side],
+			    &t->border_side_color[side]);
+	}
+	band_sides = 0xF;
 }
 
 /* Cells get the inset counterpart of their table's border, in the table's

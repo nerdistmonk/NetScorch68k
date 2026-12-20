@@ -10,6 +10,9 @@ body { margin: 8px }
 .bs { border-top: 4px solid red; border-right: 4px solid green; border-bottom: 4px solid blue; border-left: 4px solid black }
 .bw { border-style: solid; border-width: 1px 4px 8px 12px }
 .bc { border-style: solid; border-width: 4px; border-color: red green blue black }
+.bm { border: 6px solid black; border-top-style: double; border-right-style: dashed; border-bottom: 6px groove #c00; border-left-style: none }
+.dn { border-width: 6px; background: #ddd } .dm { border-style: solid; color: #c00 }
+.dc { color: blue; border: 2px solid }
 .bi { border: 2px solid red; background: #ff8 }
 .bp { border: 2px solid blue; padding: 0 10px; background: #ff8 }
 .mi { margin: 0 30px; background: #ff8 } .nw { width: 240px }
@@ -27,6 +30,10 @@ body { margin: 8px }
 <div class=bs>16 per-side colours r g b k</div>
 <div class=bw>17 widths 1 4 8 12</div>
 <div class=bc>18 border-color 4 values</div>
+<div class=dn>25 border-width but no style: no border</div>
+<div class=dm>26 style only: 3px border in the red text colour</div>
+<div>27 inline <span class=dc>blue span, blue border</span> after</div>
+<div class=bm>24 double top, dashed right, red groove bottom, no left</div>
 <div>19 inline <span class=bi>bordered span</span> after</div>
 <div>21 inline <span class=bp>padding 10px</span> sides</div>
 <div>22 inline <span class=mi>margin 30px</span> sides</div>

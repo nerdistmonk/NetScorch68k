@@ -782,6 +782,9 @@ lo_EndMulticolumn(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	table_ele->border_vert_space = 0;
 	table_ele->border_horiz_space = 0;
     table_ele->border_style = BORDER_NONE;
+	table_ele->border_side_style[0] = table_ele->border_side_style[1] =
+		table_ele->border_side_style[2] = table_ele->border_side_style[3] =
+		BORDER_NONE;
 	table_ele->ele_attrmask = 0;
 	table_ele->sel_start = -1;
 	table_ele->sel_end = -1;

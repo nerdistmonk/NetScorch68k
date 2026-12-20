@@ -5204,6 +5204,12 @@ lo_BeginTableAttributes(MWContext *context,
 		table_ele->border_color.green = green;
 		table_ele->border_color.blue = blue;
 	}
+
+	for (val = 0; val < 4; val++)
+	{
+		table_ele->border_side_style[val] = table_ele->border_style;
+		table_ele->border_side_color[val] = table_ele->border_color;
+	}
 	
 	/*
 	 * Get the extra vertical space parameter.
