@@ -1,13 +1,15 @@
 /* css1.c --- style sheet and style attribute parsing (CSS 2.2 section 4,
  * CSS Syntax 3), CSS1 selectors, media queries, and the cascade.
  *
- * Selectors: type selectors (and *), .class, #id, the descendant
- * combinator and grouping, with :link and :visited. :active, :hover and
- * :focus are valid but never match. :first-line and :first-letter (one
- * colon or two) are kept for CSS1_CascadePseudo; other pseudo-elements are
- * valid but dropped. Anything else (child, sibling, attribute selectors,
- * other pseudo-classes) makes the whole rule invalid, as CSS requires of
- * selectors a browser doesn't support.
+ * Selectors: type selectors (and *), .class, #id, attribute selectors
+ * (CSS2's [a] = ~= |= and CSS3's ^= $= *=, with the i and s flags), the
+ * descendant and child combinators and grouping, with :link and :visited.
+ * :active, :hover and :focus are valid but never match. :first-line and
+ * :first-letter (one colon or two) are kept for CSS1_CascadePseudo; other
+ * pseudo-elements are valid but dropped. Anything else (sibling
+ * combinators, which the tag stack can't see, other pseudo-classes,
+ * namespaces) makes the whole rule invalid, as CSS requires of selectors a
+ * browser doesn't support.
  */
 #include "css1priv.h"
 #include "xp_qsort.h"
@@ -34,11 +36,23 @@ typedef struct {
 #define PC_VISITED	2
 #define PC_NEVER	3
 
+/* how a compound relates to the one to its left */
+#define CB_DESC		0
+#define CB_CHILD	1
+
+/* attribute selector operators */
+#define AO_EXISTS	'E'
+
 typedef struct {
 	const char *tag;	/* lower case, NULL for any */
 	const char *id;		/* NULL for none */
 	const char *cls;	/* "a\0b\0\0", or NULL */
+	/* attribute selectors, each "OFname\0value\0" (O the operator, one
+	 * of E = ~ | ^ $ *, F 'i' to compare the value ignoring case or 's'
+	 * or '-' for the HTML default; name lower case), then a NUL; or NULL */
+	const char *attrs;
 	uint8 pclass;
+	uint8 comb;			/* CB_*: to comp[k + 1], the one on the left */
 } css1_comp;
 
 typedef struct css1_sel css1_sel;
@@ -73,6 +87,8 @@ struct CSS1_Sheets {
 	css1_sel *any;
 	int32 order;
 	int pseudos;		/* the CSS1_FIRST_* bits some rule styles */
+	char **attr_names;	/* the attributes some selector tests */
+	int32 nattrs, asize;
 	CSS1_Sheet **sheets;
 	int32 nsheets, ssize;
 	css1_sel **match;
@@ -577,9 +593,84 @@ sb_put(sbuf *sb, const char *s, int32 len)
 }
 
 typedef struct {
-	int32 tag, id, cls;	/* sbuf offsets, -1 for none */
+	int32 tag, id, cls, attrs;	/* sbuf offsets, -1 for none */
 	uint8 pclass;
+	uint8 comb;			/* CB_*: to the compound on its left */
 } tcomp;
+
+/* An attribute selector at t[*i] ('['), added to *ab: FALSE if it's
+ * invalid. */
+static XP_Bool
+parse_attr_sel(css1_lexer *lx, const css1_tok *t, int32 n, int32 *i, sbuf *ab)
+{
+	int32 k = *i + 1, len;
+	char op = AO_EXISTS, flag = '-';
+	char head[3];
+	char *name;
+	const char *value = "";
+
+	while (k < n && t[k].type == CT_WS)
+		k++;
+	if (k >= n || t[k].type != CT_IDENT)
+		return FALSE;
+	name = CSS1_TEXT(lx, t[k].text);
+	k++;
+	while (k < n && t[k].type == CT_WS)
+		k++;
+	if (k < n && t[k].type == CT_DELIM) {
+		char d = t[k].delim;
+
+		if (d == '=') {
+			op = '=';
+			k++;
+		} else if ((d == '~' || d == '|' || d == '^' || d == '$' || d == '*') &&
+				   k + 1 < n && t[k + 1].type == CT_DELIM && t[k + 1].delim == '=') {
+			op = d;
+			k += 2;
+		} else {
+			return FALSE;	/* a namespace, or junk */
+		}
+		while (k < n && t[k].type == CT_WS)
+			k++;
+		if (k >= n || (t[k].type != CT_IDENT && t[k].type != CT_STRING))
+			return FALSE;
+		value = CSS1_TEXT(lx, t[k].text);
+		k++;
+		while (k < n && t[k].type == CT_WS)
+			k++;
+		if (k < n && t[k].type == CT_IDENT) {
+			const char *f = CSS1_TEXT(lx, t[k].text);
+
+			if (!css1_strcasecmp(f, "i"))
+				flag = 'i';
+			else if (!css1_strcasecmp(f, "s"))
+				flag = 's';
+			else
+				return FALSE;
+			k++;
+			while (k < n && t[k].type == CT_WS)
+				k++;
+		}
+	}
+	if (k >= n || t[k].type != CT_RBRACK)
+		return FALSE;
+	*i = k + 1;
+	len = XP_STRLEN(name);
+	for (k = 0; k < len; k++)
+		if (name[k] >= 'A' && name[k] <= 'Z')
+			name[k] += 'a' - 'A';
+	head[0] = op;
+	head[1] = flag;
+	head[2] = 0;
+	/* sb_put ends each with a NUL: drop the one after "OF" so the name
+	 * follows it */
+	sb_put(ab, head, 2);
+	if (!ab->oom)
+		ab->len--;
+	sb_put(ab, name, len);
+	sb_put(ab, value, XP_STRLEN(value));
+	return !ab->oom;
+}
 
 #define MAX_COMPS 32
 
@@ -612,6 +703,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 	tcomp comps[MAX_COMPS];
 	int32 nc = 0, i = 0, j, a = 0, b = 0, c = 0, size;
 	int pseudo = 0;		/* the pseudo-element, -1 to drop */
+	uint8 comb = CB_DESC;	/* the combinator before the next compound */
 	sbuf sb;
 	css1_sel *sel;
 	char *strs;
@@ -621,14 +713,17 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 	while (i < n) {
 		tcomp *tc;
 		XP_Bool any = FALSE;
-		sbuf cls;
+		sbuf cls, ab;
 
 		if (pseudo || nc >= MAX_COMPS)
 			goto bad;	/* the pseudo-element wasn't last */
 		tc = &comps[nc++];
-		tc->tag = tc->id = tc->cls = -1;
+		tc->tag = tc->id = tc->cls = tc->attrs = -1;
 		tc->pclass = PC_NONE;
+		tc->comb = comb;
+		comb = CB_DESC;
 		XP_MEMSET(&cls, 0, sizeof cls);
+		XP_MEMSET(&ab, 0, sizeof ab);
 		if (t[i].type == CT_IDENT) {
 			char *name = CSS1_TEXT(lx, t[i].text);
 			int32 k, len = XP_STRLEN(name);
@@ -644,8 +739,16 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 			i++;
 			any = TRUE;
 		}
-		while (i < n && t[i].type != CT_WS) {
-			if (t[i].type == CT_HASH && (t[i].flags & CTF_ID)) {
+		while (i < n && t[i].type != CT_WS &&
+			   !(t[i].type == CT_DELIM && t[i].delim == '>')) {
+			if (t[i].type == CT_LBRACK) {
+				if (!parse_attr_sel(lx, t, n, &i, &ab)) {
+					XP_FREEIF(cls.s);
+					XP_FREEIF(ab.s);
+					goto bad;
+				}
+				b++;
+			} else if (t[i].type == CT_HASH && (t[i].flags & CTF_ID)) {
 				const char *id = CSS1_TEXT(lx, t[i].text);
 
 				if (tc->id < 0)
@@ -682,6 +785,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 					break;
 				} else {
 					XP_FREEIF(cls.s);
+					XP_FREEIF(ab.s);
 					goto bad;
 				}
 				if (tc->pclass != PC_NONE && tc->pclass != pc)
@@ -697,25 +801,42 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 				break;
 			} else {
 				XP_FREEIF(cls.s);
+				XP_FREEIF(ab.s);
 				goto bad;
 			}
 			any = TRUE;
 		}
-		if (cls.oom) {
+		if (cls.oom || ab.oom) {
 			XP_FREEIF(cls.s);
+			XP_FREEIF(ab.s);
 			goto bad;
 		}
 		if (cls.len) {
 			tc->cls = sb.len;
 			sb_put(&sb, cls.s, cls.len);	/* with its own NULs, and one more */
 		}
+		if (ab.len) {
+			tc->attrs = sb.len;
+			sb_put(&sb, ab.s, ab.len);
+		}
 		XP_FREEIF(cls.s);
+		XP_FREEIF(ab.s);
 		if (!any)
 			goto bad;
+		/* the combinator: white space, '>', or both */
 		if (i < n) {
-			if (t[i].type != CT_WS)
-				goto bad;
-			i++;
+			XP_Bool child = FALSE;
+
+			while (i < n && (t[i].type == CT_WS ||
+							 (t[i].type == CT_DELIM && t[i].delim == '>' && !child))) {
+				if (t[i].type == CT_DELIM)
+					child = TRUE;
+				i++;
+			}
+			if (i >= n)
+				goto bad;	/* a trailing '>' (white space is trimmed) */
+			if (child)
+				comb = CB_CHILD;
 		}
 	}
 	if (nc == 0 || sb.oom)
@@ -743,7 +864,11 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 		cc->tag = tc->tag >= 0 ? strs + tc->tag : NULL;
 		cc->id = tc->id >= 0 ? strs + tc->id : NULL;
 		cc->cls = tc->cls >= 0 ? strs + tc->cls : NULL;
+		cc->attrs = tc->attrs >= 0 ? strs + tc->attrs : NULL;
 		cc->pclass = tc->pclass;
+		/* comp[j + 1] is tc's left neighbour; tc's own comb says how tc
+		 * relates to it */
+		cc->comb = tc->comb;
 	}
 	XP_FREEIF(sb.s);
 	*out = sel;
@@ -1140,9 +1265,35 @@ CSS1_FreeSheets(CSS1_Sheets *sheets)
 		return;
 	for (i = 0; i < sheets->nsheets; i++)
 		CSS1_FreeSheet(sheets->sheets[i]);
+	for (i = 0; i < sheets->nattrs; i++)
+		XP_FREE(sheets->attr_names[i]);
+	XP_FREEIF(sheets->attr_names);
 	XP_FREEIF(sheets->sheets);
 	XP_FREEIF(sheets->match);
 	XP_FREE(sheets);
+}
+
+static void
+add_attr_name(CSS1_Sheets *sheets, const char *name)
+{
+	int32 i;
+	char *copy;
+
+	for (i = 0; i < sheets->nattrs; i++)
+		if (!XP_STRCMP(sheets->attr_names[i], name))
+			return;
+	if (sheets->nattrs >= sheets->asize) {
+		int32 size = sheets->asize ? sheets->asize * 2 : 4;
+		char **na = (char **)XP_REALLOC(sheets->attr_names, size * sizeof *na);
+
+		if (!na)
+			return;
+		sheets->attr_names = na;
+		sheets->asize = size;
+	}
+	copy = XP_STRDUP(name);
+	if (copy)
+		sheets->attr_names[sheets->nattrs++] = copy;
 }
 
 static void
@@ -1160,6 +1311,16 @@ index_sheet(CSS1_Sheets *sheets, CSS1_Sheet *sheet)
 
 		s->order = sheets->order++;
 		sheets->pseudos |= s->pseudo;
+		for (i = 0; i < s->ncomp; i++) {
+			const char *a = s->comp[i].attrs;
+
+			while (a && *a) {
+				const char *value = a + 2 + XP_STRLEN(a + 2) + 1;
+
+				add_attr_name(sheets, a + 2);
+				a = value + XP_STRLEN(value) + 1;
+			}
+		}
 		if (c->id) {
 			s->ikey = c->id;
 			head = &sheets->idx[IX_ID][hash(c->id, XP_STRLEN(c->id))];
@@ -1205,6 +1366,99 @@ CSS1_AddSheet(CSS1_Sheets *sheets, CSS1_Sheet *sheet)
 /* ---- the cascade ---- */
 
 #define IS_SPACE(c)	((c) == ' ' || (c) == '\t' || (c) == '\n' || (c) == '\r' || (c) == '\f')
+
+/* HTML 4 attributes whose values are compared ignoring case, as the HTML
+ * spec's list says, for [a=v] without a flag */
+static const char *const ci_attrs[] = {
+	"accept", "accept-charset", "align", "alink", "axis", "bgcolor", "charset",
+	"checked", "clear", "codetype", "color", "compact", "declare", "defer",
+	"dir", "direction", "disabled", "enctype", "face", "frame", "hreflang",
+	"http-equiv", "lang", "language", "link", "media", "method", "multiple",
+	"nohref", "noresize", "noshade", "nowrap", "readonly", "rel", "rev",
+	"rules", "scope", "scrolling", "selected", "shape", "target", "text",
+	"type", "valign", "valuetype", "vlink", NULL
+};
+
+static XP_Bool
+value_eq(const char *a, const char *b, int32 len, XP_Bool ci)
+{
+	return ci ? !css1_strncasecmp(a, b, len) : !XP_STRNCMP(a, b, len);
+}
+
+/* An attribute selector (op, flag, name, value) against a tag's
+ * "name\0value\0...\0" list. */
+static XP_Bool
+attr_matches(char op, char flag, const char *name, const char *value, const char *attrs)
+{
+	const char *v = NULL;
+	int32 vlen, len;
+	XP_Bool ci = flag == 'i';
+
+	while (attrs && *attrs) {
+		const char *av = attrs + XP_STRLEN(attrs) + 1;
+
+		if (!XP_STRCMP(attrs, name)) {
+			v = av;
+			break;
+		}
+		attrs = av + XP_STRLEN(av) + 1;
+	}
+	if (!v)
+		return FALSE;
+	if (op == AO_EXISTS)
+		return TRUE;
+	if (flag == '-') {
+		const char *const *p;
+
+		for (p = ci_attrs; *p; p++)
+			if (!XP_STRCMP(*p, name)) {
+				ci = TRUE;
+				break;
+			}
+	}
+	vlen = XP_STRLEN(v);
+	len = XP_STRLEN(value);
+	switch (op) {
+	case '=':
+		return vlen == len && value_eq(v, value, len, ci);
+	case '|':
+		return vlen >= len && value_eq(v, value, len, ci) && (vlen == len || v[len] == '-');
+	case '^':
+		return len && vlen >= len && value_eq(v, value, len, ci);
+	case '$':
+		return len && vlen >= len && value_eq(v + vlen - len, value, len, ci);
+	case '*':
+		if (!len)
+			return FALSE;
+		for (; vlen >= len; v++, vlen--)
+			if (value_eq(v, value, len, ci))
+				return TRUE;
+		return FALSE;
+	case '~':
+		if (!len)
+			return FALSE;
+		for (;;) {
+			const char *e;
+			int32 k;
+
+			while (IS_SPACE(*v))
+				v++;
+			if (!*v)
+				return FALSE;
+			for (e = v; *e && !IS_SPACE(*e); e++)
+				;
+			if (e - v == len && value_eq(v, value, len, ci))
+				return TRUE;
+			/* a space in the value can't match a single word */
+			for (k = 0; k < len; k++)
+				if (IS_SPACE(value[k]))
+					return FALSE;
+			v = e;
+		}
+	default:
+		return FALSE;
+	}
+}
 
 static XP_Bool
 has_class(const char *list, const char *cls)
@@ -1255,29 +1509,52 @@ comp_matches(const css1_comp *c, const TagStruct *tag)
 		for (cls = c->cls; *cls; cls += XP_STRLEN(cls) + 1)
 			if (!has_class(tag->class_name, cls))
 				return FALSE;
+	if (c->attrs) {
+		const char *a = c->attrs;
+
+		while (*a) {
+			const char *name = a + 2, *value = name + XP_STRLEN(name) + 1;
+
+			if (!attr_matches(a[0], a[1], name, value, tag->attrs))
+				return FALSE;
+			a = value + XP_STRLEN(value) + 1;
+		}
+	}
 	return TRUE;
+}
+
+/* comp[k], already matched by the tag at level, and the compounds left
+ * of it. When all the combinators further left are descendant ones the
+ * nearest match can't be wrong, so the backtracking is only for '>'. */
+static XP_Bool
+match_from(const css1_sel *s, int32 k, StyleAndTagStack *stack, int32 level)
+{
+	for (;;) {
+		TagStruct *anc;
+
+		if (k + 1 >= s->ncomp)
+			return TRUE;
+		if (s->comp[k].comb == CB_CHILD) {
+			anc = STYLESTACK_GetTagByIndex(stack, ++level);
+			if (!anc || !comp_matches(&s->comp[k + 1], anc))
+				return FALSE;
+			k++;
+			continue;
+		}
+		for (;;) {
+			anc = STYLESTACK_GetTagByIndex(stack, ++level);
+			if (!anc)
+				return FALSE;
+			if (comp_matches(&s->comp[k + 1], anc) && match_from(s, k + 1, stack, level))
+				return TRUE;
+		}
+	}
 }
 
 static XP_Bool
 sel_matches(const css1_sel *s, StyleAndTagStack *stack, const TagStruct *tag)
 {
-	int32 k, level = 0;
-
-	if (!comp_matches(&s->comp[0], tag))
-		return FALSE;
-	/* descendant combinators only, so matching the nearest ancestor
-	 * each time can't miss a match */
-	for (k = 1; k < s->ncomp; k++) {
-		for (;;) {
-			TagStruct *anc = STYLESTACK_GetTagByIndex(stack, ++level);
-
-			if (!anc)
-				return FALSE;
-			if (comp_matches(&s->comp[k], anc))
-				break;
-		}
-	}
-	return TRUE;
+	return comp_matches(&s->comp[0], tag) && match_from(s, 0, stack, 0);
 }
 
 static void
@@ -1421,6 +1698,13 @@ CSS1_Cascade(CSS1_Sheets *sheets, StyleAndTagStack *stack)
 		return;
 	n = find_matches(sheets, stack, tag, 0);
 	apply_matches(sheets, n, style, 0);
+}
+
+char **
+CSS1_SheetAttrNames(CSS1_Sheets *sheets, int32 *n)
+{
+	*n = sheets ? sheets->nattrs : 0;
+	return sheets ? sheets->attr_names : NULL;
 }
 
 int

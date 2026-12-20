@@ -236,9 +236,17 @@ and `background-attachment` (`fixed` may draw as `scroll`, which CSS1
 allows). Each property's inheritance is checked against the spec
 (done: see completed.md).
 
-**Later, case by case:** cheap, common CSS 2.1 parts once CSS1 is done
-(`*`, `>`, attribute selectors, `display:inline-block`, `position:
-relative`). Not planned: flexbox, grid, transitions, web fonts.
+**Stage 3: cheap, common CSS 2.1 parts** (CSS1 is done; `*` is in). In
+this order, each checked in the host harness and the emulator
+(`css1/10-css21.html`):
+1. ~~The child combinator `>`~~ and 2. ~~attribute selectors~~: done
+   (see completed.md).
+3. `position: relative` with `top`/`left`/`bottom`/`right`: the box's
+   elements move after layout; the flow is untouched.
+4. `display: inline-block`: the box laid out as a one-cell table that
+   sits on the line (shrink-to-fit width, baseline at its bottom).
+Sibling combinators (`+`, `~`) stay invalid: the tag stack has no
+siblings. Not planned: flexbox, grid, transitions, web fonts.
 
 **Measure on the IIci:** parse time and memory for a large modern sheet
 (100 KB or more, mostly rules that match nothing). If it's too slow,

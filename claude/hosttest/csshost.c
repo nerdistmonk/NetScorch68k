@@ -10,10 +10,10 @@
  *                      @imports are filled in from the @files, and it's added
  *   @mq LIST           prints whether the media query list matches
  *   @reset             drops the sheets and the element stack
- *   + TAG [.CLS] [#ID] [:link|:visited] [{DECLS}]
+ *   + TAG [.CLS] [#ID] [[NAME=VALUE]...] [:link|:visited] [{DECLS}]
  *                      pushes an element (with that style attribute) and
  *                      prints the properties it gets; .CLS may be "a b"
- *                      quoted, as .'a b'
+ *                      quoted, as .'a b'; [NAME] is a bare attribute
  *   -                  pops an element
  *   @pseudo first-line|first-letter
  *                      prints the pseudo-element's style for the element
@@ -192,10 +192,25 @@ word(char **p)
 	return need(strndup(s, (size_t)(e - s)));
 }
 
+static char *
+memdup(const char *s, size_t n)
+{
+	char *d = malloc(n);
+
+	if (!d) {
+		fprintf(stderr, "out of memory\n");
+		exit(2);
+	}
+	memcpy(d, s, n);
+	return d;
+}
+
 static void
 push(StyleAndTagStack *stack, char *args)
 {
 	char *name, *cls = NULL, *id = NULL, *attr = NULL;
+	char attrs[512];
+	size_t alen = 0;
 	uint8 link = CSS1_NOT_LINK;
 	char *brace = strchr(args, '{');
 
@@ -219,6 +234,27 @@ push(StyleAndTagStack *stack, char *args)
 			free(cls);
 			cls = word(&args);
 			printf(" .'%s'", cls);
+		} else if (*args == '[') {
+			/* [name] or [name=value], the value up to the ']' */
+			char *e = strchr(args, ']'), *eq;
+
+			if (!e)
+				e = args + strlen(args);
+			eq = memchr(args, '=', (size_t)(e - args));
+			printf(" %.*s%s", (int)(e - args), args, *e ? "]" : "");
+			if (!eq)
+				eq = e;
+			if (alen + (size_t)(e - args) + 2 < sizeof attrs) {
+				memcpy(attrs + alen, args + 1, (size_t)(eq - args - 1));
+				alen += (size_t)(eq - args - 1);
+				attrs[alen++] = 0;
+				if (eq < e) {
+					memcpy(attrs + alen, eq + 1, (size_t)(e - eq - 1));
+					alen += (size_t)(e - eq - 1);
+				}
+				attrs[alen++] = 0;
+			}
+			args = *e ? e + 1 : e;
 		} else if (*args == '#') {
 			args++;
 			free(id);
@@ -237,7 +273,9 @@ push(StyleAndTagStack *stack, char *args)
 	if (attr)
 		printf(" {%s}", attr);
 	printf(":");
-	if (STYLESTACK_PushTag(stack, name, cls, id, link) != PUSH_TAG_SUCCESS) {
+	attrs[alen++] = 0;
+	if (STYLESTACK_PushTag(stack, name, cls, id, link,
+						   alen > 1 ? memdup(attrs, alen) : NULL) != PUSH_TAG_SUCCESS) {
 		printf(" push failed\n");
 		free(attr);
 		return;

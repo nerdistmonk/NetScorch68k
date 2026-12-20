@@ -95,6 +95,7 @@ struct pa_TagTable { char *name; int id; };
  *******************************/
 extern void PA_FreeTag(PA_Tag *);
 extern void PA_FetchRequestedNameValues(PA_Tag *tag, char *namesToFind[], int32 numNamesToFind, char *values[], uint16 win_csid);
+extern void PA_FetchRequestedNameValuesBare(PA_Tag *tag, char *namesToFind[], int32 numNamesToFind, char *values[], uint16 win_csid);
 extern PA_Block PA_FetchParamValue(PA_Tag *, char *, uint16);
 extern int32 PA_FetchAllNameValues(PA_Tag *, char ***, char ***, uint16);
 extern Bool PA_TagHasParams(PA_Tag *);

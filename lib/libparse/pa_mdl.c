@@ -842,8 +842,14 @@ PA_TagHasParams(PA_Tag *tag)
 	return(FALSE);
 }
 
-void
-PA_FetchRequestedNameValues(PA_Tag *tag, char *namesToFind[], int32 numNamesToFind, char *values[], uint16 win_csid)
+/*
+ * The values of the named attributes, in values[] (strdup'd), left NULL
+ * for those the tag doesn't have. With bare, an attribute with no value
+ * gets "". The first of a repeated attribute wins, as in HTML.
+ */
+static void
+pa_fetch_values(PA_Tag *tag, char *namesToFind[], int32 numNamesToFind, char *values[], uint16 win_csid,
+	Bool bare)
 {
 	int32 cnt;
 	char *buf;
@@ -1099,7 +1105,7 @@ PA_FetchRequestedNameValues(PA_Tag *tag, char *namesToFind[], int32 numNamesToFi
 				}
 			}
 
-			if( nameFound == TRUE )
+			if( nameFound == TRUE && values[nameNum] == NULL )
 			{
 
 				/*
@@ -1126,8 +1132,11 @@ PA_FetchRequestedNameValues(PA_Tag *tag, char *namesToFind[], int32 numNamesToFi
 				 * The last parameter should force no
 				 * partial amperstand escapes here.
 				 */
-				pa_ExpandEscapes(tmp_value, vlen, &nlen, TRUE, win_csid);
-				tmp_value[nlen] = '\0';
+				if (tmp_value)
+				{
+					pa_ExpandEscapes(tmp_value, vlen, &nlen, TRUE, win_csid);
+					tmp_value[nlen] = '\0';
+				}
 
 				/*
 				 * Stuff the value into the list, and restore
@@ -1158,13 +1167,26 @@ PA_FetchRequestedNameValues(PA_Tag *tag, char *namesToFind[], int32 numNamesToFi
 		}
 		/*
 		 * Else a name with no value, just a boolean tag.
-		 * No need to do anything
 		 */
-		else
+		else if (bare && nameFound == TRUE && values[nameNum] == NULL)
 		{
+			values[nameNum] = XP_STRDUP("");
 		}
 	}
 	PA_UNLOCK(tag->data);
+}
+
+void
+PA_FetchRequestedNameValues(PA_Tag *tag, char *namesToFind[], int32 numNamesToFind, char *values[], uint16 win_csid)
+{
+	pa_fetch_values(tag, namesToFind, numNamesToFind, values, win_csid, FALSE);
+}
+
+/* As PA_FetchRequestedNameValues, with "" for an attribute with no value */
+void
+PA_FetchRequestedNameValuesBare(PA_Tag *tag, char *namesToFind[], int32 numNamesToFind, char *values[], uint16 win_csid)
+{
+	pa_fetch_values(tag, namesToFind, numNamesToFind, values, win_csid, TRUE);
 }
 
 

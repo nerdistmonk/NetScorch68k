@@ -68,5 +68,6 @@ extern XP_Bool css1_declaration(css1_builder *b, css1_lexer *lx,
 	char *base, CSS1_ResolveFn resolve);
 
 extern int css1_strcasecmp(const char *a, const char *b);
+extern int css1_strncasecmp(const char *a, const char *b, int32 n);
 
 #endif /* CSS1PRIV_H */

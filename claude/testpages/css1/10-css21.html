@@ -1,0 +1,30 @@
+<html><head><title>CSS2.1 selectors</title>
+<style>
+div.t > p { color: green }
+div.t p { color: red }
+div.t > p { color: green }
+ul.u > li > b { color: green }
+ul.u b { color: red }
+ul.u > li > b { color: green }
+div.bt > span em { color: green }
+p[title] { color: green }
+input[type=checkbox] + b { color: red }
+b[data-x] { color: green }
+p[align=center] { color: green }
+a[href$=".pdf"] { color: green; font-weight: bold }
+a[href^="http://10.0.2.2"] { color: green }
+td[align=right] { background: lime }
+p[lang|=en] { color: green }
+p.x[class~=y] { font-style: italic; color: green }
+</style></head><body>
+<div class=t><p>1. Green: div.t &gt; p.</p><blockquote><p>2. Red is right here: grandchild, not a child.</p></blockquote></div>
+<ul class=u><li><b>3. Green: ul &gt; li &gt; b</b></li><li><i><b>4. Red is right here: b inside i</b></i></li></ul>
+<div class=bt><span><p><span><em>5. Green: backtracks to the outer span</em></span></p></span></div>
+<p title="t">6. Green: p[title].</p>
+<p>7. <b data-x>Green: bare b[data-x]</b>, <b>black bold</b></p>
+<p align=CENTER>7b. Green, centred: [align=center] ignores case.</p>
+<p>8. <a href="doc.pdf">green bold link (ends .pdf)</a> and <a href="http://10.0.2.2:8000/">green link (starts http://10.0.2.2)</a></p>
+<table border=1><tr><td align=RIGHT>9. lime cell</td><td>plain cell</td></tr></table>
+<p lang=en-US>10. Green: lang|=en.</p>
+<p class="y x">11. Green italic: .x[class~=y].</p>
+</body></html>

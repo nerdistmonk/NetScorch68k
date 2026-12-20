@@ -71,6 +71,121 @@ a.ext:link { text-decoration: none }
 -
 @reset
 
+# --- CSS2.1 child combinator: '>' with or without spaces, backtracking
+@sheet
+div > p { color: red }
+ul>li>b { font-style: italic }
+div > span b { color: green }
+div > span > b { font-weight: bold }
+section p > b { text-align: center }
+> p { color: lime }
+p > { color: lime }
+p >> b { color: lime }
+@end
++ div
++ p
+-
++ span
++ p
+-
++ i
++ b
+-
+-
++ b
+-
+-
+-
++ ul
++ li
++ b
+-
+-
++ ol
++ li
++ b
+-
+-
+-
+-
++ section
++ div
++ p
++ b
+-
+-
+-
+-
++ div
++ span
++ p
++ span
++ b
+-
+-
+-
+-
+-
+@reset
+
+# --- attribute selectors: [a] = ~= |= ^= $= *=, i, HTML case, specificity
+@sheet
+[title] { margin-top: 1px }
+input[type=text] { color: red }
+input[TYPE="Checkbox"] { color: green }
+a[rel~=next] { text-decoration: underline }
+p[lang|=en] { font-style: italic }
+a[href^="http:"] { color: blue }
+a[href$='.pdf'] { font-weight: bold }
+a[href*=example] { text-align: center }
+a[href^=""] { color: lime }
+div[data=Ab] { color: navy }
+div[data=ab i] { color: purple }
+div[align=LEFT] { text-align: right }
+div[align=LEFT s] { text-align: center }
+p[x][y="1"] { font-size: 30pt }
+p[z=1] { font-size: 40pt }
+p.c { font-size: 20pt }
+[ns|a] { color: lime }
+[a="b" q] { color: lime }
+[a=] { color: lime }
+@end
++ p [title]
+-
++ p [title=hi]
+-
++ input [type=TEXT]
+-
++ input [type=checkbox]
+-
++ a [rel=prev next]
+-
++ a [rel=nextpage]
+-
++ p [lang=en-GB]
+-
++ p [lang=english]
+-
++ p [lang=en]
+-
++ a [href=http://example.com/x.pdf]
+-
++ a [href=ftp://h/x.pdf.txt]
+-
++ div [data=Ab]
+-
++ div [data=AB]
+-
++ div [align=left]
+-
++ p .c [x] [y=1]
+-
++ p .c [x]
+-
++ p [z=1]
+-
+@reset
+
 # --- classes: several on the element and in the selector, duplicates
 @sheet
 .a { color: red }
@@ -89,9 +204,9 @@ p.a.b.a { text-indent: 1em }
 
 # --- invalid selectors drop the whole rule
 @sheet
-p > b, i { color: red }
+p + b, i { color: red }
 p + b { color: red }
-a[href] { color: red }
+a[ns|href] { color: red }
 p:first-child { color: red }
 p:not(.x) { color: red }
 p::selection, i { font-style: italic }

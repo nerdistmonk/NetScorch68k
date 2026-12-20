@@ -371,6 +371,49 @@ LO_CreateStyleSheetDummyTag(PA_Tag *old_tag)
 	return(new_tag);
 }
 
+/*
+ * The tag's attributes some selector tests, packed for TagStruct.attrs
+ * ("name\0value\0...\0"), or NULL if it has none of them.
+ */
+static char *
+lo_fetch_selector_attrs(StyleAndTagStack *stack, PA_Tag *tag, int16 win_csid)
+{
+	int32 n, k, size = 1;
+	char **names = CSS1_SheetAttrNames(SML_GetSheets(stack), &n);
+	char **values;
+	char *packed, *p;
+
+	if(n <= 0)
+		return NULL;
+	values = (char **)XP_CALLOC(n, sizeof(char *));
+	if(!values)
+		return NULL;
+	PA_FetchRequestedNameValuesBare(tag, names, n, values, win_csid);
+	for(k = 0; k < n; k++)
+		if(values[k])
+			size += XP_STRLEN(names[k]) + XP_STRLEN(values[k]) + 2;
+	packed = size > 1 ? (char *)XP_ALLOC(size) : NULL;
+	p = packed;
+	for(k = 0; k < n; k++)
+	{
+		if(values[k] && packed)
+		{
+			int32 len = XP_STRLEN(names[k]) + 1;
+
+			XP_MEMCPY(p, names[k], len);
+			p += len;
+			len = XP_STRLEN(values[k]) + 1;
+			XP_MEMCPY(p, values[k], len);
+			p += len;
+		}
+		XP_FREEIF(values[k]);
+	}
+	if(packed)
+		*p = '\0';
+	XP_FREE(values);
+	return packed;
+}
+
 PUBLIC PushTagStatus
 LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -474,8 +517,9 @@ LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	else
 		tag_name = XP_STRDUP((char*)pa_PrintTagToken((int32)tag->type));
 
-	/* the stack takes over tag_name, class_name and id_name */
-	rv = STYLESTACK_PushTag(stack, tag_name, class_name, id_name, link_state);
+	/* the stack takes over tag_name, class_name, id_name and the attrs */
+	rv = STYLESTACK_PushTag(stack, tag_name, class_name, id_name, link_state,
+		first_letter ? NULL : lo_fetch_selector_attrs(stack, tag, win_csid));
 
 	if(rv == PUSH_TAG_SUCCESS && style_value)
 		CSS1_ApplyStyleAttribute(STYLESTACK_GetStyleByIndex(stack, 0),

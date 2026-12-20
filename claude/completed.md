@@ -1838,3 +1838,29 @@ the plan, and open issues found along the way are listed in `plan.md`.
     cap, nested div, punctuation, PRE, both together, plain floated
     span) and `1-selectors` items 12-13 checked in the emulator;
     5-box, 6-layout, 8-inherit and html4audit unchanged.
+- **CSS 2.1 selectors: `>` and attribute selectors** (`css1.c`).
+  - `>` with or without spaces; matching backtracks only past a `>`
+    (`a > b c` tries each `b` ancestor), so plain descendant chains
+    still take the nearest match.
+  - `[a]`, `=`, `~=`, `|=`, and CSS3's `^=`, `$=`, `*=`, with the `i`
+    and `s` flags; values must be an identifier or a string (so
+    `[y=1]` is invalid, as in CSS). Each adds to specificity b. Values
+    of HTML 4's case-insensitive attributes (`type`, `align`, `lang`,
+    ...) compare ignoring case unless `s` is given. Namespaces
+    (`[ns|a]`) make the rule invalid; sibling combinators stay invalid.
+  - Only attributes some selector names are fetched: `CSS1_Sheets`
+    collects them (`CSS1_SheetAttrNames`), `LO_PushTagOnStyleStack`
+    fetches them with the new `PA_FetchRequestedNameValuesBare` (a
+    bare attribute gets "") and the tag stack keeps them
+    (`TagStruct.attrs`, a new PushTag argument).
+  - Fixed on the way: `PA_FetchRequestedNameValues` leaked the earlier
+    value of a repeated attribute and took the last; now the first
+    wins, as HTML says.
+  - Tests: build and analyzer warning-free, check.sh passes (new child
+    and attribute cases, csshost `+` takes `[name=value]`), csshost
+    clean under ASan/UBSan; `css1/10-css21.html` checked in the
+    emulator (item 3 is red because of the LI bug below);
+    1-selectors and 8-inherit unchanged.
+  - Found: LI, DT and DD are in `lo_IsEmptyTag`, so they're popped off
+    the style stack straight after the tag; `li { color: green }` never
+    reaches the item's text, and `li > b` can't match.

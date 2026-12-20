@@ -29,6 +29,24 @@ css1_strcasecmp(const char *a, const char *b)
 	}
 }
 
+int
+css1_strncasecmp(const char *a, const char *b, int32 n)
+{
+	for (; n > 0; a++, b++, n--) {
+		int ca = (unsigned char)*a, cb = (unsigned char)*b;
+
+		if (ca >= 'A' && ca <= 'Z')
+			ca += 'a' - 'A';
+		if (cb >= 'A' && cb <= 'Z')
+			cb += 'a' - 'A';
+		if (ca != cb)
+			return ca - cb;
+		if (!ca)
+			return 0;
+	}
+	return 0;
+}
+
 void
 css1_lex_init(css1_lexer *lx, const char *buf, int32 len)
 {

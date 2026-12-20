@@ -115,6 +115,7 @@ SML_FreeTagStruct(SML_StyleAndTagStack *self, TagStruct *tag)
 	XP_FREEIF(tag->name);
 	XP_FREEIF(tag->class_name);
 	XP_FREEIF(tag->id);
+	XP_FREEIF(tag->attrs);
 	/* 
 	 * return the TagStruct to the pool
 	 */
@@ -241,14 +242,14 @@ ss_add_to_stack(SML_StyleAndTagStack *self, TagAndStyleAssoc *pair)
 
 PushTagStatus 
 SML_PushTag(SML_StyleAndTagStack *self, char *name, char *class_name, char *id,
-	uint8 link_state)
+	uint8 link_state, char *attrs)
 {
 	TagStruct *new_tag;
 	StyleStruct *ss;
 	TagAndStyleAssoc *assoc;
 
-	/* the tag takes over name, class_name and id; free them if there is
-	 * no tag
+	/* the tag takes over name, class_name, id and attrs; free them if
+	 * there is no tag
 	 */
 	new_tag = self->save_stack ?
 		SML_NewTagStruct(self, name, class_name, id) : NULL;
@@ -257,9 +258,11 @@ SML_PushTag(SML_StyleAndTagStack *self, char *name, char *class_name, char *id,
 		XP_FREEIF(name);
 		XP_FREEIF(class_name);
 		XP_FREEIF(id);
+		XP_FREEIF(attrs);
 		return PUSH_TAG_ERROR;
 	}
 	new_tag->link_state = link_state;
+	new_tag->attrs = attrs;
 
  	ss = STYLESTRUCT_Factory_Create();
 
@@ -433,7 +436,7 @@ const StyleAndTagStackInterface StyleAndTagStack_interface = {
     (void (*)(StyleAndTagStack *self, TagStruct *tag))
 		SML_FreeTagStruct,
     (PushTagStatus (*)(StyleAndTagStack *self, char *name, char *class_name, char *id,
-		uint8 link_state))
+		uint8 link_state, char *attrs))
 		SML_PushTag,
     (void  (*)(StyleAndTagStack *self, char *name))
 		SML_PopTag,

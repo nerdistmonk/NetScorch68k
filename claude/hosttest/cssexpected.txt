@@ -27,6 +27,51 @@ a: marginTop=0px
 a .'ext' :link: color=#0000ff marginTop=0px textDecoration=none
 p #a: marginTop=0px
 reset
+# --- CSS2.1 child combinator: '>' with or without spaces, backtracking
+sheet
+div: (none)
+p: color=#ff0000
+span: (none)
+p: (none)
+i: (none)
+b: color=#008000
+b: color=#008000 fontWeight=bold
+ul: (none)
+li: (none)
+b: fontStyle=italic
+ol: (none)
+li: (none)
+b: (none)
+section: (none)
+div: (none)
+p: color=#ff0000
+b: textAlign=center
+div: (none)
+span: (none)
+p: (none)
+span: (none)
+b: color=#008000
+reset
+# --- attribute selectors: [a] = ~= |= ^= $= *=, i, HTML case, specificity
+sheet
+p [title]: marginTop=1px
+p [title=hi]: marginTop=1px
+input [type=TEXT]: color=#ff0000
+input [type=checkbox]: color=#008000
+a [rel=prev next]: textDecoration=underline
+a [rel=nextpage]: (none)
+p [lang=en-GB]: fontStyle=italic
+p [lang=english]: (none)
+p [lang=en]: fontStyle=italic
+a [href=http://example.com/x.pdf]: color=#0000ff fontWeight=bold textAlign=center
+a [href=ftp://h/x.pdf.txt]: (none)
+div [data=Ab]: color=#800080
+div [data=AB]: color=#800080
+div [align=left]: textAlign=right
+p .'c' [x] [y=1]: fontSize=30pt
+p .'c' [x]: fontSize=20pt
+p [z=1]: (none)
+reset
 # --- classes: several on the element and in the selector, duplicates
 sheet
 p .'a  b a': color=#ff0000 fontStyle=italic fontWeight=bold textIndent=1em
