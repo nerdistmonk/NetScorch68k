@@ -1625,7 +1625,9 @@ il_internal_image(const char *image_url)
 	if (il_icon_table[0]==0)
 		il_setup_icon_table();
 
-	for (i=0; (size_t)i< (sizeof(il_icon_table) / sizeof(il_icon_table[0])); i++)
+	/* The table holds (hash, icon) pairs, so there are half as many entries
+	   as elements. */
+	for (i=0; (size_t)i< (sizeof(il_icon_table) / sizeof(il_icon_table[0])) / 2; i++)
 	{
 		if (il_icon_table[i<<1] == hash)
 		{

@@ -1707,6 +1707,23 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Real HTTPS sites not tried: this sandbox has no internet or DNS.
   - Host check.sh passes (193 loads) in the plain, ASan/UBSan and stress
     builds; host analyzer, Mac and Mac analyzer builds warning-free.
+- **Fix: opening an image directly hung the Mac** (`modules/libimg/src/if.c`).
+  - Opening a JPEG's own URL (not one inside a page) froze the guest on
+    "Reading file...". The image document asks for
+    `internal-external-reconnect:...`, which starts with `i`, so
+    `IL_GetImage` checks it against the built-in icons first
+    (`il_internal_image`).
+  - That loop ran `i` up to the table's length but read
+    `il_icon_table[i<<1]`, past the end. With that undefined behaviour,
+    GCC dropped the bound altogether: the code scanned memory for a
+    matching hash and never stopped (PC sampled at the loop, guest
+    0x24065F2). It now stops at half the length: the table holds
+    (hash, icon) pairs.
+  - Tested in the emulator (Quadra 650, uncapped): baseline and
+    progressive 320x240 JPEGs open directly in about 2.6 s, from the
+    network and from the cache. A 4000x3000 JPEG shows the "out of
+    memory" alert (it needs about 36 MB decoded); after OK, the app
+    carries on. Mac and Mac analyzer builds warning-free.
 
 ## Milestone 3: The modern web, readably
 

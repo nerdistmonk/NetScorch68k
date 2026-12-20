@@ -258,9 +258,14 @@ a new one somewhere else nearby.
   other code called `DebugStr` directly.
 - **An app that quits silently** has usually failed a C `assert`, which ends
   in `exit`.
-- **Hangs:** don't press Command-Option-Escape (by xdotool or AppleBridge):
-  the Force Quit dialog froze the whole guest every time. Use
-  `fntrace.py` (below) to find where the hang starts. To check memory
+- **Hangs:** to see where a hung guest is looping, run `hostpc.py`
+  (below) while it hangs: it reads the PC from the emulator's memory,
+  with no gdb. `fntrace.py` (below) finds where the hang starts.
+  Command-Option-Escape by xdotool (`super+alt+Escape` after
+  `windowactivate`) brings up Force Quit for a hung NetScorch, but the
+  dialog ignores a plain `xdotool click`: hold the button
+  (`mousedown 1`, `sleep 0.5`, `mouseup 1`). Never send it through
+  AppleBridge, which then force-quits its own daemon. To check memory
   without stopping anything, read guest RAM from the host (the mapping
   found as above; the 64 MB one with "NetScorch" as a Pascal string at
   0x910, `CurApName`, is guest 0): `ApplZone` is the long at 0x2AA, its
@@ -327,6 +332,11 @@ Testing section) and find its clone through `$AB_DIR` (default
 - `sampler.py SECONDS INTERVAL [OUT]`: with the emulator started with
   `--gdb-port 1234`, sample the guest's PC and frame chain, to see where
   the CPU goes. Not for timings: sampling slows the IIci about 3x.
+- `hostpc.py [SAMPLES]`: sample the guest's PC and a6 frame chain by
+  reading the emulator's memory from the host (as root). No gdb or
+  `--gdb-port` needed, and the guest keeps running, so it works on a
+  hang already in progress. With the JIT on, a tight loop's PC may be
+  stale; restart with `--gdb-port` (JIT off) if the answer looks wrong.
 - `fnhits.py LOG FUNC...`: with the emulator started with
   `--gdb-port 1234`, break on the named functions' returns and log each
   return value (d0) and caller. Start it at boot, launch NetScorch, then
