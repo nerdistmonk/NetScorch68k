@@ -116,6 +116,8 @@
 #define LIST_ITEM_STYLE			"list-item"
 
 #define LIST_STYLE_TYPE_STYLE		"listStyleType"
+#define LIST_STYLE_IMAGE_STYLE		"listStyleImage"
+#define LIST_STYLE_POSITION_STYLE	"listStylePosition"
 #define WHITESPACE_STYLE		"whiteSpace"
 
 /* layer styles */

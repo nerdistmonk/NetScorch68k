@@ -224,7 +224,7 @@ precisely.
 **Stage 2: layout gaps**, found with the CSS1 test pages
 (`claude/testpages/css1/`, one page per area, green = pass). Seen in the
 guest after Stage 1 (backgrounds and sizes now done, see completed.md):
-none open (inheritance checked too, `css1/8-inherit.html`). Ordered by how
+all of CSS1 is now in (`:first-line`/`:first-letter` last). Inheritance checked (`css1/8-inherit.html`). Ordered by how
 much real pages need them: `display:none`; colour, fonts and text
 properties; margins and padding on blocks; `background-color` and
 `background-image` on blocks (today faked by wrapping the block in a

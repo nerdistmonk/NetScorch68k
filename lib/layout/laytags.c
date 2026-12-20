@@ -36,6 +36,7 @@
 /* style sheet tag stack and style struct */
 #include "stystack.h"
 #include "stystruc.h"
+#include "css1.h"
 
 #include "libmocha.h"
 #include "libevent.h"
@@ -81,6 +82,9 @@
 /* Added to encapsulate code that was previously in six different places in LO_LayoutTag()! */
 static void lo_ProcessFontTag( lo_DocState *state, PA_Tag *tag, int32 fontSpecifier, int32 attrSpecifier );
 static XP_Bool lo_in_rtl_override(lo_DocState *state);
+PRIVATE void lo_SetStyleSheetFontProperties(MWContext *context,
+	lo_DocState *state, StyleStruct *style_struct, PA_Tag *tag,
+	XP_Bool use_background_color);
 
 #ifdef OJI
 #define JAVA_PLUGIN_MIMETYPE "application/x-java-vm"
@@ -682,6 +686,315 @@ lo_CloseHeader(MWContext *context, lo_DocState *state)
 	state->line_height = state->default_line_height;
 }
 
+/*
+ * :first-line and :first-letter. A block's start tag looks their rules
+ * up; what it finds waits in the top state for the block's first text
+ * (a block inside it with none of its own passes them on). That text
+ * starts the first line, whose font goes over the font stack until
+ * lo_FlushLineList ends the line, and its first letter is laid out in a
+ * SPAN of its own, named "::first-letter", that LO_PushTagOnStyleStack
+ * gives the letter's style.
+ */
+void
+lo_ClearPseudoElements(lo_TopState *top_state)
+{
+	if (top_state == NULL)
+		return;
+	if (top_state->pe_line != NULL)
+		STYLESTRUCT_Delete(top_state->pe_line);
+	if (top_state->pe_letter != NULL)
+		STYLESTRUCT_Delete(top_state->pe_letter);
+	top_state->pe_line = NULL;
+	top_state->pe_letter = NULL;
+	if (top_state->fl_state != NULL)
+		lo_EndFirstLine(top_state->fl_state);
+	if (top_state->fl_style != NULL)
+		STYLESTRUCT_Delete(top_state->fl_style);
+	top_state->fl_style = NULL;
+	top_state->fl_state = NULL;
+}
+
+/* A block's first line and first letter can be in it */
+static Bool
+lo_pe_block(StyleStruct *style_struct, PA_Tag *tag)
+{
+	char *display;
+
+	if (style_struct != NULL &&
+		(display = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE)) != NULL)
+	{
+		Bool rv = !strcasecomp(display, "block") ||
+				  !strcasecomp(display, "list-item") ||
+				  !strcasecomp(display, "table-cell") ||
+				  !strcasecomp(display, "table-caption");
+
+		XP_FREE(display);
+		return rv;
+	}
+	switch (tag->type)
+	{
+		case P_PARAGRAPH: case P_DIVISION: case P_HEADER_1:
+		case P_HEADER_2: case P_HEADER_3: case P_HEADER_4:
+		case P_HEADER_5: case P_HEADER_6: case P_UNUM_LIST:
+		case P_NUM_LIST: case P_MENU: case P_DIRECTORY:
+		case P_DESC_LIST: case P_PREFORMAT: case P_LISTING_TEXT:
+		case P_PLAIN_TEXT: case P_BLOCKQUOTE: case P_FORM:
+		case P_ADDRESS: case P_CENTER: case P_FIELDSET:
+		case P_MULTICOLUMN: case P_LIST_ITEM: case P_DESC_TITLE:
+		case P_DESC_TEXT: case P_TABLE_DATA: case P_TABLE_HEADER:
+		case P_CAPTION: case P_BODY:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
+/* style is the pending pseudo-element style *pending now, if it has any
+ * rules */
+static void
+lo_pe_lookup(lo_DocState *state, int pseudo, StyleStruct **pending)
+{
+	StyleAndTagStack *stack = state->top_state->style_stack;
+	StyleStruct *style;
+
+	style = STYLESTRUCT_Factory_Create();
+	if (style == NULL)
+		return;
+	if (CSS1_CascadePseudo(SML_GetSheets(stack), stack, pseudo, style))
+	{
+		if (*pending != NULL)
+			STYLESTRUCT_Delete((*pending));
+		*pending = style;
+	}
+	else
+	{
+		STYLESTRUCT_Delete(style);
+	}
+}
+
+/* For each tag laid out: what it does to the pending pseudo-elements */
+static void
+lo_pe_tag(lo_DocState *state, PA_Tag *tag, StyleStruct *style_struct,
+		  Bool inline_box)
+{
+	lo_TopState *top_state = state->top_state;
+	Bool line, letter;
+	int pseudos;
+
+	if (tag->type == P_TEXT || tag->type == P_UNKNOWN)
+		return;
+	switch (tag->type)
+	{
+		/* the block starts with something not text, or with an empty line */
+		case P_TABLE: case P_HRULE: case P_LINEBREAK:
+			line = letter = TRUE;
+			break;
+		/* things on the line before the text: first-line may still apply */
+		case P_IMAGE: case P_NEW_IMAGE: case P_INPUT: case P_SELECT:
+		case P_TEXTAREA: case P_EMBED: case P_OBJECT: case P_JAVA_APPLET:
+		case P_BUTTON: case P_KEYGEN: case P_IFRAME:
+			line = FALSE;
+			letter = !tag->is_end;
+			break;
+		default:
+			line = letter = (tag->is_end && lo_pe_block(NULL, tag));
+			break;
+	}
+	if (line && top_state->pe_line != NULL)
+	{
+		STYLESTRUCT_Delete(top_state->pe_line);
+		top_state->pe_line = NULL;
+	}
+	if (letter && top_state->pe_letter != NULL)
+	{
+		STYLESTRUCT_Delete(top_state->pe_letter);
+		top_state->pe_letter = NULL;
+	}
+
+	if (tag->is_end || style_struct == NULL || inline_box ||
+		!lo_pe_block(style_struct, tag) ||
+		top_state->style_stack == NULL ||
+		(pseudos = CSS1_SheetPseudos(SML_GetSheets(top_state->style_stack))) == 0)
+	{
+		return;
+	}
+	if (pseudos & CSS1_FIRST_LINE)
+		lo_pe_lookup(state, CSS1_FIRST_LINE, &top_state->pe_line);
+	if (pseudos & CSS1_FIRST_LETTER)
+		lo_pe_lookup(state, CSS1_FIRST_LETTER, &top_state->pe_letter);
+}
+
+/* The first line starts: its font goes on top of the font stack */
+static void
+lo_start_first_line(MWContext *context, lo_DocState *state)
+{
+	lo_TopState *top_state = state->top_state;
+	lo_FontStack *old_top, *fptr;
+	PA_Tag fake_tag;
+
+	if (top_state->fl_state != NULL)
+		lo_EndFirstLine(top_state->fl_state);
+	if (top_state->fl_style != NULL)
+		STYLESTRUCT_Delete(top_state->fl_style);
+	top_state->fl_style = top_state->pe_line;
+	top_state->pe_line = NULL;
+	top_state->fl_state = state;
+
+	XP_MEMSET(&fake_tag, 0, sizeof(fake_tag));
+	fake_tag.type = P_SPAN;
+	old_top = state->font_stack;
+	lo_SetStyleSheetFontProperties(context, state, top_state->fl_style,
+								   &fake_tag, TRUE);
+	for (fptr = state->font_stack; fptr != NULL && fptr != old_top;
+		 fptr = fptr->next)
+	{
+		fptr->tag_type = LO_FIRST_LINE_FONT;
+	}
+}
+
+static void
+lo_pe_text(MWContext *context, lo_DocState *state, char *text, int32 len)
+{
+	char *copy;
+
+	if (len <= 0 || (copy = (char *)XP_ALLOC(len + 1)) == NULL)
+		return;
+	XP_BCOPY(text, copy, len);
+	copy[len] = '\0';
+	if (state->cur_ele_type != LO_TEXT)
+	{
+		lo_FreshText(state);
+		state->cur_ele_type = LO_TEXT;
+	}
+	if (state->preformatted != PRE_TEXT_NO)
+		lo_PreformatedText(context, state, copy);
+	else
+		lo_FormatText(context, state, copy);
+	XP_FREE(copy);
+}
+
+#ifdef XP_MAC
+#define LO_PE_NBSP	0x07
+#else
+#define LO_PE_NBSP	0xA0
+#endif
+
+/* Punctuation, which :first-letter takes with the letter (Mac Roman) */
+static Bool
+lo_pe_punct(unsigned char c)
+{
+	if (c < 0x80)
+		return (c > ' ' && c < 0x7F && !XP_IS_ALPHA(c) && !XP_IS_DIGIT(c) &&
+				XP_STRCHR("$+<=>^`|~", c) == NULL);
+	switch (c)
+	{
+		case 0xA0: case 0xA4: case 0xA5: case 0xA6: case 0xC0: case 0xC1:
+		case 0xC7: case 0xC8: case 0xC9: case 0xD0: case 0xD1: case 0xD2:
+		case 0xD3: case 0xD4: case 0xD5: case 0xDC: case 0xDD: case 0xE0:
+		case 0xE1: case 0xE2: case 0xE3: case 0xE4:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
+static PA_Tag *
+lo_pe_span_tag(Bool is_end)
+{
+	static char span_data[] = NS_STYLE_NAME_ATTR "=\"::first-letter\">";
+	PA_Tag *tag = XP_NEW_ZAP(PA_Tag);
+
+	if (tag == NULL)
+		return(NULL);
+	tag->type = P_SPAN;
+	tag->is_end = is_end;
+	tag->data = (PA_Block)XP_STRDUP(is_end ? ">" : span_data);
+	if (tag->data == NULL)
+	{
+		XP_DELETE(tag);
+		return(NULL);
+	}
+	tag->data_len = (int32)XP_STRLEN((char *)tag->data);
+	tag->true_len = tag->data_len;
+	return(tag);
+}
+
+/*
+ * The text of a text tag, about to be laid out: if it's a block's first,
+ * start its first line, and lay out its first letter in its own box.
+ * TRUE if the text was laid out here.
+ */
+static Bool
+lo_pe_first_text(MWContext *context, lo_DocState *state, char *text)
+{
+	lo_TopState *top_state = state->top_state;
+	char *start, *ptr;
+	int16 charset;
+	PA_Tag *span;
+
+	if (top_state->pe_line == NULL && top_state->pe_letter == NULL)
+		return FALSE;
+	for (ptr = text; *ptr != '\0' && XP_IS_SPACE(*ptr); ptr++)
+		;
+	if (*ptr == '\0')
+		return FALSE;
+	if (top_state->pe_line != NULL)
+		lo_start_first_line(context, state);
+	if (top_state->pe_letter == NULL)
+		return FALSE;
+
+	/* blank space before the letter (all of it in PRE) is laid out first */
+	start = (state->preformatted != PRE_TEXT_NO) ? text : ptr;
+	while (*ptr != '\0' && (XP_IS_SPACE(*ptr) ||
+		   (unsigned char)*ptr == LO_PE_NBSP))
+	{
+		ptr++;
+	}
+	lo_pe_text(context, state, start, (int32)(ptr - start));
+	state = lo_TopSubState(top_state);
+
+	start = ptr;
+	charset = state->font_stack->text_attr->charset;
+	while (*ptr != '\0' && lo_pe_punct((unsigned char)*ptr))
+		ptr++;
+	if (*ptr != '\0' && !XP_IS_SPACE(*ptr))
+	{
+		if (INTL_CharSetType(charset) != SINGLEBYTE)
+		{
+			int32 n = (int32)INTL_CharLen(charset, (unsigned char *)ptr);
+
+			while (n-- > 0 && *ptr != '\0')
+				ptr++;
+		}
+		else
+		{
+			ptr++;
+		}
+		while (*ptr != '\0' && lo_pe_punct((unsigned char)*ptr))
+			ptr++;
+	}
+
+	if ((span = lo_pe_span_tag(FALSE)) != NULL)
+	{
+		lo_LayoutTag(context, state, span);
+		PA_FreeTag(span);
+	}
+	state = lo_TopSubState(top_state);
+	lo_pe_text(context, state, start, (int32)(ptr - start));
+	state = lo_TopSubState(top_state);
+	if ((span = lo_pe_span_tag(TRUE)) != NULL)
+	{
+		lo_LayoutTag(context, state, span);
+		PA_FreeTag(span);
+	}
+	if (top_state->pe_letter != NULL)
+		STYLESTRUCT_Delete(top_state->pe_letter);
+	top_state->pe_letter = NULL;
+	state = lo_TopSubState(top_state);
+	lo_pe_text(context, state, ptr, (int32)XP_STRLEN(ptr));
+	return TRUE;
+}
+
 static void
 lo_process_text_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -746,6 +1059,13 @@ XP_TRACE(("Toss out content in unknown HEAD (%s)\n", tptr));
 				state->top_state->in_head = FALSE;
 				state->top_state->in_body = TRUE;
 			}
+		}
+
+		if (!lo_in_rtl_override(state) &&
+			lo_pe_first_text(context, state, tptr))
+		{
+			PA_UNLOCK(tag->data);
+			return;
 		}
 
 		rev = NULL;
@@ -4867,8 +5187,9 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
         if(tag->type == P_PARAGRAPH)
             state->in_paragraph = TRUE;
 
-		/* after starting a table we must reset all the font properties */
-        lo_SetStyleSheetFontProperties(context, state, style_struct, tag, FALSE);
+		/* the font copied already has this tag's font properties: they
+		 * went on the outer state's font stack first. Applying them again
+		 * would compound a relative font-size. */
 
 	}
 
@@ -4997,18 +5318,25 @@ lo_place_list_marker(MWContext *context, lo_DocState *state,
 	XP_FREEIF(list_type);
 
 	if(type == BULLET_NONE)
-		return;
+	{
+		char *img = STYLESTRUCT_GetString(style_struct, LIST_STYLE_IMAGE_STYLE);
+		Bool has_img = (img && strcasecomp(img, NONE_STYLE));
+
+		XP_FREEIF(img);
+		if(!has_img)
+			return;
+	}
 
 	if(type == BULLET_NUM || type == BULLET_ALPHA_L
 	   || type == BULLET_ALPHA_S || type == BULLET_NUM_L_ROMAN
 	   || type == BULLET_NUM_S_ROMAN)
 	{
-		lo_PlaceBulletStr(context, state);
+		lo_PlaceListMarker(context, state, TRUE);
 		state->list_stack->value++;
 	}
 	else
 	{
-		lo_PlaceBullet(context, state);
+		lo_PlaceListMarker(context, state, FALSE);
 	}
 }
 
@@ -5900,6 +6228,9 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		}
 	}
 
+	if(state->top_state)
+		lo_pe_tag(state, tag, style_struct, inline_box);
+
 	if(tag->type != P_TEXT && tag->type != P_UNKNOWN)
 	{
 		XP_ASSERT(state->top_state);
@@ -6370,12 +6701,12 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				    (bullet_type == BULLET_NUM_L_ROMAN)||
 				    (bullet_type == BULLET_NUM_S_ROMAN))
 				{
-					lo_PlaceBulletStr(context, state);
+					lo_PlaceListMarker(context, state, TRUE);
 					state->list_stack->value++;
 				}
 				else
 				{
-					lo_PlaceBullet(context, state);
+					lo_PlaceListMarker(context, state, FALSE);
 				}
 				state->list_stack->bullet_type = list_type;
 			}

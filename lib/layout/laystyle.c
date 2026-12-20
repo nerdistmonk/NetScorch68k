@@ -380,6 +380,7 @@ LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	PushTagStatus rv;
 	uint8 link_state = CSS1_NOT_LINK;
 	char *buf;
+	XP_Bool first_letter;
 
 	char *tableParams[] = 
 	{
@@ -465,6 +466,9 @@ LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 	XP_FREEIF(href);
 
+	/* the box laytags.c makes for :first-letter */
+	first_letter = tag_name_attr && !XP_STRCMP(tag_name_attr, "::first-letter");
+
 	if(tag_name_attr)
 		tag_name = tag_name_attr;
 	else
@@ -477,6 +481,9 @@ LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		CSS1_ApplyStyleAttribute(STYLESTACK_GetStyleByIndex(stack, 0),
 			style_value, (int32)XP_STRLEN(style_value),
 			state->top_state->base_url, NET_MakeAbsoluteURL);
+	if(rv == PUSH_TAG_SUCCESS && first_letter && state->top_state->pe_letter)
+		CSS1_CopyStyle(state->top_state->pe_letter,
+			STYLESTACK_GetStyleByIndex(stack, 0));
 	XP_FREEIF(style_value);
 
 	return(rv);

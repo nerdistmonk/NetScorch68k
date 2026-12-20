@@ -406,6 +406,10 @@ lo_DisplayImageWithoutCompositor(MWContext *context, LO_ImageStruct *image)
         return;
     }
 
+    /* its fallback bullet draws instead */
+    if (LO_FAILED_MARKER(image))
+        return;
+
     /* lo_internal_image redraws an image that is already on screen. */
     image->ele_attrmask |= LO_ELE_DRAWN;
 

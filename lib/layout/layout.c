@@ -1063,6 +1063,10 @@ lo_FlushLineList(MWContext *context, lo_DocState *state, uint32 break_type, uint
 
 	lo_UpdateStateWhileFlushingLine( context, state );
 
+	/* :first-line's font ends with the line */
+	if (state->top_state->fl_state == state)
+		lo_EndFirstLine(state);
+
 	/*
 	if (state->top_state->nothing_displayed != FALSE) {
 	*/
@@ -3272,6 +3276,9 @@ lo_free_layout_state_data(MWContext *context, lo_DocState *state)
 	{
 		return;
 	}
+
+	if (state->top_state != NULL && state->top_state->fl_state == state)
+		lo_EndFirstLine(state);
 
 	if (state->current_table != NULL)
 	{
@@ -6045,6 +6052,7 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 
 	/* A resize reload parses the page again, style sheets and all. */
 	lo_CSSOrphanLoad(state->top_state);
+	lo_ClearPseudoElements(state->top_state);
 	if (state->top_state->style_stack != 0)
 		STYLESTACK_Delete(state->top_state->style_stack);
 	state->top_state->style_stack = 0;

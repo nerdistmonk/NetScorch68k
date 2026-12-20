@@ -1,0 +1,19 @@
+<html><head><title>CSS1 first-line and first-letter</title>
+<style>
+p.a:first-line { color: green; font-weight: bold }
+p.b:first-letter { color: red; font-size: 300%; float: left }
+div.c:first-line { color: blue }
+p.d:first-letter { color: green; font-size: 200% }
+pre:first-line { color: green }
+p.e:first-line { color: green } p.e:first-letter { color: red; font-size: 200% }
+</style></head><body>
+<p class=a style="width:280px">A first-line with <b>bold closing early</b> and an <em>emphasis that spans the line break into the second line</em> then plain black text.</p>
+<p class=b style="width:280px">Drop cap paragraph: this text should wrap beside a big red floated D at the start of the paragraph for a few lines.</p>
+<div class=c><p style="width:280px">Nested: the first line of the div is this paragraph's first line, which should be blue, then black.</p><p>Second paragraph stays black.</p></div>
+<p class=a></p>
+<p class=d>"(Quoted) letter with punctuation.</p>
+<pre>  preformatted first line green
+second line black</pre>
+<p class=e style="width:280px">Both: a big red B and a green first line that goes on and on to wrap onto a black line.</p>
+<p style="width:280px"><span style="float:left;font-size:300%;color:red">D</span>rop cap from a plain floated span: the same size as the one above.</p>
+</body></html>

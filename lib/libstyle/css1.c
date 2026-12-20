@@ -3,10 +3,11 @@
  *
  * Selectors: type selectors (and *), .class, #id, the descendant
  * combinator and grouping, with :link and :visited. :active, :hover and
- * :focus are valid but never match; a selector with a pseudo-element is
- * valid but dropped (Stage 2). Anything else (child, sibling, attribute
- * selectors, other pseudo-classes) makes the whole rule invalid, as CSS
- * requires of selectors a browser doesn't support.
+ * :focus are valid but never match. :first-line and :first-letter (one
+ * colon or two) are kept for CSS1_CascadePseudo; other pseudo-elements are
+ * valid but dropped. Anything else (child, sibling, attribute selectors,
+ * other pseudo-classes) makes the whole rule invalid, as CSS requires of
+ * selectors a browser doesn't support.
  */
 #include "css1priv.h"
 #include "xp_qsort.h"
@@ -49,6 +50,7 @@ struct css1_sel {
 	int32 spec;
 	int32 order;
 	int32 ncomp;
+	int pseudo;			/* 0, or the CSS1_FIRST_* it styles */
 	css1_comp comp[1];	/* comp[0] is the subject; then its ancestors */
 };
 
@@ -70,6 +72,7 @@ struct CSS1_Sheets {
 	css1_sel *idx[3][NBUCKETS];
 	css1_sel *any;
 	int32 order;
+	int pseudos;		/* the CSS1_FIRST_* bits some rule styles */
 	CSS1_Sheet **sheets;
 	int32 nsheets, ssize;
 	css1_sel **match;
@@ -580,19 +583,24 @@ typedef struct {
 
 #define MAX_COMPS 32
 
-static XP_Bool
+/* A pseudo-element's name after "::": a CSS1_FIRST_* code, -1 for one
+ * that's valid but not supported, 0 for none. */
+static int
 pseudo_element(const char *name)
 {
 	static const char *const known[] = {
-		"first-line", "first-letter", "before", "after", "marker",
-		"selection", "placeholder", NULL
+		"before", "after", "marker", "selection", "placeholder", NULL
 	};
 	int i;
 
+	if (!css1_strcasecmp(name, "first-line"))
+		return CSS1_FIRST_LINE;
+	if (!css1_strcasecmp(name, "first-letter"))
+		return CSS1_FIRST_LETTER;
 	for (i = 0; known[i]; i++)
 		if (!css1_strcasecmp(name, known[i]))
-			return TRUE;
-	return FALSE;
+			return -1;
+	return 0;
 }
 
 /* Builds the selector in t[0..n) (white space kept, but none at the ends):
@@ -603,7 +611,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 {
 	tcomp comps[MAX_COMPS];
 	int32 nc = 0, i = 0, j, a = 0, b = 0, c = 0, size;
-	XP_Bool drop = FALSE;
+	int pseudo = 0;		/* the pseudo-element, -1 to drop */
 	sbuf sb;
 	css1_sel *sel;
 	char *strs;
@@ -615,7 +623,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 		XP_Bool any = FALSE;
 		sbuf cls;
 
-		if (drop || nc >= MAX_COMPS)
+		if (pseudo || nc >= MAX_COMPS)
 			goto bad;	/* the pseudo-element wasn't last */
 		tc = &comps[nc++];
 		tc->tag = tc->id = tc->cls = -1;
@@ -668,7 +676,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 						 !css1_strcasecmp(name, "first-letter") ||
 						 !css1_strcasecmp(name, "before") || !css1_strcasecmp(name, "after")) {
 					/* CSS1/2 pseudo-elements, written with one colon */
-					drop = TRUE;
+					pseudo = pseudo_element(name);
 					c++;
 					i += 2;
 					break;
@@ -683,7 +691,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 				i += 2;
 			} else if (t[i].type == CT_COLON && i + 2 < n && t[i + 1].type == CT_COLON &&
 					   t[i + 2].type == CT_IDENT && pseudo_element(CSS1_TEXT(lx, t[i + 2].text))) {
-				drop = TRUE;
+				pseudo = pseudo_element(CSS1_TEXT(lx, t[i + 2].text));
 				c++;
 				i += 3;
 				break;
@@ -712,7 +720,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 	}
 	if (nc == 0 || sb.oom)
 		goto bad;
-	if (drop) {
+	if (pseudo < 0) {
 		XP_FREEIF(sb.s);
 		return TRUE;
 	}
@@ -725,6 +733,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 	if (sb.len)
 		XP_MEMCPY(strs, sb.s, sb.len);
 	sel->ncomp = nc;
+	sel->pseudo = pseudo;
 	sel->spec = (a > 255 ? 255 : a) << 16 | (b > 255 ? 255 : b) << 8 | (c > 255 ? 255 : c);
 	/* comps were read left to right; comp[0] is the rightmost */
 	for (j = 0; j < nc; j++) {
@@ -1150,6 +1159,7 @@ index_sheet(CSS1_Sheets *sheets, CSS1_Sheet *sheet)
 		css1_sel **head;
 
 		s->order = sheets->order++;
+		sheets->pseudos |= s->pseudo;
 		if (c->id) {
 			s->ikey = c->id;
 			head = &sheets->idx[IX_ID][hash(c->id, XP_STRLEN(c->id))];
@@ -1287,10 +1297,11 @@ add_match(CSS1_Sheets *sheets, int32 *n, css1_sel *s)
 
 static void
 try_bucket(CSS1_Sheets *sheets, int32 *n, css1_sel *s, const char *key, int32 len,
-	StyleAndTagStack *stack, const TagStruct *tag)
+	StyleAndTagStack *stack, const TagStruct *tag, int pseudo)
 {
 	for (; s; s = s->inext)
-		if ((!key || ((int32)XP_STRLEN(s->ikey) == len && !XP_STRNCMP(s->ikey, key, len))) &&
+		if (s->pseudo == pseudo &&
+			(!key || ((int32)XP_STRLEN(s->ikey) == len && !XP_STRNCMP(s->ikey, key, len))) &&
 			sel_matches(s, stack, tag))
 			add_match(sheets, n, s);
 }
@@ -1303,19 +1314,17 @@ by_order(const void *a, const void *b)
 	return x < y ? -1 : x > y;
 }
 
-void
-CSS1_Cascade(CSS1_Sheets *sheets, StyleAndTagStack *stack)
+/* Finds the rules for pseudo-element pseudo (0 for the element itself)
+ * of the tag on top of stack, in sheets->match in cascade order: the
+ * count. */
+static int32
+find_matches(CSS1_Sheets *sheets, StyleAndTagStack *stack, const TagStruct *tag, int pseudo)
 {
-	TagStruct *tag;
-	StyleStruct *style;
-	int32 n = 0, i, j;
+	int32 n = 0, i;
 
-	if (!sheets || !stack || !(tag = STYLESTACK_GetTagByIndex(stack, 0)) ||
-		!(style = STYLESTACK_GetStyleByIndex(stack, 0)))
-		return;
 	if (tag->id)
 		try_bucket(sheets, &n, sheets->idx[IX_ID][hash(tag->id, XP_STRLEN(tag->id))],
-				   tag->id, XP_STRLEN(tag->id), stack, tag);
+				   tag->id, XP_STRLEN(tag->id), stack, tag, pseudo);
 	if (tag->class_name) {
 		const char *c = tag->class_name;
 
@@ -1328,7 +1337,8 @@ CSS1_Cascade(CSS1_Sheets *sheets, StyleAndTagStack *stack)
 				break;
 			for (e = c; *e && !IS_SPACE(*e); e++)
 				;
-			try_bucket(sheets, &n, sheets->idx[IX_CLASS][hash(c, e - c)], c, e - c, stack, tag);
+			try_bucket(sheets, &n, sheets->idx[IX_CLASS][hash(c, e - c)], c, e - c, stack, tag,
+					   pseudo);
 			c = e;
 		}
 	}
@@ -1342,14 +1352,44 @@ CSS1_Cascade(CSS1_Sheets *sheets, StyleAndTagStack *stack)
 
 				lower[i] = ch >= 'A' && ch <= 'Z' ? ch + ('a' - 'A') : ch;
 			}
-			try_bucket(sheets, &n, sheets->idx[IX_TAG][hash(lower, len)], lower, len, stack, tag);
+			try_bucket(sheets, &n, sheets->idx[IX_TAG][hash(lower, len)], lower, len, stack, tag,
+					   pseudo);
 		}
 	}
-	try_bucket(sheets, &n, sheets->any, NULL, 0, stack, tag);
-	if (n == 0)
-		return;
+	try_bucket(sheets, &n, sheets->any, NULL, 0, stack, tag, pseudo);
 	if (n > 1)
 		XP_QSORT(sheets->match, n, sizeof *sheets->match, by_order);
+	return n;
+}
+
+/* The properties CSS 2.2 sections 5.12.1 and 5.12.2 allow on
+ * :first-line; :first-letter also takes float, margins, padding and
+ * borders. */
+static XP_Bool
+pseudo_allows(int pseudo, const char *key)
+{
+	static const char *const line_keys[] = {
+		"backgroundAttachment", "backgroundColor", "backgroundImage",
+		"backgroundPosition", "backgroundRepeat", "clear", "color", "fontFamily",
+		"fontSize", "fontStyle", "fontVariant", "fontWeight", "letterSpacing",
+		"lineHeight", "textDecoration", "textTransform", "verticalAlign",
+		"wordSpacing", NULL
+	};
+	int i;
+
+	for (i = 0; line_keys[i]; i++)
+		if (!XP_STRCMP(key, line_keys[i]))
+			return TRUE;
+	return pseudo == CSS1_FIRST_LETTER &&
+		(!XP_STRCMP(key, "align") || !XP_STRNCMP(key, "margin", 6) ||
+		 !XP_STRNCMP(key, "padding", 7) || !XP_STRNCMP(key, "border", 6));
+}
+
+static void
+apply_matches(CSS1_Sheets *sheets, int32 n, StyleStruct *style, int pseudo)
+{
+	int32 i, j;
+
 	for (i = 0; i < n; i++) {
 		css1_sel *s = sheets->match[i];
 
@@ -1358,8 +1398,65 @@ CSS1_Cascade(CSS1_Sheets *sheets, StyleAndTagStack *stack)
 		for (j = 0; j < s->decls->n; j++) {
 			css1_decl *d = &s->decls->d[j];
 
+			if (pseudo && !pseudo_allows(pseudo, d->key))
+				continue;
 			STYLESTRUCT_SetString(style, (char *)d->key, (char *)d->val,
 								  s->spec | (d->imp ? CSS1_PRIO_IMPORTANT : 0));
+		}
+	}
+}
+
+void
+CSS1_Cascade(CSS1_Sheets *sheets, StyleAndTagStack *stack)
+{
+	TagStruct *tag;
+	StyleStruct *style;
+	int32 n;
+
+	if (!sheets || !stack || !(tag = STYLESTACK_GetTagByIndex(stack, 0)) ||
+		!(style = STYLESTACK_GetStyleByIndex(stack, 0)))
+		return;
+	/* a pseudo-element's box (named "::..."): styled by CSS1_CascadePseudo */
+	if (tag->name && tag->name[0] == ':')
+		return;
+	n = find_matches(sheets, stack, tag, 0);
+	apply_matches(sheets, n, style, 0);
+}
+
+int
+CSS1_SheetPseudos(CSS1_Sheets *sheets)
+{
+	return sheets ? sheets->pseudos : 0;
+}
+
+XP_Bool
+CSS1_CascadePseudo(CSS1_Sheets *sheets, StyleAndTagStack *stack, int pseudo, StyleStruct *style)
+{
+	TagStruct *tag;
+	int32 n;
+
+	if (!sheets || !(sheets->pseudos & pseudo) || !stack || !style ||
+		!(tag = STYLESTACK_GetTagByIndex(stack, 0)))
+		return FALSE;
+	n = find_matches(sheets, stack, tag, pseudo);
+	apply_matches(sheets, n, style, pseudo);
+	return STYLESTRUCT_Count(style) != 0;
+}
+
+void
+CSS1_CopyStyle(StyleStruct *from, StyleStruct *to)
+{
+	const char *key;
+	int32 i;
+
+	if (!from || !to)
+		return;
+	for (i = 0; (key = CSS1_KeyName(i)) != NULL; i++) {
+		char *v = STYLESTRUCT_GetString(from, (char *)key);
+
+		if (v) {
+			STYLESTRUCT_SetString(to, (char *)key, v, CSS1_PRIO_IMPORTANT);
+			XP_FREE(v);
 		}
 	}
 }

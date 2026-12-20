@@ -1637,6 +1637,57 @@ lo_PartialFormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
  *
  * Returns: Nothing.
  *************************************/
+/* LO_ATTR_MARKER or LO_ATTR_MARKER_IN while lo_PlaceMarkerImage formats
+ * a list-style-image marker, else 0. */
+static int32 lo_marker_flags = 0;
+static int lo_marker_type = 0;
+static int32 lo_marker_value = 0;
+
+/* The space between a marker and its list item's text. */
+static int32
+lo_marker_gap(lo_DocState *state)
+{
+	return (state->text_info.ascent + state->text_info.descent) / 2;
+}
+
+/* Places a list-style-image marker (CSS1 5.6.3) as an image with no
+ * border or spacing. The item's own CSS (width, float...) is the
+ * item's, not the marker's, so the style stack is hidden meanwhile. */
+void
+lo_PlaceMarkerImage(MWContext *context, lo_DocState *state, char *url,
+					Bool inside, int type, int32 value)
+{
+	PA_Tag tag;
+	char *data;
+	char *src = lo_ParseStyleSheetURL(url);
+	char quote = (XP_STRCHR(src, '"') != NULL) ? '\'' : '"';
+	int32 len = XP_STRLEN(src) + 32;
+	StyleAndTagStack *hold;
+
+	XP_MEMSET(&tag, 0, sizeof tag);
+	tag.type = P_IMAGE;
+	tag.data = PA_ALLOC(len);
+	if (tag.data == NULL)
+	{
+		state->top_state->out_of_memory = TRUE;
+		return;
+	}
+	PA_LOCK(data, char *, tag.data);
+	sprintf(data, " SRC=%c%s%c BORDER=0>", quote, src, quote);
+	tag.data_len = XP_STRLEN(data);
+	PA_UNLOCK(tag.data);
+
+	hold = state->top_state->style_stack;
+	state->top_state->style_stack = NULL;
+	lo_marker_flags = inside ? LO_ATTR_MARKER_IN : LO_ATTR_MARKER;
+	lo_marker_type = type;
+	lo_marker_value = value;
+	lo_FormatImage(context, state, &tag);
+	lo_marker_flags = 0;
+	state->top_state->style_stack = hold;
+	PA_FREE(tag.data);
+}
+
 void
 lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -1684,6 +1735,9 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 	image->border_vert_space = IMAGE_DEF_VERTICAL_SPACE;
 	image->border_horiz_space = IMAGE_DEF_HORIZONTAL_SPACE;
+	image->image_attr->attrmask |= lo_marker_flags;
+	image->image_attr->marker_type = (int16)lo_marker_type;
+	image->image_attr->marker_value = lo_marker_value;
 
 	if ((image->text_attr != NULL)&&
 		(image->text_attr->attrmask & LO_ATTR_ANCHOR))
@@ -2170,6 +2224,11 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 	image->border_horiz_space = FEUNITS_X(image->border_horiz_space,
 						context);
+	if (lo_marker_flags)
+	{
+		image->border_vert_space = 0;
+		image->border_horiz_space = 0;
+	}
 
 
 	lo_FillInImageGeometry( state, image );
@@ -2529,6 +2588,9 @@ lo_FinishImage(MWContext *context, lo_DocState *state, LO_ImageStruct *image)
 		(LO_Element *)image, baseline_inc);
 
 	lo_UpdateStateAfterImageLayout( state, image, line_inc, baseline_inc );
+
+	if (LO_FAILED_MARKER(image))
+		lo_PlaceMarkerFallback(context, state, image);
 
 	/*
 	state->baseline += (intn) baseline_inc;
@@ -3486,6 +3548,20 @@ void lo_LayoutInflowImage(MWContext *context, lo_DocState *state, LO_ImageStruct
 	int32 line_inc;
 	*/
 
+	/* A failed marker takes no room; its fallback bullet follows it. */
+	if (LO_FAILED_MARKER(image))
+	{
+		image->width = 0;
+		image->height = 0;
+		image->x = state->x;
+		image->y = state->y;
+		image->x_offset = 0;
+		image->y_offset = 0;
+		*line_inc = 0;
+		*baseline_inc = 0;
+		return;
+	}
+
 	/*
 	 * Eventually this will never happen since we always
 	 * have dims here from either the image tag itself or the
@@ -3525,7 +3601,8 @@ void lo_LayoutInflowImage(MWContext *context, lo_DocState *state, LO_ImageStruct
 	 */
 	if ((state->at_begin_line != FALSE)||
 		(state->preformatted == PRE_TEXT_YES)||
-		(state->breakable == FALSE))
+		(state->breakable == FALSE)||
+		(image->image_attr->attrmask & (LO_ATTR_MARKER | LO_ATTR_MARKER_IN)))
 	{
 		line_break = FALSE;
 	}
@@ -3590,6 +3667,24 @@ void lo_LayoutInflowImage(MWContext *context, lo_DocState *state, LO_ImageStruct
 
 	image->x_offset += (int16)image->border_horiz_space;
 	image->y_offset += (int32)image->border_vert_space;
+
+	/* An outside marker hangs in the margin left of the text; with no
+	 * room there it goes inside. */
+	if (image->image_attr->attrmask & LO_ATTR_MARKER)
+	{
+		int32 x = state->x - image_width - lo_marker_gap(state);
+
+		if (x < state->win_left)
+		{
+			image->image_attr->attrmask &= ~LO_ATTR_MARKER;
+			image->image_attr->attrmask |= LO_ATTR_MARKER_IN;
+			image->x = state->x;
+		}
+		else
+		{
+			image->x = x;
+		}
+	}
 }
 
 
@@ -3597,6 +3692,9 @@ void lo_UpdateStateAfterImageLayout( lo_DocState *state, LO_ImageStruct *image, 
 {
 	int32 image_width;
 	int32 x, y;
+
+	if (LO_FAILED_MARKER(image))
+		return;
 	
 	image_width = image->width + (2 * image->border_width) +
 		(2 * image->border_horiz_space);
@@ -3607,11 +3705,16 @@ void lo_UpdateStateAfterImageLayout( lo_DocState *state, LO_ImageStruct *image, 
 	/*
 	 * Clean up state
 	 */
-	state->x = state->x + image->x_offset +
-		image_width - image->border_horiz_space;
+	if (!(image->image_attr->attrmask & LO_ATTR_MARKER))
+		state->x = state->x + image->x_offset +
+			image_width - image->border_horiz_space;
+	if (image->image_attr->attrmask & LO_ATTR_MARKER_IN)
+		state->x += lo_marker_gap(state);
 	state->linefeed_state = 0;
 	state->at_begin_line = FALSE;
-	state->trailing_space = FALSE;
+	/* like a bullet, a marker eats the item's leading space */
+	state->trailing_space =
+		(image->image_attr->attrmask & (LO_ATTR_MARKER | LO_ATTR_MARKER_IN)) != 0;
 	state->cur_ele_type = LO_IMAGE;
 
 	/* Determine the new position of the layer. */

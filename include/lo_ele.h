@@ -155,6 +155,8 @@
 #define LO_ATTR_INLINEINPUTDOTTED    0x00080000
 #define	LO_ATTR_LAYER_BACKDROP       0x00100000
 #define LO_ATTR_OVERLINE    0x00200000
+#define LO_ATTR_MARKER      0x00400000 /* list-style-image marker, outside */
+#define LO_ATTR_MARKER_IN   0x00800000 /* list-style-image marker, inside */
 
 /* LO_TextAttr valign, CSS vertical-align on inline text. valign_px is
  * the raise for SHIFT (sub, super, lengths), else the parent font's
@@ -457,6 +459,7 @@ struct LO_TextStruct_struct {
     intn bullet_type;		/* set to MQUOTE in lo_make_quote_text, and other things in lo_PlaceBulletStr. */
     int16 label;		/* LABEL it is inside (numbered from 1), or 0 */
     int16 title;		/* TITLE that applies (numbered from 1), or 0 */
+    int16 marker_inside;	/* a list marker with list-style-position: inside */
 };
 
 
@@ -482,6 +485,8 @@ struct LO_ImageAttr_struct {
     void *usemap_ptr;	/* private, used by layout only! */
     intn submit_x;		/* for form, last click coord */
     intn submit_y;		/* for form, last click coord */
+    int32 marker_value;	/* list marker: the item's number, and */
+    int16 marker_type;	/* the bullet type to draw if the image fails */
 };
  
 
@@ -920,6 +925,7 @@ struct LO_BulletStruct_struct {
     int16 level;
     int16 sel_start;
     int16 sel_end;
+    int16 inside;		/* list-style-position: inside */
 };
 
 

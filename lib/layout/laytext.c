@@ -3566,11 +3566,179 @@ lo_PushFont(lo_DocState *state, intn tag_type, LO_TextAttr *attr)
 
 
 
+/*
+ * attr was made from the font old_parent; this is it made from new_parent
+ * instead: what attr changed it keeps, the rest comes from new_parent.
+ */
+LO_TextAttr *
+lo_InheritFontChange(lo_DocState *state, LO_TextAttr *attr,
+	LO_TextAttr *old_parent, LO_TextAttr *new_parent)
+{
+	LO_TextAttr tmp_attr;
+	LO_TextAttr *new_attr;
+	int32 same;
+
+	if (attr == NULL || old_parent == NULL || new_parent == NULL ||
+		old_parent == new_parent)
+	{
+		return(attr);
+	}
+	lo_CopyTextAttr(attr, &tmp_attr);
+	if (attr->size == old_parent->size)
+		tmp_attr.size = new_parent->size;
+	same = ~(attr->fontmask ^ old_parent->fontmask);
+	tmp_attr.fontmask = (attr->fontmask & ~same) | (new_parent->fontmask & same);
+	same = ~(attr->attrmask ^ old_parent->attrmask);
+	tmp_attr.attrmask = (attr->attrmask & ~same) | (new_parent->attrmask & same);
+	if (XP_MEMCMP(&attr->fg, &old_parent->fg, sizeof(LO_Color)) == 0)
+		tmp_attr.fg = new_parent->fg;
+	if (XP_MEMCMP(&attr->bg, &old_parent->bg, sizeof(LO_Color)) == 0 &&
+		attr->no_background == old_parent->no_background)
+	{
+		tmp_attr.bg = new_parent->bg;
+		tmp_attr.no_background = new_parent->no_background;
+	}
+	if (attr->font_face == old_parent->font_face ||
+		(attr->font_face != NULL && old_parent->font_face != NULL &&
+		 XP_STRCMP(attr->font_face, old_parent->font_face) == 0))
+	{
+		tmp_attr.font_face = new_parent->font_face;
+	}
+	if (attr->point_size == old_parent->point_size)
+		tmp_attr.point_size = new_parent->point_size;
+	if (attr->font_weight == old_parent->font_weight)
+		tmp_attr.font_weight = new_parent->font_weight;
+	if (attr->letter_spacing == old_parent->letter_spacing)
+		tmp_attr.letter_spacing = new_parent->letter_spacing;
+	if (attr->word_spacing == old_parent->word_spacing)
+		tmp_attr.word_spacing = new_parent->word_spacing;
+	if (attr->valign == old_parent->valign &&
+		attr->valign_px == old_parent->valign_px)
+	{
+		tmp_attr.valign = new_parent->valign;
+		tmp_attr.valign_px = new_parent->valign_px;
+	}
+	new_attr = lo_FetchTextAttr(state, &tmp_attr);
+	return(new_attr != NULL ? new_attr : attr);
+}
+
+/* Remakes the fonts of the entries from fptr down to (not including)
+ * stop, which were made from old_parent, from new_parent: the new font
+ * of fptr. */
+static LO_TextAttr *
+lo_rebase_fonts(lo_DocState *state, lo_FontStack *fptr, lo_FontStack *stop,
+	LO_TextAttr *old_parent, LO_TextAttr *new_parent)
+{
+	LO_TextAttr *my_old_parent = old_parent;
+	LO_TextAttr *my_new_parent = new_parent;
+
+	if (fptr->next != stop)
+	{
+		my_old_parent = fptr->next->text_attr;
+		my_new_parent = lo_rebase_fonts(state, fptr->next, stop,
+										old_parent, new_parent);
+	}
+	fptr->text_attr = lo_InheritFontChange(state, fptr->text_attr,
+										   my_old_parent, my_new_parent);
+	return(fptr->text_attr);
+}
+
+/*
+ * The first line of a block is over: its :first-line font stack entries
+ * go, and the fonts pushed on them since are remade without them. Text
+ * still being laid out from an old style text block goes on in the new
+ * font.
+ */
+void
+lo_EndFirstLine(lo_DocState *state)
+{
+	lo_TopState *top_state;
+	lo_FontStack *fptr, *prev, *first, *below;
+	LO_TextAttr *old_top, *old_parent;
+
+	if (state == NULL || (top_state = state->top_state) == NULL ||
+		top_state->fl_state != state)
+	{
+		return;
+	}
+	if (top_state->fl_style != NULL)
+		STYLESTRUCT_Delete(top_state->fl_style);
+	top_state->fl_style = NULL;
+	top_state->fl_state = NULL;
+
+	prev = NULL;
+	for (fptr = state->font_stack; fptr != NULL &&
+		 fptr->tag_type != LO_FIRST_LINE_FONT; fptr = fptr->next)
+	{
+		prev = fptr;
+	}
+	if (fptr == NULL)
+		return;
+	old_top = state->font_stack->text_attr;
+	first = fptr;
+	old_parent = first->text_attr;
+	while (fptr->next != NULL && fptr->next->tag_type == LO_FIRST_LINE_FONT)
+		fptr = fptr->next;
+	below = fptr->next;
+	if (below == NULL)
+		return;	/* can't happen: the default font is under them */
+	fptr->next = NULL;
+	while (first != NULL)
+	{
+		fptr = first;
+		first = first->next;
+		XP_DELETE(fptr);
+	}
+	if (prev == NULL)
+	{
+		state->font_stack = below;
+	}
+	else
+	{
+		prev->next = below;
+		lo_rebase_fonts(state, state->font_stack, below, old_parent,
+						below->text_attr);
+	}
+
+	if (state->cur_text_block != NULL &&
+		!lo_UseBreakTable(state->cur_text_block) &&
+		state->cur_text_block->text_attr == old_top)
+	{
+		state->cur_text_block->text_attr = state->font_stack->text_attr;
+	}
+}
+
 LO_TextAttr *
 lo_PopFont(lo_DocState *state, intn tag_type)
 {
 	LO_TextAttr *attr;
 	lo_FontStack *fptr;
+
+	/*
+	 * :first-line's entries stay on top: pop what's under them, and
+	 * remake them from what's left.
+	 */
+	if ((state->font_stack != NULL)&&
+		(state->font_stack->tag_type == LO_FIRST_LINE_FONT))
+	{
+		lo_FontStack *first, *last;
+		LO_TextAttr *old_parent;
+
+		first = state->font_stack;
+		for (last = first; last->next != NULL &&
+			 last->next->tag_type == LO_FIRST_LINE_FONT; last = last->next)
+			;
+		if (last->next == NULL || last->next->next == NULL)
+			return(NULL);
+		old_parent = last->next->text_attr;
+		state->font_stack = last->next;
+		attr = lo_PopFont(state, tag_type);
+		last->next = state->font_stack;
+		state->font_stack = first;
+		lo_rebase_fonts(state, first, last->next, old_parent,
+						last->next->text_attr);
+		return(attr);
+	}
 
 	/*
 	 * This should never happen, but we are patching a
@@ -3688,6 +3856,101 @@ XP_TRACE(("Popped too many fonts!\n"));
 	}
 }
 
+/* An inherited list property: the innermost open element that sets it
+ * (CSS1 5.6). Caller frees. */
+static char *
+lo_list_style_inherited(lo_DocState *state, char *key)
+{
+	StyleStruct *ss;
+	char *val;
+	int32 i;
+
+	if(!state->top_state || !state->top_state->style_stack)
+		return NULL;
+	for(i = 0; (ss = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, i)) != NULL; i++)
+	{
+		val = STYLESTRUCT_GetString(ss, key);
+		if(val)
+			return val;
+	}
+	return NULL;
+}
+
+static Bool
+lo_marker_inside(lo_DocState *state)
+{
+	char *pos = lo_list_style_inherited(state, LIST_STYLE_POSITION_STYLE);
+	Bool inside = (pos && !strcasecomp(pos, "inside"));
+
+	XP_FREEIF(pos);
+	return inside;
+}
+
+/* The list's bullet type, or the item's own list-style-type. */
+static int
+lo_marker_type(lo_DocState *state, Bool numbered)
+{
+	int type = state->list_stack->bullet_type;
+
+	if(state->top_state && state->top_state->style_stack)
+	{
+		StyleStruct *ss = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+		char *prop = ss ? STYLESTRUCT_GetString(ss, LIST_STYLE_TYPE_STYLE) : NULL;
+
+		if(prop)
+		{
+			type = lo_list_bullet_type(prop, numbered ? P_NUM_LIST : P_UNUM_LIST);
+			XP_FREE(prop);
+		}
+	}
+	return type;
+}
+
+static void lo_place_bullet(MWContext *, lo_DocState *, int type, Bool inside);
+static void lo_place_bullet_str(MWContext *, lo_DocState *, int type,
+								int32 value, Bool inside);
+
+/* Places a list item's marker: its list-style-image if it has one,
+ * else the bullet or number. */
+void
+lo_PlaceListMarker(MWContext *context, lo_DocState *state, Bool numbered)
+{
+	char *img = lo_list_style_inherited(state, LIST_STYLE_IMAGE_STYLE);
+
+	if(img && strcasecomp(img, NONE_STYLE))
+	{
+		lo_PlaceMarkerImage(context, state, img, lo_marker_inside(state),
+							lo_marker_type(state, numbered),
+							state->list_stack->value);
+		XP_FREE(img);
+		return;
+	}
+	XP_FREEIF(img);
+	if(numbered)
+		lo_PlaceBulletStr(context, state);
+	else
+		lo_PlaceBullet(context, state);
+}
+
+/* A marker image failed, so CSS1 5.6.3 says the list-style-type is
+ * used: place that, where the image would have gone. */
+void
+lo_PlaceMarkerFallback(MWContext *context, lo_DocState *state,
+					   LO_ImageStruct *image)
+{
+	int type = image->image_attr->marker_type;
+	Bool inside = (image->image_attr->attrmask & LO_ATTR_MARKER_IN) != 0;
+
+	if(type == BULLET_NONE)
+		return;
+	if(type == BULLET_NUM || type == BULLET_ALPHA_L || type == BULLET_ALPHA_S
+	   || type == BULLET_NUM_L_ROMAN || type == BULLET_NUM_S_ROMAN)
+		lo_place_bullet_str(context, state, type,
+							image->image_attr->marker_value, inside);
+	else
+		lo_place_bullet(context, state, type, inside);
+}
+
 void
 lo_FormatBullet(MWContext *context, lo_DocState *state,
 				LO_BulletStruct *bullet,
@@ -3745,7 +4008,10 @@ lo_FormatBullet(MWContext *context, lo_DocState *state,
     if(bullet->bullet_size < 1)
 	  bullet->bullet_size = MIN_BULLET_SIZE;
 
-	bullet->x = state->x - (2 * bullet->bullet_size);
+	if (bullet->inside)
+		bullet->x = state->x;
+	else
+		bullet->x = state->x - (2 * bullet->bullet_size);
 	if (bullet->x < state->win_left)
 	{
 		bullet->x = state->win_left;
@@ -3782,7 +4048,12 @@ lo_UpdateStateAfterBullet(MWContext * context, lo_DocState *state,
  */
 	state->at_begin_line = TRUE;
 	state->cur_ele_type = LO_BULLET;
-	if (bullet->x == state->win_left)
+	if (bullet->inside)
+	{
+		if (bullet->bullet_type != BULLET_NONE)
+			state->x += 2 * bullet->width;
+	}
+	else if (bullet->x == state->win_left)
 	{
 		state->x += (bullet->x_offset + (2 * bullet->width));
 	}
@@ -3809,6 +4080,13 @@ lo_UpdateStateAfterBullet(MWContext * context, lo_DocState *state,
 
 void
 lo_PlaceBullet(MWContext *context, lo_DocState *state)
+{
+	lo_place_bullet(context, state, lo_marker_type(state, FALSE),
+					lo_marker_inside(state));
+}
+
+static void
+lo_place_bullet(MWContext *context, lo_DocState *state, int type, Bool inside)
 {
 	LO_BulletStruct *bullet = NULL;
 	int32 line_height, baseline;
@@ -3837,29 +4115,10 @@ lo_PlaceBullet(MWContext *context, lo_DocState *state)
 
 	bullet->level = state->list_stack->level;
 
-	bullet->bullet_type = state->list_stack->bullet_type;
-
-    /* try and get a bullet type from style sheets */
-    if(state && state->top_state && state->top_state->style_stack)
-    {
-        StyleStruct *style_struct = STYLESTACK_GetStyleByIndex(
-                                            state->top_state->style_stack, 0);
-
-        if(style_struct)
-        {
-            char *list_style_prop = STYLESTRUCT_GetString(
-                                            style_struct,
-                                            LIST_STYLE_TYPE_STYLE);
-			if(list_style_prop)
-			{
-				bullet->bullet_type = lo_list_bullet_type(list_style_prop,
-                                                          P_UNUM_LIST);
-				XP_FREE(list_style_prop);
-			}
-        }
-    }
+	bullet->bullet_type = type;
 
 	bullet->ele_attrmask = 0;
+	bullet->inside = inside;
 
 	bullet->sel_start = -1;
 	bullet->sel_end = -1;
@@ -3913,8 +4172,11 @@ lo_FormatBulletStr(MWContext *context, lo_DocState *state,
 
 	FE_GetTextInfo(context, bullet_text, &text_info);
 
-	bullet_text->x = state->x - (bullet_text->height / 2) -
-		bullet_text->width;
+	if (bullet_text->marker_inside)
+		bullet_text->x = state->x;
+	else
+		bullet_text->x = state->x - (bullet_text->height / 2) -
+			bullet_text->width;
 	if (bullet_text->x < state->win_left)
 	{
 		bullet_text->x = state->win_left;
@@ -3937,9 +4199,11 @@ lo_UpdateStateAfterBulletStr(MWContext *context,
 							 int32 line_height,
 							 int32 baseline)
 {
-	(void)context; (void)bullet_text;
+	(void)context;
 	state->baseline = baseline;
 	state->line_height = line_height;
+	if (bullet_text->marker_inside)
+		state->x += bullet_text->width + bullet_text->height / 2;
 
 	/*
 	 * Clean up state
@@ -3958,6 +4222,14 @@ lo_UpdateStateAfterBulletStr(MWContext *context,
 void
 lo_PlaceBulletStr(MWContext *context, lo_DocState *state)
 {
+	lo_place_bullet_str(context, state, lo_marker_type(state, TRUE),
+						state->list_stack->value, lo_marker_inside(state));
+}
+
+static void
+lo_place_bullet_str(MWContext *context, lo_DocState *state, int bullet_type,
+					int32 value, Bool inside)
+{
 	intn len;
 	char str2[22];
 	char *str;
@@ -3965,7 +4237,6 @@ lo_PlaceBulletStr(MWContext *context, lo_DocState *state)
 	PA_Block buff;
 	LO_TextStruct *bullet_text = NULL;
 	LO_TextInfo text_info;
-    int bullet_type;
 	int32 line_height, baseline;
 
 	bullet_text = (LO_TextStruct *)lo_NewElement(context, state,
@@ -3977,27 +4248,6 @@ lo_PlaceBulletStr(MWContext *context, lo_DocState *state)
 #endif
 		return;
 	}
-
-    bullet_type = state->list_stack->bullet_type;
-
-    /* try and get a bullet type from style sheets */
-    if(state && state->top_state && state->top_state->style_stack)
-    {
-        StyleStruct *style_struct = STYLESTACK_GetStyleByIndex(
-                                            state->top_state->style_stack, 0);
-
-        if(style_struct)
-        {
-            char *list_style_prop = STYLESTRUCT_GetString(
-                                            style_struct,
-                                            LIST_STYLE_TYPE_STYLE);
-			if(list_style_prop)
-			{
-				bullet_type = lo_list_bullet_type(list_style_prop, P_NUM_LIST);
-				XP_FREE(list_style_prop);
-			}
-        }
-    }
 
 
 	if( EDT_IS_EDITOR( context )) 
@@ -4031,23 +4281,23 @@ lo_PlaceBulletStr(MWContext *context, lo_DocState *state)
 	else {
 		if (bullet_type == BULLET_ALPHA_S)
 		{
-			buff = lo_ValueToAlpha(state->list_stack->value, FALSE, &len);
+			buff = lo_ValueToAlpha(value, FALSE, &len);
 		}
 		else if (bullet_type == BULLET_ALPHA_L)
 		{
-			buff = lo_ValueToAlpha(state->list_stack->value, TRUE, &len);
+			buff = lo_ValueToAlpha(value, TRUE, &len);
 		}
 		else if (bullet_type == BULLET_NUM_S_ROMAN)
 		{
-			buff = lo_ValueToRoman(state->list_stack->value, FALSE, &len);
+			buff = lo_ValueToRoman(value, FALSE, &len);
 		}
 		else if (bullet_type == BULLET_NUM_L_ROMAN)
 		{
-			buff = lo_ValueToRoman(state->list_stack->value, TRUE, &len);
+			buff = lo_ValueToRoman(value, TRUE, &len);
 		}
 		else
 		{
-			XP_SPRINTF(str2, "%d.", (intn)state->list_stack->value);
+			XP_SPRINTF(str2, "%d.", (intn)value);
 			len = XP_STRLEN(str2);
 			buff = PA_ALLOC(len + 1);
 			if (buff != NULL)
@@ -4069,6 +4319,7 @@ lo_PlaceBulletStr(MWContext *context, lo_DocState *state)
 	}
 
 	bullet_text->bullet_type = bullet_type;
+	bullet_text->marker_inside = inside;
 	bullet_text->text = buff;
 	bullet_text->text_len = len;
 	bullet_text->text_attr = state->font_stack->text_attr;
@@ -4576,6 +4827,13 @@ Bool lo_CanUseBreakTable ( lo_DocState * state )
 	useBreakTable = TRUE;
 	
 	lo_GetTextParseAtributes ( state, &multiByte );
+
+	/* :first-line's font ends with the line, which the old layout can
+	 * follow in the middle of a run of text */
+	if ( state->top_state->fl_state == state )
+		{
+		useBreakTable = FALSE;
+		}
 
 #ifndef FAST_MULTI	
 	/* 

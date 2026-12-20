@@ -112,6 +112,34 @@ p { color: green }
 -
 @reset
 
+# --- :first-line and :first-letter: only the allowed properties, cascade
+# order and specificity, never on the element itself or on "::" boxes
+@sheet
+p:first-line { color: red; font-weight: bold; margin-left: 9px; float: left; display: block }
+p.a::first-line { color: green }
+p:first-line { text-transform: uppercase }
+div p:first-letter { font-size: 300%; float: left; margin-right: 2px; padding: 1px; width: 5px; color: blue !important }
+.a:first-letter { color: red }
+* { color: gray }
+p::first-line b { color: red }
+p::after { color: red }
+p:first-letter.a { color: red }
+@end
++ p
+@pseudo first-line
+@pseudo first-letter
+-
++ div
++ p .a
+@pseudo first-line
+@pseudo first-letter
++ ::first-letter
+-
+-
++ span
+@pseudo first-letter
+@reset
+
 # --- error recovery (CSS 2.2 section 4.2)
 @sheet
 <!-- p { margin-left: 1px } -->

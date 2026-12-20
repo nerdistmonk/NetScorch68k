@@ -70,6 +70,24 @@ extern void CSS1_AddSheet(CSS1_Sheets *sheets, CSS1_Sheet *sheet);
 /* Fills the style of the tag on top of stack from sheets. */
 extern void CSS1_Cascade(CSS1_Sheets *sheets, StyleAndTagStack *stack);
 
+/* Pseudo-elements, as bits. */
+#define CSS1_FIRST_LINE		1
+#define CSS1_FIRST_LETTER	2
+
+/* Fills style with the declarations of the rules for pseudo-element
+ * pseudo (one CSS1_FIRST_*) of the tag on top of stack, those of the
+ * properties it takes: TRUE if there are any. A tag named "::..." is a
+ * pseudo-element's box; CSS1_Cascade leaves it alone.
+ */
+/* The CSS1_FIRST_* bits some rule of the sheets styles */
+extern int CSS1_SheetPseudos(CSS1_Sheets *sheets);
+
+extern XP_Bool CSS1_CascadePseudo(CSS1_Sheets *sheets, StyleAndTagStack *stack,
+	int pseudo, StyleStruct *style);
+
+/* Copies the properties set in from into to, over those already there. */
+extern void CSS1_CopyStyle(StyleStruct *from, StyleStruct *to);
+
 /* Parses a style attribute's declarations into style. */
 extern void CSS1_ApplyStyleAttribute(StyleStruct *style, const char *buf,
 	int32 len, char *base_url, CSS1_ResolveFn resolve);

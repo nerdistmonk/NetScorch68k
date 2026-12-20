@@ -923,6 +923,13 @@ struct lo_TopState_struct {
     lo_Certificate *cert_list;	/* list of certificates in doc */
 #endif
     StyleAndTagStack * style_stack;
+    /* :first-letter and :first-line (laytags.c): the styles waiting for
+     * the first text of the block that set them, and the first-line style
+     * in force in fl_state until its line ends */
+    StyleStruct *pe_letter;
+    StyleStruct *pe_line;
+    StyleStruct *fl_style;
+    struct lo_DocState_struct *fl_state;
     struct lo_CSSLoad *css_load;	/* style sheet being fetched (laycss.c) */
     PRPackedBool in_style;		/* inside <STYLE> */
     PRPackedBool style_wanted;	/* and its sheet applies */
@@ -1108,6 +1115,19 @@ extern PA_Block lo_ValueToAlpha(int32, Bool, intn *);
 extern void lo_PlaceQuoteMarker(MWContext *, lo_DocState *, lo_ListStack *);
 extern void lo_PlaceBulletStr(MWContext *, lo_DocState *);
 extern void lo_PlaceBullet (MWContext *, lo_DocState *);
+extern void lo_PlaceListMarker(MWContext *, lo_DocState *, Bool numbered);
+/* :first-line's font stack entries, which lo_PopFont keeps on top */
+#define LO_FIRST_LINE_FONT	(-3)
+extern void lo_EndFirstLine(lo_DocState *);
+extern void lo_ClearPseudoElements(lo_TopState *);
+extern LO_TextAttr *lo_InheritFontChange(lo_DocState *, LO_TextAttr *attr,
+									   LO_TextAttr *old_parent, LO_TextAttr *new_parent);
+extern void lo_PlaceMarkerImage(MWContext *, lo_DocState *, char *url, Bool inside,
+								int type, int32 value);
+extern void lo_PlaceMarkerFallback(MWContext *, lo_DocState *, LO_ImageStruct *);
+/* A list-style-image marker whose image failed: drawn as its bullet instead */
+#define LO_FAILED_MARKER(img) ((img)->is_icon && \
+	((img)->image_attr->attrmask & (LO_ATTR_MARKER | LO_ATTR_MARKER_IN)))
 extern PA_Block lo_ValueToRoman(int32, Bool, intn *);
 extern void lo_ConvertAllValues(MWContext *, char **, int32, uint);
 extern void lo_CloseOutLayout(MWContext *, lo_DocState *);

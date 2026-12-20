@@ -654,6 +654,9 @@ lo_free_subdoc_state(MWContext *context, lo_DocState *parent_state,
 		state->line_list = NULL;
 	}
 
+	if (state->top_state != NULL && state->top_state->fl_state == state)
+		lo_EndFirstLine(state);
+
 	if (state->font_stack != NULL)
 	{
 		lo_FontStack *fstack;

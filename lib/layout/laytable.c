@@ -696,6 +696,8 @@ lo_reuse_current_state(MWContext *context, lo_DocState *state,
 		}
 	}
 
+	if (state->top_state != NULL && state->top_state->fl_state == state)
+		lo_EndFirstLine(state);
 	state->base_font_size = DEFAULT_BASE_FONT_SIZE;
 	if (state->font_stack != NULL)
 	{

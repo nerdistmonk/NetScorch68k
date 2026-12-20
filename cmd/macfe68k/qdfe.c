@@ -667,7 +667,7 @@ static void qdfe_DisplayBullet(MWContext *cx, int loc, LO_BulletStruct *b)
 	Rect r;
 
 	USE_VIEW(cx);
-	if (!V->port)
+	if (!V->port || b->bullet_type == BULLET_NONE)
 		return;
 	SetPort(V->port);
 	SetRect(&r, (short)(b->x + b->x_offset), (short)(b->y + b->y_offset),

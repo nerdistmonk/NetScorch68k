@@ -15,6 +15,9 @@
  *                      prints the properties it gets; .CLS may be "a b"
  *                      quoted, as .'a b'
  *   -                  pops an element
+ *   @pseudo first-line|first-letter
+ *                      prints the pseudo-element's style for the element
+ *                      on top
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -307,6 +310,18 @@ main(int argc, char **argv)
 			free(text);
 		} else if (!strncmp(line, "@mq ", 4)) {
 			printf("mq '%s': %s\n", line + 4, CSS1_MediaMatches(line + 4, &media) ? "yes" : "no");
+		} else if (!strncmp(line, "@pseudo ", 8)) {
+			StyleStruct *style = STYLESTRUCT_Factory_Create();
+			int which = !strcmp(line + 8, "first-line") ? CSS1_FIRST_LINE : CSS1_FIRST_LETTER;
+
+			if (!style) {
+				fprintf(stderr, "out of memory\n");
+				exit(2);
+			}
+			printf("  ::%s:", line + 8);
+			CSS1_CascadePseudo(SML_GetSheets(stack), stack, which, style);
+			print_style(style);
+			STYLESTRUCT_Delete(style);
 		} else if (!strcmp(line, "@reset")) {
 			STYLESTACK_Delete(stack);
 			stack = new_stack();

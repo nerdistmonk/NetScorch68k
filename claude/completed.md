@@ -1780,3 +1780,61 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Tests: build and analyzer warning-free; host tests pass; the new
     page, 4-text, 5-box, 6-layout, selectors, index and html4audit
     checked in the emulator.
+- CSS Stage 2: `list-style-image` and `list-style-position`.
+  - Both are inherited, so markers look up the innermost open element
+    that sets them (`laytext.c` lo_list_style_inherited);
+    `lo_PlaceListMarker` places the image or the bullet/number for LI
+    and `display: list-item`.
+  - Image markers are images with no border or spacing, formatted with
+    the style stack hidden so the item's own width or float doesn't
+    apply to them (`layimage.c` lo_PlaceMarkerImage). An outside one
+    hangs left of the text like a bullet (inside if there's no room).
+    If the image fails, CSS says the list-style-type is used: the
+    image takes no room and isn't drawn, and the bullet or number
+    (kept on the image, `marker_type`/`marker_value`) goes in its place.
+  - `inside`: bullets, numbers and images sit at the start of the
+    text, which wraps back under them.
+  - `list-style-type: none` drew a disc (`qdfe_DisplayBullet` painted
+    any unknown type); it now draws nothing.
+  - Tests: build and analyzer warning-free, check.sh passes;
+    `css1/6-layout.html` items 14-16e checked in the emulator (new
+    16b-16e: inherited image, wrapping inside, numbered inside, missing
+    image as disc and as numbers); 8-inherit and html4audit unchanged.
+- CSS Stage 2: `:first-line` and `:first-letter`; CSS1 is now complete.
+  - libstyle keeps the rules (it dropped them before): a selector notes
+    its pseudo-element, and `CSS1_CascadePseudo` cascades one for the
+    top element, keeping only the properties CSS allows (first-line:
+    font, colour, background, spacing, decoration, transform,
+    vertical-align, line-height, clear; first-letter adds float,
+    margins, padding, borders). Host tests in `csscases.txt` (`@pseudo`).
+  - Layout (`laytags.c` lo_pe_*): a block's start tag looks them up;
+    they wait in the top state for its first text, and a block inside
+    with none of its own passes them on (`div:first-line` styles the
+    first `p`'s line). An image or other content before the text
+    cancels first-letter; a table, HR or BR cancels both.
+  - First-line: its font goes on top of the font stack (marked
+    `LO_FIRST_LINE_FONT`) and stays on top as tags open and close
+    (`lo_PopFont` remakes it over what's left). `lo_FlushLineList`
+    ends it (`lo_EndFirstLine`): fonts opened since are remade without
+    it (`lo_InheritFontChange`), so `<em>` across the line break
+    keeps its italic and loses the first-line colour. The line's text
+    goes through the old per-word layout, which can change font
+    mid-run.
+  - First-letter: leading punctuation, the letter and following
+    punctuation go in a SPAN named `::first-letter`, which
+    `LO_PushTagOnStyleStack` gives the pseudo-element's style
+    (`CSS1_CopyStyle`); so `float: left` makes a drop cap.
+  - Limits: `line-height` and `text-transform` on `:first-line` aren't
+    applied; on a window resize the first line's words keep their font
+    even if they now wrap differently.
+  - Fixed on the way: a box drawn as a table (a float, or a block with
+    a border or background) applied its font properties twice, so a
+    relative `font-size` compounded (300% came out 9x). The cell now
+    just inherits the font set on the outside (`laytags.c`
+    lo_SetStyleSheetBoxProperties). `1-selectors` item 4 is now all
+    green as well.
+  - Tests: build and analyzer warning-free, check.sh passes; new
+    `css1/9-pseudo.html` (bold and italic across the first line, drop
+    cap, nested div, punctuation, PRE, both together, plain floated
+    span) and `1-selectors` items 12-13 checked in the emulator;
+    5-box, 6-layout, 8-inherit and html4audit unchanged.

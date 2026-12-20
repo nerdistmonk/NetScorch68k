@@ -39,6 +39,20 @@ p: color=#008000
 b: (none)
 i: fontStyle=italic fontWeight=bold
 reset
+# --- :first-line and :first-letter: only the allowed properties, cascade
+# order and specificity, never on the element itself or on "::" boxes
+sheet
+p: color=#808080
+  ::first-line: color=#ff0000 fontWeight=bold textTransform=uppercase
+  ::first-letter: (none)
+div: color=#808080
+p .'a': color=#808080
+  ::first-line: color=#008000 fontWeight=bold textTransform=uppercase
+  ::first-letter: align=left color=#0000ff fontSize=300% marginRight=2px paddingBottom=1px paddingLeft=1px paddingRight=1px paddingTop=1px
+::first-letter: (none)
+span: color=#808080
+  ::first-letter: (none)
+reset
 # --- error recovery (CSS 2.2 section 4.2)
 sheet
 p: color=#ff0000 fontStyle=italic fontWeight=bold marginLeft=1px textIndent=3em
