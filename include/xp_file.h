@@ -257,7 +257,8 @@ typedef enum XP_FileType {
 	xpHTTPSingleSignon,
 #endif
     xpLIClientDB,
-	xpLIPrefs
+	xpLIPrefs,
+	xpRandomSeed				/* network/ssl/tlsrand.c's seed file */
 } XP_FileType;
 
 

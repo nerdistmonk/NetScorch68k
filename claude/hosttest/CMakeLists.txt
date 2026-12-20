@@ -30,7 +30,8 @@ set(INC ${H}/include ${S}/cmd/macfe68k ${S}/include
 	${S}/nsprpub/lib/ds ${S}/nsprpub/lib/libc/include ${S}/nsprpub/lib/msgc/include
 	${S}/network/main ${S}/network/cache ${S}/network/cnvts ${S}/network/client
 	${S}/network/protocol/http ${S}/network/protocol/file
-	${S}/network/protocol/gopher ${S}/network/protocol/ftp ${S}/modules/zlib
+	${S}/network/protocol/gopher ${S}/network/protocol/ftp ${S}/network/ssl
+	${S}/modules/zlib
 	${S}/modules/libpref/public ${S}/modules/libutil/public ${S}/modules/libhook/public
 	${S}/modules/libimg/public ${S}/modules/libfont/src ${S}/modules/libfont/jmcgen/include
 	${S}/modules/rdf/include ${S}/modules/security/freenav ${S}/dbm/include
@@ -45,6 +46,9 @@ foreach(d network/main network/cache network/cnvts network/protocol/http
 	file(GLOB F ${S}/${d}/*.c)
 	list(APPEND NET_SRC ${F})
 endforeach()
+# TLS: the random pool and the root certificates (not rootcheck.c, which is
+# mkroots.sh's).
+list(APPEND NET_SRC ${S}/network/ssl/tlsrand.c ${S}/network/ssl/tlsroots.c)
 # mkinit.c is the Unix front end's converter setup; nethost.c does the Mac
 # one instead.
 list(REMOVE_ITEM NET_SRC ${S}/network/main/mkinit.c)
@@ -67,6 +71,7 @@ set(XP_SRC ${S}/lib/xp/allxpstr.c ${S}/lib/xp/xp_str.c ${S}/lib/xp/xp_list.c
 add_library(netold STATIC ${NET_SRC} ${DS_SRC} ${DBM_SRC} ${XP_SRC})
 target_include_directories(netold PRIVATE ${INC})
 target_compile_options(netold PRIVATE ${OLDC})
+target_link_libraries(netold PUBLIC hostbearssl)
 set_source_files_properties(${S}/cmd/stubfe/stubctxt.c
 	PROPERTIES COMPILE_FLAGS "-include ${S}/cmd/macfe68k/stubfe_extra.h")
 # x86_64's va_list is an array, which prprf.c copies right under MKLINUX.
@@ -83,14 +88,17 @@ target_compile_options(hostzlib PRIVATE -O2 ${WARN})
 # BearSSL with the code paths it picks on 68k, so the harness tests what the
 # Mac runs: no 64-bit, 128-bit multiply, AES-NI, SSE2 or RDRAND code, and no
 # unaligned word reads (undefined in C; UBSan stops on them). The 64-bit
-# P-256 code would also take the analyzer hours.
+# P-256 code would also take the analyzer hours. As on the Mac, it has no
+# random source of its own (all randomness comes from tlsrand.c) and no
+# clock (certificate dates are checked against the time the glue sets).
 file(GLOB_RECURSE BEARSSL_SRC ${S}/modules/bearssl/src/*.c)
 add_library(hostbearssl STATIC ${BEARSSL_SRC})
 target_include_directories(hostbearssl PUBLIC ${S}/modules/bearssl/inc
 	PRIVATE ${S}/modules/bearssl/src)
 target_compile_options(hostbearssl PRIVATE -O2 -std=gnu99 ${WARN})
 target_compile_definitions(hostbearssl PRIVATE BR_64=0 BR_INT128=0 BR_UMUL128=0
-	BR_AES_X86NI=0 BR_SSE2=0 BR_RDRAND=0 BR_LE_UNALIGNED=0)
+	BR_AES_X86NI=0 BR_SSE2=0 BR_RDRAND=0 BR_LE_UNALIGNED=0
+	BR_USE_URANDOM=0 BR_USE_GETENTROPY=0 BR_USE_UNIX_TIME=0)
 
 # The harness's own code is modern and warning-free.
 add_executable(nethost ${H}/nethost.c ${H}/prshim.c ${H}/stubs.c ${H}/unused.c
@@ -113,3 +121,12 @@ target_include_directories(csshost PRIVATE ${INC})
 target_compile_options(csshost PRIVATE -std=gnu99 ${WARN} -DXP_UNIX -DLINUX
 	-DDEBUG -fno-strict-aliasing "SHELL:-include ${H}/include/hostprefix.h")
 target_link_libraries(csshost cssold netold)
+
+# randhost: the random pool for TLS (network/ssl/tlsrand.c) and its seed
+# file, with the real XP_File layer.
+add_executable(randhost ${H}/randhost.c ${H}/prshim.c ${H}/stubs.c ${H}/unused.c)
+target_include_directories(randhost PRIVATE ${INC})
+target_compile_options(randhost PRIVATE -std=gnu99 ${WARN} -DXP_UNIX -DLINUX
+	-DDEBUG -fno-strict-aliasing
+	-DNETHOST_PREFDIR="${S}/modules/libpref/src" "SHELL:-include ${H}/include/hostprefix.h")
+target_link_libraries(randhost -Wl,--start-group netold hostzlib -Wl,--end-group)

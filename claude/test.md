@@ -478,13 +478,21 @@ drawing are only in the guest.
 **BearSSL** (`modules/bearssl`) builds in the harness as `hostbearssl`,
 with `BR_64=0 BR_INT128=0 BR_UMUL128=0 BR_AES_X86NI=0 BR_SSE2=0
 BR_RDRAND=0 BR_LE_UNALIGNED=0`, so Linux runs the same portable 32-bit
-code as the 68k. Its own tests aren't vendored; after changing its
-sources, run upstream's from a BearSSL 7bea48e checkout (`test/`) against
-our `src/` and `inc/`, with those defines and `-fsanitize=address,undefined`:
+code as the 68k; and with `BR_USE_URANDOM=0 BR_USE_GETENTROPY=0
+BR_USE_UNIX_TIME=0`, as on the Mac, it has no random source or clock of
+its own. Its own tests aren't vendored; after changing its sources, run
+upstream's from a BearSSL 7bea48e checkout (`test/`) against our `src/`
+and `inc/`, with the first set of defines and
+`-fsanitize=address,undefined`:
 `test_crypto all` (about 3 minutes), `test_x509` (run from the checkout's
 root, it reads `test/x509/`) and `test_math` (needs `-lgmp`; its one leak
 report is GMP's random generator in the test itself). All must pass with
 no sanitizer report.
+
+**randhost** (built and run by `check.sh` too) checks the TLS random pool
+(`network/ssl/tlsrand.c`) and its seed file, which it writes under a
+temporary `$HOME`. It prints `randhost: all N checks passed` or each
+failed check.
 
 ## Habits that save time
 

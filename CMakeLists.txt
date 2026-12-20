@@ -66,13 +66,15 @@ add_library(zlib STATIC ${ZLIB_SRC})
 target_compile_options(zlib PRIVATE -m68020 -msoft-float -O2 ${WARN})
 
 # BearSSL (TLS 1.2), see modules/bearssl/VENDOR.txt. Not position-independent:
-# 68k PIC calls are PC-relative and break between code segments. newlib's
-# time() is UTC, so certificate dates come from it (BR_USE_UNIX_TIME).
+# 68k PIC calls are PC-relative and break between code segments. No clock:
+# Retro68's time() is the Mac's local time, not UTC, so the glue sets each
+# check's time from the clock and the Map control panel's offset; without
+# it, certificate checks fail (BR_ERR_X509_TIME_UNKNOWN).
 file(GLOB_RECURSE BEARSSL_SRC ${S}/modules/bearssl/src/*.c)
 add_library(bearssl STATIC ${BEARSSL_SRC})
 target_include_directories(bearssl PUBLIC ${S}/modules/bearssl/inc PRIVATE ${S}/modules/bearssl/src)
 target_compile_options(bearssl PRIVATE -m68020 -msoft-float -O2 -std=gnu99 ${WARN})
-target_compile_definitions(bearssl PRIVATE BR_USE_UNIX_TIME=1)
+target_compile_definitions(bearssl PRIVATE BR_USE_UNIX_TIME=0)
 
 # The browser engine: parser, layout, style, network, images, JavaScript, prefs.
 set(ENGINE_DIRS cmd/stubfe dbm/src jpeg js/src lib/htmldlgs lib/layout lib/libi18n

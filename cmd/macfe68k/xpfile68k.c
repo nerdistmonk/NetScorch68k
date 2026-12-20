@@ -4,10 +4,11 @@
  *
  * Files for every type other than xpURL live in the application's folder:
  * the name is used as a relative path (a leading colon), with '/' turned
- * into ':'. xpGlobalHistory and xpHTTPCookie have fixed names there
- * instead. The disk cache's files and its index ("CCache log") are in the
- * folder CACHE_DIR there, as in the Mac front end. xpURL names are URL paths
- * ("Volume/folder/file") and become absolute Mac paths. */
+ * into ':'. xpGlobalHistory, xpHTTPCookie and xpRandomSeed have fixed
+ * names there instead. The disk cache's files and its index ("CCache
+ * log") are in the folder CACHE_DIR there, as in the Mac front end. xpURL
+ * names are URL paths ("Volume/folder/file") and become absolute Mac
+ * paths. */
 
 #include <stdio.h>
 #include <string.h>
@@ -107,6 +108,9 @@ char *xp_FileName(const char *name, XP_FileType type, char *buf, char * /*unused
 		return buf;
 	case xpHTTPCookie:
 		strcpy(buf, ":MagicCookie");
+		return buf;
+	case xpRandomSeed:
+		strcpy(buf, ":Random Seed");
 		return buf;
 	case xpCacheFAT:
 		strcpy(buf, CACHE_DIR ":CCache log");

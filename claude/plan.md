@@ -85,9 +85,9 @@ from the first HTTPS load, not added afterwards. Order of work:
 2. Trust anchors: a C file from curl's root bundle (`brssl ta`), with a
    script to regenerate it (`network/ssl/mkroots.sh`; rerun it every few
    months, as Mozilla adds and removes roots).
-3. Random pool and seed file; no entropy means no TLS. Time from
-   `BR_USE_UNIX_TIME`.
-4. The netlib glue (record pump, SNI, name and date checks), first in
+3. Random pool and seed file; no entropy means no TLS.
+4. The netlib glue (record pump, SNI, name and date checks, the time for
+   each check in UTC, the seed from `NET_RandBytes`), first in
    `nethost` on Linux against a local test CA with good, wrong-name,
    expired and self-signed servers, under ASan/UBSan, plus a stress build
    that forces short reads and blocked writes (as elinks68k did).
@@ -121,9 +121,13 @@ from the first HTTPS load, not added afterwards. Order of work:
   user-trusted CA file. Check names and dates. A failed check shows a clear
   error page, with a choice to load anyway.
 - **Random numbers:** a pool fed by `Microseconds`, `TickCount`, mouse, key
-  and network timing, saved as a seed file in the prefs folder between runs.
-  With too little entropy, refuse TLS rather than guess.
-- **Time:** build BearSSL with `BR_USE_UNIX_TIME`; newlib's `time()` is UTC.
+  and network timing, saved as a seed file ("Random Seed", in the
+  application's folder with the cookies) between runs. With too little
+  entropy, refuse TLS rather than guess.
+- **Time:** Retro68's `time()` is the Mac's local time, not UTC, so BearSSL
+  is built without a clock (`BR_USE_UNIX_TIME=0`) and the glue sets each
+  check's time: the Mac clock less the Map control panel's offset
+  (`ReadLocation`, `gmtDelta`). A check without a time fails.
 - **Build pitfall found by elinks68k:** BearSSL must not be built as
   position-independent code on the Mac (68k PIC crashes).
 - A padlock or "Secure" mark in the window. Check the insecure-image

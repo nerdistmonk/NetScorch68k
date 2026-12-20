@@ -88,6 +88,7 @@ XP_File XP_FileOpen( const char* name, XP_FileType type,
 		 it's really important.
 	   */
 	case xpHTTPCookie:
+	case xpRandomSeed:
 #if defined(CookieManagement)
 	case xpHTTPCookiePermission:
 #endif
@@ -640,6 +641,11 @@ xp_FileName (const char *name, XP_FileType type, char* buf, char* configBuf)
 		  }
 		break;
 	  }
+
+	case xpRandomSeed:
+		sprintf (buf, "%.900s/random_seed", conf_dir);
+		name = buf;
+		break;
 
 	case xpHTTPCookie:
 	  {

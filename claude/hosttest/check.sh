@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds nethost, runs it over cases.txt against a private modsrv, and
-# compares what it prints (less the timings) with expected.txt; and runs
-# csshost over csscases.txt and compares that with cssexpected.txt.
+# compares what it prints (less the timings) with expected.txt; runs
+# csshost over csscases.txt and compares that with cssexpected.txt; and
+# runs randhost, which checks the TLS random pool.
 #   claude/hosttest/check.sh          check
 #   claude/hosttest/check.sh -u       rewrite the expected files from this run
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
@@ -36,6 +37,9 @@ elif diff -u "$H/cssexpected.txt" "$T/cssgot"; then
 else
 	CSSFAIL=1
 fi
+
+# randhost checks itself and prints one line, or each failure.
+"$BUILD/randhost" || CSSFAIL=1
 
 python3 "$S/claude/tools/modsrv.py" "$S/claude/testpages" "$PORT" 2>"$T/modsrv.log" &
 SRV=$!

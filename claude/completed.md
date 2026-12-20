@@ -1532,9 +1532,8 @@ the plan, and open issues found along the way are listed in `plan.md`.
   newest upstream, the same as elinks68k's) is in `modules/bearssl`,
   with `VENDOR.txt` listing what was copied and changed.
   - Mac: its own `bearssl` library, `-O2`, not position-independent
-    (PC-relative calls break between Retro68 code segments), with
-    `BR_USE_UNIX_TIME=1`. Not linked into NetScorch until the glue
-    (step 4) uses it.
+    (PC-relative calls break between Retro68 code segments). Not
+    linked into NetScorch until the glue (step 4) uses it.
   - Host harness: `hostbearssl`, with the 64-bit, x86 and unaligned
     paths turned off so Linux runs the 68k's code.
   - Made warning-free under our flags and both analyzers (Mac GCC 16,
@@ -1564,6 +1563,30 @@ the plan, and open issues found along the way are listed in `plan.md`.
     key byte changed; the file is warning-free with the Mac compiler,
     our flags and `-fanalyzer`; a test app linked with it builds. Not in
     the browser until the glue (step 4) uses it.
+- **Step 3: the random pool.** `network/ssl/tlsrand.c`: inputs go into a
+  running SHA-256 hash, each framed with a counter and its length, and
+  credited with an entropy estimate (capped at 256 bits). Output comes
+  from an HMAC-DRBG reseeded from the hash before every request, and is
+  refused until 128 bits are credited: no entropy, no TLS.
+  - Seed file: "Random Seed" in the application's folder on the Mac
+    (`xpRandomSeed`; `~/.netscape/random_seed` on Linux). A whole
+    32-byte file is credited 256 bits and replaced at once on loading,
+    so a crash can't make the next run reuse it; a short or long one is
+    mixed in but not trusted. A new one is written at quit, only from a
+    ready pool.
+  - Time: Retro68's `time()` turned out to be the Mac's local time, not
+    UTC as the plan said, so BearSSL is now built with no clock on both
+    sides (and no system random source on Linux, as on the Mac); the
+    glue will set each check's time in UTC. Without it, checks fail.
+  - The Mac app doesn't call the pool yet: its entropy sources and the
+    seed file's load and save come in step 6.
+  - Tests: new `randhost` in check.sh, 25 checks with the real XP_File
+    layer: credit and its cap, refusal when unready, output depending on
+    every input (and only on them), input framing, and the seed file's
+    load, replacement, rejection and saving. Each guarded line was
+    broken in turn and a check failed. Clean under ASan/UBSan; Mac
+    (engine flags and `-fanalyzer`) and host analyzer builds
+    warning-free; check.sh passes.
 
 ## Milestone 3: The modern web, readably
 
