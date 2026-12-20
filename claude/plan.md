@@ -43,8 +43,8 @@ plugins.
 - **Netscape's engine**, used as is where possible: parser, layout, style,
   netlib (HTTP, cache, cookies), the image library, JavaScript, prefs.
 - **NSPR**: threads, files, and sockets over Open Transport.
-- **TLS** (to add): BearSSL under netlib's HTTPS hooks. Netscape's own
-  security code isn't in this source; the free build has only stubs.
+- **TLS**: BearSSL under netlib's HTTPS hooks (`network/ssl`).
+  Netscape's own security code isn't in this source.
 
 **The original June 1998 source drop is no longer used.** The 1998 code
 in the repo stays, but anything missing from it (FTP, Gopher, the PNG
@@ -63,7 +63,9 @@ Each milestone ends with its exit test passing in the emulator.
 
 **Where we are:** milestones 0 (foundation) and 1 (a browser you can
 use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
-from milestone 3. Milestone 2 (HTTPS) is next. Setting up a fresh machine is in
+from milestone 3. Milestone 2 (HTTPS) is under way: steps 1 to 5 and
+most of 6 are done; real sites are being tried now (see "Open bugs").
+Setting up a fresh machine is in
 `claude/test.md`; the AppleBridge test loop is under Testing below.
 Notes on finished work are in `claude/completed.md`.
 
@@ -77,29 +79,13 @@ practice), HTTP/2 and HTTP/3.
 elinks68k (nerdistmonk/elinks68k) already does this on the same machines,
 so we follow it.
 
-Done right from the start: certificate checks and the random pool are in
-from the first HTTPS load, not added afterwards. Order of work:
+Steps 1 to 5 (BearSSL in the builds, trust anchors, the random pool, the
+netlib glue, the certificate error page) are done, and so is most of
+step 6 (the Mac side: entropy, seed file, emulator tests, times, Trusted
+Certificates folder); see `completed.md`. Rerun `network/ssl/mkroots.sh`
+every few months, as Mozilla adds and removes roots. Left:
 
-1. BearSSL in the Mac build and the host harness, warning-free (analyzer
-   and ASan/UBSan too), not position-independent on the Mac.
-2. Trust anchors: a C file from curl's root bundle (`brssl ta`), with a
-   script to regenerate it (`network/ssl/mkroots.sh`; rerun it every few
-   months, as Mozilla adds and removes roots).
-3. Random pool and seed file; no entropy means no TLS.
-4. The netlib glue (record pump, SNI, name and date checks, the time for
-   each check in UTC, the seed from `NET_RandBytes`), first in
-   `nethost` on Linux against a local test CA with good, wrong-name,
-   expired and self-signed servers, under ASan/UBSan, plus a stress build
-   that forces short reads and blocked writes (as elinks68k did). Done,
-   with https through a proxy's CONNECT tunnel too.
-5. The certificate error page and its "load anyway" choice. Loading
-   anyway trusts that certificate for that host until NetScorch quits
-   (kept in memory only; nothing saved). Done.
-6. On the Mac: the entropy sources, then the exit-test servers in the
-   emulator; handshake times on the IIci and Quadra 650. Entropy, the
-   seed file, the emulator tests, the times and the Trusted Certificates
-   folder are done; left: real sites, which need a machine with
-   internet.
+6. Real sites: the user is trying them (see "Open bugs").
 7. Session resumption and connection reuse, measured before and after.
 8. The secure mark, the insecure-image check, secure cookies and the SSL
    proxy field. An `http:` image on an HTTPS page loads in the clear and
@@ -108,38 +94,14 @@ from the first HTTPS load, not added afterwards. Order of work:
    broken-image icon; only the page itself offers "load anyway".
 9. TLS 1.3 with picotls (below).
 
-- **Library:** BearSSL (MIT), as vendored in elinks68k's
-  `third_party/bearssl`: commit `7bea48e` (2026-04-06), the newest
-  upstream. TLS 1.2 at most; TLS 1.3 comes later, with picotls (below).
-  Rejected: MacSSL (a proof-of-concept Mbed TLS 2 port for CodeWarrior:
-  TLS 1.1, two RSA-CBC suites, one built-in root).
-- **Speed, measured by elinks68k** with the emulator's speed limit on: an
-  HTTPS connection with the full certificate chain checked takes about 30 s
-  on a IIci and 10 s on a Quadra 650. Session resumption and connection
-  reuse are the ways to cut that.
-- **Netlib:** plug BearSSL into the HTTPS path in place of the security
-  stubs, with a non-blocking record pump on NSPR sockets. Server name
-  indication (SNI) on.
-- **Certificates:** the standard root certificate bundle (curl's extract),
-  turned into a C file with BearSSL's `brssl ta`, plus any certificates in
-  the `Trusted Certificates` folder beside the app (CA or server
-  certificates, DER or PEM). Check names and dates. A failed check shows a clear
-  error page, with a choice to load anyway.
-- **Random numbers:** a pool fed by `Microseconds`, `TickCount`, mouse, key
-  and network timing, saved as a seed file ("Random Seed", in the
-  application's folder with the cookies) between runs. With too little
-  entropy, refuse TLS rather than guess.
-- **Time:** Retro68's `time()` is the Mac's local time, not UTC, so BearSSL
-  is built without a clock (`BR_USE_UNIX_TIME=0`) and the glue sets each
-  check's time: the Mac clock less the Map control panel's offset
-  (`ReadLocation`, `gmtDelta`). A check without a time fails.
-- **Build pitfall found by elinks68k:** BearSSL must not be built as
-  position-independent code on the Mac (68k PIC crashes).
+- **Speed:** a full handshake takes about 20 s on the IIci and 5 s on
+  the Quadra 650 (`completed.md`, step 6). Session resumption and
+  connection reuse are the ways to cut that.
 - A padlock or "Secure" mark in the window. Check the insecure-image
   icon (an HTTP image on an HTTPS page), which hasn't been seen yet.
 - An SSL proxy field in the Proxies panel of Preferences.
 - **Licence:** elinks68k's glue code is GPL and can't go into this NPL
-  source. We copy BearSSL and the approach, and write our own glue.
+  source; write our own.
 - **TLS 1.3, once the above works:** picotls (MIT) for 1.3, with
   BearSSL's primitives as its crypto (AES-GCM, ChaCha20-Poly1305,
   SHA-256/384 for HKDF, X25519, P-256, ECDSA, X.509 chain checks). Try
@@ -300,10 +262,6 @@ test list.
 
 - `claude/test.md`: emulator setup, build, run and debugging.
 - `claude/testpages/`: local pages for each feature, served to the emulator.
-- **Real sites before HTTPS:** almost the whole web needs HTTPS, so until
-  milestone 2 is done the only real sites are plain-HTTP ones made for old
-  browsers: frogfind.com, 68k.news, wiby.me and theoldnet.com (not yet
-  checked to still answer on plain HTTP).
 - **The site test list** (to write after milestone 2): real HTTPS sites,
   mostly text-heavy (e.g. Wikipedia's mobile pages), chosen to cover tables,
   forms, logins, images and JavaScript, plus bad-certificate test sites.
@@ -389,6 +347,37 @@ test list.
   window to set them. The 1998 per-site allow and block lists and the
   cookie viewer (`CookieManagement`) aren't built. Decide whether 1.0
   needs any of these.
+
+## Open bugs (Wikipedia, December 2026)
+
+Seen by the user on real Wikipedia; this sandbox had no route to
+Wikimedia, so none of these is reproduced yet. Confirm each one before
+fixing.
+
+- **Assertion `cvchunk.c:182`** (the STRIP_CRLF `PR_ASSERT(0)`: chunk
+  data not followed by CRLF) loading
+  `https://en.wikipedia.org/wiki/Terminator_2`, after "156K read".
+  Ruled out in the emulator: big gzip+chunked pages over HTTP and TLS,
+  random chunk sizes, keep-alive with 4 stylesheets and 20 images at
+  once, a proxy splitting and delaying packets at random; the host
+  harness (4.7 MB page) too. Nothing but the main loop polls the
+  network, so the decoder isn't re-entered. Next: fetch the real page
+  (headers and raw chunked body) and replay it byte for byte; or log the
+  bytes around the failure.
+- **In-page Wikipedia JPEGs don't load** (broken-image icon), though
+  opening the same thumbnail URL directly works. Ruled out: redirects
+  (301/302/307/308, cross-host, HTTP and HTTPS all followed), scaling to
+  `width`/`height`, and the URL itself (MediaWiki asks for a standard
+  width, e.g. 960px, and scales it in HTML). Suspects: Wikimedia's
+  rate limit for clients it can't identify (429), given our 1998-style
+  User-Agent `Mozilla/5.0 [en] (Macintosh; I; 68K)` (`browser.c` ~2675);
+  or the image Accept header having no `*/*` (`mkhttp.c` ~1491). Check
+  the HTTP status the image requests get.
+- **No PNG** (`il_png_init` in `fe68k.c` is a stub) and no SVG: the
+  Wikipedia emblem (PNG) and wordmark (SVG) can't show.
+- **UTF-8 "×" shows as "√ó"** on a Wikipedia File: page (charset).
+- **Text overlapping itself** in a long plain page after loading (seen
+  once in a screenshot; may be a redraw glitch).
 
 ## How to work on it
 
