@@ -63,6 +63,9 @@ typedef struct NotifierContext {
 	PRThread *thread;
 } NotifierContext;
 
+/* Each read's timing goes into TLS's random pool (cmd/macfe68k/rand68k.c). */
+extern void fe68k_RandNet(void);
+
 static NotifierContext *sContexts;
 static NotifierContext sSvcContext;
 
@@ -1153,8 +1156,10 @@ static PRInt32 SendReceiveStream(PRFileDesc *fd, void *buf, PRInt32 amount,
 			buf = (void *) ( (UInt32) buf + (UInt32)result );
 			bytesLeft -= result;
     		me->io_pending = PR_FALSE;
-    		if (opCode == kSTREAM_RECEIVE)
+    		if (opCode == kSTREAM_RECEIVE) {
+    			fe68k_RandNet();
     			return result;
+    		}
 		} else {
 			if (result == kOTOutStateErr) { /* it has been closed */
 				return 0;

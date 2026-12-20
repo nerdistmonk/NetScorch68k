@@ -96,7 +96,10 @@ from the first HTTPS load, not added afterwards. Order of work:
    anyway trusts that certificate for that host until NetScorch quits
    (kept in memory only; nothing saved). Done.
 6. On the Mac: the entropy sources, then the exit-test servers in the
-   emulator; handshake times on the IIci and Quadra 650.
+   emulator; handshake times on the IIci and Quadra 650. Entropy, the
+   seed file, the emulator tests and the times are done; left: whether
+   to add a user-trusted CA file (open question), and real sites, which
+   need a machine with internet.
 7. Session resumption and connection reuse, measured before and after.
 8. The secure mark, the insecure-image check, secure cookies and the SSL
    proxy field. An `http:` image on an HTTPS page loads in the clear and

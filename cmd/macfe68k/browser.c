@@ -52,6 +52,7 @@
 #include "malloc68k.h"
 #include "download.h"
 #include "prefsdlg.h"
+#include "rand68k.h"
 #include "xp_thrmo.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
@@ -673,6 +674,7 @@ int fe_wait_front(void)
 {
 	NMRec nm;
 	EventRecord ev;
+	Boolean got;
 	int posted;
 
 	if (in_front)
@@ -684,7 +686,9 @@ int fe_wait_front(void)
 	nm.nmSound = (Handle)-1;
 	posted = NMInstall(&nm) == noErr;
 	while (!in_front && !quit) {
-		if (!WaitNextEvent(everyEvent, &ev, 30, NULL))
+		got = WaitNextEvent(everyEvent, &ev, 30, NULL);
+		fe68k_RandEvent(&ev);
+		if (!got)
 			continue;
 		if (ev.what == osEvt &&
 		    (ev.message >> 24 & 0xFF) == suspendResumeMessage)
@@ -2696,6 +2700,7 @@ static int start_engine(void)
 		return 0;
 	/* NET_InitNetLib opens the disk cache's index in this folder. */
 	fe68k_MakeCacheFolder();
+	fe68k_RandStart();
 	NET_InitNetLib(8192, 4);
 	InstallMemoryCacheFlusher(flush_image);
 	InstallMemoryCacheFlusher(flush_document);
@@ -2785,6 +2790,7 @@ int main(void)
 {
 	EventRecord ev;
 	XP_Bool busy;
+	Boolean got;
 	bwin *b;
 
 	InitGraf(&qd.thePort);
@@ -2807,9 +2813,11 @@ int main(void)
 	while (!quit) {
 		/* Inline images may still be loading after the page itself. */
 		busy = NET_PollSockets();
-		if (WaitNextEvent(everyEvent, &ev,
-				  any_loading() || busy || DL_Count() ? 0 : 6,
-				  NULL))
+		got = WaitNextEvent(everyEvent, &ev,
+				    any_loading() || busy || DL_Count() ? 0 : 6,
+				    NULL);
+		fe68k_RandEvent(&ev);
+		if (got)
 			do_event(&ev);
 		if (pending_url) {
 			char *u = pending_url;
@@ -2857,6 +2865,7 @@ int main(void)
 	GH_SaveGlobalHistory();
 	GH_FreeGlobalHistory();
 	NET_CleanupCacheDirectory("", "cache");
+	fe68k_RandSave();
 	NET_ShutdownNetLib();
 	PREF_SavePrefFile();
 	CloseOpenTransport();

@@ -97,7 +97,7 @@ list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/layout/layinfo\\.c$")
 list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/xp/(xp_wrap|xp_sec)\\.c$")
 add_library(engine STATIC ${ENGINE_SRC}
 	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/mochastubs.c
-	${FE}/posix68k.c ${FE}/prefs68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
+	${FE}/posix68k.c ${FE}/prefs68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/rand68k.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
 	${FE}/xpfile68k.c ${FE}/xpstr68k.c
 	${S}/network/ssl/tlsio.c ${S}/network/ssl/tlspage.c
 	${S}/network/ssl/tlsrand.c ${S}/network/ssl/tlsroots.c)

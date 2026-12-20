@@ -1664,6 +1664,32 @@ the plan, and open issues found along the way are listed in `plan.md`.
     check.sh passes (188 loads) in the plain, ASan/UBSan and stress
     builds; host analyzer, Mac and Mac analyzer builds warning-free.
     The page can't be seen on the Mac until step 6.
+- **Step 6, on the Mac (in progress):**
+  - Entropy (`cmd/macfe68k/rand68k.c`): at start the saved seed plus
+    Microseconds, TickCount, the date, free memory, a stack address and
+    the mouse, with no credit. Each event is mixed in with Microseconds:
+    clicks and keys get 2 bits, a mouse move to a new spot on a new tick
+    1 bit, the rest none. Received network data mixes in Microseconds,
+    no credit (NSPR `macsockotpt.c`). The seed is saved at quit. A first
+    run needs about 13 s of mouse movement or 64 clicks and keys.
+  - Tested in the emulator (Quadra 650, uncapped) against the host
+    harness's servers under the name `nstest.lan` (test.md, HTTPS in the
+    emulator): no randomness gives the alert; then the untrusted, wrong
+    name, self-signed and expired pages are right, with fingerprints
+    matching OpenSSL; load anyway works for RSA and ECDSA; the seed file
+    is written and a relaunch needs no mouse movement.
+  - Times for "Load the page anyway" (a full handshake plus the page;
+    2 s polling, so rough): Quadra 650 at 33 MHz, 5.4 s RSA and 7.2 s
+    ECDSA; IIci at 25 MHz, 20 s RSA and 26 s ECDSA. The error page itself
+    takes about 9 s and 14 s.
+  - The IIci at first showed every certificate as not yet valid: its
+    clock read about 60 days wrong. Not a NetScorch bug: basilisk68k's
+    `CLKNOMEM` cleared D0, so `ReadLocation` got garbage for the time
+    zone on the IIci ROM. Fixed in basilisk68k (its `completed.md`,
+    "`CLKNOMEM` leaves D0 alone").
+  - Real HTTPS sites not tried: this sandbox has no internet or DNS.
+  - Host check.sh passes (188 loads); Mac and Mac analyzer builds
+    warning-free.
 
 ## Milestone 3: The modern web, readably
 

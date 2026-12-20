@@ -120,6 +120,27 @@ a new one somewhere else nearby.
    emulator process to exit before stopping Xvfb. **Never kill the emulator**:
    that is a power cut for the guest and corrupts the disk image.
 
+### HTTPS in the emulator
+
+- The guest has no DNS, so give the test host a name in a Hosts file: a
+  TEXT file `:System Folder:Hosts` holding `nstest.lan<TAB>A<TAB>10.0.2.2`
+  (Open Transport reads it at boot).
+- Make the certificates for that name: `bash claude/hosttest/mkcerts.sh
+  DIR nstest.lan` (the NAME argument defaults to localhost). For an
+  expired one, sign a certificate with `openssl ca` and fixed
+  `-startdate`/`-enddate` in the past.
+- Serve them with the host harness's TLS server on its usual ports (RSA,
+  ECDSA, wrong name, self-signed, expired), then load
+  `https://nstest.lan:PORT/`. The Mac has no trust anchors for the test
+  CA, so every page shows the certificate error page; "Load the page
+  anyway" then loads it.
+- On a first run (no `Random Seed` file in the volume root) HTTPS needs
+  randomness first: about 13 s of mouse movement, or 64 clicks and keys,
+  else the "no randomness" alert. The seed is saved at quit, so later
+  runs work at once.
+- The expired-certificate page shows the Mac's clock in UTC: a quick
+  check that the time zone is read right.
+
 ## Test pages
 
 - `index.html`: text styles, list, rule, table with colours, JPEG and
