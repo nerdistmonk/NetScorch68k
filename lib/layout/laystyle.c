@@ -570,6 +570,7 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
     SS_Number *bottom_margin; 
     SS_Number *bottom_padding; 
 	SS_Number *pop_table;
+	XP_Bool is_inline = FALSE;
 
 	if(!(*state) || !context || !(*state)->top_state->style_stack || index < 0)
 		return;
@@ -605,7 +606,21 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	 * information before closing the table, but don't apply it until
 	 * after the table is closed
 	 */
-	bottom_margin = STYLESTRUCT_GetNumber(top_style, BOTTOMMARGIN_STYLE);
+	if((property = STYLESTRUCT_GetString(top_style, STYLE_END_INLINE_BOX)) != NULL)
+	{
+		lo_EndInlineBox(context, *state, property);
+		XP_FREE(property);
+	}
+
+	/* an inline element has no bottom margin or padding of its own */
+	if((property = STYLESTRUCT_GetString(top_style, STYLE_IS_INLINE)) != NULL)
+	{
+		is_inline = TRUE;
+		XP_FREE(property);
+	}
+
+	bottom_margin = is_inline ? NULL
+					: STYLESTRUCT_GetNumber(top_style, BOTTOMMARGIN_STYLE);
 	LO_AdjustSSUnits(bottom_margin, BOTTOMMARGIN_STYLE, context, *state);
 
 	if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_PRE)) != NULL)
@@ -655,7 +670,8 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	{
 
     	/* add bottom padding */
-    	bottom_padding = STYLESTRUCT_GetNumber(top_style, BOTTOMPADDING_STYLE);
+    	bottom_padding = is_inline ? NULL
+						 : STYLESTRUCT_GetNumber(top_style, BOTTOMPADDING_STYLE);
 		LO_AdjustSSUnits(bottom_padding, BOTTOMPADDING_STYLE, context, *state);
     	if(bottom_padding && bottom_padding->value > 0)
     	{

@@ -1260,6 +1260,11 @@ lo_CopyTextAttr(LO_TextAttr *old_attr, LO_TextAttr *new_attr)
 	new_attr->word_spacing = old_attr->word_spacing;
 	new_attr->valign = old_attr->valign;
 	new_attr->valign_px = old_attr->valign_px;
+	XP_MEMCPY(new_attr->box_border, old_attr->box_border,
+			  sizeof(new_attr->box_border));
+	new_attr->box_style = old_attr->box_style;
+	new_attr->box_color = old_attr->box_color;
+	XP_MEMCPY(new_attr->box_pad, old_attr->box_pad, sizeof(new_attr->box_pad));
 }
 
 
@@ -1300,7 +1305,15 @@ lo_FetchTextAttr(lo_DocState *state, LO_TextAttr *old_attr)
 			(attr_ptr->letter_spacing == old_attr->letter_spacing)&&
 			(attr_ptr->word_spacing == old_attr->word_spacing)&&
 			(attr_ptr->valign == old_attr->valign)&&
-			(attr_ptr->valign_px == old_attr->valign_px)
+			(attr_ptr->valign_px == old_attr->valign_px)&&
+			!XP_MEMCMP(attr_ptr->box_border, old_attr->box_border,
+					   sizeof(attr_ptr->box_border))&&
+			(attr_ptr->box_style == old_attr->box_style)&&
+			(attr_ptr->box_color.red == old_attr->box_color.red)&&
+			(attr_ptr->box_color.green == old_attr->box_color.green)&&
+			(attr_ptr->box_color.blue == old_attr->box_color.blue)&&
+			!XP_MEMCMP(attr_ptr->box_pad, old_attr->box_pad,
+					   sizeof(attr_ptr->box_pad))
 #ifdef DOM
 			&& (state->in_span == FALSE)  /* Never reuse text attrs in SPANS */
 #endif		
@@ -2638,6 +2651,18 @@ lo_AppendToLineList(MWContext *context, lo_DocState *state,
         state->current_anchor->element = element;
     }
 #endif /* MOCHA */
+
+	/* mark the first and remember the last text of an open inline box */
+	if (element->type == LO_TEXT && element->lo_text.text_attr
+		&& LO_ATTR_HAS_BOX(element->lo_text.text_attr))
+	{
+		if (state->box_first_pending)
+		{
+			element->lo_text.ele_attrmask |= LO_ELE_BOX_FIRST;
+			state->box_first_pending = FALSE;
+		}
+		state->box_last = element;
+	}
 
 	element->lo_any.next = NULL;
 	element->lo_any.prev = NULL;

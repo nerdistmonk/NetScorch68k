@@ -1667,3 +1667,40 @@ the plan, and open issues found along the way are listed in `plan.md`.
     `css1/4-text.html` item 5 plus a probe page (12px spans in 36px
     text, every mode) checked in the emulator; selectors, layout and
     index pages unchanged.
+- CSS Stage 2: `display: inline` and `display: list-item`.
+  - A P or DIV styled `display:inline` lays out like SPAN: `laytags.c`
+    lo_LayoutTag skips the tag's own handling (breaks and paragraph
+    spacing) on the start tag, marks the style with STYLE_INLINE_BOX,
+    and skips the end tag's handling when it closes that box.
+  - `display:list-item` is now a block box (line break, margins) with
+    a marker placed by lo_place_list_marker after the margins are set,
+    using `list-style-type` (disc by default; none hides it; numbers
+    count on the enclosing list). It no longer opens a whole list with
+    its extra indent. LI keeps its own bullet.
+  - Tests: build and analyzer warning-free; host tests pass;
+    `css1/6-layout.html` items 10 and 11 checked in the emulator;
+    selectors, text, box and index pages unchanged.
+- CSS Stage 2: borders, padding and margins on inline elements.
+  - An inline element (SPAN, B, A and the like, or `display:inline`;
+    not floated) no longer becomes a table, which broke the line. Its
+    left margin, border and padding move the text along when it starts,
+    and the right ones when it ends (`laytags.c` lo_begin_inline_box,
+    lo_EndInlineBox called from `laystyle.c`). Width, height,
+    text-indent, text-align and top and bottom margins and padding no
+    longer apply to it, as CSS says.
+  - The text attributes carry the border widths, style, colour and
+    padding (`lo_ele.h` box_*). lo_AppendToLineList marks the box's
+    first and last text (LO_ELE_BOX_FIRST/LAST). The front end
+    (`qdfe.c` draw_inline_box) fills the padding with the background
+    and draws the border round each piece, with the sides only on the
+    first and last, bridging the spaces between pieces of a line.
+    Like other browsers, the border doesn't make the line taller.
+  - A block inside an inline box drops the box. Nested boxes with
+    their own borders show only the inner one where they share text.
+  - The border drawer no longer skips a corner pixel on a side with no
+    border.
+  - Tests: build and analyzer warning-free; host tests pass;
+    `css1/5-box.html` items 19 and 21-23 plus a probe page (nested
+    bold, vertical padding, text-align and margin-bottom on a span)
+    checked in the emulator; selectors, text, layout and index pages
+    unchanged.

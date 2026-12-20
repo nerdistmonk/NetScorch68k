@@ -408,6 +408,53 @@ static int qdfe_MeasureText(MWContext *cx, LO_TextStruct *text, short *locs)
 	return 0;
 }
 
+static void draw_border(const Rect *r, const short w[4], int32 style,
+			const LO_Color *color);
+
+/* A CSS inline box round one piece of its text (r): the padding filled
+ * with the background, then the border. The left and right sides go
+ * only on the box's first and last text. */
+static void draw_inline_box(LO_TextStruct *text, const Rect *r,
+			    int from_start, int to_end, int need_bg)
+{
+	LO_TextAttr *a = text->text_attr;
+	int left = from_start && (text->ele_attrmask & LO_ELE_BOX_FIRST);
+	int right = to_end && (text->ele_attrmask & LO_ELE_BOX_LAST);
+	Rect p = *r, o;
+	short w[4];
+
+	p.top = (short)(p.top - a->box_pad[0]);
+	p.bottom = (short)(p.bottom + a->box_pad[2]);
+	if (left)
+		p.left = (short)(p.left - a->box_pad[3]);
+	if (right)
+		p.right = (short)(p.right + a->box_pad[1]);
+	else if (to_end && text->next && text->next->type == LO_TEXT
+		 && text->next->lo_text.text_attr
+		 && LO_ATTR_HAS_BOX(text->next->lo_text.text_attr)
+		 && text->next->lo_text.y == text->y
+		 && text->next->lo_text.x + text->next->lo_text.x_offset
+			> p.right) {
+		/* span the space before the box's next piece on this line */
+		p.right = (short)(text->next->lo_text.x
+				  + text->next->lo_text.x_offset);
+	}
+	if (!a->no_background)
+		fill_rect(&p, &a->bg);
+	else if (need_bg)
+		fill_rect(r, &a->bg);
+	w[0] = a->box_border[0];
+	w[1] = (short)(left ? a->box_border[3] : 0);
+	w[2] = a->box_border[2];
+	w[3] = (short)(right ? a->box_border[1] : 0);
+	o = p;
+	o.top = (short)(o.top - w[0]);
+	o.left = (short)(o.left - w[1]);
+	o.bottom = (short)(o.bottom + w[2]);
+	o.right = (short)(o.right + w[3]);
+	draw_border(&o, w, a->box_style, &a->box_color);
+}
+
 static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 {
 	FontInfo fi;
@@ -428,14 +475,15 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 	GetFontInfo(&fi);
 	x = (short)(text->x + text->x_offset + sc_text(s, 0, (short)start, 0));
 	base = (short)(text->y + text->y_offset + fi.ascent);
+	SetRect(&r, x, (short)(text->y + text->y_offset),
+		(short)(x + sc_text(s, (short)start, (short)(end - start + 1), 0)),
+		(short)(text->y + text->y_offset + text->height));
+	if (LO_ATTR_HAS_BOX(text->text_attr))
+		draw_inline_box(text, &r, start == 0, end == text->text_len - 1,
+				need_bg);
 	/* !no_background: a CSS background-color on an inline element */
-	if (need_bg || !text->text_attr->no_background) {
-		SetRect(&r, x, (short)(text->y + text->y_offset),
-			(short)(x + sc_text(s, (short)start,
-				      (short)(end - start + 1), 0)),
-			(short)(text->y + text->y_offset + text->height));
+	else if (need_bg || !text->text_attr->no_background)
 		fill_rect(&r, &text->text_attr->bg);
-	}
 	set_color(&text->text_attr->fg, 1);
 	MoveTo(x, base);
 	(void)sc_text(s, (short)start, (short)(end - start + 1), 1);
@@ -703,14 +751,15 @@ static void border_band(const Rect *r, short from, short n, const short w[4],
 		}
 		RGBForeColor(br);
 		if (i < w[2]) { /* bottom */
+			/* the corner pixel is the left side's, if it has one */
 			d = (short)(i * w[1] / w[2]);
-			l = (short)(r->left + d + 1);
+			l = (short)(r->left + d + (w[1] ? 1 : 0));
 			rt = (short)(r->right - 1 - i * w[3] / w[2]);
 			MoveTo(l, (short)(r->bottom - 1 - i));
 			LineTo(rt, (short)(r->bottom - 1 - i));
 		}
 		if (i < w[3]) { /* right */
-			t = (short)(r->top + i * w[0] / w[3] + 1);
+			t = (short)(r->top + i * w[0] / w[3] + (w[0] ? 1 : 0));
 			b = (short)(r->bottom - 1 - i * w[2] / w[3]);
 			MoveTo((short)(r->right - 1 - i), t);
 			LineTo((short)(r->right - 1 - i), b);

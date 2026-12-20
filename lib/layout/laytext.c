@@ -254,6 +254,10 @@ lo_SetDefaultFontAttr(lo_DocState *state, LO_TextAttr *tptr,
 	tptr->word_spacing = 0;
 	tptr->valign = LO_VALIGN_BASELINE;
 	tptr->valign_px = 0;
+	XP_MEMSET(tptr->box_border, 0, sizeof(tptr->box_border));
+	tptr->box_style = BORDER_NONE;
+	tptr->box_color = tptr->fg;
+	XP_MEMSET(tptr->box_pad, 0, sizeof(tptr->box_pad));
 }
 
 

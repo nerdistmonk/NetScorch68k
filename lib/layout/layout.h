@@ -730,6 +730,8 @@ typedef struct lo_DocState_struct {
     int32 beginning_tag_count;  /* the tag count at the beginning of this state */
     
     LO_TextBlock * cur_text_block;
+    Bool box_first_pending;   /* the next boxed text starts an inline box */
+    LO_Element *box_last;     /* the last boxed text laid out */
     Bool need_min_width;
     uint32 src_text_offset;
 
@@ -985,6 +987,7 @@ extern LO_Element * lo_RelayoutTextBlock ( MWContext * context, lo_DocState * st
 extern Bool lo_ChangeText ( LO_TextBlock * block, char * text );
 extern void lo_FlushLineBuffer(MWContext *, lo_DocState *);
 extern void lo_FlushTextBlock ( MWContext *context, lo_DocState *state );
+extern void lo_EndInlineBox(MWContext *context, lo_DocState *state, char *how);
 extern void lo_ResetFontStack(MWContext *, lo_DocState *);
 extern void lo_ChangeBodyTextFGColor(MWContext *context, lo_DocState *state, LO_Color *color);
 extern void lo_PushFont(lo_DocState *, intn, LO_TextAttr *);

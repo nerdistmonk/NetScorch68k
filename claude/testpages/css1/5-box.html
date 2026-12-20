@@ -11,6 +11,8 @@ body { margin: 8px }
 .bw { border-style: solid; border-width: 1px 4px 8px 12px }
 .bc { border-style: solid; border-width: 4px; border-color: red green blue black }
 .bi { border: 2px solid red; background: #ff8 }
+.bp { border: 2px solid blue; padding: 0 10px; background: #ff8 }
+.mi { margin: 0 30px; background: #ff8 } .nw { width: 240px }
 .col1 { margin-bottom: 20px; background: #8f8 } .col2 { margin-top: 10px; background: #88f }
 </style></head><body>
 <div class="box m1">1 margin-left 50px</div>
@@ -26,5 +28,8 @@ body { margin: 8px }
 <div class=bw>17 widths 1 4 8 12</div>
 <div class=bc>18 border-color 4 values</div>
 <div>19 inline <span class=bi>bordered span</span> after</div>
+<div>21 inline <span class=bp>padding 10px</span> sides</div>
+<div>22 inline <span class=mi>margin 30px</span> sides</div>
+<div class=nw>23 <span class=bp>a boxed span that wraps onto the next line here</span> end</div>
 <div class=col1>20 margins collapse: gap below = 20px</div><div class=col2>(not 30px)</div>
 </body></html>

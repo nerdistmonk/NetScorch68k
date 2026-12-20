@@ -299,6 +299,13 @@ struct LO_TextAttr_struct {
     int16 word_spacing;   /* CSS extra pixels per space */
     int16 valign;         /* CSS vertical-align, LO_VALIGN_* */
     int16 valign_px;      /* its pixels; see LO_VALIGN_* */
+    /* a CSS inline box's border and padding (top, right, bottom, left);
+     * drawn round each text element, the sides only on the box's first
+     * (LO_ELE_BOX_FIRST) and last (LO_ELE_BOX_LAST) elements */
+    uint8 box_border[4];
+    uint8 box_style;      /* BORDER_* */
+    LO_Color box_color;
+    int16 box_pad[4];
     void *FE_Data;     /* For the front end to store font IDs */
     struct LO_TextAttr_struct *next; /* to chain in hash table */
     int16 charset;
@@ -343,6 +350,14 @@ struct LO_TextInfo_struct {
 #ifdef DOM
 #define	LO_ELE_IN_SPAN			0x2000
 #endif /* DOM */
+#define	LO_ELE_BOX_FIRST		0x4000 /* text starts a CSS inline box */
+#define	LO_ELE_BOX_LAST			0x8000 /* text ends a CSS inline box */
+
+/* TRUE if the text attributes draw an inline box round their text */
+#define LO_ATTR_HAS_BOX(a) \
+	((a)->box_border[0] || (a)->box_border[1] || (a)->box_border[2] \
+	 || (a)->box_border[3] || (a)->box_pad[0] || (a)->box_pad[1] \
+	 || (a)->box_pad[2] || (a)->box_pad[3])
 
 /*
  * This structure heads up a group of text elements. It contains the actual text buffer
