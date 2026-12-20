@@ -57,6 +57,23 @@ typedef struct {
   int * coef_bits_latch;
 #define SAVED_COEFS  6		/* we save coef_bits[0..5] */
 #endif
+
+#ifdef IDCT_SCALING_SUPPORTED
+  /* Reduced storage, used when a multi-scan image is decoded scaled down
+   * (DCT_scaled_size < DCTSIZE).  The scaled IDCT only needs the top-left
+   * KxK coefficients (K = DCT_scaled_size), so each stored block holds just
+   * those, followed by a 64-bit map of which of the other coefficients are
+   * nonzero: progressive refinement scans need that to parse the data.
+   * A block is unpacked into a full JBLOCK for the entropy decoder and the
+   * IDCT, and packed again afterwards.  This cuts a 4000x3000 progressive
+   * JPEG from about 36 MB to 4.5 MB at 1/4 scale.
+   */
+  boolean reduced;
+  int rstride;			/* JCOEFs per stored block */
+  int rmap;			/* index of the nonzero map within a block */
+  signed char rslot[DCTSIZE2];	/* stored index of a natural position, or -1 */
+  JBLOCKROW work;		/* D_MAX_BLOCKS_IN_MCU unpacked blocks + 1 */
+#endif
 } my_coef_controller;
 
 typedef my_coef_controller * my_coef_ptr;
@@ -66,6 +83,10 @@ METHODDEF int decompress_onepass
 	JPP((j_decompress_ptr cinfo, JSAMPIMAGE output_buf));
 #ifdef D_MULTISCAN_FILES_SUPPORTED
 METHODDEF int decompress_data
+	JPP((j_decompress_ptr cinfo, JSAMPIMAGE output_buf));
+#endif
+#if defined(IDCT_SCALING_SUPPORTED) && defined(D_MULTISCAN_FILES_SUPPORTED)
+METHODDEF int decompress_data_reduced
 	JPP((j_decompress_ptr cinfo, JSAMPIMAGE output_buf));
 #endif
 #ifdef BLOCK_SMOOTHING_SUPPORTED
@@ -123,6 +144,11 @@ start_output_pass (j_decompress_ptr cinfo)
 
   /* If multipass, check to see whether to use block smoothing on this pass */
   if (coef->pub.coef_arrays != NULL) {
+#if defined(IDCT_SCALING_SUPPORTED) && defined(D_MULTISCAN_FILES_SUPPORTED)
+    if (coef->reduced)
+      coef->pub.decompress_data = decompress_data_reduced;
+    else
+#endif
     if (cinfo->do_block_smoothing && smoothing_ok(cinfo))
       coef->pub.decompress_data = decompress_smooth_data;
     else
@@ -374,6 +400,179 @@ decompress_data (j_decompress_ptr cinfo, JSAMPIMAGE output_buf)
 }
 
 #endif /* D_MULTISCAN_FILES_SUPPORTED */
+
+#if defined(IDCT_SCALING_SUPPORTED) && defined(D_MULTISCAN_FILES_SUPPORTED)
+
+/* Unpack zigzag positions Ss..Se of a stored block into a full block.
+ * A dropped nonzero coefficient comes back as 1: the decoder only asks
+ * whether it is nonzero, and refinement never makes it zero. */
+LOCAL void
+reduced_unpack (my_coef_ptr coef, JCOEF FAR * src, JCOEF * dst, int Ss, int Se)
+{
+  int k, pos, slot;
+
+  for (k = Ss; k <= Se; k++) {
+    pos = jpeg_natural_order[k];
+    slot = coef->rslot[pos];
+    if (slot >= 0)
+      dst[pos] = src[slot];
+    else
+      dst[pos] = (JCOEF) ((((UINT16) src[coef->rmap + (pos >> 4)])
+                           >> (pos & 15)) & 1);
+  }
+}
+
+/* Pack zigzag positions Ss..Se of a full block back into storage. */
+LOCAL void
+reduced_pack (my_coef_ptr coef, const JCOEF * src, JCOEF FAR * dst, int Ss, int Se)
+{
+  int k, pos, slot;
+  UINT16 bit, word;
+
+  for (k = Ss; k <= Se; k++) {
+    pos = jpeg_natural_order[k];
+    slot = coef->rslot[pos];
+    if (slot >= 0)
+      dst[slot] = src[pos];
+    else {
+      bit = (UINT16) (1U << (pos & 15));
+      word = (UINT16) dst[coef->rmap + (pos >> 4)];
+      word = src[pos] ? (UINT16) (word | bit) : (UINT16) (word & ~bit);
+      dst[coef->rmap + (pos >> 4)] = (JCOEF) word;
+    }
+  }
+}
+
+/* consume_data for reduced storage. */
+METHODDEF int
+consume_data_reduced (j_decompress_ptr cinfo)
+{
+  my_coef_ptr coef = (my_coef_ptr) cinfo->coef;
+  JDIMENSION MCU_col_num;
+  int blkn, nblk, ci, xindex, yindex, yoffset, Ss, Se;
+  JDIMENSION start_col;
+  JBLOCKARRAY buffer[MAX_COMPS_IN_SCAN];
+  JCOEF FAR * stored[D_MAX_BLOCKS_IN_MCU];
+  jpeg_component_info *compptr;
+  boolean ok;
+
+  if (cinfo->progressive_mode) {
+    Ss = cinfo->Ss;
+    Se = cinfo->Se;
+  } else {
+    Ss = 0;
+    Se = DCTSIZE2-1;
+  }
+
+  for (ci = 0; ci < cinfo->comps_in_scan; ci++) {
+    compptr = cinfo->cur_comp_info[ci];
+    buffer[ci] = (*cinfo->mem->access_virt_barray)
+      ((j_common_ptr) cinfo, coef->whole_image[compptr->component_index],
+       cinfo->input_iMCU_row * compptr->v_samp_factor,
+       (JDIMENSION) compptr->v_samp_factor, TRUE);
+  }
+
+  for (yoffset = coef->MCU_vert_offset; yoffset < coef->MCU_rows_per_iMCU_row;
+       yoffset++) {
+    for (MCU_col_num = coef->MCU_ctr; MCU_col_num < cinfo->MCUs_per_row;
+	 MCU_col_num++) {
+      blkn = 0;
+      for (ci = 0; ci < cinfo->comps_in_scan; ci++) {
+	compptr = cinfo->cur_comp_info[ci];
+	start_col = MCU_col_num * compptr->MCU_width;
+	for (yindex = 0; yindex < compptr->MCU_height; yindex++) {
+	  JCOEF FAR * row = (JCOEF FAR *) buffer[ci][yindex+yoffset];
+	  for (xindex = 0; xindex < compptr->MCU_width; xindex++) {
+	    stored[blkn] = row + (size_t) (start_col + xindex) * coef->rstride;
+	    reduced_unpack(coef, stored[blkn], coef->work[blkn], Ss, Se);
+	    coef->MCU_buffer[blkn] = coef->work + blkn;
+	    blkn++;
+	  }
+	}
+      }
+      nblk = blkn;
+      ok = (*cinfo->entropy->decode_mcu) (cinfo, coef->MCU_buffer);
+      /* On suspension the decoder has undone its own changes, so the
+       * blocks are safe to store either way. */
+      for (blkn = 0; blkn < nblk; blkn++)
+	reduced_pack(coef, coef->work[blkn], stored[blkn], Ss, Se);
+      if (! ok) {
+	coef->MCU_vert_offset = yoffset;
+	coef->MCU_ctr = MCU_col_num;
+	return JPEG_SUSPENDED;
+      }
+    }
+    coef->MCU_ctr = 0;
+  }
+  if (++(cinfo->input_iMCU_row) < cinfo->total_iMCU_rows) {
+    start_iMCU_row(cinfo);
+    return JPEG_ROW_COMPLETED;
+  }
+  (*cinfo->inputctl->finish_input_pass) (cinfo);
+  return JPEG_SCAN_COMPLETED;
+}
+
+/* decompress_data for reduced storage. */
+METHODDEF int
+decompress_data_reduced (j_decompress_ptr cinfo, JSAMPIMAGE output_buf)
+{
+  my_coef_ptr coef = (my_coef_ptr) cinfo->coef;
+  JDIMENSION last_iMCU_row = cinfo->total_iMCU_rows - 1;
+  JDIMENSION block_num;
+  int ci, block_row, block_rows, pos;
+  JBLOCKARRAY buffer;
+  JCOEF FAR * src;
+  JCOEF * out = coef->work[D_MAX_BLOCKS_IN_MCU];
+  JSAMPARRAY output_ptr;
+  JDIMENSION output_col;
+  jpeg_component_info *compptr;
+  inverse_DCT_method_ptr inverse_DCT;
+
+  while (cinfo->input_scan_number < cinfo->output_scan_number ||
+	 (cinfo->input_scan_number == cinfo->output_scan_number &&
+	  cinfo->input_iMCU_row <= cinfo->output_iMCU_row)) {
+    if ((*cinfo->inputctl->consume_input)(cinfo) == JPEG_SUSPENDED)
+      return JPEG_SUSPENDED;
+  }
+
+  for (ci = 0, compptr = cinfo->comp_info; ci < cinfo->num_components;
+       ci++, compptr++) {
+    if (! compptr->component_needed)
+      continue;
+    buffer = (*cinfo->mem->access_virt_barray)
+      ((j_common_ptr) cinfo, coef->whole_image[ci],
+       cinfo->output_iMCU_row * compptr->v_samp_factor,
+       (JDIMENSION) compptr->v_samp_factor, FALSE);
+    if (cinfo->output_iMCU_row < last_iMCU_row)
+      block_rows = compptr->v_samp_factor;
+    else {
+      block_rows = (int) (compptr->height_in_blocks % compptr->v_samp_factor);
+      if (block_rows == 0) block_rows = compptr->v_samp_factor;
+    }
+    inverse_DCT = cinfo->idct->inverse_DCT[ci];
+    output_ptr = output_buf[ci];
+    for (block_row = 0; block_row < block_rows; block_row++) {
+      src = (JCOEF FAR *) buffer[block_row];
+      output_col = 0;
+      for (block_num = 0; block_num < compptr->width_in_blocks; block_num++) {
+	/* out is all zero apart from the kept positions */
+	for (pos = 0; pos < DCTSIZE2; pos++)
+	  if (coef->rslot[pos] >= 0)
+	    out[pos] = src[coef->rslot[pos]];
+	(*inverse_DCT) (cinfo, compptr, out, output_ptr, output_col);
+	src += coef->rstride;
+	output_col += compptr->DCT_scaled_size;
+      }
+      output_ptr += compptr->DCT_scaled_size;
+    }
+  }
+
+  if (++(cinfo->output_iMCU_row) < cinfo->total_iMCU_rows)
+    return JPEG_ROW_COMPLETED;
+  return JPEG_SCAN_COMPLETED;
+}
+
+#endif /* IDCT_SCALING_SUPPORTED */
 
 
 #ifdef BLOCK_SMOOTHING_SUPPORTED
@@ -673,6 +872,9 @@ jinit_d_coef_controller (j_decompress_ptr cinfo, boolean need_full_buffer)
   cinfo->coef = (struct jpeg_d_coef_controller *) coef;
   coef->pub.start_input_pass = start_input_pass;
   coef->pub.start_output_pass = start_output_pass;
+#ifdef IDCT_SCALING_SUPPORTED
+  coef->reduced = FALSE;
+#endif
 #ifdef BLOCK_SMOOTHING_SUPPORTED
   coef->coef_bits_latch = NULL;
 #endif
@@ -684,7 +886,31 @@ jinit_d_coef_controller (j_decompress_ptr cinfo, boolean need_full_buffer)
     /* padded to a multiple of samp_factor DCT blocks in each direction. */
     /* Note we ask for a pre-zeroed array. */
     int ci, access_rows;
+    JDIMENSION row_blocks;
     jpeg_component_info *compptr;
+
+#ifdef IDCT_SCALING_SUPPORTED
+    /* jdmaster.c gives every component of a multi-scan image the same
+     * scale, so one layout serves them all; if not, store full blocks. */
+    coef->reduced = (cinfo->min_DCT_scaled_size < DCTSIZE);
+    for (ci = 0, compptr = cinfo->comp_info; ci < cinfo->num_components;
+	 ci++, compptr++)
+      if (compptr->DCT_scaled_size != cinfo->min_DCT_scaled_size)
+	coef->reduced = FALSE;
+    if (coef->reduced) {
+      int K = cinfo->min_DCT_scaled_size, pos, n = 0;
+
+      for (pos = 0; pos < DCTSIZE2; pos++)
+	coef->rslot[pos] = (signed char)
+	  ((pos / DCTSIZE < K && pos % DCTSIZE < K) ? n++ : -1);
+      coef->rmap = n;
+      coef->rstride = n + 4;	/* 4 JCOEFs hold the 64-bit nonzero map */
+      coef->work = (JBLOCKROW)
+	(*cinfo->mem->alloc_large) ((j_common_ptr) cinfo, JPOOL_IMAGE,
+				    (D_MAX_BLOCKS_IN_MCU + 1) * SIZEOF(JBLOCK));
+      jzero_far((void FAR *) coef->work[D_MAX_BLOCKS_IN_MCU], SIZEOF(JBLOCK));
+    }
+#endif
 
     for (ci = 0, compptr = cinfo->comp_info; ci < cinfo->num_components;
 	 ci++, compptr++) {
@@ -694,16 +920,30 @@ jinit_d_coef_controller (j_decompress_ptr cinfo, boolean need_full_buffer)
       if (cinfo->progressive_mode)
 	access_rows *= 3;
 #endif
+      row_blocks = (JDIMENSION) jround_up((long) compptr->width_in_blocks,
+					  (long) compptr->h_samp_factor);
+#ifdef IDCT_SCALING_SUPPORTED
+      /* Same virtual array, but each row only needs room for row_blocks
+       * reduced blocks: round that up to whole JBLOCKs. */
+      if (coef->reduced)
+	row_blocks = (JDIMENSION)
+	  (((long) row_blocks * coef->rstride + DCTSIZE2 - 1) / DCTSIZE2);
+#endif
       coef->whole_image[ci] = (*cinfo->mem->request_virt_barray)
 	((j_common_ptr) cinfo, JPOOL_IMAGE, TRUE,
-	 (JDIMENSION) jround_up((long) compptr->width_in_blocks,
-				(long) compptr->h_samp_factor),
+	 row_blocks,
 	 (JDIMENSION) jround_up((long) compptr->height_in_blocks,
 				(long) compptr->v_samp_factor),
 	 (JDIMENSION) access_rows);
     }
     coef->pub.consume_data = consume_data;
     coef->pub.decompress_data = decompress_data;
+#ifdef IDCT_SCALING_SUPPORTED
+    if (coef->reduced) {
+      coef->pub.consume_data = consume_data_reduced;
+      coef->pub.decompress_data = decompress_data_reduced;
+    }
+#endif
     coef->pub.coef_arrays = coef->whole_image; /* link to virtual arrays */
 #else
     ERREXIT(cinfo, JERR_NOT_COMPILED);

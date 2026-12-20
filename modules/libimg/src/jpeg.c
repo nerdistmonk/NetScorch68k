@@ -715,10 +715,32 @@ jpeg_idle_callback(void *closure)
 #endif
 
 /*
+ * Bytes libjpeg's jdcoefct.c keeps for a multi-scan image decoded at 1/d:
+ * a full 64-coefficient block at 1/1, otherwise the top-left KxK
+ * coefficients (K = 8/d) plus a 4-coefficient nonzero map per block.
+ */
+static long
+il_jpeg_coef_bytes(j_decompress_ptr jd, unsigned int d)
+{
+    long blocks = 0, per;
+    int ci;
+    unsigned int k = DCTSIZE / d;
+
+    for (ci = 0; ci < jd->num_components; ci++)
+        blocks += (long)jd->comp_info[ci].width_in_blocks *
+            (long)jd->comp_info[ci].height_in_blocks;
+    per = (d == 1) ? DCTSIZE2 : (long)(k * k + 4);
+    return blocks * per * (long)sizeof(JCOEF);
+}
+
+/*
  * For an image opened on its own, have libjpeg decode it at 1/2, 1/4 or
  * 1/8 size when that still covers the capped display size: it needs less
- * memory and is much faster. The source size given to il_size is then the
- * reduced one, and the real size is kept for the window title.
+ * memory and is much faster. A progressive JPEG keeps every coefficient
+ * until its last scan, so it goes down further, if need be, until that
+ * fits IL_VIEW_MAX_COEF_BYTES; it is then shown a little enlarged. The
+ * source size given to il_size is the reduced one, and the real size is
+ * kept for the window title.
  */
 static void
 il_jpeg_view_scale(il_container *ic, j_decompress_ptr jd)
@@ -736,6 +758,9 @@ il_jpeg_view_scale(il_container *ic, j_decompress_ptr jd)
             (jd->image_height + d - 1) / d >= (JDIMENSION)th)
             break;
     }
+    if (jpeg_has_multiple_scans(jd))
+        while (d < 8 && il_jpeg_coef_bytes(jd, d) > IL_VIEW_MAX_COEF_BYTES)
+            d *= 2;
     if (d == 1)
         return;
     jd->scale_num = 1;

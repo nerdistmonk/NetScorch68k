@@ -1738,19 +1738,53 @@ the plan, and open issues found along the way are listed in `plan.md`.
     asks for the image by its `internal-external-reconnect:` URL too, so
     it shares the capped container rather than loading the image again
     at full size.
-  - JPEGs are also decoded smaller by libjpeg itself (1/2, 1/4 or 1/8,
-    the most it can while still covering the capped size;
-    `il_jpeg_view_scale`), so a 4000x3000 baseline JPEG never needs the
-    full-size buffers.
-  - Limit: a huge progressive JPEG still runs out of memory, because
-    libjpeg keeps all its coefficients at full size (about 36 MB for
-    4000x3000) whatever the scale.
+  - `il_jpeg_view_scale` also asks libjpeg to decode JPEGs at 1/2, 1/4
+    or 1/8 (the most it can while still covering the capped size), but
+    `IDCT_SCALING_SUPPORTED` was off, so this did nothing until the
+    progressive fix below turned it on.
+  - Limit: a huge progressive JPEG still ran out of memory (fixed next).
   - Tested in the emulator (Quadra 650, uncapped): 1600x1200 and
     4000x3000 JPEGs and a 2000x1500 GIF opened directly all show at
     1024x768 with their real size in the title, in 2-5 s. The same 1600x1200 JPEG in
     a page stays full size, before and after the viewer opens it. The
     4000x3000 progressive JPEG shows the out-of-memory alert and the app
     carries on after OK. Mac and Mac analyzer builds warning-free.
+- **Huge progressive JPEGs opened on their own no longer run out of
+  memory** (`jpeg/jmorecfg.h`, `jdmaster.c`, `jdcoefct.c`;
+  `modules/libimg/src/jpeg.c`, `if.h`).
+  - A progressive JPEG keeps every 8x8 block's 64 coefficients (128
+    bytes) until its last scan: 36 MB for 4000x3000, at any output size.
+  - `IDCT_SCALING_SUPPORTED` is now on, so libjpeg really decodes at
+    1/2, 1/4 or 1/8 when asked. Only the image viewer asks.
+  - When a multi-scan image is decoded scaled down, `jdcoefct.c` stores
+    only the top-left KxK coefficients of each block (K = 8/scale), which
+    are all a KxK output needs, plus a 64-bit map of which of the others
+    are nonzero (refinement scans need that to read the data). Blocks are
+    unpacked into a full block for the decoder and the IDCT. 128 bytes a
+    block become 40, 16 or 10.
+  - For multi-scan images `jdmaster.c` no longer scales chroma up through
+    the IDCT, so every component has the same scale and layout; chroma is
+    upsampled instead (slightly softer colour edges at 1/4 and 1/8).
+  - The viewer then picks the scale: as before, the most reduction that
+    still covers 1024x768; for a multi-scan JPEG, reduced further until
+    its coefficients fit `IL_VIEW_MAX_COEF_BYTES` (6 MB). A 4000x3000
+    progressive JPEG is decoded at 1/4 (1000x750, 4.6 MB) and shown at
+    that size.
+  - Images in pages are unchanged (never scaled, full storage).
+  - Host tests (libjpeg built with ASan/UBSan, against the old code with
+    scaling turned on): unscaled and baseline decodes identical; scaled
+    grey and 4:4:4 progressive at 1/8 identical (only the DC is used);
+    other scaled progressive decodes close (22-48 dB against the old
+    output, worst for a synthetic 4:2:0 colour checkerboard, by eye only
+    slightly softer colour edges); feeding the data 333 bytes at a time
+    gives the same output. 4000x3000 progressive: 36.1 MB before, 11.4 /
+    4.6 / 2.9 MB at 1/2 / 1/4 / 1/8.
+  - Tested in the emulator (Quadra 650, uncapped): the 4000x3000
+    progressive JPEG opens in 13 s (it used to show the out-of-memory
+    alert), titled "JPEG image 4000x3000 pixels"; 1600x1200 progressive
+    and baseline, 4000x3000 baseline and a 1013x757 4:2:0 progressive
+    JPEG all right; the 1600x1200 JPEG in a page stays full size. Not
+    timed on the IIci. Mac and Mac analyzer builds warning-free.
 
 ## Milestone 3: The modern web, readably
 

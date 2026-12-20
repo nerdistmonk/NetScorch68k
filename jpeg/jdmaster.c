@@ -127,11 +127,14 @@ jpeg_calc_output_dimensions (j_decompress_ptr cinfo)
    * scale up the chroma components via IDCT scaling rather than upsampling.
    * This saves time if the upsampler gets to use 1:1 scaling.
    * Note this code assumes that the supported DCT scalings are powers of 2.
+   * Not for multi-scan images: they keep every block until the end, and
+   * jdcoefct.c stores a block scaled to min_DCT_scaled_size in far less
+   * memory, so their chroma is upsampled instead.
    */
   for (ci = 0, compptr = cinfo->comp_info; ci < cinfo->num_components;
        ci++, compptr++) {
     int ssize = cinfo->min_DCT_scaled_size;
-    while (ssize < DCTSIZE &&
+    while (ssize < DCTSIZE && ! cinfo->inputctl->has_multiple_scans &&
 	   (compptr->h_samp_factor * ssize * 2 <=
 	    cinfo->max_h_samp_factor * cinfo->min_DCT_scaled_size) &&
 	   (compptr->v_samp_factor * ssize * 2 <=

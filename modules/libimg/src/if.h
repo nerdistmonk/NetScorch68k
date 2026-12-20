@@ -108,6 +108,9 @@ extern int Debug;
    this, keeping its aspect ratio, so a big photo can't use up memory. */
 #define IL_VIEW_MAX_WIDTH  1024
 #define IL_VIEW_MAX_HEIGHT 768
+/* Most memory a multi-scan (progressive) JPEG opened on its own may keep
+   for its coefficients; it is decoded at a smaller scale until it fits. */
+#define IL_VIEW_MAX_COEF_BYTES (6L * 1024 * 1024)
 
 /* MAX and MIN are almost universal, but be paranoid and use our
    definitions. */
