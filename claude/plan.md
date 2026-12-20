@@ -191,10 +191,9 @@ with correct punctuation.
 
 #### CSS
 
-CSS1 and the cheap CSS 2.1 parts are done (see `completed.md`). Left
-out on purpose: sibling combinators (`+`, `~`; the tag stack has no
-siblings), `position: absolute`/`fixed` (no compositor), flexbox, grid,
-transitions and web fonts. A large sheet is slow on the IIci
+CSS1 and the cheap CSS 2.1 parts, including all four combinators, are
+done (see `completed.md`). What's left out on purpose, and why, is in
+`unimplemented.md`. A large sheet is slow on the IIci
 (Bootstrap 3's 146 KB takes 7.3 s to parse); left as is.
 
 ### 4. JavaScript

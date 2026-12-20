@@ -366,13 +366,15 @@ get_url(pctx *c, char *out, char **big)
 		c->i++;
 	} else if (t->type == CT_FUNCTION && !css1_strcasecmp(TXT(c, t->text), "url")) {
 		c->i++;
-		if (!CUR(c) || CUR(c)->type != CT_STRING) {
+		t = CUR(c);
+		if (!t || t->type != CT_STRING) {
 			c->i = save;
 			return FALSE;
 		}
-		rel = TXT(c, CUR(c)->text);
+		rel = TXT(c, t->text);
 		c->i++;
-		if (!CUR(c) || CUR(c)->type != CT_RPAREN) {
+		t = CUR(c);
+		if (!t || t->type != CT_RPAREN) {
 			c->i = save;
 			return FALSE;
 		}
@@ -507,6 +509,8 @@ get_family(pctx *c, char **out)
 		const char *name;
 		int32 nlen, k;
 
+		if (!t)
+			break;
 		if (t->type == CT_COMMA) {
 			if (need_name)
 				goto bad;
@@ -525,7 +529,7 @@ get_family(pctx *c, char **out)
 		}
 		name = TXT(c, t->text);
 		nlen = XP_STRLEN(name);
-		if (len + nlen + 2 > size) {
+		if (!s || len + nlen + 2 > size) {
 			char *ns;
 
 			size = (len + nlen + 2) * 2;

@@ -2004,3 +2004,25 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Tests: build and analyzer warning-free; check.sh passes; emulator:
     all css1 pages and the HTML 4, form, cookie, JS, table and entity
     pages render as before with no crash.
+- **CSS sibling combinators `+` and `~`** (`css1.c`, `stystack.c`).
+  - The tag stack only held the open elements, so a selector couldn't
+    see an element's earlier siblings. Now, when some sheet uses `+`
+    or `~` (`CSS1_SheetSiblings`), a popped tag isn't freed: it goes on
+    its parent's list of closed children (or the root's), and
+    `STYLESTACK_GetSiblingByIndex` walks that list backwards. Pages
+    without them keep the old behaviour and memory use. Pseudo-element
+    boxes (`:first-line` and the like) aren't kept.
+  - Matching handles all four combinators in one backtracking walk
+    (`match_from`): descendant and `~` try every candidate, `>` and `+`
+    only the nearest. Empty elements (IMG, BR) count as siblings.
+  - Combinators may have spaces around them; two in a row or one at
+    the end make the rule invalid. They add nothing to specificity.
+  - Limits: a sheet added after elements have closed can't see them;
+    `~` costs one check per earlier sibling, so a very long flat list
+    with a `~` rule is slower (not measured on the IIci).
+  - Fixed on the way: six `-fanalyzer` warnings in `css1prop.c`
+    (`get_url`, `get_family`), all false positives the analyzer can't
+    rule out; the host analyzer build is warning-free again.
+  - Tests: Mac, analyzer and host builds warning-free; check.sh passes
+    (new sibling section in csscases); csshost clean under ASan/UBSan;
+    emulator: new `css1/15-siblings.html` items 1-14 right.

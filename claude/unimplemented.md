@@ -10,6 +10,33 @@ Spec features NetScorch68k leaves out on purpose, and why.
   on Mac, nothing in many Linux setups), and few pages use it. The
   attribute is parsed and ignored.
 
+## CSS
+
+NetScorch does CSS1, plus the CSS 2.1 combinators (`>`, `+`, `~`),
+attribute selectors, `position: relative` and `inline-block`. These are
+left out:
+
+- **`position: absolute` and `fixed`** (CSS 2.1 9.6): a box placed
+  outside the normal flow, on top of other content. The layout engine
+  draws each element once, in document order, with nothing to stack
+  boxes on top of each other, and scrolling copies the screen image, so
+  a `fixed` box would scroll with the page. Pages fall back to the
+  normal flow, which is readable.
+
+- **Flexbox and grid** (CSS Flexible Box Layout, CSS Grid Layout):
+  sizing needs every child measured before any is placed, which the
+  1998 one-pass layout can't do; it would be a new layout engine. Items
+  fall back to block or inline layout.
+
+- **Transitions and animations** (CSS Transitions, CSS Animations):
+  redrawing at frame rate is too slow on a IIci, and the layout engine
+  has no partial relayout. Properties take their end value at once.
+
+- **Web fonts** (`@font-face`): each font is a download plus a
+  conversion to a Mac font or a TrueType rasteriser, and WOFF2 also
+  needs Brotli. That costs time and memory a 68k Mac can't spare.
+  `font-family` falls back to the installed fonts.
+
 ## Other standards
 
 - **KEYGEN** (Netscape, then HTML5): a form control that generated a

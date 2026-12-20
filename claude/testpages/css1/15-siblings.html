@@ -1,0 +1,23 @@
+<html><head><title>CSS sibling combinators</title>
+<style>
+h3 + p { color: green }
+h3 ~ p { font-style: italic }
+div.a p + p { color: red }
+div.a p + p { color: green }
+ul.l li + li { color: green }
+p.m + b { color: red }
+img + i { color: green }
+br ~ em { color: green }
+div.s > h4 ~ div p { color: green }
+</style></head><body>
+<div><h3>Heading</h3>
+<p>1. Green italic: h3 + p.</p>
+<p>2. Black italic: h3 ~ p but not next.</p></div>
+<div class=a><p>3. Black: first p.</p><p>4. Green: p + p.</p><p>5. Green: p + p.</p></div>
+<ul class=l><li>6. Black: first li</li><li>7. Green: li + li</li><li>8. Green: li + li</li></ul>
+<p class=m>9. Black paragraph.</p><div><b>10. Black bold: not a sibling of p.m</b></div>
+<p><img src="../test.gif" width=16 height=16><i>11. Green: img + i (empty element)</i></p>
+<p>a<br>b<em>12. Green: br ~ em</em></p>
+<p><em>13. Black: em before any br</em><br></p>
+<div class=s><h4>Sub</h4><div><p>14. Green: h4 ~ div p</p></div></div>
+</body></html>

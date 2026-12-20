@@ -3,13 +3,13 @@
  *
  * Selectors: type selectors (and *), .class, #id, attribute selectors
  * (CSS2's [a] = ~= |= and CSS3's ^= $= *=, with the i and s flags), the
- * descendant and child combinators and grouping, with :link and :visited.
+ * descendant, child and sibling (+ and ~) combinators and grouping, with
+ * :link and :visited.
  * :active, :hover and :focus are valid but never match. :first-line and
  * :first-letter (one colon or two) are kept for CSS1_CascadePseudo; other
- * pseudo-elements are valid but dropped. Anything else (sibling
- * combinators, which the tag stack can't see, other pseudo-classes,
- * namespaces) makes the whole rule invalid, as CSS requires of selectors a
- * browser doesn't support.
+ * pseudo-elements are valid but dropped. Anything else (other
+ * pseudo-classes, namespaces) makes the whole rule invalid, as CSS
+ * requires of selectors a browser doesn't support.
  */
 #include "css1priv.h"
 #include "xp_qsort.h"
@@ -39,6 +39,12 @@ typedef struct {
 /* how a compound relates to the one to its left */
 #define CB_DESC		0
 #define CB_CHILD	1
+#define CB_NEXT		2	/* '+': the element just before */
+#define CB_SUB		3	/* '~': any element before */
+
+/* a token that ends a compound selector: '>', '+' or '~' */
+#define IS_COMBINATOR(t)	((t).type == CT_DELIM && \
+	((t).delim == '>' || (t).delim == '+' || (t).delim == '~'))
 
 /* attribute selector operators */
 #define AO_EXISTS	'E'
@@ -87,6 +93,7 @@ struct CSS1_Sheets {
 	css1_sel *any;
 	int32 order;
 	int pseudos;		/* the CSS1_FIRST_* bits some rule styles */
+	XP_Bool siblings;	/* some selector has '+' or '~' */
 	char **attr_names;	/* the attributes some selector tests */
 	int32 nattrs, asize;
 	CSS1_Sheet **sheets;
@@ -739,8 +746,7 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 			i++;
 			any = TRUE;
 		}
-		while (i < n && t[i].type != CT_WS &&
-			   !(t[i].type == CT_DELIM && t[i].delim == '>')) {
+		while (i < n && t[i].type != CT_WS && !IS_COMBINATOR(t[i])) {
 			if (t[i].type == CT_LBRACK) {
 				if (!parse_attr_sel(lx, t, n, &i, &ab)) {
 					XP_FREEIF(cls.s);
@@ -823,20 +829,18 @@ parse_selector(css1_lexer *lx, const css1_tok *t, int32 n, css1_sel **out)
 		XP_FREEIF(ab.s);
 		if (!any)
 			goto bad;
-		/* the combinator: white space, '>', or both */
+		/* the combinator: white space, one of '>', '+' and '~', or both */
 		if (i < n) {
-			XP_Bool child = FALSE;
-
-			while (i < n && (t[i].type == CT_WS ||
-							 (t[i].type == CT_DELIM && t[i].delim == '>' && !child))) {
-				if (t[i].type == CT_DELIM)
-					child = TRUE;
+			while (i < n && t[i].type == CT_WS)
 				i++;
+			if (i < n && IS_COMBINATOR(t[i])) {
+				comb = t[i].delim == '>' ? CB_CHILD : t[i].delim == '+' ? CB_NEXT : CB_SUB;
+				i++;
+				while (i < n && t[i].type == CT_WS)
+					i++;
 			}
 			if (i >= n)
-				goto bad;	/* a trailing '>' (white space is trimmed) */
-			if (child)
-				comb = CB_CHILD;
+				goto bad;	/* a trailing combinator (white space is trimmed) */
 		}
 	}
 	if (nc == 0 || sb.oom)
@@ -1314,6 +1318,8 @@ index_sheet(CSS1_Sheets *sheets, CSS1_Sheet *sheet)
 		for (i = 0; i < s->ncomp; i++) {
 			const char *a = s->comp[i].attrs;
 
+			if (s->comp[i].comb == CB_NEXT || s->comp[i].comb == CB_SUB)
+				sheets->siblings = TRUE;
 			while (a && *a) {
 				const char *value = a + 2 + XP_STRLEN(a + 2) + 1;
 
@@ -1523,38 +1529,62 @@ comp_matches(const css1_comp *c, const TagStruct *tag)
 	return TRUE;
 }
 
-/* comp[k], already matched by the tag at level, and the compounds left
- * of it. When all the combinators further left are descendant ones the
- * nearest match can't be wrong, so the backtracking is only for '>'. */
+/* The element at a place in the tree: the tag at level of the stack
+ * (0 = the top) when sib < 0, else the sib'th element before it with
+ * the same parent (0 = the one just before). */
+static TagStruct *
+tag_at(StyleAndTagStack *stack, int32 level, int32 sib)
+{
+	return sib < 0 ? STYLESTACK_GetTagByIndex(stack, level) :
+		STYLESTACK_GetSiblingByIndex(stack, level, sib);
+}
+
+/* comp[k], already matched by the element at (level, sib) (see tag_at),
+ * and the compounds left of it. Descendant and '~' combinators try each
+ * candidate in turn, backtracking if the rest fails. An earlier
+ * sibling's ancestors are those of the stack's tag at level. */
 static XP_Bool
-match_from(const css1_sel *s, int32 k, StyleAndTagStack *stack, int32 level)
+match_from(const css1_sel *s, int32 k, StyleAndTagStack *stack, int32 level, int32 sib)
 {
 	for (;;) {
-		TagStruct *anc;
+		TagStruct *t;
+		uint8 comb;
 
 		if (k + 1 >= s->ncomp)
 			return TRUE;
-		if (s->comp[k].comb == CB_CHILD) {
-			anc = STYLESTACK_GetTagByIndex(stack, ++level);
-			if (!anc || !comp_matches(&s->comp[k + 1], anc))
-				return FALSE;
-			k++;
-			continue;
+		comb = s->comp[k].comb;
+		if (comb == CB_DESC || comb == CB_SUB) {
+			for (;;) {
+				if (comb == CB_DESC) {
+					level++;
+					sib = -1;
+				} else {
+					sib++;
+				}
+				t = tag_at(stack, level, sib);
+				if (!t)
+					return FALSE;
+				if (comp_matches(&s->comp[k + 1], t) && match_from(s, k + 1, stack, level, sib))
+					return TRUE;
+			}
 		}
-		for (;;) {
-			anc = STYLESTACK_GetTagByIndex(stack, ++level);
-			if (!anc)
-				return FALSE;
-			if (comp_matches(&s->comp[k + 1], anc) && match_from(s, k + 1, stack, level))
-				return TRUE;
+		if (comb == CB_CHILD) {
+			level++;
+			sib = -1;
+		} else {
+			sib++;	/* CB_NEXT */
 		}
+		t = tag_at(stack, level, sib);
+		if (!t || !comp_matches(&s->comp[k + 1], t))
+			return FALSE;
+		k++;
 	}
 }
 
 static XP_Bool
 sel_matches(const css1_sel *s, StyleAndTagStack *stack, const TagStruct *tag)
 {
-	return comp_matches(&s->comp[0], tag) && match_from(s, 0, stack, 0);
+	return comp_matches(&s->comp[0], tag) && match_from(s, 0, stack, 0, -1);
 }
 
 static void
@@ -1711,6 +1741,12 @@ int
 CSS1_SheetPseudos(CSS1_Sheets *sheets)
 {
 	return sheets ? sheets->pseudos : 0;
+}
+
+XP_Bool
+CSS1_SheetSiblings(CSS1_Sheets *sheets)
+{
+	return sheets ? sheets->siblings : FALSE;
 }
 
 XP_Bool

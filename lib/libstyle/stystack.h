@@ -39,6 +39,7 @@
 #define STYLESTACK_Purge(self)						(*self->vtable->Purge)(self)
 #define STYLESTACK_SetSaveOn(self, i)					(*self->vtable->SetSaveOn)(self, i)
 #define STYLESTACK_IsSaveOn(self)					(*self->vtable->IsSaveOn)(self)
+#define STYLESTACK_GetSiblingByIndex(self, i, n)	(*self->vtable->GetSiblingByIndex)(self, i, n)
 
 
 
@@ -98,6 +99,12 @@ struct _StyleAndTagStackInterface {
 			(StyleAndTagStack *self, XP_Bool on_flag);
 	XP_Bool				(*IsSaveOn)	
 			(StyleAndTagStack *self);
+	/* The n'th element before the tag at index (0 = the top of the
+	 * stack) with the same parent, counting back from 0 for the one just
+	 * before it; or NULL. Popped tags are kept for this only while some
+	 * style sheet has a sibling combinator (CSS1_SheetSiblings). */
+	TagStruct * 		(*GetSiblingByIndex)
+			(StyleAndTagStack *self, int32 index, int32 n);
 };
 
 

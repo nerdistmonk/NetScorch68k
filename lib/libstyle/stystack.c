@@ -37,6 +37,10 @@ typedef struct {
 
 	StyleStruct *style;
 	TagStruct   *tag;
+	/* the elements popped inside this one, oldest first, for the sibling
+	 * combinators (see GetSiblingByIndex) */
+	TagStruct  **kids;
+	int32        nkids, kidsize;
 
 } TagAndStyleAssoc;
 
@@ -49,6 +53,9 @@ typedef struct _SML_StyleAndTagStack {
 	TagAndStyleAssoc **tag_stack;
 	int32              tag_stack_size;
 	int32              tag_stack_first_unused_index;
+	/* the elements popped at the bottom of the stack, as kids above */
+	TagStruct        **root_kids;
+	int32              nroot_kids, root_kidsize;
 
 	MWContext         *context;
 	CSS1_Sheets       *sheets;		/* the document's style sheets */
@@ -123,6 +130,35 @@ SML_FreeTagStruct(SML_StyleAndTagStack *self, TagStruct *tag)
 	tag = NULL; 
 }
 
+static void
+sml_free_kids(SML_StyleAndTagStack *self, TagStruct ***kids, int32 *nkids, int32 *size)
+{
+	int32 i;
+
+	for(i = 0; i < *nkids; i++)
+		SML_FreeTagStruct(self, (*kids)[i]);
+	XP_FREEIF(*kids);
+	*nkids = 0;
+	*size = 0;
+}
+
+/* Appends tag to a kids list; FALSE if out of memory. */
+static XP_Bool
+sml_add_kid(TagStruct ***kids, int32 *nkids, int32 *size, TagStruct *tag)
+{
+	if(*nkids >= *size)
+	{
+		int32 new_size = *size ? *size * 2 : 8;
+		TagStruct **nk = (TagStruct **)XP_REALLOC(*kids, new_size * sizeof *nk);
+
+		if(!nk)
+			return FALSE;
+		*kids = nk;
+		*size = new_size;
+	}
+	(*kids)[(*nkids)++] = tag;
+	return TRUE;
+}
 
 /* 
  * allocate TagAndStyleAssoc from a pool to speed up
@@ -166,6 +202,7 @@ sml_free_TagAndStyleAssoc(SML_StyleAndTagStack *self,TagAndStyleAssoc *assoc)
 
 	SML_FreeTagStruct(self, assoc->tag);
 	STYLESTRUCT_Delete(assoc->style);
+	sml_free_kids(self, &assoc->kids, &assoc->nkids, &assoc->kidsize);
 
 #ifdef DEBUG
 	assoc->tag = (TagStruct   *)-1;
@@ -193,6 +230,7 @@ sml_free_stack(SML_StyleAndTagStack *self)
 	
 		XP_FREE(self->tag_stack);
 	}
+	sml_free_kids(self, &self->root_kids, &self->nroot_kids, &self->root_kidsize);
                 
 	self->tag_stack_size = 0;
 	self->tag_stack_first_unused_index = 0;
@@ -305,6 +343,26 @@ SML_PopTagByIndex(SML_StyleAndTagStack *self, char *name, int32 index)
 		return;
 
 	assoc = self->tag_stack[real_index];
+	/* keep the tag as a sibling of what its parent opens next; not a
+	 * pseudo-element's box (named "::..."), which isn't an element */
+	if(CSS1_SheetSiblings(self->sheets) && assoc->tag->name
+	   && assoc->tag->name[0] != ':')
+	{
+		XP_Bool kept;
+
+		if(real_index > 0)
+		{
+			TagAndStyleAssoc *parent = self->tag_stack[real_index-1];
+
+			kept = sml_add_kid(&parent->kids, &parent->nkids, &parent->kidsize,
+				assoc->tag);
+		}
+		else
+			kept = sml_add_kid(&self->root_kids, &self->nroot_kids,
+				&self->root_kidsize, assoc->tag);
+		if(kept)
+			assoc->tag = NULL;
+	}
 	sml_free_TagAndStyleAssoc(self, assoc);
 
 	/* shift the stack down */
@@ -400,6 +458,20 @@ SML_GetStyleByReverseIndex(SML_StyleAndTagStack *self, int32 index)
 	return(assoc->style);
 }
 
+TagStruct *
+SML_GetSiblingByIndex(SML_StyleAndTagStack *self, int32 index, int32 n)
+{
+	int32 real_index = (self->tag_stack_first_unused_index-1) - index;
+	TagAndStyleAssoc *parent;
+
+	if(real_index < 0 || n < 0)
+		return NULL;
+	if(real_index == 0)
+		return n < self->nroot_kids ? self->root_kids[self->nroot_kids-1-n] : NULL;
+	parent = self->tag_stack[real_index-1];
+	return n < parent->nkids ? parent->kids[parent->nkids-1-n] : NULL;
+}
+
 void
 SML_Delete(SML_StyleAndTagStack *self)
 {
@@ -457,7 +529,9 @@ const StyleAndTagStackInterface StyleAndTagStack_interface = {
     (void (*)(StyleAndTagStack *self, XP_Bool on_flag))
 		SML_SetSaveOn,
     (XP_Bool (*)(StyleAndTagStack *self))
-		SML_IsSaveOn
+		SML_IsSaveOn,
+    (TagStruct * (*)(StyleAndTagStack *self, int32 index, int32 n))
+		SML_GetSiblingByIndex
 };
 
 StyleAndTagStack *

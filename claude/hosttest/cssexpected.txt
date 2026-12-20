@@ -52,6 +52,30 @@ p: (none)
 span: (none)
 b: color=#008000
 reset
+# --- sibling combinators: '+' and '~', with '>' and descendants; siblings
+# --- are the closed elements of the same parent, empty ones included
+sheet
+div: (none)
+h1: (none)
+p: color=#ff0000 fontStyle=italic
+p: fontStyle=italic fontWeight=bold
+img: (none)
+p: fontStyle=italic
+b: (none)
+div: (none)
+h2: (none)
+span: (none)
+p: (none)
+b: textAlign=center
+span: (none)
+i: (none)
+span: color=#008000
+ul: (none)
+li .'a': (none)
+li: marginTop=1px
+li: (none)
+p: (none)
+reset
 # --- attribute selectors: [a] = ~= |= ^= $= *=, i, HTML case, specificity
 sheet
 p [title]: marginTop=1px

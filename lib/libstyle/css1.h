@@ -82,6 +82,10 @@ extern void CSS1_Cascade(CSS1_Sheets *sheets, StyleAndTagStack *stack);
 /* The CSS1_FIRST_* bits some rule of the sheets styles */
 extern int CSS1_SheetPseudos(CSS1_Sheets *sheets);
 
+/* TRUE if some selector of the sheets has a sibling combinator (+ or ~),
+ * so the tag stack must keep popped tags (stystack.h). */
+extern XP_Bool CSS1_SheetSiblings(CSS1_Sheets *sheets);
+
 /* The attribute names (lower case) some selector of the sheets tests, in
  * *n of them; the tag stack only needs those of a tag. */
 extern char **CSS1_SheetAttrNames(CSS1_Sheets *sheets, int32 *n);
