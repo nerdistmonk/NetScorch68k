@@ -45,7 +45,7 @@ set(INC ${FE} ${FE}/compat ${S}/include ${S}/lib/mac/NSStdLib/include
 	${S}/modules/security/freenav
 	${S}/network/main ${S}/network/cache ${S}/network/cnvts ${S}/network/client
 	${S}/network/protocol/http ${S}/network/protocol/file ${S}/network/protocol/gopher ${S}/network/protocol/ftp
-	${S}/modules/zlib)
+	${S}/modules/zlib ${S}/network/ssl)
 
 # NSPR, the portable runtime (threads, sockets over Open Transport, files).
 set(P ${S}/nsprpub/pr/src)
@@ -98,8 +98,10 @@ list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/xp/(xp_wrap|xp_sec)\\.c$")
 add_library(engine STATIC ${ENGINE_SRC}
 	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/mochastubs.c
 	${FE}/posix68k.c ${FE}/prefs68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
-	${FE}/xpfile68k.c ${FE}/xpstr68k.c)
+	${FE}/xpfile68k.c ${FE}/xpstr68k.c
+	${S}/network/ssl/tlsio.c ${S}/network/ssl/tlsrand.c ${S}/network/ssl/tlsroots.c)
 target_include_directories(engine PRIVATE ${INC})
+target_link_libraries(engine PRIVATE bearssl)
 target_compile_options(engine PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")
 set_source_files_properties(${S}/cmd/stubfe/stubctxt.c
 	PROPERTIES COMPILE_FLAGS "-include ${FE}/stubfe_extra.h")

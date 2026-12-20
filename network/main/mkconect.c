@@ -1065,6 +1065,7 @@ NET_BeginConnect (CONST char   *url,
 			else {
 				NET_SetSocksHost(proxy); /* NULL is ok */
 			}
+			PR_FREEIF(proxy);
 		}
 	}
 

@@ -37,7 +37,7 @@ static struct {
 static int nfiles;
 
 static CSS1_Media media = { 800, 600 };
-static char base[1024] = "http://h/d/p.html";
+static char base[4096] = "http://h/d/p.html";
 
 static char *
 resolve(char *b, char *rel)

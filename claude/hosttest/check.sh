@@ -8,7 +8,8 @@
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
 # on PORT (default 8011); Python's http.server, which sends Last-Modified
 # (modsrv doesn't, so netlib never uses the cache for its pages), on PORT+1;
-# gophersrv on PORT+2 and ftpsrv on PORT+3.
+# gophersrv on PORT+2 and ftpsrv on PORT+3; modsrv's TLS listeners on
+# PORT+4 to PORT+7, with certificates mkcerts.sh makes for the run.
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
 S=$(cd "$H/../.." && pwd)
@@ -19,6 +20,10 @@ T=$(mktemp -d)
 PORT2=$((PORT + 1))
 PORT3=$((PORT + 2))
 PORT4=$((PORT + 3))
+TLS1=$((PORT + 4))
+TLS2=$((PORT + 5))
+TLS3=$((PORT + 6))
+TLS4=$((PORT + 7))
 cmake -S "$H" -B "$BUILD" >/dev/null
 if ! make -C "$BUILD" --no-print-directory >"$T/build.log" 2>&1; then
 	cat "$T/build.log" >&2
@@ -41,7 +46,10 @@ fi
 # randhost checks itself and prints one line, or each failure.
 "$BUILD/randhost" || CSSFAIL=1
 
-python3 "$S/claude/tools/modsrv.py" "$S/claude/testpages" "$PORT" 2>"$T/modsrv.log" &
+sh "$H/mkcerts.sh" "$T/certs"
+C=$T/certs
+python3 "$S/claude/tools/modsrv.py" "$S/claude/testpages" "$PORT" "$TLS1:$C/rsa.pem" \
+	"$TLS2:$C/ec.pem" "$TLS3:$C/wrong.pem" "$TLS4:$C/self.pem" 2>"$T/modsrv.log" &
 SRV=$!
 python3 -m http.server -b 127.0.0.1 -d "$S/claude/testpages" "$PORT2" 2>"$T/static.log" >&2 &
 SRV2=$!
@@ -50,7 +58,7 @@ SRV3=$!
 python3 "$S/claude/tools/ftpsrv.py" "$PORT4" 2>"$T/ftp.log" >&2 &
 SRV4=$!
 trap 'kill $SRV $SRV2 $SRV3 $SRV4 2>/dev/null; rm -rf "$T"' EXIT
-for p in $PORT $PORT2 $PORT3 $PORT4; do
+for p in $PORT $PORT2 $PORT3 $PORT4 $TLS1 $TLS2 $TLS3 $TLS4; do
 	i=0
 	until python3 -c "import socket; socket.create_connection(('127.0.0.1', $p), 1)" 2>/dev/null; do
 		i=$((i + 1))
@@ -61,15 +69,16 @@ done
 
 # cases.txt: one argument per line (URLs and nethost options); //@ or a line
 # of just @ stands for 127.0.0.1:PORT (so ftp://user@{F} keeps its @), %% for
-# 127.0.0.1:PORT2, {G} for PORT3, {F} for PORT4 and $TP for the test pages'
-# directory.
+# 127.0.0.1:PORT2, {G} for PORT3, {F} for PORT4, {S1} to {S4} for
+# localhost:PORT+4 to PORT+7 and $TP for the test pages' directory.
 sed -e '/^#/d' -e '/^$/d' -e "s|^@\$|127.0.0.1:$PORT|" -e "s|//@|//127.0.0.1:$PORT|g" \
+	-e "s|{S1}|localhost:$TLS1|g" -e "s|{S2}|localhost:$TLS2|g" -e "s|{S3}|localhost:$TLS3|g" -e "s|{S4}|localhost:$TLS4|g" \
 	-e "s|%%|127.0.0.1:$PORT2|g" -e "s|{G}|127.0.0.1:$PORT3|g" -e "s|{F}|127.0.0.1:$PORT4|g" -e "s|\$TP|$S/claude/testpages|g" \
 	"$H/cases.txt" >"$T/args"
 set +e
 (cd "$T" && tr '\n' '\0' <args | xargs -0 "$BUILD/nethost" -t 20) >"$T/out" 2>&1
 set -e
-sed -e 's/ secs=[0-9.]*$//' -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
+sed -e 's/ secs=[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|{S2}|g" -e "s|localhost:$TLS3|{S3}|g" -e "s|localhost:$TLS4|{S4}|g" -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
 	"$T/out" >"$T/got"
 
 if [ "$1" = -u ]; then

@@ -913,14 +913,6 @@ ResDef(MK_MSG_MAIL_DIRECTORY_CHANGED,    -472,
 will take effect the next time\n\
 you restart Communicator.")
 
-/* NetScorch: no SSL until milestone 2, so an https: page (typed or
- * redirected to) is refused unless a proxy fetches it. */
-ResDef(MK_NO_SECURE_HTTP,    -473,
-MOZ_NAME_BRAND" can't open secure (https:) pages yet:\n\
-  %.200s\n\n\
-Try the page's http: address instead, or set up\n\
-a proxy server that handles HTTPS.")
-
 /* NetScorch: a response with Content-Length headers that disagree, so
  * there's no telling where it ends (RFC 9112 6.3). */
 ResDef(MK_BAD_HTTP_LENGTH,    -474,
@@ -937,6 +929,36 @@ ResDef(MK_HTTP_SERVER_BUSY,    -476,
 
 ResDef(MK_HTTP_RETRY,    -477,
 " Try again in %s.")
+
+/* NetScorch: TLS (network/ssl/tlsio.c). Each takes the host's name, then
+ * BearSSL's error code. */
+ResDef(MK_TLS_NO_RANDOM,    -478,
+MOZ_NAME_BRAND" can't open secure pages until it has gathered enough\n\
+randomness to make secret keys. Move the mouse and type for a moment,\n\
+then try again.")
+
+ResDef(MK_TLS_CERT_UNTRUSTED,    -479,
+"The certificate of %.200s isn't from an authority "MOZ_NAME_BRAND" trusts\n\
+(it may be self-signed), so the connection may not be private.")
+
+ResDef(MK_TLS_CERT_WRONG_NAME,    -480,
+"The certificate %.200s sent is for a different site,\n\
+so this may not be the site you asked for.")
+
+ResDef(MK_TLS_CERT_EXPIRED,    -481,
+"The certificate of %.200s has expired or isn't valid yet.\n\
+If your Mac's date, time or time zone (in the Map control panel)\n\
+is wrong, correct it and try again.")
+
+ResDef(MK_TLS_CERT_BAD,    -482,
+"The certificate of %.200s couldn't be checked (error %d).")
+
+ResDef(MK_TLS_TOO_OLD,    -483,
+"%.200s needs a newer kind of secure connection\n\
+than "MOZ_NAME_BRAND" can make yet.")
+
+ResDef(MK_TLS_FAILED,    -484,
+"A secure connection to %.200s couldn't be set up (error %d).")
 
 END_STR(mcom_include_merrors_i_strings)
 

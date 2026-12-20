@@ -52,10 +52,18 @@ Chunked bodies split a CR from its LF across writes on purpose.
 POST is accepted anywhere; the body (Content-Length only) is logged.
   /reset          close the connection with a RST at once
   /reset-late     the same after one second
-usage: modsrv.py DIR [PORT]   (PORT defaults to 8001)"""
+  /cookies        a page showing the request's Cookie header; ?set also
+                  sends Set-Cookie: site=1
+CONNECT HOST:PORT opens a tunnel to HOST:PORT, as an https proxy does; its
+reply sets a cookie (proxy=1), which a browser must ignore. CONNECT
+auth.HOST:PORT wants the proxy login first (Basic, as /auth/basic/), with
+another such cookie in the 407.
+usage: modsrv.py DIR [PORT [TLSPORT:PEM ...]]   (PORT defaults to 8001)
+Each TLSPORT:PEM also serves the same over TLS on TLSPORT, with the key and
+certificate chain in the file PEM."""
 import urllib.parse
 import base64, hashlib, re
-import gzip, os, zlib, struct, socket, sys, threading, time, mimetypes
+import gzip, os, zlib, struct, socket, ssl, sys, threading, time, mimetypes
 
 ROOT = sys.argv[1]
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8001
@@ -143,6 +151,41 @@ def encode(kind, data):
     return ("x-gzip" if kind == "x-gzip" else "gzip"), g
 
 
+def tunnel(conn, target):
+    host, _, port = target.rpartition(":")
+    try:
+        up = socket.create_connection((host, int(port)), 5)
+    except (OSError, ValueError) as e:
+        conn.sendall(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+        log("  -> 502", e)
+        return
+    up.settimeout(None)
+    conn.sendall(b"HTTP/1.1 200 Connection established\r\n"
+                 b"Set-Cookie: proxy=1\r\n\r\n")
+    log("  -> 200 tunnel to", target)
+
+    def pipe(a, b):
+        try:
+            while True:
+                d = a.recv(65536)
+                if not d:
+                    break
+                b.sendall(d)
+        except OSError:
+            pass
+        for x in (a, b):
+            try:
+                x.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    t = threading.Thread(target=pipe, args=(up, conn), daemon=True)
+    t.start()
+    pipe(conn, up)
+    t.join()
+    up.close()
+
+
 def handle(conn, addr):
     global posts
     f = conn.makefile("rb")
@@ -164,6 +207,22 @@ def handle(conn, addr):
             n += 1
             log("REQ#%d %s | %s" % (n, req, " | ".join(headers)))
             parts = req.split()
+            if len(parts) >= 2 and parts[0] == "CONNECT":
+                target = parts[1]
+                if target.startswith("auth."):
+                    target = target[5:]
+                    ch = auth_check("/auth/basic/", "CONNECT", headers,
+                                    "proxy-authorization")
+                    if ch is not None:
+                        body = b"<html><body><p>Proxy login first.</p></body></html>"
+                        conn.sendall(("HTTP/1.1 407 Proxy Authentication Required\r\n"
+                                      "Proxy-Authenticate: %s\r\nSet-Cookie: proxy407=1\r\n"
+                                      "Content-Type: text/html\r\nContent-Length: %d\r\n\r\n"
+                                      % (ch[0], len(body))).encode() + body)
+                        log("  -> 407")
+                        continue
+                tunnel(conn, target)
+                return
             if len(parts) < 2 or parts[0] not in ("GET", "HEAD", "POST"):
                 conn.sendall(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
                 log("  -> 400")
@@ -197,6 +256,17 @@ def handle(conn, addr):
                                                  for c in ch), len(body))
                                   ).encode() + body)
                     log("  -> %s %s" % (st[:3], " / ".join(c.split(",")[0] for c in ch)))
+                continue
+            if path == "/cookies":
+                ck = [h.split(":", 1)[1].strip() for h in headers
+                      if h.lower().startswith("cookie:")]
+                body = ("<html><body><p>Cookie: %s</p></body></html>"
+                        % ("; ".join(ck) or "(none)")).encode()
+                conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n%s"
+                             b"Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n"
+                             % (b"Set-Cookie: site=1\r\n" if "set" in parts[1] else b"",
+                                len(body)) + body)
+                log("  -> 200 cookies", ck)
                 continue
             if path.startswith("/ranged/"):
                 q = parts[1].split("?", 1)[1].split("&") if "?" in parts[1] else []
@@ -421,10 +491,32 @@ def handle(conn, addr):
         conn.close()
 
 
-s = socket.socket()
-s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(("", PORT))
-s.listen(16)
-while True:
-    c, a = s.accept()
-    threading.Thread(target=handle, args=(c, a), daemon=True).start()
+def handle_tls(ctx, conn, addr):
+    try:
+        conn = ctx.wrap_socket(conn, server_side=True)
+    except (ssl.SSLError, OSError) as e:
+        log("TLS handshake failed:", e)
+        conn.close()
+        return
+    handle(conn, addr)
+
+
+def serve(port, ctx=None):
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("", port))
+    s.listen(16)
+    while True:
+        c, a = s.accept()
+        if ctx:
+            threading.Thread(target=handle_tls, args=(ctx, c, a), daemon=True).start()
+        else:
+            threading.Thread(target=handle, args=(c, a), daemon=True).start()
+
+
+for arg in sys.argv[3:]:
+    tport, _, pem = arg.partition(":")
+    tctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tctx.load_cert_chain(pem)
+    threading.Thread(target=serve, args=(int(tport), tctx), daemon=True).start()
+serve(PORT)

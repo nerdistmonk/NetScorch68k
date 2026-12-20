@@ -1532,8 +1532,8 @@ the plan, and open issues found along the way are listed in `plan.md`.
   newest upstream, the same as elinks68k's) is in `modules/bearssl`,
   with `VENDOR.txt` listing what was copied and changed.
   - Mac: its own `bearssl` library, `-O2`, not position-independent
-    (PC-relative calls break between Retro68 code segments). Not
-    linked into NetScorch until the glue (step 4) uses it.
+    (PC-relative calls break between Retro68 code segments). Linked
+    into NetScorch since step 4.
   - Host harness: `hostbearssl`, with the 64-bit, x86 and unaligned
     paths turned off so Linux runs the 68k's code.
   - Made warning-free under our flags and both analyzers (Mac GCC 16,
@@ -1561,8 +1561,8 @@ the plan, and open issues found along the way are listed in `plan.md`.
     puts in the data area, not a code segment.
   - Tests: rootcheck passes, and fails (error 62, not trusted) with one
     key byte changed; the file is warning-free with the Mac compiler,
-    our flags and `-fanalyzer`; a test app linked with it builds. Not in
-    the browser until the glue (step 4) uses it.
+    our flags and `-fanalyzer`; a test app linked with it builds. In
+    the browser since step 4.
 - **Step 3: the random pool.** `network/ssl/tlsrand.c`: inputs go into a
   running SHA-256 hash, each framed with a counter and its length, and
   credited with an entropy estimate (capped at 256 bits). Output comes
@@ -1587,6 +1587,53 @@ the plan, and open issues found along the way are listed in `plan.md`.
     broken in turn and a check failed. Clean under ASan/UBSan; Mac
     (engine flags and `-fanalyzer`) and host analyzer builds
     warning-free; check.sh passes.
+- **Step 4: the netlib glue.** `network/ssl/tlsio.c` puts TLS under
+  netlib as an NSPR I/O layer on the socket, so mkhttp reads and writes
+  as before. The record pump never blocks: when the socket would, netlib
+  waits as it does without TLS, and records left unsent go out on the
+  next call (PR_Poll's too, as the Mac's poll doesn't ask to write).
+  - mkhttp has a new handshake state after the connect, so the
+    handshake is driven by socket readiness rather than a busy loop.
+    TLS 1.2 only, BearSSL's full client suites less 3DES (Sweet32), SNI
+    on, name and date checks against the built-in roots; each check's
+    time is UTC (on the Mac, the clock less the Map control panel's
+    offset, `FE_UTCTime` in posix68k.c); BearSSL is seeded from
+    `NET_RandBytes`, and with no entropy https is refused.
+  - Errors have their own messages, naming the host and BearSSL's
+    error: untrusted, wrong name, expired or not yet valid, bad
+    certificate, server too old, no randomness, other failure.
+  - https through a proxy uses a CONNECT tunnel. Bugs fixed on the way,
+    each seen at runtime first: the manual proxy setting sent https
+    URLs to the proxy in the clear (`GET https://...`); the proxy's
+    reply to CONNECT was shown as the page, since the tunnel only ended
+    at end of file; headers in that reply (Set-Cookie and others) were
+    applied to the https site (now only Proxy-Authenticate is read, for
+    the proxy login); a refused tunnel (non-2xx, or a cancelled login)
+    now gives "unable to connect to proxy"; the CONNECT line ended in a
+    bare LF. Two leaks on the path (the tunnel host, the SOCKS pref in
+    mkconect), found by ASan.
+  - Host harness: prshim gained NSPR's I/O layers; nethost `-a CA.der`,
+    `-n` (empty pool), `-T SECS` (clock), `-x` for https;
+    `mkcerts.sh` makes a test CA and RSA, ECDSA, wrong-name and
+    self-signed servers for each run (no key committed); modsrv serves
+    TLS on four more ports and acts as a CONNECT proxy, with a login
+    and a cookie that must be ignored. 33 new loads in check.sh: good
+    RSA and ECDSA, chunked, gzip, POST, 404, kept-open connections,
+    server close and reset, expired and not yet valid, wrong name,
+    self-signed, no entropy, and the tunnel cases. A `-DSTRESS=ON`
+    build moves 1-7 bytes and blocks every third call: every TLS load
+    matches.
+  - Also fixed: a format-truncation warning in csshost seen only in the
+    ASan build.
+  - Cookies now ignore the port (RFC 6265): one set by a site on one
+    port was not sent to the same site on another (seen at runtime:
+    plain 8091 to https 8092). Hosts are stored without the port, and
+    ports are dropped from those in an older cookie file as it's read.
+    A check.sh case covers it.
+  - Tests: check.sh passes (182 loads) in the plain, ASan/UBSan and
+    stress builds; host analyzer, Mac and Mac analyzer builds
+    warning-free. https on the Mac waits for step 6's entropy sources
+    (until then it says there's no randomness).
 
 ## Milestone 3: The modern web, readably
 

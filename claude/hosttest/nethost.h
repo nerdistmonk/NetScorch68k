@@ -17,6 +17,9 @@ void nethost_fire_timeouts(void);
 void nethost_history_add(void);
 /* The answer to login prompts ("user:pass"), NULL to cancel them. */
 extern const char *nethost_login;
+/* The time (seconds since 1970) TLS checks certificates against; 0 for the
+ * real time. */
+extern long long nethost_clock;
 void nethost_login_reset(void);
 
 #endif

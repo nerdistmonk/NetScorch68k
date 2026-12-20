@@ -285,3 +285,63 @@ nethelp:topic
 about:blank
 about:blank#top
 about:foo
+
+# https, against modsrv's TLS listeners: {S1} (RSA) and {S2} (ECDSA P-256)
+# have certificates for localhost from the test CA, which -a trusts;
+# {S3}'s CA certificate is for another name; {S4}'s is self-signed. See
+# mkcerts.sh.
+-a
+certs/ca.der
+# A clock past the certificate's end, then before its start; each fails.
+-T
+4102444800
+https://{S2}/long.html
+-T
+946684800
+https://{S2}/long.html
+-T
+0
+# On one kept-open connection: chunked, Content-Length, gzip, a POST, a
+# 404; a close by the server, then a new connection; a reset (retried
+# once, as the connection was kept open, then an error).
+https://{S1}/long.html
+https://{S1}/big.html?cl
+https://{S1}/long.html?enc=gzip
+-d
+a=1
+https://{S1}/echo
+https://{S1}/status/404
+https://{S1}/long.html?fin
+https://{S1}/long.html
+https://{S1}/reset
+https://{S2}/big.html?enc=gzip&cl
+# Certificates for another name, and self-signed: refused.
+https://{S3}/long.html
+https://{S4}/long.html
+# Through a proxy, in a CONNECT tunnel. The site's cookie is kept; the
+# proxy's replies set one each, which are ignored (the second /cookies
+# shows site=1 only). A 407 asks for the proxy login: cancelled, then
+# given. The name is checked through the tunnel too. A tunnel the proxy
+# can't open (502) is an error, not the proxy's page.
+https://{S2}/cookies?set
+-x
+@
+https://{S2}/long.html?enc=gzip
+https://{S2}/cookies
+https://auth.{S1}/long.html
+-l
+user:pass
+https://auth.{S1}/long.html
+-l
+-
+https://{S3}/long.html
+https://localhost:1/x
+-x
+-
+https://{S2}/cookies
+# Cookies ignore the port: {S2}'s is sent to {S1} too.
+https://{S1}/cookies
+# No randomness yet: https is refused before the handshake ({S4} has no
+# kept-open connection to reuse).
+-n
+https://{S4}/long.html

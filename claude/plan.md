@@ -72,7 +72,7 @@ seen, as no test fills the disk. Not planned: ACCESSKEY
 (`unimplemented.md`), HTTP pipelining (optional in the RFC, broken in
 practice), HTTP/2 and HTTP/3.
 
-### 2. HTTPS without a proxy
+### 2. HTTPS
 
 elinks68k (nerdistmonk/elinks68k) already does this on the same machines,
 so we follow it.
@@ -90,7 +90,8 @@ from the first HTTPS load, not added afterwards. Order of work:
    each check in UTC, the seed from `NET_RandBytes`), first in
    `nethost` on Linux against a local test CA with good, wrong-name,
    expired and self-signed servers, under ASan/UBSan, plus a stress build
-   that forces short reads and blocked writes (as elinks68k did).
+   that forces short reads and blocked writes (as elinks68k did). Done,
+   with https through a proxy's CONNECT tunnel too.
 5. The certificate error page and its "load anyway" choice. Loading
    anyway trusts that certificate for that host until NetScorch quits
    (kept in memory only; nothing saved).

@@ -1609,6 +1609,18 @@ net_remove_expired_cookies(void)
 }
 #endif
 
+/* Cookies belong to a host whatever its port (RFC 6265 8.5), so the
+ * port is dropped from the hosts they are stored and looked up under.
+ */
+PRIVATE void
+net_StripCookiePort(char * host)
+{
+	char *colon;
+
+	if(host && (colon = PL_strchr(host, ':')) != NULL)
+		*colon = '\0';
+}
+
 /* checks to see if the maximum number of cookies per host
  * is being exceeded and deletes the oldest one in that
  * case
@@ -1825,6 +1837,8 @@ NET_GetCookie(MWContext * context, char * address)
 	char * rv=0;
 	(void)context;
 
+	net_StripCookiePort(host);
+
 	/* disable cookie's if the user's prefs say so
 	 */
 	if(NET_GetCookieBehaviorPref() == NET_DontUse)
@@ -2037,6 +2051,8 @@ net_IntSetCookieString(MWContext * context,
 	PRBool set_secure=FALSE, is_domain=FALSE, ask=FALSE, accept=FALSE;
 	MWContextType type;
 
+	net_StripCookiePort(cur_host);
+
 	if(!context) {
 		PR_Free(cur_path);
 		PR_Free(cur_host);
@@ -2111,7 +2127,7 @@ net_IntSetCookieString(MWContext * context,
 
         if(ptr) {
 			char *domain_from_header=NULL;
-			char *dot, *colon;
+			char *dot;
 			int domain_length, cur_host_length;
 
             /* allocate more than we need */
@@ -2148,13 +2164,6 @@ net_IntSetCookieString(MWContext * context,
 				TRACEMSG(("DOMAIN failed two dot test"));
 				return;
 			  }
-
-			/* strip port numbers from the current host
-			 * for the domain test
-			 */
-			colon = PL_strchr(cur_host, ':');
-			if(colon)
-			   *colon = '\0';
 
 			domain_length   = PL_strlen(domain_from_header);
 			cur_host_length = PL_strlen(cur_host);
@@ -3021,6 +3030,9 @@ NET_ReadCookies(char * filename)
 		if(*is_domain == CR || *is_domain == LF || *is_domain == 0)
 			continue;
 		
+		/* saved before cookies ignored the port */
+		net_StripCookiePort(host);
+
 		if( !(path = PL_strchr(is_domain, '\t')) )
 			continue;
 		*path++ = '\0';

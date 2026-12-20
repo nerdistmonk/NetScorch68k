@@ -2,7 +2,8 @@
  *
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
  *           [-m dont|normal|super] [-d DATA] [-l USER:PASS]
- *           [-x HOST:PORT] [-s BYTES] [-i] URL ...
+ *           [-x HOST:PORT] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS]
+ *           URL ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
@@ -14,7 +15,16 @@
  * through the proxy at HOST:PORT (- for none, the default). -s stops the
  * next URL only, as the Stop button does, once BYTES of its body are in.
  * -i loads the next URL only as an image in a page is loaded
- * (FO_CACHE_AND_INTERNAL_IMAGE), rather than as a document.
+ * (FO_CACHE_AND_INTERNAL_IMAGE), rather than as a document. -x also
+ * sends https URLs through the proxy, in a CONNECT tunnel.
+ *
+ * TLS's random pool is filled from /dev/urandom at the start; -n empties
+ * it for the URLs after it (https then fails, as on a Mac with no entropy
+ * yet). -a trusts
+ * the CA certificate in CA.der (DER) as well as the built-in roots, for
+ * test servers. -T sets the clock certificate dates are checked against
+ * for the URLs after it, in seconds since 1970 (0, the default, for the
+ * real time).
  * For each URL
  * one line goes to stdout:
  *
@@ -62,6 +72,9 @@
 #include "nspr.h"
 #include "nethost.h"
 #include "dlname.h"
+#include "tlsrand.h"
+#include "tlsio.h"
+#include "bearssl.h"
 
 typedef struct {
 	FILE *fp;
@@ -253,11 +266,72 @@ static double now(void)
 extern PRLogModuleInfo *NETLIB;
 extern char *FE_CacheDir;
 
+static void dn_append(void *ctx, const void *buf, size_t len)
+{
+	br_x509_trust_anchor *ta = ctx;
+	unsigned char *dn = realloc(ta->dn.data, ta->dn.len + len);
+
+	if (!dn) {
+		fprintf(stderr, "nethost: out of memory\n");
+		exit(2);
+	}
+	memcpy(dn + ta->dn.len, buf, len);
+	ta->dn.data = dn;
+	ta->dn.len += len;
+}
+
+static unsigned char *copy(const void *p, size_t len)
+{
+	unsigned char *c = malloc(len ? len : 1);
+
+	if (!c) {
+		fprintf(stderr, "nethost: out of memory\n");
+		exit(2);
+	}
+	memcpy(c, p, len);
+	return c;
+}
+
+/* -a: CA.der as a trust anchor. It stays allocated for the run. */
+static void add_anchor(const char *path)
+{
+	static br_x509_trust_anchor ta;
+	static br_x509_decoder_context dc;
+	unsigned char buf[8192];
+	FILE *f = fopen(path, "rb");
+	size_t n;
+	const br_x509_pkey *pk;
+
+	if (!f) {
+		perror(path);
+		exit(2);
+	}
+	n = fread(buf, 1, sizeof buf, f);
+	fclose(f);
+	br_x509_decoder_init(&dc, dn_append, &ta);
+	br_x509_decoder_push(&dc, buf, n);
+	pk = br_x509_decoder_get_pkey(&dc);
+	if (!pk || !br_x509_decoder_isCA(&dc)) {
+		fprintf(stderr, "nethost: %s: not a CA certificate (%d)\n",
+			path, br_x509_decoder_last_error(&dc));
+		exit(2);
+	}
+	ta.flags = BR_X509_TA_CA;
+	ta.pkey = *pk;
+	if (pk->key_type == BR_KEYTYPE_RSA) {
+		ta.pkey.key.rsa.n = copy(pk->key.rsa.n, pk->key.rsa.nlen);
+		ta.pkey.key.rsa.e = copy(pk->key.rsa.e, pk->key.rsa.elen);
+	} else {
+		ta.pkey.key.ec.q = copy(pk->key.ec.q, pk->key.ec.qlen);
+	}
+	NET_TLSSetExtraAnchors(&ta, 1);
+}
+
 static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
 		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] "
-		"[-x HOST:PORT] [-s BYTES] [-i] URL ...\n");
+		"[-x HOST:PORT] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS] URL ...\n");
 	exit(2);
 }
 
@@ -270,6 +344,8 @@ int main(int argc, char **argv)
 	int image = 0;
 	char proxy[300];
 	int i, failed = 0;
+	unsigned char rnd[32];
+	FILE *rf;
 
 	if (argc < 2)
 		usage();
@@ -299,8 +375,17 @@ int main(int argc, char **argv)
 			*eq = 0;
 			nethost_set_pref(argv[i], eq + 1);
 			*eq = '=';
+		} else if (!strcmp(argv[i], "-a")) {
+			add_anchor(argv[++i]);
 		}
 	}
+	rf = fopen("/dev/urandom", "rb");
+	if (!rf || fread(rnd, 1, sizeof rnd, rf) != sizeof rnd) {
+		perror("nethost: /dev/urandom");
+		return 2;
+	}
+	fclose(rf);
+	NET_RandAdd(rnd, sizeof rnd, 256);
 	/* xp_file.c joins cache file names onto an absolute directory. */
 	if ((mkdir(FE_CacheDir, 0777) && errno != EEXIST) ||
 	    !(FE_CacheDir = realpath(FE_CacheDir, NULL))) {
@@ -317,9 +402,13 @@ int main(int argc, char **argv)
 			out_prefix = argv[++i];
 			continue;
 		}
-		if ((!strcmp(argv[i], "-p") || !strcmp(argv[i], "-c")) &&
-		    i + 1 < argc) {
+		if ((!strcmp(argv[i], "-p") || !strcmp(argv[i], "-c") ||
+		     !strcmp(argv[i], "-a")) && i + 1 < argc) {
 			i++;
+			continue;
+		}
+		if (!strcmp(argv[i], "-n")) {
+			NET_RandClear();
 			continue;
 		}
 		if (!strcmp(argv[i], "-t") && i + 1 < argc) {
@@ -357,7 +446,13 @@ int main(int argc, char **argv)
 			*colon = ':';
 			nethost_set_pref("network.proxy.http", proxy);
 			nethost_set_pref("network.proxy.http_port", colon + 1);
+			nethost_set_pref("network.proxy.ssl", proxy);
+			nethost_set_pref("network.proxy.ssl_port", colon + 1);
 			NET_SelectProxyStyle(PROXY_STYLE_MANUAL);
+			continue;
+		}
+		if (!strcmp(argv[i], "-T") && i + 1 < argc) {
+			nethost_clock = atoll(argv[++i]);
 			continue;
 		}
 		if (!strcmp(argv[i], "-s") && i + 1 < argc) {

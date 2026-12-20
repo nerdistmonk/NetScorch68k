@@ -33,8 +33,18 @@
 #include "il_strm.h"
 #include "nethost.h"
 #include "pa_tags.h"
+#include "tlsio.h"
 
 MWContext *STUBFE_CreateMWContext(void);
+
+/* The clock TLS checks certificate dates with: nethost -T's, or the real
+ * one. */
+long long nethost_clock;
+
+time_t FE_UTCTime(void)
+{
+	return nethost_clock ? (time_t)nethost_clock : time(NULL);
+}
 
 /* Timers, as cmd/macfe68k/fetimer68k.c but on a millisecond clock. */
 

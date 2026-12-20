@@ -144,6 +144,7 @@ NET_ExplainErrorDetails (int code, ...)
 	case MK_MSG_FOLDER_BUSY:
 	case MK_BAD_GZIP_HEADER:
 	case MK_BAD_HTTP_LENGTH:
+	case MK_TLS_NO_RANDOM:
 		msg = PL_strdup(XP_GetString(code));
 		break;
 
@@ -173,7 +174,12 @@ NET_ExplainErrorDetails (int code, ...)
 		break;
 
 	case MK_MALFORMED_URL_ERROR:
-	case MK_NO_SECURE_HTTP:
+	case MK_TLS_CERT_UNTRUSTED:
+	case MK_TLS_CERT_WRONG_NAME:
+	case MK_TLS_CERT_EXPIRED:
+	case MK_TLS_CERT_BAD:
+	case MK_TLS_TOO_OLD:
+	case MK_TLS_FAILED:
 	case MK_COULD_NOT_PUT_FILE:
 	case MK_UNABLE_TO_LOCATE_FILE:
 	case MK_NNTP_AUTH_FAILED:

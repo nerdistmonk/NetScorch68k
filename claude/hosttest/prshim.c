@@ -316,7 +316,176 @@ PR_IMPLEMENT(PRStatus) PR_GetHostByName(const char *hostname, char *buf,
 	return PR_SUCCESS;
 }
 
-/* Sockets */
+/* Sockets
+ *
+ * As in NSPR, a socket is a stack of layers (the TLS layer goes on top of
+ * the TCP one) and PR_Read, PR_Write and PR_Close go through the top
+ * layer's methods; the TCP layer is at the bottom. Built with
+ * NETHOST_STRESS, the TCP layer moves at most a few bytes a call and says
+ * every third call would block, to shake out code that assumes whole
+ * reads and writes.
+ */
+
+static PRDescIdentity next_identity = 1;
+
+static int osfd(const PRFileDesc *fd)
+{
+	while (fd->lower)
+		fd = fd->lower;
+	return fd->secret->fd;
+}
+
+#ifdef NETHOST_STRESS
+/* How much of amount this call may move; 0 means it would block. */
+static PRInt32 stress(PRInt32 amount)
+{
+	static unsigned calls;
+
+	calls++;
+	if (calls % 3 == 0)
+		return 0;
+	return amount < (PRInt32)(calls % 7 + 1) ? amount
+						 : (PRInt32)(calls % 7 + 1);
+}
+#endif
+
+static PRStatus PR_CALLBACK sock_close(PRFileDesc *fd)
+{
+	close(fd->secret->fd);
+	free(fd->secret);
+	free(fd);
+	return PR_SUCCESS;
+}
+
+static PRInt32 PR_CALLBACK sock_read(PRFileDesc *fd, void *buf,
+				     PRInt32 amount)
+{
+	ssize_t n;
+
+#ifdef NETHOST_STRESS
+	if (amount > 0 && !(amount = stress(amount))) {
+		fail(PR_WOULD_BLOCK_ERROR);
+		return -1;
+	}
+#endif
+	n = recv(fd->secret->fd, buf, (size_t)amount, 0);
+	if (n < 0) {
+		fail(map_errno(errno));
+		return -1;
+	}
+	return (PRInt32)n;
+}
+
+static PRInt32 PR_CALLBACK sock_write(PRFileDesc *fd, const void *buf,
+				      PRInt32 amount)
+{
+	ssize_t n;
+
+#ifdef NETHOST_STRESS
+	if (amount > 0 && !(amount = stress(amount))) {
+		fail(PR_WOULD_BLOCK_ERROR);
+		return -1;
+	}
+#endif
+	n = send(fd->secret->fd, buf, (size_t)amount, MSG_NOSIGNAL);
+	if (n < 0) {
+		fail(map_errno(errno));
+		return -1;
+	}
+	return (PRInt32)n;
+}
+
+static const PRIOMethods tcp_methods = {
+	.file_type = PR_DESC_SOCKET_TCP, .close = sock_close,
+	.read = sock_read, .write = sock_write
+};
+
+/* What a layer that doesn't override a method gets; only the methods
+ * netlib calls are needed. */
+static PRStatus PR_CALLBACK def_close(PRFileDesc *fd)
+{
+	PRFileDesc *lower = fd->lower;
+	PRStatus rv;
+
+	fd->lower = NULL;
+	lower->higher = NULL;
+	rv = lower->methods->close(lower);
+	fd->dtor(fd);
+	return rv;
+}
+
+static PRInt32 PR_CALLBACK def_read(PRFileDesc *fd, void *buf,
+				    PRInt32 amount)
+{
+	return fd->lower->methods->read(fd->lower, buf, amount);
+}
+
+static PRInt32 PR_CALLBACK def_write(PRFileDesc *fd, const void *buf,
+				     PRInt32 amount)
+{
+	return fd->lower->methods->write(fd->lower, buf, amount);
+}
+
+static const PRIOMethods layer_methods = {
+	.file_type = PR_DESC_LAYERED, .close = def_close,
+	.read = def_read, .write = def_write
+};
+
+static void PR_CALLBACK layer_dtor(PRFileDesc *fd)
+{
+	free(fd);
+}
+
+PR_IMPLEMENT(const PRIOMethods *) PR_GetDefaultIOMethods(void)
+{
+	return &layer_methods;
+}
+
+PR_IMPLEMENT(PRDescIdentity) PR_GetUniqueIdentity(const char *layer_name)
+{
+	(void)layer_name;
+	return next_identity++;
+}
+
+PR_IMPLEMENT(PRDescIdentity) PR_GetLayersIdentity(PRFileDesc *fd)
+{
+	return fd->identity;
+}
+
+PR_IMPLEMENT(PRFileDesc *) PR_CreateIOLayerStub(PRDescIdentity ident,
+						const PRIOMethods *methods)
+{
+	PRFileDesc *fd = calloc(1, sizeof *fd);
+
+	if (!fd) {
+		fail(PR_OUT_OF_MEMORY_ERROR);
+		return NULL;
+	}
+	fd->methods = methods;
+	fd->dtor = layer_dtor;
+	fd->identity = ident;
+	return fd;
+}
+
+/* Only onto the top, which is all netlib does: as NSPR's, the stack's
+ * PRFileDesc becomes the new layer, so pointers to it stay good. */
+PR_IMPLEMENT(PRStatus) PR_PushIOLayer(PRFileDesc *stack, PRDescIdentity id,
+				      PRFileDesc *fd)
+{
+	PRFileDesc copy;
+
+	if (!stack || !fd || id != PR_TOP_IO_LAYER)
+		return fail(PR_INVALID_ARGUMENT_ERROR);
+	copy = *stack;
+	*stack = *fd;
+	*fd = copy;
+	if (fd->lower)
+		fd->lower->higher = fd;
+	fd->higher = stack;
+	stack->lower = fd;
+	stack->higher = NULL;
+	return PR_SUCCESS;
+}
 
 PR_IMPLEMENT(PRFileDesc *) PR_NewTCPSocket(void)
 {
@@ -334,6 +503,8 @@ PR_IMPLEMENT(PRFileDesc *) PR_NewTCPSocket(void)
 	}
 	p->fd = fd;
 	f->secret = p;
+	f->methods = &tcp_methods;
+	f->identity = PR_NSPR_IO_LAYER;
 	return f;
 }
 
@@ -341,16 +512,13 @@ PR_IMPLEMENT(PRStatus) PR_Close(PRFileDesc *fd)
 {
 	if (!fd)
 		return fail(PR_BAD_DESCRIPTOR_ERROR);
-	close(fd->secret->fd);
-	free(fd->secret);
-	free(fd);
-	return PR_SUCCESS;
+	return fd->methods->close(fd);
 }
 
 PR_IMPLEMENT(PRStatus) PR_SetSocketOption(PRFileDesc *fd,
 					  const PRSocketOptionData *data)
 {
-	int s = fd->secret->fd, on, flags;
+	int s = osfd(fd), on, flags;
 	struct linger l;
 
 	switch (data->option) {
@@ -391,7 +559,7 @@ PR_IMPLEMENT(PRStatus) PR_Connect(PRFileDesc *fd, const PRNetAddr *addr,
 	sin.sin_family = AF_INET;
 	sin.sin_port = addr->inet.port;
 	sin.sin_addr.s_addr = addr->inet.ip;
-	if (connect(fd->secret->fd, (struct sockaddr *)&sin, sizeof sin) < 0)
+	if (connect(osfd(fd), (struct sockaddr *)&sin, sizeof sin) < 0)
 		return fail(map_errno(errno));
 	return PR_SUCCESS;
 }
@@ -403,8 +571,7 @@ PR_IMPLEMENT(PRStatus) PR_GetConnectStatus(const PRPollDesc *pd)
 
 	if (!(pd->out_flags & (PR_POLL_WRITE | PR_POLL_EXCEPT | PR_POLL_ERR)))
 		return fail(PR_IN_PROGRESS_ERROR);
-	if (getsockopt(pd->fd->secret->fd, SOL_SOCKET, SO_ERROR, &err,
-		       &len) < 0)
+	if (getsockopt(osfd(pd->fd), SOL_SOCKET, SO_ERROR, &err, &len) < 0)
 		return fail(map_errno(errno));
 	if (err)
 		return fail(map_errno(err));
@@ -413,25 +580,13 @@ PR_IMPLEMENT(PRStatus) PR_GetConnectStatus(const PRPollDesc *pd)
 
 PR_IMPLEMENT(PRInt32) PR_Read(PRFileDesc *fd, void *buf, PRInt32 amount)
 {
-	ssize_t n = recv(fd->secret->fd, buf, (size_t)amount, 0);
-
-	if (n < 0) {
-		fail(map_errno(errno));
-		return -1;
-	}
-	return (PRInt32)n;
+	return fd->methods->read(fd, buf, amount);
 }
 
 PR_IMPLEMENT(PRInt32) PR_Write(PRFileDesc *fd, const void *buf,
 			       PRInt32 amount)
 {
-	ssize_t n = send(fd->secret->fd, buf, (size_t)amount, MSG_NOSIGNAL);
-
-	if (n < 0) {
-		fail(map_errno(errno));
-		return -1;
-	}
-	return (PRInt32)n;
+	return fd->methods->write(fd, buf, amount);
 }
 
 PR_IMPLEMENT(PRInt32) PR_Poll(PRPollDesc *pds, PRIntn npds,
@@ -445,8 +600,25 @@ PR_IMPLEMENT(PRInt32) PR_Poll(PRPollDesc *pds, PRIntn npds,
 		fail(PR_INVALID_ARGUMENT_ERROR);
 		return -1;
 	}
+	/* As NSPR's PR_Poll: a layer with a poll method (TLS, holding data
+	 * it has already decrypted) can say it's ready without the socket
+	 * being so. */
+	n = 0;
 	for (i = 0; i < npds; i++) {
-		p[i].fd = pds[i].fd ? pds[i].fd->secret->fd : -1;
+		PRFileDesc *fd = pds[i].fd;
+		PRInt16 out = 0;
+
+		pds[i].out_flags = 0;
+		if (fd && pds[i].in_flags && fd->methods->poll &&
+		    (fd->methods->poll(fd, pds[i].in_flags, &out) & out)) {
+			pds[i].out_flags = out;
+			n++;
+		}
+	}
+	if (n)
+		return n;
+	for (i = 0; i < npds; i++) {
+		p[i].fd = pds[i].fd ? osfd(pds[i].fd) : -1;
 		p[i].events = pds[i].in_flags;
 		p[i].revents = 0;
 	}
@@ -477,4 +649,10 @@ PR_IMPLEMENT(PRInt32) PR_Poll(PRPollDesc *pds, PRIntn npds,
 			n++;
 	}
 	return n;
+}
+
+PR_IMPLEMENT(void) PR_SetError(PRErrorCode code, PRInt32 osErr)
+{
+	last_error = code;
+	last_os_error = osErr;
 }

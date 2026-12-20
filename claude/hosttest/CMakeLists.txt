@@ -13,6 +13,8 @@ set(H ${CMAKE_CURRENT_SOURCE_DIR})
 
 set(WARN -Wall -Wextra -Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op)
 option(ANALYZE "Build with -fanalyzer" OFF)
+# nethost's sockets move a few bytes a call and often would block (prshim.c).
+option(STRESS "Build nethost with short reads and blocked writes" OFF)
 # The analyzer's default budget (8 states per program point) makes it drop
 # stores into heap structures and report false leaks; 64 tracks them.
 if(ANALYZE)
@@ -46,9 +48,10 @@ foreach(d network/main network/cache network/cnvts network/protocol/http
 	file(GLOB F ${S}/${d}/*.c)
 	list(APPEND NET_SRC ${F})
 endforeach()
-# TLS: the random pool and the root certificates (not rootcheck.c, which is
-# mkroots.sh's).
-list(APPEND NET_SRC ${S}/network/ssl/tlsrand.c ${S}/network/ssl/tlsroots.c)
+# TLS: the socket layer, the random pool and the root certificates (not
+# rootcheck.c, which is mkroots.sh's).
+list(APPEND NET_SRC ${S}/network/ssl/tlsio.c ${S}/network/ssl/tlsrand.c
+	${S}/network/ssl/tlsroots.c)
 # mkinit.c is the Unix front end's converter setup; nethost.c does the Mac
 # one instead.
 list(REMOVE_ITEM NET_SRC ${S}/network/main/mkinit.c)
@@ -107,6 +110,9 @@ target_include_directories(nethost PRIVATE ${INC})
 target_compile_options(nethost PRIVATE -std=gnu99 ${WARN} -DXP_UNIX -DLINUX
 	-DDEBUG -fno-strict-aliasing
 	-DNETHOST_PREFDIR="${S}/modules/libpref/src" "SHELL:-include ${H}/include/hostprefix.h")
+if(STRESS)
+	target_compile_definitions(nethost PRIVATE NETHOST_STRESS)
+endif()
 target_link_libraries(nethost -Wl,--start-group netold hostzlib -Wl,--end-group)
 
 # csshost: the CSS parser and cascade (lib/libstyle/css1*.c) with the style

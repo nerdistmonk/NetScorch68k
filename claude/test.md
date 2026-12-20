@@ -388,7 +388,8 @@ gcc), as `nethost`, a command-line program that fetches URLs through it.
 It is built from the same `network/` sources, zlib, NSPR `ds`/`libc`, dbm
 and `lib/xp` files as the Mac build. Only what lies under netlib is
 replaced:
-- `prshim.c`: NSPR over POSIX sockets.
+- `prshim.c`: NSPR over POSIX sockets, with NSPR's I/O layers (TLS is
+  one).
 - `stubs.c`: timers, preferences, the context.
 - `unused.c`: everything else.
 
@@ -400,15 +401,20 @@ A netlib change can be checked in a second, before any Mac build.
 `check.sh` starts its own `modsrv.py` (port 8011), `http.server`
 (8012, for the cache cases), `gophersrv.py` (8013) and `ftpsrv.py`
 (8014), with a fresh cache, and prints `nethost: all
-N loads as expected` or a diff. Add a case to `cases.txt`, run `-u`, and
-read the new line in `expected.txt` before committing it. In
-`cases.txt`, `//@` (or a line of just `@`) is modsrv's host:port, `%%`
-http.server's, `{G}` gophersrv's and `{F}` ftpsrv's. By hand:
+N loads as expected` or a diff. modsrv also serves over TLS on
+8015-8018, with certificates `mkcerts.sh` makes for each run (no key is
+committed): a test CA's for localhost, RSA (8015) and ECDSA P-256
+(8016); the CA's for another name (8017); self-signed (8018). Add a case
+to `cases.txt`, run `-u`, and read the new line in `expected.txt` before
+committing it. In `cases.txt`, `//@` (or a line of just `@`) is modsrv's
+host:port, `%%` http.server's, `{G}` gophersrv's, `{F}` ftpsrv's and
+`{S1}` to `{S4}` the TLS servers' (as `localhost:PORT`, since
+certificates name hosts). By hand:
 
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
         [-t SECS] [-m dont|normal|super] [-d DATA] [-l USER:PASS|-] \
-        [-x HOST:PORT|-] [-s BYTES] [-i] URL ...
+        [-x HOST:PORT|-] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS] URL ...
 
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
@@ -419,8 +425,18 @@ http.server's, `{G}` gophersrv's and `{F}` ftpsrv's. By hand:
 - **Logins:** `-l USER:PASS` answers login prompts, at most three per
   load, for the URLs after it; `-l -` (the default) cancels them. Each
   prompt prints as a `login:` line.
-- **Proxy:** `-x HOST:PORT` sends the http URLs after it through that
-  proxy; `-x -` (the default) goes direct.
+- **Proxy:** `-x HOST:PORT` sends the URLs after it through that
+  proxy (https in a CONNECT tunnel); `-x -` (the default) goes direct.
+  modsrv is such a proxy: its replies to CONNECT try to set a cookie,
+  which must be ignored, and `CONNECT auth.HOST:PORT` asks for the proxy
+  login first.
+- **TLS:** `-a CA.der` trusts that CA certificate as well as the built-in
+  roots (check.sh passes the test CA). The random pool is filled from
+  `/dev/urandom` at the start; `-n` empties it for the URLs after it, so
+  https is refused as on a Mac with no entropy yet. `-T SECS` sets the
+  clock certificate dates are checked against (seconds since 1970; `0`,
+  the default, is the real time), for the URLs after it; a kept-open
+  connection isn't checked again.
 - **Stop:** `-s BYTES` presses Stop on the next URL once that many body
   bytes are in.
 - **Images:** `-i` loads the next URL as an image in a page is loaded.
@@ -450,6 +466,11 @@ http.server's, `{G}` gophersrv's and `{F}` ftpsrv's. By hand:
 - **Build flags:** everything, the 1998 code included, builds with the
   Mac build's warning flags, warning-free; `check.sh` prints any warning.
   `-DANALYZE=ON` adds the analyzer here too, and must be clean.
+- **Stress:** `-DSTRESS=ON` builds a nethost whose sockets would block
+  on every third read or write and move 1 to 7 bytes otherwise, to test
+  the TLS record pump and netlib's partial reads and writes. Run check.sh
+  with it (`BUILD=/tmp/nhstress`): all should match but the `-s` (Stop)
+  loads, which stop after fewer bytes.
 
 What it can't show:
 - **Anything the Mac does:** Open Transport timing, Mac file names (the

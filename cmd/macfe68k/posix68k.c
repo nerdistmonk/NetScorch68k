@@ -21,6 +21,7 @@
 #include <Errors.h>
 #include <Script.h>
 #include <Events.h>
+#include <OSUtils.h>
 
 #define MAC_TO_UNIX_EPOCH 2082844800UL
 
@@ -324,4 +325,22 @@ int moz_mkstemp(const char *path)
 	}
 	errno = EEXIST;
 	return -1;
+}
+
+time_t FE_UTCTime(void);
+
+/* The time in UTC, for TLS's certificate checks (network/ssl/tlsio.h):
+ * time() less the offset the Map control panel gives, a signed 24-bit
+ * number of seconds. Read each time, so a corrected time zone counts at
+ * once. */
+time_t FE_UTCTime(void)
+{
+	MachineLocation loc;
+	long delta;
+
+	ReadLocation(&loc);
+	delta = loc.u.gmtDelta & 0x00FFFFFFL;
+	if (delta & 0x00800000L)
+		delta -= 0x01000000L;
+	return time(NULL) - delta;
 }

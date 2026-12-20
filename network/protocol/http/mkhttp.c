@@ -50,6 +50,7 @@
 #include "prtime.h"
 #include "prmem.h"
 #include "plstr.h"
+#include "tlsio.h"
 
 
 /* for XP_GetString() */
@@ -121,6 +122,7 @@ PRIVATE Bool sendRefererHeader=TRUE;
 typedef enum {
 	HTTP_START_CONNECT,
 	HTTP_FINISH_CONNECT,
+	HTTP_TLS_HANDSHAKE,
 	HTTP_SEND_PROXY_TUNNEL_REQUEST,
 	HTTP_BEGIN_UPLOAD_FILE,
 	HTTP_SEND_REQUEST,
@@ -416,6 +418,80 @@ net_check_for_company_hostname(ActiveEntry *ce)
 	return(-1);
 }
 
+/* Puts TLS on the connection to an https: URL's server (directly, or
+ * through a proxy's tunnel); the handshake follows.
+ */
+PRIVATE int
+net_http_start_tls(ActiveEntry * ce)
+{
+    HTTPConData * cd = (HTTPConData *)ce->con_data;
+	char *host = NET_ParseURL(CE_URL_S->address, GET_HOST_PART);
+	int status;
+
+	if(!host)
+	  {
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_OUT_OF_MEMORY);
+		CD_NEXT_STATE = HTTP_ERROR_DONE;
+		return(MK_OUT_OF_MEMORY);
+	  }
+	status = NET_TLSStart(cd->connection->sock, host);
+	if(status < 0)
+	  {
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(status, host, 0);
+		CD_NEXT_STATE = HTTP_ERROR_DONE;
+	  }
+	else
+	  {
+		CD_NEXT_STATE = HTTP_TLS_HANDSHAKE;
+	  }
+	PR_Free(host);
+	return(status);
+}
+
+/* The proxy wouldn't open a tunnel to an https: URL's server.
+ */
+PRIVATE int
+net_http_tunnel_refused(ActiveEntry * ce)
+{
+    HTTPConData * cd = (HTTPConData *)ce->con_data;
+
+	CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_UNABLE_TO_CONNECT_TO_PROXY);
+	CD_NEXT_STATE = HTTP_ERROR_DONE;
+	CD_PAUSE_FOR_READ = FALSE;
+	return(MK_UNABLE_TO_CONNECT_TO_PROXY);
+}
+
+/* Moves the TLS handshake on; the request is sent once it's done.
+ */
+PRIVATE int
+net_http_tls_handshake(ActiveEntry * ce)
+{
+    HTTPConData * cd = (HTTPConData *)ce->con_data;
+	int status = NET_TLSHandshake(cd->connection->sock);
+	char *host;
+
+	if(status == 0)
+	  {
+		CD_PAUSE_FOR_READ = TRUE;
+		return(0);
+	  }
+	if(status > 0)
+	  {
+		if(ce->URL_s->files_to_post)
+			CD_NEXT_STATE = HTTP_BEGIN_UPLOAD_FILE;
+		else
+			CD_NEXT_STATE = HTTP_SEND_REQUEST;
+		return(0);
+	  }
+	host = NET_ParseURL(CE_URL_S->address, GET_HOST_PART);
+	CE_URL_S->error_msg = NET_ExplainErrorDetails(status,
+												   host ? host : "",
+												   NET_TLSError(cd->connection->sock));
+	PR_FREEIF(host);
+	CD_NEXT_STATE = HTTP_ERROR_DONE;
+	return(status);
+}
+
 /* begins the connect process
  *
  * returns the TCP status code
@@ -692,6 +768,8 @@ net_finish_http_connect(ActiveEntry * ce)
 		CE_SOCK = cd->connection->sock;
 		if(CD_USE_PROXY_TUNNEL)
             CD_NEXT_STATE = HTTP_SEND_PROXY_TUNNEL_REQUEST;
+		else if(ce->protocol == SECURE_HTTP_TYPE_URL)
+			CE_STATUS = net_http_start_tls(ce);
 		else if(ce->URL_s->files_to_post)
 			CD_NEXT_STATE = HTTP_BEGIN_UPLOAD_FILE;
 		else
@@ -729,6 +807,12 @@ net_send_proxy_tunnel_request (ActiveEntry *ce)
 	char *command=0;
 	char *auth = NULL;
 
+	if(!host)
+	  {
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_OUT_OF_MEMORY);
+		CD_NEXT_STATE = HTTP_ERROR_DONE;
+		return(MK_OUT_OF_MEMORY);
+	  }
     StrAllocCopy(command, "CONNECT ");
 	StrAllocCat(command, host);
 
@@ -739,7 +823,8 @@ net_send_proxy_tunnel_request (ActiveEntry *ce)
 		StrAllocCat(command, small_buf);
 	  }
 
-	StrAllocCat(command, " "VERSION_STRING"\n");
+	StrAllocCat(command, " "VERSION_STRING CRLF);
+	PR_Free(host);
     
 	/*
 	 * Check if proxy is requiring authorization.
@@ -2098,24 +2183,8 @@ net_parse_http_mime_headers (ActiveEntry *ce)
 		/* no mo data */
 		if(CD_USE_PROXY_TUNNEL && !CD_PROXY_TUNNEL_SETUP_DONE)
 		  {
-			/* we have now successfully initiated a proxy tunnel
-			 * connection to a remote host
-			 *
-			 * now we need to give the file descriptor
-			 * to the xxx library and let it initiate
-			 * a secure connection
-			 * after that we need to send a normal
-			 * http request
-			 *
-		 	 * ADD STUFF HERE KIPP!!!!
-			 *
-			 * fd is cd->connection->sock
-			 */
-			if(ce->URL_s->files_to_post)
-				CD_NEXT_STATE = HTTP_BEGIN_UPLOAD_FILE;
-			else
-            	CD_NEXT_STATE = HTTP_SEND_REQUEST;
-			CD_PROXY_TUNNEL_SETUP_DONE = TRUE;
+			/* the proxy closed before finishing its CONNECT reply */
+			return(net_http_tunnel_refused(ce));
 		  }
 		else if(ce->URL_s->files_to_post)
 		  {
@@ -2184,6 +2253,26 @@ net_parse_http_mime_headers (ActiveEntry *ce)
 			CD_NEXT_STATE = HTTP_ERROR_DONE;
 			return(MK_BAD_HTTP_LENGTH);
 		  }
+		/* The reply to CONNECT: on a 2xx the tunnel to the server
+		 * is up, so TLS through it, then the request. A 407 asks
+		 * for the proxy login (net_setup_http_stream); anything
+		 * else is the proxy's, never shown as the https page.
+		 */
+		if(CD_USE_PROXY_TUNNEL && !CD_PROXY_TUNNEL_SETUP_DONE)
+		  {
+			if(CE_URL_S->server_status == 407)
+			  {
+				CD_NEXT_STATE = HTTP_SETUP_STREAM;
+				return(0);
+			  }
+			if(CE_URL_S->server_status/100 != 2)
+				return(net_http_tunnel_refused(ce));
+			CD_PROXY_TUNNEL_SETUP_DONE = TRUE;
+			PR_FREEIF(CD_SERVER_HEADERS);
+			CD_SERVER_HEADERS = NULL;
+			return(net_http_start_tls(ce));
+		  }
+
 		net_set_freshness(ce);
 
 HG07606
@@ -2225,6 +2314,17 @@ HG07606
 	value = PL_strchr(line, ':');
 	if(value)
 		value++;
+	/* Of the proxy's reply to CONNECT only its login request counts:
+	 * the rest (cookies, redirects) would be taken as the https
+	 * site's.
+	 */
+	if(CD_USE_PROXY_TUNNEL && !CD_PROXY_TUNNEL_SETUP_DONE)
+	  {
+		if(value && !PL_strncasecmp(line, "Proxy-Authenticate:", 19))
+			NET_ParseMimeHeader(CE_FORMAT_OUT, CE_WINDOW_ID, CE_URL_S,
+								line, value, TRUE);
+		return(1);
+	  }
 	if(value && !PL_strncasecmp(line, "Content-Length:", 15))
 		net_check_content_length(cd, value);
 	if(value)
@@ -2981,6 +3081,11 @@ net_setup_http_stream(ActiveEntry * ce)
 		CD_SERVER_HEADERS = NULL;
 
         return(0); /* continue */
+      }
+    else if (CD_USE_PROXY_TUNNEL && !CD_PROXY_TUNNEL_SETUP_DONE)
+      {
+		/* the proxy login was cancelled */
+		return(net_http_tunnel_refused(ce));
       }
     else if (CD_DOING_REDIRECT && CE_URL_S->redirecting_url &&
             /* try and prevent a circular loop. wont work for dual doc loop
@@ -3863,6 +3968,10 @@ net_ProcessHTTP (ActiveEntry *ce)
         
         case HTTP_FINISH_CONNECT:
             CE_STATUS = net_finish_http_connect(ce);
+            break;
+
+        case HTTP_TLS_HANDSHAKE:
+            CE_STATUS = net_http_tls_handshake(ce);
             break;
         
 	    case HTTP_SEND_PROXY_TUNNEL_REQUEST:
