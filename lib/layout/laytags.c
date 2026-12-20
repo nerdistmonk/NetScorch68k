@@ -3674,6 +3674,19 @@ lo_set_text_spacing(MWContext *context, lo_DocState *state,
 	return TRUE;
 }
 
+MODULE_PRIVATE Bool lo_IsEmptyTag(TagType type);
+
+/* TRUE if the element is display:inline-block */
+static Bool
+lo_is_inline_block(StyleStruct *style_struct)
+{
+	char *display = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE);
+	Bool rv = display && !strcasecomp(display, "inline-block");
+
+	XP_FREEIF(display);
+	return rv;
+}
+
 /* An element CSS lays out inline, so vertical-align applies to it.
  * HTML's SUB and SUP keep their own handling. */
 static Bool
@@ -4531,6 +4544,8 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	char *display_prop, *align_property, *page_break_property;
 	Bool use_table_for_box=FALSE;
 	Bool inline_box;
+	Bool ib_box;
+	char *ib_halign = NULL;
 	int32 left_margin_offset=0, right_margin_offset=0;
 	Bool is_table_relayout_begin_dummy_tag=FALSE;
 
@@ -4711,6 +4726,15 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	else
 		lo_clear_inline_box(state, style_struct);
 
+	/* an inline-block (not floated) is a one-cell table that sits on
+	 * the line (lo_EndTable): no line breaks, no full width, and its
+	 * margins space it on the line instead of moving the line's */
+	ib_box = !is_table_relayout_begin_dummy_tag && !align_value
+			 && !inline_box
+			 && (!lo_IsEmptyTag(tag->type) || tag->type == P_LIST_ITEM
+				 || tag->type == P_DESC_TITLE || tag->type == P_DESC_TEXT)
+			 && tag->type != P_BODY && lo_is_inline_block(style_struct);
+
 	/* do backgrounds and floats using tables */
 	if(!inline_box && !(tag->type == P_TABLE
          || tag->type == P_TABLE_DATA
@@ -4722,6 +4746,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
          || tag->type == P_COLGROUP
          || tag->type == P_COL)  /* never create a table for these tags */
        && (align_value 
+           || ib_box
            || bgimage_value
 		   || (borderwidth_value && borderwidth_value->value > 0)
 		   || (bordertopwidth_value && bordertopwidth_value->value > 0)
@@ -4798,7 +4823,9 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 							borderleftwidth_value, border_style_value,
 							border_color_value);
 	}
-	else if(left_margin_offset || right_margin_offset || (text_width && !use_table_for_box))
+	else if(!ib_box
+			&& (left_margin_offset || right_margin_offset
+				|| (text_width && !use_table_for_box)))
 	{
 		/* only set the list to be pop'd for styles outside
 		 * a table created by this tag
@@ -4825,6 +4852,12 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		/* handle text alignment here too, even though it's not really a font */
 	align_property = inline_box ? NULL
 					 : STYLESTRUCT_GetString(style_struct, TEXT_ALIGN_STYLE);
+	/* an inline-block's text-align is its cell's, not the line's */
+	if (ib_box)
+	{
+		ib_halign = align_property;
+		align_property = NULL;
+	}
 	if (align_property)
 	{
 	  	intn alignment = lo_EvalDivisionAlignParam(align_property);
@@ -4889,7 +4922,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			STYLESTRUCT_FreeSSNumber(style_struct, ss_num);
 		}
 
-		top_margin = inline_box ? NULL
+		top_margin = (inline_box || ib_box) ? NULL
 					 : STYLESTRUCT_GetNumber(style_struct, TOPMARGIN_STYLE);
 		LO_AdjustSSUnits(top_margin, TOPMARGIN_STYLE, context, state);
 
@@ -4993,7 +5026,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		char * cell_bgcolor_attr= NULL;
         char * cell_bgimage_attr=lo_ParseStyleSheetURL(bgimage_value);
         char * cell_valign_attr= NULL;
-        char * cell_halign_attr= NULL;
+        char * cell_halign_attr= ib_halign;
         char * cell_width_attr= NULL;
         char * cell_height_attr= NULL;
         Bool is_a_header = FALSE;
@@ -5024,7 +5057,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			if(text_width && text_width->value >= 0)
 				width_attr = PR_smprintf("%ld",
 					(int32)text_width->value + frame_w);
-			else if(!align_value && state->right_margin != 5000)
+			else if(!align_value && !ib_box && state->right_margin != 5000)
 				width_attr = PR_smprintf("%ld",
 					state->right_margin - state->left_margin);
 
@@ -5131,6 +5164,26 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	    if(state->current_table && state->current_table->table_ele)
 			lo_set_side_borders(style_struct, state->current_table->table_ele);
 
+		if(ib_box && state->current_table)
+		{
+			lo_TableRec *ib_table = state->current_table;
+			SS_Number *m;
+
+			ib_table->inline_block = TRUE;
+			m = STYLESTRUCT_GetNumber(style_struct, TOPMARGIN_STYLE);
+			LO_AdjustSSUnits(m, TOPMARGIN_STYLE, context, state);
+			ib_table->ib_margin[0] = (m && m->value > 0) ? (int32)m->value : 0;
+			STYLESTRUCT_FreeSSNumber(style_struct, m);
+			m = STYLESTRUCT_GetNumber(style_struct, BOTTOMMARGIN_STYLE);
+			LO_AdjustSSUnits(m, BOTTOMMARGIN_STYLE, context, state);
+			ib_table->ib_margin[2] = (m && m->value > 0) ? (int32)m->value : 0;
+			STYLESTRUCT_FreeSSNumber(style_struct, m);
+			ib_table->ib_margin[1] = (right_margin && right_margin->value > 0)
+									 ? (int32)right_margin->value : 0;
+			ib_table->ib_margin[3] = (left_margin && left_margin->value > 0)
+									 ? (int32)left_margin->value : 0;
+		}
+
 	    if(state->current_table)
 		{
 
@@ -5209,6 +5262,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		state->x += (int32)text_indent->value;
 
 	XP_FREEIF(align_value);
+	XP_FREEIF(ib_halign);
     XP_FREEIF(bgimage_value);
 	XP_FREEIF(border_style_value);
 	XP_FREEIF(border_color_value);
@@ -6055,19 +6109,22 @@ lo_can_be_inline_block(PA_Tag *tag)
 	}
 }
 
-/* TRUE for a block start tag styled display:inline, which then gets
- * none of the tag's own breaks, spacing, indents or alignment. */
+/* TRUE for a block start tag styled display:inline or inline-block,
+ * which then gets none of the tag's own breaks, spacing, indents or
+ * alignment (an inline-block's box is the style's table). */
 PRIVATE Bool
 lo_display_inline_block(StyleStruct *style_struct, PA_Tag *tag)
 {
 	char *display;
 	Bool rv;
 
-	if(!lo_can_be_inline_block(tag))
+	if(!lo_can_be_inline_block(tag) && tag->type != P_LIST_ITEM)
 		return FALSE;
 
 	display = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE);
-	rv = display && !strcasecomp(display, INLINE_STYLE);
+	/* an inline LI is no longer a list item: no bullet, no break */
+	rv = display && (!strcasecomp(display, "inline-block")
+					 || !strcasecomp(display, INLINE_STYLE));
 	XP_FREEIF(display);
 	return rv;
 }
@@ -6082,7 +6139,7 @@ lo_open_inline_box(lo_DocState *state, PA_Tag *tag)
 	StyleStruct *top_style;
 	char *flag;
 
-	if(!stack || !lo_can_be_inline_block(tag))
+	if(!stack || (!lo_can_be_inline_block(tag) && tag->type != P_LIST_ITEM))
 		return FALSE;
 
 	top_tag = STYLESTACK_GetTagByIndex(stack, 0);

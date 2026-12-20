@@ -4093,6 +4093,9 @@ lo_BeginTableCellAttributes(MWContext *context,
  						is_a_header, 
 						normal_borders ? table->draw_borders : 0,
 						FALSE);
+	/* cell reflow (lo_InitSubDocForBeginCell) must keep them off too */
+	if (!normal_borders)
+		table->no_cell_borders = TRUE;
 
 	/*
 	 * We added a new state.
@@ -5387,6 +5390,10 @@ lo_BeginTableAttributes(MWContext *context,
 	table->group_valign = LO_ALIGN_DEFAULT;
 	table->section_halign = LO_ALIGN_DEFAULT;
 	table->section_valign = LO_ALIGN_DEFAULT;
+	table->inline_block = FALSE;
+	XP_BZERO(table->ib_margin, sizeof(table->ib_margin));
+	table->ib_placed_yoff = 0;
+	table->no_cell_borders = FALSE;
 	table->row_list = NULL;
 	table->row_ptr = NULL;
 	table->width = 0;
@@ -7243,6 +7250,141 @@ lo_move_tfoot_rows_last(lo_TableRec *table)
 	table->height_span_ptr = fspan_tail;
 }
 
+/* Renumbers an inline-block's table, cells and their contents after
+ * a line break put a linefeed in front of them, so ids stay in
+ * document order. */
+static void
+lo_renumber_elements(lo_DocState *state, LO_Element *eptr)
+{
+	for (; eptr != NULL; eptr = eptr->lo_any.next)
+	{
+		eptr->lo_any.ele_id = NEXT_ELEMENT;
+		if (eptr->type == LO_CELL)
+		{
+			lo_renumber_elements(state, eptr->lo_cell.cell_list);
+			lo_renumber_elements(state, eptr->lo_cell.cell_float_list);
+		}
+	}
+}
+
+/* An inline-block's baseline, from its table's top: that of the last
+ * line of text in its cell, or its bottom if it has none (CSS 2.1
+ * 10.8.1). */
+static int32
+lo_inline_block_baseline(MWContext *context, LO_TableStruct *tab,
+	LO_Element *tlist, int32 height)
+{
+	LO_Element *eptr;
+	LO_TextStruct *last = NULL;
+	LO_TextInfo info;
+	int32 base;
+
+	for (eptr = tlist; eptr != NULL && eptr->type != LO_CELL;
+		 eptr = eptr->lo_any.next)
+		;
+	if (eptr == NULL)
+		return height;
+	for (eptr = eptr->lo_cell.cell_list; eptr != NULL;
+		 eptr = eptr->lo_any.next)
+	{
+		if (eptr->type == LO_TEXT && eptr->lo_text.text_len > 0
+			&& eptr->lo_text.text_attr != NULL)
+			last = &eptr->lo_text;
+	}
+	if (last == NULL)
+		return height;
+	FE_GetTextInfo(context, last, &info);
+	base = last->y + last->y_offset + info.ascent - (tab->y + tab->y_offset);
+	if (base < 0)
+		base = 0;
+	if (base > height)
+		base = height;
+	return base;
+}
+
+/* Puts an inline-block's table, laid out on a scratch line under the
+ * current one, onto the current line like an image: a line break first
+ * if it doesn't fit, then its baseline on the line's. Its cells follow
+ * the table in the line list; lo_settle_inline_blocks (layout.c) moves
+ * their contents if the line's baseline moves down later. */
+static void
+lo_place_inline_block(MWContext *context, lo_DocState *state,
+	lo_TableRec *table, LO_Element *save_line_list, int32 save_x,
+	int32 save_y, int32 width, int32 height, int32 min_width,
+	Bool relayout)
+{
+	LO_TableStruct *tab = table->table_ele;
+	LO_Element *tlist = state->line_list;
+	LO_Element *eptr, *next;
+	int32 *m = table->ib_margin;
+	int32 ascent, descent, base_inc, top, bottom, dx, dy;
+	lo_AlignStack *aptr;
+
+	state->line_list = save_line_list;
+	state->x = save_x;
+	state->y = save_y;
+
+	/* the alignment lo_PositionTableElement pushed */
+	aptr = lo_PopAlignment(state);
+	if (aptr != NULL)
+		XP_DELETE(aptr);
+
+	if (state->x + m[3] + width + m[1] > state->right_margin
+		&& state->at_begin_line == FALSE
+		&& state->preformatted != PRE_TEXT_YES
+		&& state->breakable != FALSE)
+	{
+		if (relayout == FALSE)
+			lo_SoftLineBreak(context, state, TRUE);
+		else
+			lo_rl_AddSoftBreakAndFlushLine(context, state);
+		lo_renumber_elements(state, tlist);
+	}
+
+	ascent = m[0] + lo_inline_block_baseline(context, tab, tlist, height);
+	descent = height + m[0] + m[2] - ascent;
+	base_inc = (ascent > state->baseline) ? ascent - state->baseline : 0;
+	top = state->baseline + base_inc - ascent + m[0];
+
+	dx = state->x + m[3] - tab->x;
+	dy = state->y + top - (tab->y + tab->y_offset);
+	tab->x += dx;
+	tab->y = state->y;
+	tab->y_offset = top;
+	for (eptr = tlist->lo_any.next; eptr != NULL; eptr = eptr->lo_any.next)
+	{
+		eptr->lo_any.x += dx;
+		eptr->lo_any.y += dy;
+		if (eptr->type == LO_CELL)
+			lo_ShiftCell((LO_CellStruct *)eptr, dx, dy);
+	}
+
+	for (eptr = tlist; eptr != NULL; eptr = next)
+	{
+		next = eptr->lo_any.next;
+		lo_AppendToLineList(context, state, eptr,
+							(eptr == tlist) ? base_inc : 0);
+	}
+	table->ib_placed_yoff = tab->y_offset;
+
+	state->baseline += base_inc;
+	bottom = state->baseline + descent;
+	state->line_height += base_inc;
+	if (bottom > state->line_height)
+		state->line_height = bottom;
+	tab->line_height = state->line_height;
+
+	state->x += m[3] + width + m[1];
+	state->linefeed_state = 0;
+	state->at_begin_line = FALSE;
+	state->trailing_space = FALSE;
+	state->cur_ele_type = LO_TABLE;
+
+	min_width += m[3] + m[1];
+	if (min_width > state->min_width)
+		state->min_width = min_width;
+}
+
 void
 lo_EndTable(MWContext *context, lo_DocState *state, lo_TableRec *table, Bool relayout)
 {
@@ -7274,6 +7416,7 @@ lo_EndTable(MWContext *context, lo_DocState *state, lo_TableRec *table, Bool rel
 	int32 right_inner_pad;
 	int32 table_pad;
 	Bool floating;
+	Bool inline_blk;
 	int32 save_state_x, save_state_y;
 	LO_Element *save_line_list;
 #ifdef LOCAL_DEBUG
@@ -7291,6 +7434,7 @@ fprintf(stderr, "lo_EndTable called\n");
 	relayout_pass = FALSE;
 	cut_to_window_width = TRUE;
 	floating = FALSE;
+	inline_blk = FALSE;
 
 	/*
 	 * So gcc won't complain
@@ -7740,6 +7884,18 @@ fprintf(stderr, "lo_EndTable called\n");
 		state->y = state->y + state->line_height;
 		state->line_list = NULL;
 	}
+	/* an inline-block is laid out the same way, then put on the line
+	 * (lo_place_inline_block) */
+	else if (table->inline_block)
+	{
+		save_line_list = state->line_list;
+		save_state_x = state->x;
+		save_state_y = state->y;
+		inline_blk = TRUE;
+		state->x = state->left_margin;
+		state->y = state->y + state->line_height;
+		state->line_list = NULL;
+	}
 	else
 	{
 		/*
@@ -8169,10 +8325,18 @@ fprintf(stderr, "lo_EndTable called\n");
 	 */
 	lo_CheckNameList(context, state, table->table_ele->ele_id);
 
+	if (inline_blk)
+	{
+		lo_place_inline_block(context, state, table, save_line_list,
+							  save_state_x, save_state_y,
+							  cell_x - table->table_ele->x,
+							  cell_y - table->table_ele->y,
+							  min_table_width, relayout);
+	}
 	/*
 	 * The usual stuff for a table.
 	 */
-	if (floating == FALSE)
+	else if (floating == FALSE)
 	{
 		lo_AlignStack *aptr;
 		int32 indent;
@@ -8888,7 +9052,7 @@ void lo_InitSubDocForBeginCell( MWContext *context, lo_DocState *state, lo_Table
 						NULL,
 						NULL,
  						table_cell->is_a_header, 
-						table->draw_borders,
+						table->no_cell_borders ? 0 : table->draw_borders,
 						TRUE);
 
 	/*

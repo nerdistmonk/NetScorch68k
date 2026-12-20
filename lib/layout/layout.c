@@ -7538,8 +7538,9 @@ lo_element_layer(LO_Element *tptr, int32 *border_width)
 	}
 }
 
-/* Moves a line's element down by dy (up if negative), with its layer
- * or cell contents. */
+/* Moves a line's element down by dy (up if negative), with its layer.
+ * The only cells on a text line are an inline-block's;
+ * lo_settle_inline_blocks moves their contents. */
 static void
 lo_shift_line_element(LO_Element *tptr, int32 dy)
 {
@@ -7549,8 +7550,6 @@ lo_shift_line_element(LO_Element *tptr, int32 dy)
 	if (dy == 0)
 		return;
 	tptr->lo_any.y_offset += dy;
-	if (tptr->type == LO_CELL)
-		lo_ShiftCell((LO_CellStruct *)tptr, 0, dy);
 	layer = lo_element_layer(tptr, &border_width);
 	if (layer)
 		CL_MoveLayer(layer,
@@ -7628,6 +7627,38 @@ lo_apply_vertical_align(lo_DocState *state)
 		else if (a->valign == LO_VALIGN_BOTTOM)
 			lo_shift_line_element(tptr, state->line_height
 				- tptr->lo_any.height - tptr->lo_any.y_offset);
+	}
+}
+
+/* An inline-block's table and cells move down with the rest of its line
+ * when the line's baseline does, by their y_offset alone; this moves
+ * the cells' contents to match. */
+static void
+lo_settle_inline_blocks(lo_DocState *state)
+{
+	LO_Element *tptr;
+	int32 bump = 0;
+
+	for (tptr = state->line_list; tptr != NULL; tptr = tptr->lo_any.next)
+	{
+		if (tptr->type == LO_TABLE)
+		{
+			lo_TableRec *table = (lo_TableRec *)tptr->lo_table.table;
+
+			bump = 0;
+			if (table != NULL && table->inline_block)
+			{
+				bump = tptr->lo_any.y_offset - table->ib_placed_yoff;
+				table->ib_placed_yoff = tptr->lo_any.y_offset;
+			}
+		}
+		else if (tptr->type == LO_CELL)
+		{
+			if (bump != 0)
+				lo_ShiftCell((LO_CellStruct *)tptr, 0, bump);
+		}
+		else
+			bump = 0;
 	}
 }
 
@@ -7810,6 +7841,7 @@ void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 
   lo_apply_vertical_align(state);
   lo_apply_leading(state);
+  lo_settle_inline_blocks(state);
 }
 
 /* Add line feed to line list, update doc state, and set line height of

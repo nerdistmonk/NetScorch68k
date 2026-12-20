@@ -370,6 +370,10 @@ typedef struct lo_TableRec_struct {
 	intn group_valign;		/* the open COLGROUP's VALIGN */
 	intn section_halign;		/* the open THEAD/TBODY/TFOOT's ALIGN */
 	intn section_valign;		/* the open THEAD/TBODY/TFOOT's VALIGN */
+	Bool inline_block;		/* a CSS display:inline-block box */
+	int32 ib_margin[4];		/* its margins: top, right, bottom, left */
+	int32 ib_placed_yoff;		/* table_ele->y_offset its cells match */
+	Bool no_cell_borders;		/* a CSS box or FIELDSET: cells unbordered */
 } lo_TableRec;
 
 #define LO_RULES_ALL	0

@@ -781,3 +781,12 @@ p { color: green; x: (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((
 -
 + div .d
 -
+# --- display: inline-block (CSS 2.1)
+@sheet
+.ib1 { display: inline-block }
+.ib2 { display: INLINE-BLOCK; display: inline-table }
+@end
++ span .ib1
+-
++ span .ib2
+-

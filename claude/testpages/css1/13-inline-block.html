@@ -1,0 +1,30 @@
+<html><head><title>display: inline-block</title><style>
+body { font-family: Times }
+.ib { display: inline-block; background: #cfc; border: 1px solid green }
+.w { width: 90px }
+.pad { padding: 4px 8px; margin: 0 10px }
+.tall { height: 50px }
+.big { font-size: 24px }
+.c { text-align: center }
+.btn { display: inline-block; background: #ccf; border: 1px solid blue; padding: 2px 6px }
+li.nav { display: inline-block; background: #fcc; border: 1px solid red; padding: 2px }
+li.inl { display: inline; background: #cfc; padding: 0 4px }
+</style></head><body>
+<p>1. Text <span class=ib>a box</span> text: the box sits on the line, its text on the line's baseline.</p>
+<p>2. Two lines: <span class="ib w">first line, second line</span> the line's text is level with the box's last line.</p>
+<p>3. Padding and 10px margins: x<span class="ib pad">padded</span>x</p>
+<p>4. Empty, 50px tall: <span class="ib tall w"></span> its bottom is on the baseline.</p>
+<p>5. Big <span class="ib big">24px box</span> early text moves down; <span class=ib>small box</span> too.</p>
+<p>6. Centred text in a 90px box: <span class="ib w c">mid</span> end.</p>
+<p align=center>7. A centred line with <span class=ib>a box</span> in it.</p>
+<p>8. Buttons that wrap:
+<div class=btn>Home</div> <div class=btn>Products</div> <div class=btn>Services</div>
+<div class=btn>About us</div> <div class=btn>Contact</div> <div class=btn>Support</div>
+<div class=btn>Downloads</div> <div class=btn>Blog</div> <div class=btn>Careers</div>
+<div class=btn>News</div> end.</p>
+<p><a name=lower></a>9. A <span class=ib><a href="1-selectors.html">link in a box</a></span> opens 1-selectors.</p>
+<table border=1><tr><td>10. In a cell: <span class=ib>boxed</span> after</td></tr></table>
+<ul><li class=nav>11. List</li><li class=nav>items</li><li class=nav>in a row</li></ul>
+<ul><li class=inl>11b. Inline</li> <li class=inl>list</li> <li class=inl>with no bullets</li></ul>
+<p>12. After everything: normal text.</p>
+</body></html>

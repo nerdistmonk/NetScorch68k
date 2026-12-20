@@ -1930,3 +1930,34 @@ the plan, and open issues found along the way are listed in `plan.md`.
     12-position items 1-12 right (moved boxes draw on top, span in a
     box moves, moved link opens); 11-items, 10-css21, 5-box, 6-layout,
     html4table and html4audit unchanged.
+- `display: inline-block` (block tags, and LI/DT/DD)
+  - The box is a one-cell table (like the border/background boxes,
+    `use_table_for_box`) that sits on the line. Its width shrinks to
+    fit; `width`, padding, borders and margins work; `text-align`
+    inside it aligns its contents.
+  - While the box builds, `lo_EndTable` fakes a new line (as floats
+    do) so the earlier text stays in the line list. At the end,
+    `lo_place_inline_block` restores the line, wraps it if the box
+    doesn't fit (renumbering the box's elements), shifts the table
+    onto the line and adds it as one inline piece.
+  - Baseline: the baseline of the last text line in the box; with no
+    text, the box's bottom (as in CSS 2.1). A tall box pushes the
+    line's earlier text down.
+  - When later text bumps the line's baseline, only `y_offset` moves,
+    so `lo_settle_inline_blocks` (end of line flush) moves the box's
+    cell contents to match. `lo_shift_line_element` no longer shifts
+    cells' contents itself.
+  - LI with `display: inline-block` or `display: inline` is no longer
+    a list item (CSS 2.1): no bullet, no line break, so nav-bar lists
+    sit in a row. Plain lists keep their bullets.
+  - Limits: `vertical-align` on the box itself is ignored (always on
+    the baseline); only the first cell is used for the baseline;
+    negative margins count as 0.
+  - Fixed: a CSS box (border or background) inside a table cell drew
+    a doubled border, because cell reflow passed the outer table's
+    border setting to the box (`no_cell_borders`). FIELDSET in a cell
+    is fixed too.
+  - Tests: build and analyzer warning-free, check.sh passes (new
+    section in csscases); emulator: `css1/13-inline-block.html` items
+    1-12 and 11b right, link in a box opens; 12-position, 11-items, 10-css21,
+    5-box, 6-layout, html4table, html4audit and html4fieldset fine.

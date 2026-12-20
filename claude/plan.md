@@ -239,11 +239,9 @@ allows). Each property's inheritance is checked against the spec
 **Stage 3: cheap, common CSS 2.1 parts** (CSS1 is done; `*` is in). In
 this order, each checked in the host harness and the emulator
 (`css1/10-css21.html`):
-1. ~~The child combinator `>`~~, 2. ~~attribute selectors~~ and
-   3. ~~`position: relative`~~: done (see completed.md). LI/DT/DD are
-   now real style containers too.
-4. `display: inline-block`: the box laid out as a one-cell table that
-   sits on the line (shrink-to-fit width, baseline at its bottom).
+1. ~~The child combinator `>`~~, 2. ~~attribute selectors~~,
+   3. ~~`position: relative`~~ and 4. ~~`display: inline-block`~~:
+   done (see completed.md). LI/DT/DD are now real style containers too.
 Sibling combinators (`+`, `~`) stay invalid: the tag stack has no
 siblings. Not planned: flexbox, grid, transitions, web fonts.
 

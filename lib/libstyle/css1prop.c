@@ -926,7 +926,7 @@ static const css1_prop props[] = {
 	{ "bottom", p_simple, "bottom", V_LEN | V_PCT, "auto" },
 	{ "clear", p_simple, "clear", 0, "none|left|right|both" },
 	{ "color", p_simple, "color", V_COLOR, NULL },
-	{ "display", p_simple, "display", 0, "block|inline|list-item|none" },
+	{ "display", p_simple, "display", 0, "block|inline|inline-block|list-item|none" },
 	{ "float", p_simple, "align", 0, "left|right|none" },
 	{ "font", p_font, NULL, 0, NULL },
 	{ "font-family", p_family, "fontFamily", 0, NULL },
