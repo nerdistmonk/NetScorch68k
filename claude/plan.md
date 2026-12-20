@@ -221,6 +221,16 @@ are sent over HTTPS only.
   fallback content.
 - Bookmarks menu.
 - `gophers://` once HTTPS is in.
+- Hotline (1997 Mac chat and file servers, still run today, mostly
+  Mobius, MIT): trackers and files only, after milestone 2. A new netlib
+  protocol module like FTP's: `hotline://` logs in (guest or a
+  user/password), shows folders as a generated listing, and downloads
+  over the transfer connection (port 5501); a tracker's server list is a
+  page of `hotline://` links. Optional TLS (Mobius, ports 5600/5601)
+  through BearSSL. Not chat, messages, news, boards or uploads: those
+  need live windows, and NetScorch is a browser, not Communicator.
+  Written from the protocol description (no GPL code); tested against a
+  local Mobius server.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.
