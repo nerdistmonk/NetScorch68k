@@ -292,7 +292,8 @@ about:foo
 # mkcerts.sh.
 -a
 certs/ca.der
-# A clock past the certificate's end, then before its start; each fails.
+# A clock past the certificate's end, then before its start: each gets
+# the certificate error page, which gives the clock.
 -T
 4102444800
 https://{S2}/long.html
@@ -315,9 +316,20 @@ https://{S1}/long.html?fin
 https://{S1}/long.html
 https://{S1}/reset
 https://{S2}/big.html?enc=gzip&cl
-# Certificates for another name, and self-signed: refused.
+# Certificates for another name, and self-signed: the error page. As an
+# image, the self-signed one is an alert, with no page. The page's "load
+# anyway" link (-k) loads it, and the certificate stays trusted; the
+# link works once. The other certificate for the same name isn't
+# trusted.
 https://{S3}/long.html
 https://{S4}/long.html
+-i
+https://{S4}/long.html
+https://{S4}/long.html
+-k
+https://{S4}/long.html
+-k
+https://{S3}/long.html
 # Through a proxy, in a CONNECT tunnel. The site's cookie is kept; the
 # proxy's replies set one each, which are ignored (the second /cookies
 # shows site=1 only). A 407 asks for the proxy login: cancelled, then
@@ -341,7 +353,7 @@ https://localhost:1/x
 https://{S2}/cookies
 # Cookies ignore the port: {S2}'s is sent to {S1} too.
 https://{S1}/cookies
-# No randomness yet: https is refused before the handshake ({S4} has no
+# No randomness yet: https is refused before the handshake ({S3} has no
 # kept-open connection to reuse).
 -n
-https://{S4}/long.html
+https://{S3}/long.html

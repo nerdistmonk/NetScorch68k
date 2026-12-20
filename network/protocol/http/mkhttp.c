@@ -68,6 +68,10 @@ extern int MK_CONNECTION_REFUSED;
 extern int MK_CONNECTION_TIMED_OUT;
 extern int MK_UNABLE_TO_CONNECT;
 extern int MK_UNABLE_TO_CONNECT_TO_PROXY;
+extern int MK_TLS_CERT_UNTRUSTED;
+extern int MK_TLS_CERT_WRONG_NAME;
+extern int MK_TLS_CERT_EXPIRED;
+extern int MK_TLS_CERT_BAD;
 extern int MK_UNABLE_TO_LOCATE_HOST;
 extern int MK_UNABLE_TO_LOCATE_FILE;
 extern int MK_UNABLE_TO_OPEN_FILE;
@@ -463,6 +467,45 @@ net_http_tunnel_refused(ActiveEntry * ce)
 
 /* Moves the TLS handshake on; the request is sent once it's done.
  */
+/* A document whose server's certificate failed its check: a page saying
+ * so goes in its place (not cached), rather than an alert. FALSE if it
+ * isn't such a case, or the page couldn't be shown. */
+PRIVATE Bool
+net_http_tls_error_page(ActiveEntry * ce, int status, const char *host)
+{
+    HTTPConData * cd = (HTTPConData *)ce->con_data;
+	NET_StreamClass *stream;
+	char *page;
+	int rv;
+
+	if((status != MK_TLS_CERT_UNTRUSTED
+		&& status != MK_TLS_CERT_WRONG_NAME
+		&& status != MK_TLS_CERT_EXPIRED
+		&& status != MK_TLS_CERT_BAD)
+	   || CLEAR_CACHE_BIT(CE_FORMAT_OUT) != FO_PRESENT)
+		return FALSE;
+	page = NET_TLSErrorPage(cd->connection->sock, status, host,
+							CE_URL_S->address);
+	if(!page)
+		return FALSE;
+	StrAllocCopy(CE_URL_S->content_type, TEXT_HTML);
+	CE_FORMAT_OUT = CLEAR_CACHE_BIT(CE_FORMAT_OUT);
+	stream = NET_StreamBuilder(CE_FORMAT_OUT, CE_URL_S, CE_WINDOW_ID);
+	if(!stream)
+	  {
+		PR_Free(page);
+		return FALSE;
+	  }
+	rv = (*stream->put_block)(stream, page, (int32)PL_strlen(page));
+	if(rv < 0)
+		(*stream->abort)(stream, rv);
+	else
+		(*stream->complete)(stream);
+	PR_Free(stream);
+	PR_Free(page);
+	return TRUE;
+}
+
 PRIVATE int
 net_http_tls_handshake(ActiveEntry * ce)
 {
@@ -484,9 +527,10 @@ net_http_tls_handshake(ActiveEntry * ce)
 		return(0);
 	  }
 	host = NET_ParseURL(CE_URL_S->address, GET_HOST_PART);
-	CE_URL_S->error_msg = NET_ExplainErrorDetails(status,
-												   host ? host : "",
-												   NET_TLSError(cd->connection->sock));
+	if(!net_http_tls_error_page(ce, status, host ? host : ""))
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(status,
+										host ? host : "",
+										NET_TLSError(cd->connection->sock));
 	PR_FREEIF(host);
 	CD_NEXT_STATE = HTTP_ERROR_DONE;
 	return(status);

@@ -10,7 +10,8 @@
  *
  * The server's certificate chain is checked against NET_TLSRoots (and any
  * anchors from NET_TLSSetExtraAnchors), for the host's name and for the
- * time now (FE_UTCTime). The keys come from the random pool
+ * time now (FE_UTCTime), unless the user has chosen to trust that
+ * certificate for that host (NET_TLSContinue). The keys come from the random pool
  * (tlsrand.h): with too little entropy, no TLS.
  */
 #ifndef TLSIO_H
@@ -35,10 +36,34 @@ extern int NET_TLSHandshake(PRFileDesc *sock);
 /* The BearSSL error code (BR_ERR_...) that ended sock's TLS, 0 if none. */
 extern int NET_TLSError(PRFileDesc *sock);
 
+/* After a failed certificate check: the SHA-256 of the server's own
+ * certificate (FALSE if it couldn't be read). */
+extern XP_Bool NET_TLSCertHash(PRFileDesc *sock, unsigned char hash[32]);
+
+/* After a failed certificate check the user may override (any but a
+ * weak key, if the server's certificate could be read): a one-time token
+ * for an error page's "load anyway" link, which NET_TLSContinue takes;
+ * NULL if there's no such choice. The caller frees it. Only the latest
+ * few offers are kept. */
+extern char *NET_TLSOffer(PRFileDesc *sock, const char *url);
+
+/* Takes an offer's token: from now until NetScorch quits, that
+ * certificate is trusted for that host's name (any port), and the URL
+ * the offer was for is returned, for the caller to load and free. NULL
+ * if the token isn't one on offer (each works once). */
+extern char *NET_TLSContinue(const char *token);
+
 /* Trusts these anchors as well as NET_TLSRoots (the caller keeps them
  * alive); for the host harness's test CA. */
 extern void NET_TLSSetExtraAnchors(const br_x509_trust_anchor *tas,
 				   size_t count);
+
+/* The HTML page shown in place of url, whose certificate check on sock
+ * failed with code (MK_TLS_CERT_...; host is url's host part): what went
+ * wrong, and a link to load it anyway if the user may (NET_TLSOffer).
+ * NULL if out of memory. The caller frees it (tlspage.c). */
+extern char *NET_TLSErrorPage(PRFileDesc *sock, int code, const char *host,
+			      const char *url);
 
 /* From the front end: the time now in UTC, as seconds since 1970. */
 extern time_t FE_UTCTime(void);

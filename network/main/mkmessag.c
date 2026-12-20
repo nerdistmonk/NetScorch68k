@@ -145,6 +145,7 @@ NET_ExplainErrorDetails (int code, ...)
 	case MK_BAD_GZIP_HEADER:
 	case MK_BAD_HTTP_LENGTH:
 	case MK_TLS_NO_RANDOM:
+	case MK_TLS_OFFER_GONE:
 		msg = PL_strdup(XP_GetString(code));
 		break;
 

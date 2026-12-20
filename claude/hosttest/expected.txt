@@ -229,10 +229,8 @@ url=about:blank status=1 http=0 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
 url=about:blank#top status=1 http=0 type=text/html enc=- len=0 bytes=0 sum=811c9dc5
 alert: This Location (URL) is not recognized:   about:foo  Check the Location and try again.
 url=about:foo status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
-alert: The certificate of {S2} has expired or isn't valid yet. If your Mac's date, time or time zone (in the Map control panel) is wrong, correct it and try again.
-url=https://{S2}/long.html status=-481 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
-alert: The certificate of {S2} has expired or isn't valid yet. If your Mac's date, time or time zone (in the Map control panel) is wrong, correct it and try again.
-url=https://{S2}/long.html status=-481 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=https://{S2}/long.html status=-481 http=0 type=text/html enc=- len=0 bytes=929 sum=7affb228
+url=https://{S2}/long.html status=-481 http=0 type=text/html enc=- len=0 bytes=929 sum=1fed4e85
 url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
 url=https://{S1}/big.html?cl status=1 http=200 type=text/html enc=- len=68882 bytes=68882 sum=5f43e952
 url=https://{S1}/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
@@ -243,10 +241,16 @@ url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=28
 alert: A network error occurred while NetScorch was receiving data. (Network Error: Message -5961)  Try connecting again.
 url=https://{S1}/reset status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=https://{S2}/big.html?enc=gzip&cl status=1 http=200 type=text/html enc=- len=13369 bytes=68882 sum=5f43e952
-alert: The certificate {S3} sent is for a different site, so this may not be the site you asked for.
-url=https://{S3}/long.html status=-480 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=https://{S3}/long.html status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=9a715913
+url=https://{S4}/long.html status=-479 http=0 type=text/html enc=- len=0 bytes=843 sum=63d147d0
 alert: The certificate of {S4} isn't from an authority NetScorch trusts (it may be self-signed), so the connection may not be private.
 url=https://{S4}/long.html status=-479 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=https://{S4}/long.html status=-479 http=0 type=text/html enc=- len=0 bytes=843 sum=63d147d0
+url=https://{S4}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S4}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+alert: This link has expired. Load the page again to see what's wrong with its certificate.
+url=about:tls-continue?none status=-485 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=https://{S3}/long.html status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=9a715913
 url=https://{S2}/cookies?set status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=b4ae785b
 url=https://{S2}/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
 url=https://{S2}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3
@@ -255,11 +259,10 @@ login: Proxy authentication required for modsrv basic at @: (cancel)
 alert: NetScorch is unable to connect to your proxy server. The server may be down or may be incorrectly configured.  Please verify that your Proxy preferences are correct and try again, or contact the server's administrator.
 url=https://auth.{S1}/long.html status=-246 http=407 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=https://auth.{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
-alert: The certificate {S3} sent is for a different site, so this may not be the site you asked for.
-url=https://{S3}/long.html status=-480 http=200 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=https://{S3}/long.html status=-480 http=200 type=text/html enc=- len=0 bytes=809 sum=9a715913
 alert: NetScorch is unable to connect to your proxy server. The server may be down or may be incorrectly configured.  Please verify that your Proxy preferences are correct and try again, or contact the server's administrator.
 url=https://localhost:1/x status=-246 http=502 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=https://{S2}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3
 url=https://{S1}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3
 alert: NetScorch can't open secure pages until it has gathered enough randomness to make secret keys. Move the mouse and type for a moment, then try again.
-url=https://{S4}/long.html status=-478 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=https://{S3}/long.html status=-478 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5

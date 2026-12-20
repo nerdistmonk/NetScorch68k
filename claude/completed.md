@@ -1634,6 +1634,36 @@ the plan, and open issues found along the way are listed in `plan.md`.
     stress builds; host analyzer, Mac and Mac analyzer builds
     warning-free. https on the Mac waits for step 6's entropy sources
     (until then it says there's no randomness).
+- **Step 5, the certificate error page:**
+  - A certificate error on a page or frame now shows a page in place of
+    the alert: what's wrong (the same text as the alert), the Mac's
+    clock for an expired certificate, the risk, a "Load the page
+    anyway" link, and in small type the error number and the
+    certificate's SHA-256 fingerprint. Images and downloads keep the
+    alert, and only the page itself offers to load anyway. The page
+    isn't cached.
+  - Loading anyway trusts that exact certificate (its SHA-256) for that
+    host name, whatever the port, until NetScorch quits; nothing is
+    saved. Another certificate for the same host gets the page again.
+    A weak key (error 60) is never overridable, and its page has no
+    link.
+  - BearSSL's own checker can't be overruled for an expired
+    certificate (it stops before reading the key), so a small X.509
+    class wraps it: it passes every call on, also decodes and hashes
+    the server's certificate, and on an overridable error for a trusted
+    certificate gives BearSSL that certificate's key.
+  - The link is `about:tls-continue?TOKEN`: a one-time random token
+    standing for the URL, kept for the last four pages, so no page can
+    make a link that skips the check or loads another URL. A used or
+    unknown token says the link has expired. A POST loaded anyway is
+    sent again as a GET.
+  - Tests: nethost `-k` follows the link; pages are summed with the
+    token and fingerprint masked. New cases: self-signed and wrong-name
+    pages, the image alert, load anyway, still trusted afterwards, a
+    used link refused, and another certificate for the same name.
+    check.sh passes (188 loads) in the plain, ASan/UBSan and stress
+    builds; host analyzer, Mac and Mac analyzer builds warning-free.
+    The page can't be seen on the Mac until step 6.
 
 ## Milestone 3: The modern web, readably
 

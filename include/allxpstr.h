@@ -960,6 +960,12 @@ than "MOZ_NAME_BRAND" can make yet.")
 ResDef(MK_TLS_FAILED,    -484,
 "A secure connection to %.200s couldn't be set up (error %d).")
 
+/* NetScorch: a certificate error page's "load anyway" link that's been
+ * used, or is from an older page (network/ssl/tlsio.c). */
+ResDef(MK_TLS_OFFER_GONE,    -485,
+"This link has expired. Load the page again to see\n\
+what's wrong with its certificate.")
+
 END_STR(mcom_include_merrors_i_strings)
 
 /* WARNING: DO NOT TAKE ERROR CODE -666, it is used internally
@@ -7786,6 +7792,30 @@ ResDef(MK_SIGNON_PASSWORDS_FETCH, (XP_MSG_BASE + 1427), \
 
 ResDef(MK_SIGNON_YOUR_SIGNONS, (XP_MSG_BASE + 1428),
 "Your Signons")
+
+/* NetScorch: the page shown when a server's certificate fails its check
+ * (network/ssl/tlspage.c). */
+ResDef(XP_TLS_PAGE_TITLE, (XP_MSG_BASE + 1429),
+"This site's identity can't be confirmed")
+
+ResDef(XP_TLS_PAGE_RISK, (XP_MSG_BASE + 1430),
+"If you load the page anyway, the connection is still encrypted, but you\n\
+can't be sure who is at the other end: they could read or change what you\n\
+see and send. Don't enter passwords or card numbers. "MOZ_NAME_BRAND" will\n\
+trust this certificate for %s until you quit.")
+
+ResDef(XP_TLS_PAGE_CONTINUE, (XP_MSG_BASE + 1431),
+"Load the page anyway")
+
+ResDef(XP_TLS_PAGE_NO_CONTINUE, (XP_MSG_BASE + 1432),
+"This certificate can't be read, or its key is too weak, so the page\n\
+can't be loaded.")
+
+ResDef(XP_TLS_PAGE_CLOCK, (XP_MSG_BASE + 1433),
+"Your Mac's clock says it is %s UTC.")
+
+ResDef(XP_TLS_PAGE_DETAIL, (XP_MSG_BASE + 1434),
+"Error %d. The certificate's SHA-256 fingerprint is %s.")
 
 #define LI_MSG_BASE XP_MSG_BASE + 1500
 ResDef(LI_DOWN_CONFLICT_1, LI_MSG_BASE+1,  "\

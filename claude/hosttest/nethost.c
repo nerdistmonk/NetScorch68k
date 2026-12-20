@@ -3,7 +3,7 @@
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
  *           [-m dont|normal|super] [-d DATA] [-l USER:PASS]
  *           [-x HOST:PORT] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS]
- *           URL ...
+ *           URL|-k ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
@@ -24,7 +24,8 @@
  * the CA certificate in CA.der (DER) as well as the built-in roots, for
  * test servers. -T sets the clock certificate dates are checked against
  * for the URLs after it, in seconds since 1970 (0, the default, for the
- * real time).
+ * real time). -k, in place of a URL, loads the previous page's certificate
+ * error "load anyway" link (about:tls-continue?none if it had none).
  * For each URL
  * one line goes to stdout:
  *
@@ -35,7 +36,9 @@
  * from merrors.h); http is the server's status, 0 if the page came from the
  * cache without asking (304 if the cache copy was revalidated); type, enc
  * and len are the URL_Struct's after the load; bytes and sum (FNV-1a) are
- * of the body that reached FO_PRESENT or FO_SAVE_AS, decoded. -o writes
+ * of the body that reached FO_PRESENT or FO_SAVE_AS, decoded (on a
+ * certificate error page, with its token and fingerprint as x's, as they
+ * differ each run). -o writes
  * each body to PREFIX.N. Alerts netlib raises go to stdout as "alert: ..."
  * lines (confirms are answered yes). The exit status is 0 if every URL
  * loaded with status >= 0.
@@ -88,6 +91,8 @@ static long stop_at;	/* -s: stop the next URL at this many bytes */
 static uint32 last_sum;
 static const char *out_prefix;
 static int url_index;
+static char last_body[16384];	/* the start of the last body, for -k */
+static size_t last_len;
 
 static int sink_write(NET_StreamClass *stream, const char *s, int32 len)
 {
@@ -97,6 +102,15 @@ static int sink_write(NET_StreamClass *stream, const char *s, int32 len)
 	for (i = 0; i < len; i++) {
 		k->sum ^= (unsigned char)s[i];
 		k->sum *= 16777619u;
+	}
+	if (len > 0 && last_len < sizeof last_body - 1) {
+		size_t n = (size_t)len;
+
+		if (n > sizeof last_body - 1 - last_len)
+			n = sizeof last_body - 1 - last_len;
+		memcpy(last_body + last_len, s, n);
+		last_len += n;
+		last_body[last_len] = '\0';
 	}
 	k->bytes += len;
 	last_bytes = k->bytes;
@@ -111,10 +125,39 @@ static unsigned int sink_ready(NET_StreamClass *stream)
 	return MAX_WRITE_READY;
 }
 
+/* Overwrites n bytes after each tag in body with x's. */
+static void mask_after(char *body, const char *tag, size_t n)
+{
+	char *p = body;
+
+	while ((p = strstr(p, tag))) {
+		p += strlen(tag);
+		if (strlen(p) < n)
+			break;
+		memset(p, 'x', n);
+	}
+}
+
 static void sink_end(Sink *k)
 {
 	last_bytes = k->bytes;
 	last_sum = k->sum;
+	/* A certificate error page: its token is random and check.sh's
+	 * certificates new each run, so the sum leaves them out. */
+	if ((size_t)k->bytes == last_len &&
+	    strstr(last_body, "about:tls-continue?")) {
+		static char copy[sizeof last_body];
+		size_t i;
+
+		memcpy(copy, last_body, last_len + 1);
+		mask_after(copy, "about:tls-continue?", 32);
+		mask_after(copy, "fingerprint is ", 32 * 3 - 1);
+		last_sum = 2166136261u;
+		for (i = 0; i < last_len; i++) {
+			last_sum ^= (unsigned char)copy[i];
+			last_sum *= 16777619u;
+		}
+	}
 	if (k->fp)
 		fclose(k->fp);
 	free(k);
@@ -331,7 +374,7 @@ static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
 		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] "
-		"[-x HOST:PORT] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS] URL ...\n");
+		"[-x HOST:PORT] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS] URL|-k ...\n");
 	exit(2);
 }
 
@@ -397,6 +440,8 @@ int main(int argc, char **argv)
 	register_converters();
 	for (i = 1; i < argc; i++) {
 		URL_Struct *url;
+		const char *addr = argv[i];
+		char link[64];
 
 		if (!strcmp(argv[i], "-o") && i + 1 < argc) {
 			out_prefix = argv[++i];
@@ -467,11 +512,27 @@ int main(int argc, char **argv)
 			image = 1;
 			continue;
 		}
-		if (argv[i][0] == '-')
+		if (!strcmp(argv[i], "-k")) {
+			const char *p = strstr(last_body,
+					       "\"about:tls-continue?");
+			size_t n;
+
+			strcpy(link, "about:tls-continue?none");
+			if (p) {
+				p++;
+				n = strcspn(p, "\"");
+				if (n < sizeof link) {
+					memcpy(link, p, n);
+					link[n] = '\0';
+				}
+			}
+			addr = link;
+		} else if (argv[i][0] == '-') {
 			usage();
-		url = NET_CreateURLStruct(argv[i], how);
+		}
+		url = NET_CreateURLStruct(addr, how);
 		if (!url) {
-			printf("url=%s create failed\n", argv[i]);
+			printf("url=%s create failed\n", addr);
 			failed = 1;
 			continue;
 		}
@@ -491,6 +552,8 @@ int main(int argc, char **argv)
 		nethost_login_reset();
 		last_bytes = 0;
 		last_sum = 2166136261u;
+		last_len = 0;
+		last_body[0] = '\0';
 		t0 = now();
 		NET_GetURL(url, image ? FO_CACHE_AND_INTERNAL_IMAGE
 				   : FO_CACHE_AND_PRESENT, cx, url_exit);
@@ -505,7 +568,7 @@ int main(int argc, char **argv)
 		stop_at = 0;
 		if (!done) {
 			NET_InterruptWindow(cx);
-			printf("url=%s TIMEOUT after %.0f s\n", argv[i], timeout);
+			printf("url=%s TIMEOUT after %.0f s\n", addr, timeout);
 			failed = 1;
 		} else {
 			printf(" secs=%.2f\n", now() - t0);

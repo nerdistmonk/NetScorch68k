@@ -131,6 +131,7 @@
 
 /* for XP_GetString() */
 #include "xpgetstr.h"
+#include "tlsio.h"
 extern int MK_CONNECTION_REFUSED;
 extern int MK_CONNECTION_TIMED_OUT;
 extern int MK_MALFORMED_URL_ERROR;
@@ -144,6 +145,7 @@ extern int MK_UNABLE_TO_CONNECT;
 extern int MK_UNABLE_TO_CREATE_SOCKET;
 extern int MK_UNABLE_TO_LOCATE_HOST;
 extern int MK_UNABLE_TO_LOCATE_PROXY;
+extern int MK_TLS_OFFER_GONE;
 extern int XP_CHECKING_SERVER__FORCE_RELOAD;
 extern int XP_OBJECT_HAS_EXPIRED;
 extern int XP_CHECKING_SERVER_CACHE_ENTRY;
@@ -4422,13 +4424,32 @@ net_WysiwygLoad(ActiveEntry *ce)
 }
 
 /* about:blank (the URL Standard's: path "blank", with any query or
- * fragment) is an empty HTML document; other about: URLs aren't loaded.
+ * fragment) is an empty HTML document. about:tls-continue?TOKEN, a
+ * certificate error page's "load anyway" link, trusts that certificate
+ * and loads the page it was for (tlsio.h). Other about: URLs aren't
+ * loaded.
  */
 PRIVATE int32
 net_AboutLoad(ActiveEntry *ce)
 {
 	const char *rest = ce->URL_s->address + 6;	/* past "about:" */
 	NET_StreamClass *stream;
+	char *url;
+
+	if (!PL_strncmp(rest, "tls-continue?", 13)
+		&& (url = NET_TLSContinue(rest + 13)) != NULL)
+	  {
+		PR_Free(ce->URL_s->address);
+		ce->URL_s->address = url;
+		ce->status = MK_DO_REDIRECT;
+		return MK_DO_REDIRECT;
+	  }
+	if (!PL_strncmp(rest, "tls-continue?", 13))
+	  {
+		ce->URL_s->error_msg = NET_ExplainErrorDetails(MK_TLS_OFFER_GONE);
+		ce->status = MK_TLS_OFFER_GONE;
+		return -1;
+	  }
 
 	if (PL_strncmp(rest, "blank", 5)
 		|| (rest[5] != '\0' && rest[5] != '?' && rest[5] != '#'))

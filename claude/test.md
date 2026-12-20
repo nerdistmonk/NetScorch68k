@@ -414,7 +414,7 @@ certificates name hosts). By hand:
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
         [-t SECS] [-m dont|normal|super] [-d DATA] [-l USER:PASS|-] \
-        [-x HOST:PORT|-] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS] URL ...
+        [-x HOST:PORT|-] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS] URL|-k ...
 
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
@@ -436,7 +436,12 @@ certificates name hosts). By hand:
   https is refused as on a Mac with no entropy yet. `-T SECS` sets the
   clock certificate dates are checked against (seconds since 1970; `0`,
   the default, is the real time), for the URLs after it; a kept-open
-  connection isn't checked again.
+  connection isn't checked again. A certificate error on a document
+  gives the certificate error page as its body (status still negative,
+  no alert); its token and fingerprint change every run, so the sum is
+  taken with them as x's. `-k` in place of a URL follows the last
+  page's "Load the page anyway" link (`about:tls-continue?none` if it
+  had none).
 - **Stop:** `-s BYTES` presses Stop on the next URL once that many body
   bytes are in.
 - **Images:** `-i` loads the next URL as an image in a page is loaded.

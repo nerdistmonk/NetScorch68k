@@ -15,6 +15,7 @@
 #include "tlsroots.h"
 #include "prerror.h"
 #include "prmem.h"
+#include "plstr.h"
 
 extern int MK_OUT_OF_MEMORY;
 extern int MK_TLS_NO_RANDOM;
@@ -70,10 +71,27 @@ static const uint16_t suites[] = {
 	BR_TLS_RSA_WITH_AES_256_CBC_SHA
 };
 
+/* The certificate check: BearSSL's, which a certificate the user has
+ * chosen to trust (NET_TLSContinue) may override. The server's own
+ * certificate is decoded and hashed alongside, for the key BearSSL's
+ * check won't give once it has failed, and to name the certificate. */
+typedef struct TLSCheck {
+	const br_x509_class *vtable;
+	br_x509_minimal_context xc;
+	br_x509_decoder_context dec;
+	br_sha256_context sha;
+	unsigned depth;		/* certificates begun so far */
+	unsigned char hash[32];	/* the server's certificate's SHA-256 */
+	XP_Bool leaf_ok;	/* it was decoded, and hash is set */
+	XP_Bool overridden;	/* trusted by the user, not by the check */
+	int failed;		/* the check's error, 0 if it passed */
+	char name[256];		/* the host's name */
+} TLSCheck;
+
 /* One connection's TLS: the layer's secret. */
 typedef struct TLSConn {
 	br_ssl_client_context cc;
-	br_x509_minimal_context xc;
+	TLSCheck chk;
 	XP_Bool eof;		/* the socket has reached its end */
 	PRErrorCode ioerr;	/* the socket's error, 0 if none */
 	int err;		/* the BearSSL error that ended TLS, 0 if none */
@@ -104,6 +122,137 @@ free_conn(TLSConn *tc)
 	wipe(tc, sizeof *tc);
 	PR_Free(tc);
 }
+
+/* Certificates the user has chosen to trust, each for one host's name,
+ * until NetScorch quits. */
+typedef struct TLSTrusted {
+	struct TLSTrusted *next;
+	unsigned char hash[32];
+	char name[1];		/* allocated to fit */
+} TLSTrusted;
+
+static TLSTrusted *trusted;
+
+/* Error pages' offers to trust a certificate, each with a one-time
+ * token its "load anyway" link carries, so no other page can make it. */
+#define OFFERS 4
+static struct {
+	char token[33];		/* hex; "" if the slot is free */
+	unsigned char hash[32];
+	char *name;
+	char *url;
+} offers[OFFERS];
+static unsigned next_offer;
+
+static XP_Bool
+is_trusted(const char *name, const unsigned char *hash)
+{
+	TLSTrusted *t;
+
+	for (t = trusted; t; t = t->next)
+		if (!memcmp(t->hash, hash, sizeof t->hash) &&
+		    !PL_strcasecmp(t->name, name))
+			return TRUE;
+	return FALSE;
+}
+
+/* The errors a user may override: any of the chain's, but a key too
+ * weak to protect anything. */
+static XP_Bool
+overridable(int err)
+{
+	return err > BR_ERR_X509_OK && err <= BR_ERR_X509_NOT_TRUSTED &&
+	       err != BR_ERR_X509_WEAK_PUBLIC_KEY;
+}
+
+#define CHECK(ctx) ((TLSCheck *)(void *)(ctx))
+
+static void
+chk_start_chain(const br_x509_class **ctx, const char *server_name)
+{
+	TLSCheck *c = CHECK(ctx);
+
+	c->depth = 0;
+	c->leaf_ok = FALSE;
+	c->overridden = FALSE;
+	c->failed = 0;
+	c->xc.vtable->start_chain(&c->xc.vtable, server_name);
+}
+
+static void
+chk_start_cert(const br_x509_class **ctx, uint32_t length)
+{
+	TLSCheck *c = CHECK(ctx);
+
+	if (c->depth == 0) {
+		br_x509_decoder_init(&c->dec, NULL, NULL);
+		br_sha256_init(&c->sha);
+	}
+	c->xc.vtable->start_cert(&c->xc.vtable, length);
+}
+
+static void
+chk_append(const br_x509_class **ctx, const unsigned char *buf, size_t len)
+{
+	TLSCheck *c = CHECK(ctx);
+
+	if (c->depth == 0) {
+		br_x509_decoder_push(&c->dec, buf, len);
+		br_sha256_update(&c->sha, buf, len);
+	}
+	c->xc.vtable->append(&c->xc.vtable, buf, len);
+}
+
+static void
+chk_end_cert(const br_x509_class **ctx)
+{
+	TLSCheck *c = CHECK(ctx);
+
+	if (c->depth == 0) {
+		br_sha256_out(&c->sha, c->hash);
+		c->leaf_ok = br_x509_decoder_last_error(&c->dec) == 0;
+	}
+	c->depth++;
+	c->xc.vtable->end_cert(&c->xc.vtable);
+}
+
+static unsigned
+chk_end_chain(const br_x509_class **ctx)
+{
+	TLSCheck *c = CHECK(ctx);
+	unsigned err = c->xc.vtable->end_chain(&c->xc.vtable);
+
+	c->failed = (int)err;
+	if (err && c->leaf_ok && overridable((int)err) &&
+	    is_trusted(c->name, c->hash)) {
+		c->overridden = TRUE;
+		return 0;
+	}
+	return err;
+}
+
+static const br_x509_pkey *
+chk_get_pkey(const br_x509_class *const *ctx, unsigned *usages)
+{
+	const TLSCheck *c = (const TLSCheck *)(const void *)ctx;
+
+	if (c->overridden) {
+		if (usages)
+			*usages = BR_KEYTYPE_KEYX | BR_KEYTYPE_SIGN;
+		return &c->dec.pkey;
+	}
+	return c->xc.vtable->get_pkey(&c->xc.vtable, usages);
+}
+
+static const br_x509_class chk_class = {
+	sizeof(TLSCheck),
+	chk_start_chain,
+	chk_start_cert,
+	chk_append,
+	chk_end_cert,
+	chk_end_chain,
+	chk_get_pkey
+};
 
 /* Sends the records the engine has until there are none or the socket
  * would block; FALSE if the socket failed. */
@@ -362,13 +511,16 @@ NET_TLSStart(PRFileDesc *sock, const char *host)
 	if (!tc)
 		return MK_OUT_OF_MEMORY;
 	eng = &tc->cc.eng;
-	br_ssl_client_init_full(&tc->cc, &tc->xc, anchors, anchor_count);
+	br_ssl_client_init_full(&tc->cc, &tc->chk.xc, anchors, anchor_count);
+	tc->chk.vtable = &chk_class;
+	strcpy(tc->chk.name, name);
+	br_ssl_engine_set_x509(eng, &tc->chk.vtable);
 	br_ssl_engine_set_versions(eng, BR_TLS12, BR_TLS12);
 	br_ssl_engine_set_suites(eng, suites, sizeof suites / sizeof suites[0]);
 	br_ssl_engine_set_buffer(eng, tc->buf, sizeof tc->buf, 1);
 	/* BearSSL counts days from 1 January of year 0. */
 	now = FE_UTCTime();
-	br_x509_minimal_set_time(&tc->xc,
+	br_x509_minimal_set_time(&tc->chk.xc,
 				 (uint32_t)(now / 86400) + 719528,
 				 (uint32_t)(now % 86400));
 	if (!NET_RandBytes(seed, sizeof seed)) {
@@ -435,4 +587,87 @@ NET_TLSError(PRFileDesc *sock)
 	if (sock->identity != tls_identity || !sock->secret)
 		return 0;
 	return CONN(sock)->err;
+}
+
+XP_Bool
+NET_TLSCertHash(PRFileDesc *sock, unsigned char hash[32])
+{
+	TLSCheck *c;
+
+	if (sock->identity != tls_identity || !sock->secret)
+		return FALSE;
+	c = &CONN(sock)->chk;
+	if (!c->leaf_ok)
+		return FALSE;
+	memcpy(hash, c->hash, sizeof c->hash);
+	return TRUE;
+}
+
+char *
+NET_TLSOffer(PRFileDesc *sock, const char *url)
+{
+	static const char hex[] = "0123456789abcdef";
+	unsigned char rnd[16];
+	TLSCheck *c;
+	unsigned i, slot;
+
+	if (sock->identity != tls_identity || !sock->secret)
+		return NULL;
+	c = &CONN(sock)->chk;
+	if (!c->leaf_ok || !overridable(c->failed) || !NET_RandBytes(rnd,
+								     sizeof rnd))
+		return NULL;
+	slot = next_offer;
+	next_offer = (next_offer + 1) % OFFERS;
+	PR_FREEIF(offers[slot].name);
+	PR_FREEIF(offers[slot].url);
+	offers[slot].token[0] = '\0';
+	offers[slot].name = PL_strdup(c->name);
+	offers[slot].url = PL_strdup(url);
+	if (!offers[slot].name || !offers[slot].url) {
+		PR_FREEIF(offers[slot].name);
+		PR_FREEIF(offers[slot].url);
+		return NULL;
+	}
+	memcpy(offers[slot].hash, c->hash, sizeof c->hash);
+	for (i = 0; i < sizeof rnd; i++) {
+		offers[slot].token[2 * i] = hex[rnd[i] >> 4];
+		offers[slot].token[2 * i + 1] = hex[rnd[i] & 15];
+	}
+	offers[slot].token[2 * sizeof rnd] = '\0';
+	wipe(rnd, sizeof rnd);
+	return PL_strdup(offers[slot].token);
+}
+
+char *
+NET_TLSContinue(const char *token)
+{
+	unsigned i;
+	char *url;
+	TLSTrusted *t;
+	size_t len;
+
+	if (!token || strlen(token) != 32)
+		return NULL;
+	for (i = 0; i < OFFERS; i++)
+		if (offers[i].token[0] && !strcmp(offers[i].token, token))
+			break;
+	if (i == OFFERS)
+		return NULL;
+	if (!is_trusted(offers[i].name, offers[i].hash)) {
+		len = strlen(offers[i].name);
+		t = (TLSTrusted *)PR_Malloc((PRUint32)(sizeof *t + len));
+		if (!t)
+			return NULL;
+		memcpy(t->hash, offers[i].hash, sizeof t->hash);
+		memcpy(t->name, offers[i].name, len + 1);
+		t->next = trusted;
+		trusted = t;
+	}
+	url = offers[i].url;
+	PR_Free(offers[i].name);
+	offers[i].name = NULL;
+	offers[i].url = NULL;
+	offers[i].token[0] = '\0';
+	return url;
 }

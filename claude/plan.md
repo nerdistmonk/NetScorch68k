@@ -94,7 +94,7 @@ from the first HTTPS load, not added afterwards. Order of work:
    with https through a proxy's CONNECT tunnel too.
 5. The certificate error page and its "load anyway" choice. Loading
    anyway trusts that certificate for that host until NetScorch quits
-   (kept in memory only; nothing saved).
+   (kept in memory only; nothing saved). Done.
 6. On the Mac: the entropy sources, then the exit-test servers in the
    emulator; handshake times on the IIci and Quadra 650.
 7. Session resumption and connection reuse, measured before and after.
