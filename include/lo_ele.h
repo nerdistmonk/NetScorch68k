@@ -303,8 +303,8 @@ struct LO_TextAttr_struct {
      * drawn round each text element, the sides only on the box's first
      * (LO_ELE_BOX_FIRST) and last (LO_ELE_BOX_LAST) elements */
     uint8 box_border[4];
-    uint8 box_style;      /* BORDER_* */
-    LO_Color box_color;
+    uint8 box_style[4];   /* BORDER_*, top, right, bottom, left */
+    LO_Color box_color[4];
     int16 box_pad[4];
     void *FE_Data;     /* For the front end to store font IDs */
     struct LO_TextAttr_struct *next; /* to chain in hash table */
@@ -569,6 +569,8 @@ typedef struct {
     LO_Color *bg_color;         /* Solid color, or NULL, if transparent */
     char *url;                  /* String URL or NULL, if no backdrop image */
     lo_TileMode tile_mode;      /* CSS tiling mode for backdrop image */
+    int32 pos_x, pos_y;         /* CSS background-position, in pixels */
+    uint8 pos_pct;              /* or percentages: 1 for pos_x, 2 for pos_y */
 } lo_Backdrop;
 
 struct LO_SubDocStruct_struct {

@@ -411,6 +411,9 @@ static int qdfe_MeasureText(MWContext *cx, LO_TextStruct *text, short *locs)
 static void draw_border(const Rect *r, const short w[4], int32 style,
 			const LO_Color *color);
 
+static void draw_side_borders(const Rect *r, const short w[4],
+			      const int32 style[4], const LO_Color *color[4]);
+
 /* A CSS inline box round one piece of its text (r): the padding filled
  * with the background, then the border. The left and right sides go
  * only on the box's first and last text. */
@@ -420,8 +423,11 @@ static void draw_inline_box(LO_TextStruct *text, const Rect *r,
 	LO_TextAttr *a = text->text_attr;
 	int left = from_start && (text->ele_attrmask & LO_ELE_BOX_FIRST);
 	int right = to_end && (text->ele_attrmask & LO_ELE_BOX_LAST);
+	static const short order[4] = { 0, 3, 2, 1 };
 	Rect p = *r, o;
-	short w[4];
+	short w[4], i;
+	int32 style[4];
+	const LO_Color *color[4];
 
 	p.top = (short)(p.top - a->box_pad[0]);
 	p.bottom = (short)(p.bottom + a->box_pad[2]);
@@ -452,7 +458,12 @@ static void draw_inline_box(LO_TextStruct *text, const Rect *r,
 	o.left = (short)(o.left - w[1]);
 	o.bottom = (short)(o.bottom + w[2]);
 	o.right = (short)(o.right + w[3]);
-	draw_border(&o, w, a->box_style, &a->box_color);
+	/* the attributes' sides in w[] order: top, left, bottom, right */
+	for (i = 0; i < 4; i++) {
+		style[i] = a->box_style[order[i]];
+		color[i] = &a->box_color[order[i]];
+	}
+	draw_side_borders(&o, w, style, color);
 }
 
 static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
@@ -771,8 +782,63 @@ static void border_band(const Rect *r, short from, short n, const short w[4],
 	}
 }
 
+/* One side of a dotted or dashed border, `across` if it runs left to
+ * right: the first and last segments at its ends, the gaps evened out.
+ * Dots wider than 2 pixels are round. */
+static void dash_side(short left, short top, short length, short thick,
+		      int across, int dotted)
+{
+	short seg = (short)(dotted ? thick : thick * 3);
+	short gap = (short)(dotted ? thick : thick * 2);
+	long n, i, at;
+	Rect d;
+
+	if (length <= 0 || thick <= 0)
+		return;
+	if (seg > length)
+		seg = length;
+	n = (length + gap) / (seg + gap);
+	if (n < 1)
+		n = 1;
+	for (i = 0; i < n; i++) {
+		at = n > 1 ? i * (long)(length - seg) / (n - 1) : 0;
+		if (across)
+			SetRect(&d, (short)(left + at), top,
+				(short)(left + at + seg), (short)(top + thick));
+		else
+			SetRect(&d, left, (short)(top + at),
+				(short)(left + thick), (short)(top + at + seg));
+		if (dotted && thick > 2)
+			PaintOval(&d);
+		else
+			PaintRect(&d);
+	}
+}
+
+/* A dotted or dashed border: the top and bottom run the full width,
+ * the left and right fill between them. */
+static void dash_border(const Rect *r, const short w[4], int dotted,
+			const RGBColor *c)
+{
+	short inner = (short)(r->bottom - r->top - w[0] - w[2]);
+
+	RGBForeColor(c);
+	if (band_sides & 1)
+		dash_side(r->left, r->top, (short)(r->right - r->left), w[0],
+			  1, dotted);
+	if (band_sides & 4)
+		dash_side(r->left, (short)(r->bottom - w[2]),
+			  (short)(r->right - r->left), w[2], 1, dotted);
+	if (band_sides & 2)
+		dash_side(r->left, (short)(r->top + w[0]), inner, w[1], 0,
+			  dotted);
+	if (band_sides & 8)
+		dash_side((short)(r->right - w[3]), (short)(r->top + w[0]),
+			  inner, w[3], 0, dotted);
+}
+
 /* Draw a CSS-style border inside r. w[] holds the top, left, bottom and
- * right widths. Dotted and dashed are drawn solid. */
+ * right widths. */
 static void draw_border(const Rect *r, const short w[4], int32 style,
 			const LO_Color *color)
 {
@@ -791,6 +857,10 @@ static void draw_border(const Rect *r, const short w[4], int32 style,
 	shade(color, 0, &dark);
 	PenNormal();
 	switch (style) {
+	case BORDER_DOTTED:
+	case BORDER_DASHED:
+		dash_border(r, w, style == BORDER_DOTTED, &base);
+		break;
 	case BORDER_INSET:
 		border_band(r, 0, max, w, &dark, &light);
 		break;
@@ -826,11 +896,38 @@ static void draw_border(const Rect *r, const short w[4], int32 style,
 	ForeColor(blackColor);
 }
 
+/* A border whose sides may differ: style[] and color[] in w[] order
+ * (top, left, bottom, right). */
+static void draw_side_borders(const Rect *r, const short w[4],
+			      const int32 style[4], const LO_Color *color[4])
+{
+	short i;
+
+	for (i = 1; i < 4; i++)
+		if (style[i] != style[0] || color[i]->red != color[0]->red ||
+		    color[i]->green != color[0]->green ||
+		    color[i]->blue != color[0]->blue)
+			break;
+	if (i == 4) {
+		draw_border(r, w, style[0], color[0]);
+		return;
+	}
+	for (i = 0; i < 4; i++) {
+		if (!w[i])
+			continue;
+		band_sides = (short)(1 << i);
+		draw_border(r, w, style[i], color[i]);
+	}
+	band_sides = 0xF;
+}
+
 static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
 {
 	static const short order[4] = { 0, 3, 2, 1 };
 	Rect r;
-	short w[4], i, side;
+	short w[4], i;
+	int32 style[4];
+	const LO_Color *color[4];
 
 	USE_VIEW(cx);
 	if (!V->port)
@@ -845,25 +942,10 @@ static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
 		(short)(t->y + t->y_offset + t->height));
 	/* the table's sides in w[] order: top, left, bottom, right */
 	for (i = 0; i < 4; i++) {
-		side = order[i];
-		if (t->border_side_style[side] != t->border_side_style[0] ||
-		    t->border_side_color[side].red != t->border_side_color[0].red ||
-		    t->border_side_color[side].green != t->border_side_color[0].green ||
-		    t->border_side_color[side].blue != t->border_side_color[0].blue)
-			break;
+		style[i] = t->border_side_style[order[i]];
+		color[i] = &t->border_side_color[order[i]];
 	}
-	if (i == 4) {
-		draw_border(&r, w, t->border_side_style[0],
-			    &t->border_side_color[0]);
-		return;
-	}
-	for (i = 0; i < 4; i++) {
-		side = order[i];
-		band_sides = (short)(1 << i);
-		draw_border(&r, w, t->border_side_style[side],
-			    &t->border_side_color[side]);
-	}
-	band_sides = 0xF;
+	draw_side_borders(&r, w, style, color);
 }
 
 /* Cells get the inset counterpart of their table's border, in the table's

@@ -11,8 +11,10 @@ body { margin: 8px }
 .bw { border-style: solid; border-width: 1px 4px 8px 12px }
 .bc { border-style: solid; border-width: 4px; border-color: red green blue black }
 .bm { border: 6px solid black; border-top-style: double; border-right-style: dashed; border-bottom: 6px groove #c00; border-left-style: none }
+.ms { border-top: 3px dotted red; border-right: 3px solid blue; border-bottom: 3px dashed green; border-left: 3px double black; }
 .dn { border-width: 6px; background: #ddd } .dm { border-style: solid; color: #c00 }
 .dc { color: blue; border: 2px solid }
+.d1 { border: 1px dotted black } .d2 { border: 2px dashed black }
 .bi { border: 2px solid red; background: #ff8 }
 .bp { border: 2px solid blue; padding: 0 10px; background: #ff8 }
 .mi { margin: 0 30px; background: #ff8 } .nw { width: 240px }
@@ -33,9 +35,11 @@ body { margin: 8px }
 <div class=dn>25 border-width but no style: no border</div>
 <div class=dm>26 style only: 3px border in the red text colour</div>
 <div>27 inline <span class=dc>blue span, blue border</span> after</div>
+<div class=d1>28 1px dotted</div><div class=d2>29 2px dashed</div>
 <div class=bm>24 double top, dashed right, red groove bottom, no left</div>
 <div>19 inline <span class=bi>bordered span</span> after</div>
 <div>21 inline <span class=bp>padding 10px</span> sides</div>
+<div>30 inline <span class=ms>red dots, blue right, green dashes, double left</span> after</div>
 <div>22 inline <span class=mi>margin 30px</span> sides</div>
 <div class=nw>23 <span class=bp>a boxed span that wraps onto the next line here</span> end</div>
 <div class=col1>20 margins collapse: gap below = 20px</div><div class=col2>(not 30px)</div>

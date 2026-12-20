@@ -980,7 +980,7 @@ lo_calc_push_right_for_justify(lo_DocState *state, int32 *remainder)
 	while (tptr != NULL)
 	{
 		if(tptr->type == LO_TEXT 
-		   && tptr->lo_text.text)
+		   && tptr->lo_text.text && tptr->lo_text.text_len > 0)
 			count++;
 		last = tptr;
 		tptr = tptr->lo_any.next;
@@ -7639,8 +7639,12 @@ void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 			       y + y_offset + border_width);
 	      }
 
-				/* justification push_rights are additive */
-	      if(state->align_stack->alignment == LO_ALIGN_JUSTIFY)
+				/* justification push_rights are additive, one per
+				 * gap after a word: other elements (a line's empty
+				 * start, say) get none, or the first word moves in */
+	      if(state->align_stack->alignment == LO_ALIGN_JUSTIFY
+		 && tptr->type == LO_TEXT && tptr->lo_text.text
+		 && tptr->lo_text.text_len > 0)
 		{
 		  move_delta += push_right;
 
@@ -7649,6 +7653,7 @@ void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 		   */
 		  if(count < justification_remainder)
 		    move_delta++;
+		  count++;
 		}
 
 	      /* 
@@ -7662,8 +7667,6 @@ void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 		  lo_ShiftCell((LO_CellStruct *)tptr, move_delta, 0);
 		}
 	      tptr = tptr->lo_any.next;
-
-	      count++;
 	    }
 
 	  if(state->align_stack->alignment == LO_ALIGN_JUSTIFY)

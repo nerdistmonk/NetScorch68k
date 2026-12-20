@@ -59,6 +59,52 @@ typedef struct lo_cell_data_struct {
 } lo_cell_data;
 
 
+/* CSS background-position, "X Y" as the style sheet parser leaves it:
+ * each a percentage or a length. */
+static void
+lo_parse_bg_position(MWContext *context, lo_DocState *state,
+					 StyleStruct *style_struct, char *value,
+					 lo_Backdrop *backdrop)
+{
+	char *part[2], *space;
+	int i;
+
+	space = XP_STRCHR(value, ' ');
+	if(!space)
+		return;
+	*space = '\0';
+	part[0] = value;
+	part[1] = space + 1;
+	backdrop->pos_pct = 0;
+	for(i = 0; i < 2; i++)
+	{
+		int32 len = XP_STRLEN(part[i]);
+		int32 px = 0;
+
+		if(len && part[i][len - 1] == '%')
+		{
+			px = XP_ATOI(part[i]);
+			backdrop->pos_pct |= (uint8)(1 << i);
+		}
+		else
+		{
+			SS_Number *n = STYLESTRUCT_StringToSSNumber(style_struct, part[i]);
+
+			if(n)
+			{
+				LO_AdjustSSUnits(n, BG_POSITION_STYLE, context, state);
+				px = (int32)n->value;
+				STYLESTRUCT_FreeSSNumber(style_struct, n);
+			}
+		}
+		if(i == 0)
+			backdrop->pos_x = px;
+		else
+			backdrop->pos_y = px;
+	}
+	*space = ' ';
+}
+
 LO_SubDocStruct *
 	lo_EndCellSubDoc(MWContext *context, lo_DocState *state, lo_DocState *old_state,
 		LO_Element *element, Bool relayout);
@@ -438,6 +484,8 @@ lo_BeginCaptionSubDoc(MWContext *context, lo_DocState *state,
 	subdoc->backdrop.bg_color = NULL;
     subdoc->backdrop.url = NULL;
     subdoc->backdrop.tile_mode = LO_TILE_BOTH;
+    subdoc->backdrop.pos_x = subdoc->backdrop.pos_y = 0;
+    subdoc->backdrop.pos_pct = 0;
 	subdoc->state = NULL;
 
 	subdoc->vert_alignment = LO_ALIGN_CENTER;
@@ -1053,12 +1101,16 @@ lo_BeginCellSubDoc(MWContext *context,
 	subdoc->backdrop.bg_color = NULL;
     subdoc->backdrop.url = NULL;
     subdoc->backdrop.tile_mode = LO_TILE_BOTH;
+    subdoc->backdrop.pos_x = subdoc->backdrop.pos_y = 0;
+    subdoc->backdrop.pos_pct = 0;
 
 	if (relayout == FALSE)
 	{
 		subdoc->backdrop.bg_color = NULL;
 		subdoc->backdrop.url = NULL;
 		subdoc->backdrop.tile_mode = LO_TILE_BOTH;
+		subdoc->backdrop.pos_x = subdoc->backdrop.pos_y = 0;
+		subdoc->backdrop.pos_pct = 0;
 
 		/*
 		 * May inherit a bg_color from your row.
@@ -1244,6 +1296,15 @@ lo_BeginCellSubDoc(MWContext *context,
 					subdoc->backdrop.tile_mode = LO_TILE_VERT;
 				else 
 					subdoc->backdrop.tile_mode = LO_TILE_BOTH;
+				XP_FREE(property);
+			}
+
+			property = STYLESTRUCT_GetString(style_struct, BG_POSITION_STYLE);
+			if(property)
+			{
+				lo_parse_bg_position(context, state, style_struct, property,
+									 &subdoc->backdrop);
+				XP_FREE(property);
 			}
 		}
 	}	
@@ -4649,6 +4710,8 @@ lo_BeginTableRowAttributes(MWContext *context,
 	table->group_pending = FALSE;
 	table_row->backdrop.bg_color = NULL;
     table_row->backdrop.url = NULL;
+    table_row->backdrop.pos_x = table_row->backdrop.pos_y = 0;
+    table_row->backdrop.pos_pct = 0;
     table_row->backdrop.tile_mode = LO_TILE_BOTH;
 	/* copied to lo_UpdateTableStateForBeginRow()
 	table_row->cells = 0;
@@ -5285,6 +5348,8 @@ lo_BeginTableAttributes(MWContext *context,
 	table->has_percent_height_cells = FALSE;
 	table->backdrop.bg_color = NULL;
     table->backdrop.url = NULL;
+    table->backdrop.pos_x = table->backdrop.pos_y = 0;
+    table->backdrop.pos_pct = 0;
     table->backdrop.tile_mode = LO_TILE_BOTH;
 	table->bg_image = NULL;
 

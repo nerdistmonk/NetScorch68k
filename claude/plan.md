@@ -224,10 +224,7 @@ precisely.
 **Stage 2: layout gaps**, found with the CSS1 test pages
 (`claude/testpages/css1/`, one page per area, green = pass). Seen in the
 guest after Stage 1 (backgrounds and sizes now done, see completed.md):
-`display:inline` on headings, ADDRESS, BLOCKQUOTE and CENTER
-(P and DIV done); dotted and dashed borders draw solid; inline boxes
-use one border style and colour for all sides; justify indents the
-first line. Ordered by how
+none open; still to do is the inheritance check below. Ordered by how
 much real pages need them: `display:none`; colour, fonts and text
 properties; margins and padding on blocks; `background-color` and
 `background-image` on blocks (today faked by wrapping the block in a

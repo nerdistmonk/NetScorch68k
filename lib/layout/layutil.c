@@ -1224,9 +1224,25 @@ lo_GetElementTextAttr(LO_Element *element)
 	}
 }
 
+/* TRUE if two text attributes have the same inline box border colours */
+PRIVATE Bool
+lo_same_box_colors(LO_TextAttr *a, LO_TextAttr *b)
+{
+	int i;
+
+	for (i = 0; i < 4; i++)
+		if (a->box_color[i].red != b->box_color[i].red ||
+			a->box_color[i].green != b->box_color[i].green ||
+			a->box_color[i].blue != b->box_color[i].blue)
+			return FALSE;
+	return TRUE;
+}
+
 void
 lo_CopyTextAttr(LO_TextAttr *old_attr, LO_TextAttr *new_attr)
 {
+	int i;
+
 	if ((old_attr == NULL)||(new_attr == NULL))
 	{
 		return;
@@ -1262,8 +1278,10 @@ lo_CopyTextAttr(LO_TextAttr *old_attr, LO_TextAttr *new_attr)
 	new_attr->valign_px = old_attr->valign_px;
 	XP_MEMCPY(new_attr->box_border, old_attr->box_border,
 			  sizeof(new_attr->box_border));
-	new_attr->box_style = old_attr->box_style;
-	new_attr->box_color = old_attr->box_color;
+	XP_MEMCPY(new_attr->box_style, old_attr->box_style,
+			  sizeof(new_attr->box_style));
+	for (i = 0; i < 4; i++)
+		new_attr->box_color[i] = old_attr->box_color[i];
 	XP_MEMCPY(new_attr->box_pad, old_attr->box_pad, sizeof(new_attr->box_pad));
 }
 
@@ -1308,10 +1326,9 @@ lo_FetchTextAttr(lo_DocState *state, LO_TextAttr *old_attr)
 			(attr_ptr->valign_px == old_attr->valign_px)&&
 			!XP_MEMCMP(attr_ptr->box_border, old_attr->box_border,
 					   sizeof(attr_ptr->box_border))&&
-			(attr_ptr->box_style == old_attr->box_style)&&
-			(attr_ptr->box_color.red == old_attr->box_color.red)&&
-			(attr_ptr->box_color.green == old_attr->box_color.green)&&
-			(attr_ptr->box_color.blue == old_attr->box_color.blue)&&
+			!XP_MEMCMP(attr_ptr->box_style, old_attr->box_style,
+					   sizeof(attr_ptr->box_style))&&
+			lo_same_box_colors(attr_ptr, old_attr)&&
 			!XP_MEMCMP(attr_ptr->box_pad, old_attr->box_pad,
 					   sizeof(attr_ptr->box_pad))
 #ifdef DOM

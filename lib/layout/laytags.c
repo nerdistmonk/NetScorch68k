@@ -4029,6 +4029,35 @@ lo_clear_inline_box(lo_DocState *state, StyleStruct *style_struct)
 		lo_set_box_font(state, style_struct, attr);
 }
 
+/* An inline box's border style and colour for each side (top, right,
+ * bottom, left): the side's own, else the all-sides one, else solid
+ * in the text colour. */
+PRIVATE void
+lo_inline_box_sides(StyleStruct *style_struct, LO_TextAttr *cur,
+					char *style_value, char *color_value,
+					uint8 style[4], LO_Color color[4])
+{
+	int side;
+
+	for(side = 0; side < 4; side++)
+	{
+		char *value = STYLESTRUCT_GetString(style_struct,
+											lo_bstyle_keys[side]);
+
+		style[side] = lo_border_style_code(value ? value : style_value);
+		XP_FREEIF(value);
+
+		color[side] = cur->fg;
+		value = STYLESTRUCT_GetString(style_struct, lo_bcolor_keys[side]);
+		if(!value && color_value)
+			value = XP_STRDUP(color_value);
+		if(value)
+			LO_ParseStyleSheetRGB(value, &color[side].red,
+								  &color[side].green, &color[side].blue);
+		XP_FREEIF(value);
+	}
+}
+
 /* Starts an inline element's box: its left margin, border and padding
  * go before its text; the text attributes carry the border and padding
  * for the front end to draw round each piece of text. The right side is
@@ -4044,19 +4073,19 @@ lo_begin_inline_box(MWContext *context, lo_DocState *state,
 {
 	LO_TextAttr tmp_attr, *attr;
 	SS_Number *pad;
-	uint8 border[4], style;
+	uint8 border[4], style[4];
+	LO_Color color[4];
 	int16 padding[4];
 	int32 ml = 0, mr = 0, lead, trail;
 	char *end;
 	int i;
 
-	style = lo_border_style_code(style_value);
+	/* a side without a style has no width by now
+	 * (lo_resolve_side_widths) */
 	border[0] = (uint8)lo_clamp_px(bw_top ? bw_top : bw_all, 255);
 	border[1] = (uint8)lo_clamp_px(bw_right ? bw_right : bw_all, 255);
 	border[2] = (uint8)lo_clamp_px(bw_bottom ? bw_bottom : bw_all, 255);
 	border[3] = (uint8)lo_clamp_px(bw_left ? bw_left : bw_all, 255);
-	if(style == BORDER_NONE)
-		XP_MEMSET(border, 0, sizeof(border));
 
 	pad = STYLESTRUCT_GetNumber(style_struct, TOPPADDING_STYLE);
 	LO_AdjustSSUnits(pad, TOPPADDING_STYLE, context, state);
@@ -4093,12 +4122,11 @@ lo_begin_inline_box(MWContext *context, lo_DocState *state,
 			lo_CopyTextAttr(cur, &tmp_attr);
 			XP_MEMCPY(tmp_attr.box_border, border, sizeof(border));
 			XP_MEMCPY(tmp_attr.box_pad, padding, sizeof(padding));
-			tmp_attr.box_style = style;
-			tmp_attr.box_color = cur->fg;
-			if(color_value)
-				LO_ParseStyleSheetRGB(color_value, &tmp_attr.box_color.red,
-									  &tmp_attr.box_color.green,
-									  &tmp_attr.box_color.blue);
+			lo_inline_box_sides(style_struct, cur, style_value,
+								color_value, style, color);
+			XP_MEMCPY(tmp_attr.box_style, style, sizeof(style));
+			for(i = 0; i < 4; i++)
+				tmp_attr.box_color[i] = color[i];
 			attr = lo_FetchTextAttr(state, &tmp_attr);
 			if(attr)
 				lo_set_box_font(state, style_struct, attr);
@@ -5633,15 +5661,31 @@ LO_ElementTitle(MWContext *context, LO_Element *element)
  *
  * Returns: Nothing
  *************************************/
-/* TRUE for a P or DIV start tag styled display:inline, which then gets
- * none of the tag's own breaks or paragraph spacing. */
+/* TRUE for the block tags display:inline can turn into inline boxes */
+PRIVATE Bool
+lo_can_be_inline_block(PA_Tag *tag)
+{
+	switch(tag->type)
+	{
+		case P_PARAGRAPH: case P_DIVISION:
+		case P_HEADER_1: case P_HEADER_2: case P_HEADER_3:
+		case P_HEADER_4: case P_HEADER_5: case P_HEADER_6:
+		case P_ADDRESS: case P_BLOCKQUOTE: case P_CENTER:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
+/* TRUE for a block start tag styled display:inline, which then gets
+ * none of the tag's own breaks, spacing, indents or alignment. */
 PRIVATE Bool
 lo_display_inline_block(StyleStruct *style_struct, PA_Tag *tag)
 {
 	char *display;
 	Bool rv;
 
-	if(tag->type != P_PARAGRAPH && tag->type != P_DIVISION)
+	if(!lo_can_be_inline_block(tag))
 		return FALSE;
 
 	display = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE);
@@ -5660,7 +5704,7 @@ lo_open_inline_box(lo_DocState *state, PA_Tag *tag)
 	StyleStruct *top_style;
 	char *flag;
 
-	if(!stack || (tag->type != P_PARAGRAPH && tag->type != P_DIVISION))
+	if(!stack || !lo_can_be_inline_block(tag))
 		return FALSE;
 
 	top_tag = STYLESTACK_GetTagByIndex(stack, 0);
@@ -5678,6 +5722,48 @@ lo_open_inline_box(lo_DocState *state, PA_Tag *tag)
 		return FALSE;
 	XP_FREE(flag);
 	return TRUE;
+}
+
+/* A block tag made inline keeps only its font: headings are bold and
+ * sized, ADDRESS is italic. */
+PRIVATE void
+lo_inline_block_font(lo_DocState *state, PA_Tag *tag)
+{
+	LO_TextAttr tmp_attr, *attr;
+	int size = 0;
+
+	switch(tag->type)
+	{
+		case P_HEADER_1: size = 6; break;
+		case P_HEADER_2: size = 5; break;
+		case P_HEADER_3: size = 4; break;
+		case P_HEADER_4: size = 3; break;
+		case P_HEADER_5: size = 2; break;
+		case P_HEADER_6: size = 1; break;
+		case P_ADDRESS: break;
+		default: return;
+	}
+
+	if(tag->is_end)
+	{
+		lo_PopFont(state, tag->type);
+		return;
+	}
+	if(!state->font_stack)
+		return;
+	lo_CopyTextAttr(state->font_stack->text_attr, &tmp_attr);
+	if(size)
+	{
+		tmp_attr.fontmask |= LO_FONT_BOLD;
+		tmp_attr.fontmask &= (~(LO_FONT_FIXED|LO_FONT_ITALIC));
+		tmp_attr.size = size;
+	}
+	else
+	{
+		tmp_attr.fontmask |= LO_FONT_ITALIC;
+	}
+	attr = lo_FetchTextAttr(state, &tmp_attr);
+	lo_PushFont(state, tag->type, attr);
 }
 
 void
@@ -5797,7 +5883,9 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 	lo_TitleTagStart(context, state, tag);
 	
 	/* a block tag made display:inline lays out like SPAN */
-	if(!inline_box)
+	if(inline_box)
+		lo_inline_block_font(state, tag);
+	else
 	switch(tag->type)
 	  {
 		case P_TEXT:

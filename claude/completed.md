@@ -1722,3 +1722,37 @@ the plan, and open issues found along the way are listed in `plan.md`.
     `css1/5-box.html` items 8-18 and new items 24 (double top, dashed
     right, red groove bottom, no left) and 25-27 (the defaults) checked in the emulator; HTML
     table, colour/background and index pages unchanged.
+- CSS Stage 2: dotted and dashed borders, background-position,
+  justify, and display:inline on more block tags.
+  - Dotted and dashed borders are drawn as dots and dashes, not solid
+    (`qdfe.c` dash_border): dots as long as the border is wide (round
+    above 2px), dashes three times, ends anchored at the corners.
+  - `background-position` works on block backgrounds: `lo_Backdrop`
+    keeps the position (`lo_ele.h` pos_x, pos_y, pos_pct), read with
+    the cell's CSS background (`laytable.c` lo_parse_bg_position);
+    `laydisp.c` lo_display_backdrop tiles from it, both ways, and limits
+    repeat-x and repeat-y to the row or column at it.
+  - Justified text no longer pushes the first word of a line in: the
+    extra space went after every element on the line, not only words
+    (`layout.c`, the justify loop and lo_calc_push_right_for_justify).
+  - `display:inline` now also works on H1-H6, ADDRESS, BLOCKQUOTE and
+    CENTER (`laytags.c` lo_can_be_inline_block); headings stay bold and
+    sized and ADDRESS italic (lo_inline_block_font).
+  - Tests: build and analyzer warning-free; host tests pass; new items
+    `css1/5-box.html` 28-29, `css1/6-layout.html` 11b and
+    `css1/3-color-bg.html` 13b, plus 4-text item 12 and 3-color-bg
+    items 11-14, checked in the emulator; selectors and index pages
+    unchanged.
+- CSS Stage 2: inline boxes (spans) give each border side its own
+  style and colour.
+  - `LO_TextAttr` box_style and box_color are now one per side (top,
+    right, bottom, left; `lo_ele.h`), copied and compared per side
+    (`layutil.c`). `laytags.c` lo_inline_box_sides fills them: the
+    side's own key, else the all-sides one, else solid in the text
+    colour. A side with no style already has no width
+    (lo_resolve_side_widths), so the all-or-nothing `none` check went.
+  - `qdfe.c` draw_side_borders draws sides that differ one at a time;
+    tables and inline boxes both use it.
+  - Tests: build and analyzer warning-free; host tests pass; new
+    `css1/5-box.html` item 30 checked in the emulator; items 16, 19,
+    23, 24, 27 and the layout and text pages unchanged.

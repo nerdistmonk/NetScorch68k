@@ -57,6 +57,7 @@
 #define BG_COLOR_STYLE 			"backgroundColor"
 #define BG_IMAGE_STYLE 			"backgroundImage"
 #define BG_REPEAT_STYLE			"backgroundRepeat"
+#define BG_POSITION_STYLE		"backgroundPosition"
 #define BG_REPEAT_ALL_STYLE		"repeat"
 #define BG_REPEAT_X_STYLE		"repeat-x"
 #define BG_REPEAT_Y_STYLE		"repeat-y"

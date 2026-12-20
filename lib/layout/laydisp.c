@@ -669,17 +669,27 @@ lo_DisplayFormElement(MWContext *context, LO_FormElementStruct *form_element)
 }
 
 
+/* Where a backdrop image starts on one axis of a box, `at` along it
+ * `size` long, from a CSS background-position. */
+static int32
+lo_backdrop_origin(int32 at, int32 size, int32 img, int32 pos, Bool pct)
+{
+	return at + (pct ? (size - img) * pos / 100 : pos);
+}
+
 /*
- * A BGCOLOR and, once it has loaded, a BACKGROUND tiled from the box's
- * corner, over the box (cx, cy, w, h) clipped to the refresh rectangle, as
- * a background layer would draw them.
+ * A BGCOLOR and, once it has loaded, a BACKGROUND tiled from its CSS
+ * position (the box's corner by default), over the box (cx, cy, w, h)
+ * clipped to the refresh rectangle, as a background layer would draw them.
  */
 static void
 lo_display_backdrop(MWContext *context, LO_Color *bg_color,
-		    LO_ImageStruct *image, int tile,
+		    LO_ImageStruct *image, const lo_Backdrop *backdrop,
 		    int32 cx, int32 cy, int32 w, int32 h,
 		    int32 x, int32 y, uint32 width, uint32 height)
 {
+	int tile = (int)backdrop->tile_mode;
+	int32 ox, oy;
 	int32 l = cx, t = cy;
 	int32 r = cx + w;
 	int32 b = cy + h;
@@ -702,13 +712,33 @@ lo_display_backdrop(MWContext *context, LO_Color *bg_color,
 	    (image->image_status != IL_IMAGE_COMPLETE &&
 	     image->image_status != IL_FRAME_COMPLETE))
 		return;
-	/* CSS background-repeat: one row and/or column only */
-	if ((tile & LO_TILE_HORIZ) && b > cy + image->height)
-		b = cy + image->height;
-	if ((tile & LO_TILE_VERT) && r > cx + image->width)
-		r = cx + image->width;
+	if (image->width <= 0 || image->height <= 0)
+		return;
+	ox = lo_backdrop_origin(cx, w, image->width, backdrop->pos_x,
+				(backdrop->pos_pct & 1) != 0);
+	oy = lo_backdrop_origin(cy, h, image->height, backdrop->pos_y,
+				(backdrop->pos_pct & 2) != 0);
+	/* CSS background-repeat: one row and/or column only, at the
+	 * position; tiles run both ways from it, so start at or before
+	 * the area to draw */
+	if (tile & LO_TILE_HORIZ) {
+		if (t < oy)
+			t = oy;
+		if (b > oy + image->height)
+			b = oy + image->height;
+	} else if (oy > t) {
+		oy -= (oy - t + image->height - 1) / image->height * image->height;
+	}
+	if (tile & LO_TILE_VERT) {
+		if (l < ox)
+			l = ox;
+		if (r > ox + image->width)
+			r = ox + image->width;
+	} else if (ox > l) {
+		ox -= (ox - l + image->width - 1) / image->width * image->width;
+	}
 	if (r > l && b > t)
-		IL_DisplaySubImage(image->image_req, cx, cy, l - cx, t - cy,
+		IL_DisplaySubImage(image->image_req, ox, oy, l - ox, t - oy,
 				   r - l, b - t);
 }
 
@@ -717,7 +747,7 @@ lo_display_cell_background(MWContext *context, LO_CellStruct *cell,
 			   int32 x, int32 y, uint32 width, uint32 height)
 {
 	lo_display_backdrop(context, cell->backdrop.bg_color,
-			    cell->cell_bg_image, (int)cell->backdrop.tile_mode,
+			    cell->cell_bg_image, &cell->backdrop,
 			    cell->x + cell->x_offset, cell->y + cell->y_offset,
 			    cell->width, cell->height, x, y, width, height);
 }
@@ -736,7 +766,7 @@ lo_display_table_background(MWContext *context, LO_TableStruct *table_ele,
 	if (table == NULL)
 		return;
 	lo_display_backdrop(context, table->backdrop.bg_color,
-			    table->bg_image, (int)table->backdrop.tile_mode,
+			    table->bg_image, &table->backdrop,
 			    table_ele->x + table_ele->x_offset,
 			    table_ele->y + table_ele->y_offset,
 			    table_ele->width, table_ele->height,
