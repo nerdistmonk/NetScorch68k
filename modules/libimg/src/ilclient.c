@@ -252,12 +252,18 @@ il_image_match(il_container *ic,          /* Candidate for match. */
                IL_IRGB *background_color,
                int req_depth,             /* Colorspace depth. */
                int req_width,             /* Target image width. */
-               int req_height)            /* Target image height. */
+               int req_height,            /* Target image height. */
+               PRBool is_view)            /* Image opened on its own. */
 {
     PRBool ic_sized = (ic->state >= IC_SIZED);
     NI_PixmapHeader *img_header = &ic->image->header;
     IL_IRGB *img_trans_pixel = img_header->transparent_pixel;
     (void)req_depth;
+
+    /* An opened image is shown capped, a page's copy at its real size, so
+       they can't share a container. */
+    if (!ic->is_view != !is_view)
+        return FALSE;
 
     /* Allowable conditions for there to be a size match.  req_width and
        req_height both zero indicate usage of the image's natural size.
@@ -352,7 +358,7 @@ il_images_match(il_container *ic1, il_container *ic2)
                           ic2->url_address,
                           ic2->background_color,
                           ic2->image->header.color_space->pixmap_depth,
-                          ic2->dest_width, ic2->dest_height);
+                          ic2->dest_width, ic2->dest_height, ic2->is_view);
 }
 
 static il_container *
@@ -362,7 +368,8 @@ il_find_in_cache(IL_DisplayType display_type,
                  IL_IRGB* background_color,
                  int req_depth,
                  int req_width,
-                 int req_height)
+                 int req_height,
+                 PRBool is_view)
 {
 	il_container *ic=0;
 	XP_ASSERT(hash);
@@ -371,7 +378,7 @@ il_find_in_cache(IL_DisplayType display_type,
 		if (ic->hash != hash)
             continue;
         if (il_image_match(ic, display_type, image_url, background_color, req_depth,
-                           req_width, req_height))
+                           req_width, req_height, is_view))
 			break;
 	}
 	if (ic)
@@ -412,7 +419,8 @@ il_get_container(IL_GroupContext *img_cx,
                  IL_DitherMode dither_mode,
                  int req_depth,
                  int req_width,  /* Target width requested by client. */
-                 int req_height) /* Target height requested by client. */
+                 int req_height, /* Target height requested by client. */
+                 PRBool is_view) /* Image opened on its own. */
 {
     uint32 urlhash, hash;
     il_container *ic;
@@ -428,7 +436,8 @@ il_get_container(IL_GroupContext *img_cx,
            
     /* Check the cache */
     ic = il_find_in_cache(img_cx->display_type, hash, image_url,
-                          background_color, req_depth, req_width, req_height);
+                          background_color, req_depth, req_width, req_height,
+                          is_view);
     
     if (ic) {
        
@@ -526,6 +535,7 @@ il_get_container(IL_GroupContext *img_cx,
 		ic->is_url_loading = PR_FALSE;
         ic->dest_width  = req_width;
         ic->dest_height = req_height;
+        ic->is_view = is_view ? PR_TRUE : PR_FALSE;
 
         /* The image context is saved for use during decoding only. */
         ic->img_cx = img_cx;

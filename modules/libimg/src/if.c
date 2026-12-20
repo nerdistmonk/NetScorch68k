@@ -77,7 +77,8 @@ il_description_notify(il_container *ic)
     default : XP_STRCPY(buf2, "");
     }
     XP_SPRINTF(buf, XP_GetString(XP_MSG_IMAGE_PIXELS), buf2,
-               img_header->width, img_header->height);
+               ic->full_width ? ic->full_width : img_header->width,
+               ic->full_height ? ic->full_height : img_header->height);
 
 	XP_ASSERT(ic->clients);
 	for (image_req = ic->clients; image_req; image_req = image_req->next) {
@@ -424,6 +425,25 @@ il_destroy_image_transparent_pixel(il_container *ic)
     img_header->transparent_pixel = NULL;
 }
 
+/* Shrink width x height to fit IL_VIEW_MAX_WIDTH x IL_VIEW_MAX_HEIGHT,
+   keeping the aspect ratio. */
+void
+il_view_fit(int *width, int *height)
+{
+    int w = *width, h = *height;
+
+    if (w > IL_VIEW_MAX_WIDTH) {
+        h = (int)(((int32)h * IL_VIEW_MAX_WIDTH + w / 2) / w);
+        w = IL_VIEW_MAX_WIDTH;
+    }
+    if (h > IL_VIEW_MAX_HEIGHT) {
+        w = (int)(((int32)w * IL_VIEW_MAX_HEIGHT + h / 2) / h);
+        h = IL_VIEW_MAX_HEIGHT;
+    }
+    *width = w > 0 ? w : 1;
+    *height = h > 0 ? h : 1;
+}
+
 /* Inform the Image Library of the source image's dimensions.  This function
    determines the size of the destination image, and calls the front end to
    allocate storage for the destination image's bits.  If the source image's
@@ -513,6 +533,10 @@ il_size(il_container *ic)
     }
     if (ic->dest_width == 0) ic->dest_width = 1;
     if (ic->dest_height == 0) ic->dest_height = 1;
+
+    /* Shrink an image opened on its own to fit the cap. */
+    if (ic->is_view)
+        il_view_fit(&ic->dest_width, &ic->dest_height);
 
     /* Determine if the image will be displayed at its natural size. */
     if ((uint32)ic->dest_width == src_width && (uint32)ic->dest_height == src_height)
@@ -1756,7 +1780,8 @@ IL_GetImage(const char* image_url,
 
     ic = il_get_container(img_cx, cache_reload_policy, image_url,
                           background_color, img_cx->dither_mode, req_depth,
-                          req_width, req_height);
+                          req_width, req_height,
+                          is_internal_external_reconnect ? PR_TRUE : PR_FALSE);
     if (!ic)
     {
         ILTRACE(0,("il: MEM il_container"));

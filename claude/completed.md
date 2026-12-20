@@ -1724,6 +1724,33 @@ the plan, and open issues found along the way are listed in `plan.md`.
     network and from the cache. A 4000x3000 JPEG shows the "out of
     memory" alert (it needs about 36 MB decoded); after OK, the app
     carries on. Mac and Mac analyzer builds warning-free.
+- **Images opened on their own are capped at 1024x768**
+  (`modules/libimg/src/if.c`, `if.h`, `ilclient.c`, `jpeg.c`,
+  `external.c`). A big photo opened directly used to be decoded at full
+  size, about 2 bytes a pixel, so a 4000x3000 JPEG needed about 24 MB.
+  - An image opened on its own is now scaled down to fit inside
+    `IL_VIEW_MAX_WIDTH` x `IL_VIEW_MAX_HEIGHT` (1024x768), keeping its
+    shape (`il_view_fit`, called from `il_size`). Smaller images are left
+    alone. The window title still gives the real size ("JPEG image
+    4000x3000 pixels"). Images inside pages are not capped.
+  - Such images get their own container (`is_view`), so a page showing
+    the same image keeps its full-size copy. The viewer's fake page now
+    asks for the image by its `internal-external-reconnect:` URL too, so
+    it shares the capped container rather than loading the image again
+    at full size.
+  - JPEGs are also decoded smaller by libjpeg itself (1/2, 1/4 or 1/8,
+    the most it can while still covering the capped size;
+    `il_jpeg_view_scale`), so a 4000x3000 baseline JPEG never needs the
+    full-size buffers.
+  - Limit: a huge progressive JPEG still runs out of memory, because
+    libjpeg keeps all its coefficients at full size (about 36 MB for
+    4000x3000) whatever the scale.
+  - Tested in the emulator (Quadra 650, uncapped): 1600x1200 and
+    4000x3000 JPEGs and a 2000x1500 GIF opened directly all show at
+    1024x768 with their real size in the title, in 2-5 s. The same 1600x1200 JPEG in
+    a page stays full size, before and after the viewer opens it. The
+    4000x3000 progressive JPEG shows the out-of-memory alert and the app
+    carries on after OK. Mac and Mac analyzer builds warning-free.
 
 ## Milestone 3: The modern web, readably
 

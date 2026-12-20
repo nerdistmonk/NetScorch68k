@@ -104,6 +104,11 @@ extern int Debug;
 #define MAX_IMAGE_WIDTH  8000
 #define MAX_IMAGE_HEIGHT 8000
 
+/* An image opened on its own (not in a page) is shown no larger than
+   this, keeping its aspect ratio, so a big photo can't use up memory. */
+#define IL_VIEW_MAX_WIDTH  1024
+#define IL_VIEW_MAX_HEIGHT 768
+
 /* MAX and MIN are almost universal, but be paranoid and use our
    definitions. */
 #ifdef MAX
@@ -236,6 +241,13 @@ struct il_container_struct {
                                    size. */
     PRPackedBool aspect_distorted; /* True if the image undergoes aspect ratio
                                       distortion during decoding. */
+    PRPackedBool is_view;       /* Made for an image opened on its own: shown
+                                   at most IL_VIEW_MAX_WIDTH x
+                                   IL_VIEW_MAX_HEIGHT, and never shared with
+                                   a page's copy of the same image. */
+    uint32 full_width, full_height; /* The image's real size, if the decoder
+                                       reports a reduced src_header size
+                                       (0 if not). */
 
     IL_IRGB *background_color;  /* The requested background color for this
                                    image (only applies if the image is
@@ -408,6 +420,7 @@ extern void il_destroy_image_transparent_pixel(il_container *ic);
    image request, then a mask will also be allocated for the destination
    image. */
 extern int  il_size(il_container *);
+extern void il_view_fit(int *width, int *height);
 
 extern int  il_setup_quantize(void);
 extern int  il_init_quantize(il_container *ic);
@@ -449,7 +462,8 @@ extern il_container
                   IL_DitherMode dither_mode,
                   int req_depth,
                   int req_width,
-                  int req_height);
+                  int req_height,
+                  PRBool is_view);
 
 /* Destroy an IL_Pixmap. */
 extern void

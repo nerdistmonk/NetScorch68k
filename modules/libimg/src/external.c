@@ -110,7 +110,11 @@ il_abort_reconnect()
     }
 }
 
-static char fakehtml[] = "<IMG SRC=\"%s\">";
+/* The image viewer's page asks for the image by its reconnect URL too, so
+   layout shares the prefetched container, which is capped to
+   IL_VIEW_MAX_WIDTH x IL_VIEW_MAX_HEIGHT, instead of loading the image
+   again at full size. */
+static char fakehtml[] = "<IMG SRC=\"internal-external-reconnect:%s\">";
 
 /* Undo a partly built IL_ViewStream.  The stream is only ours to free
    if the image library has not already reconnected it. */

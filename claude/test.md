@@ -207,6 +207,9 @@ a new one somewhere else nearby.
   `test.gif?loadimg2`.
 - `test.gif` on its own (`http://10.0.2.2:8000/test.gif`): must show
   in the window, titled "GIF image 64x64 pixels", not a Save dialog.
+- An image bigger than 1024x768 opened on its own must show scaled down
+  to fit 1024x768, titled with its real size; the same image inside a
+  page must stay full size.
 - Dropping in the Finder (FREFs in `bundle.r`): with the emulator
   stopped, delete `Desktop DB` and `Desktop DF` (hfsutils; `hls` may hide
   them) so the Finder relearns the bundle, then `hrename` NetScorch and a

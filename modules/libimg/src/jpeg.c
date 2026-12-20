@@ -714,6 +714,39 @@ jpeg_idle_callback(void *closure)
 }
 #endif
 
+/*
+ * For an image opened on its own, have libjpeg decode it at 1/2, 1/4 or
+ * 1/8 size when that still covers the capped display size: it needs less
+ * memory and is much faster. The source size given to il_size is then the
+ * reduced one, and the real size is kept for the window title.
+ */
+static void
+il_jpeg_view_scale(il_container *ic, j_decompress_ptr jd)
+{
+    int tw = (int)jd->image_width, th = (int)jd->image_height;
+    unsigned int d;
+
+    ic->full_width = ic->full_height = 0;
+    if (jd->image_width > MAX_IMAGE_WIDTH ||
+        jd->image_height > MAX_IMAGE_HEIGHT)
+        return;
+    il_view_fit(&tw, &th);
+    for (d = 8; d > 1; d /= 2) {
+        if ((jd->image_width + d - 1) / d >= (JDIMENSION)tw &&
+            (jd->image_height + d - 1) / d >= (JDIMENSION)th)
+            break;
+    }
+    if (d == 1)
+        return;
+    jd->scale_num = 1;
+    jd->scale_denom = d;
+    jpeg_calc_output_dimensions(jd);
+    ic->full_width = jd->image_width;
+    ic->full_height = jd->image_height;
+    ic->src_header->width = jd->output_width;
+    ic->src_header->height = jd->output_height;
+}
+
 int
 il_jpeg_write(il_container *ic, const unsigned char *buf, int32 len)
 {
@@ -765,6 +798,8 @@ il_jpeg_write(il_container *ic, const unsigned char *buf, int32 len)
 #endif /* M12N */
                 ic->src_header->width = jd->image_width;
                 ic->src_header->height = jd->image_height;
+                if (ic->is_view && ic->display_type != IL_Printer)
+                    il_jpeg_view_scale(ic, jd);
 				if ((status = il_size(ic))) {
 					XP_TRACE(("il:jpeg: MEM il_size"));
 					return status;
