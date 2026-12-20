@@ -68,7 +68,8 @@ Each milestone ends with its exit test passing in the emulator.
 
 **Where we are:** milestones 0 (foundation) and 1 (a browser you can
 use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
-from milestone 3. Milestone 2 (HTTPS) is under way: steps 1 to 5 and
+from milestone 3. The JavaScript engine is out of the build (milestone 4
+started). Milestone 2 (HTTPS) is under way: steps 1 to 5 and
 most of 6 are done; real sites are being tried now (see "Open bugs").
 Setting up a fresh machine is in
 `claude/test.md`; the AppleBridge test loop is under Testing below.

@@ -2286,3 +2286,42 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Tests: Mac, analyzer and host builds warning-free; check.sh passes
     (new sibling section in csscases); csshost clean under ASan/UBSan;
     emulator: new `css1/15-siblings.html` items 1-14 right.
+
+## Milestone 4: Working without JavaScript
+
+- **The JavaScript engine is gone from the build** (December 2026).
+  NetScorch is a no-JavaScript browser (`unimplemented.md`); `js/src`,
+  `lib/libmocha` and `modules/libhook` stay in the tree but aren't
+  built. The app is 561 KB smaller.
+  - `cmd/macfe68k/nojs.c` (was `mochastubs.c`) holds the `LM_`, `ET_`
+    and `HK_` entry points, each doing what Netscape did with
+    JavaScript off (`ET_SendEvent` runs form closures at once,
+    `ET_PostMessageBox` calls `FE_Alert`/`FE_Confirm`).
+    `network/main/mknojs.c` replaces PAC (`NET_LoadProxyConfig`
+    fails, so loads fall back to the manual proxy) and the JavaScript
+    cookie filter. The mozilla event queue, used only by libmocha, is
+    gone from `browser.c`.
+  - `prefapi.c` reads prefs scripts with its own parser
+    (`pref_ReadScript`): calls to the pref functions with strings
+    (joined with `+`), 32-bit integers and booleans; `//` and `/* */`
+    comments; CR, LF or CRLF line ends; a missing `;` only at a line
+    break. Other statements are skipped. It checks a whole file before
+    applying any of it. Differences from the engine: the full int32
+    range is accepted, and a number with a fraction is ignored (none
+    in the shipped scripts).
+  - A broken user prefs file is left unchanged and the defaults are
+    used, as before; now an alert gives the error line once the first
+    window is up (`check_prefs` in `browser.c`). Before, the alert went
+    to `FE_Alert` with no window, which shows nothing.
+  - Fixed on the way: a prefs file with Mac (CR) line ends lost
+    everything after its first `//` comment.
+  - Not fixed: with `bDelete`, `ET_ReflectWindow` leaked handler
+    blocks with JavaScript off in the old code too; not confirmed at
+    runtime.
+  - Tests: Mac and host builds warning-free; check.sh passes; a test
+    program built against `prefapi.c` with ASan/UBSan matched all 632
+    default prefs against a Node.js run of the old scripts, round-tripped
+    hostile strings and limits, and rejected bad files with the right
+    line; emulator: pages load, `NOSCRIPT` shows, scripts, `onload` and
+    `onclick` don't run, prefs (CR line ends too) load and save, and a
+    broken file brings the alert.
