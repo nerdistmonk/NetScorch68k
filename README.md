@@ -17,7 +17,7 @@ QuickDraw. It handles:
 - GIF and JPEG images
 - HTML 3.2 and HTML 4.01 Fully supported as per W3C Specifications
 - HTTP 1.0 and HTTP 1.1 supported
-- CSS 1.X fully supported as per W3C Specifications
+- CSS 1.X fully supported as per W3C Specifications (Some lightweight CSS 2.X support is included too)
 - Gopher and FTP protocols supported
 - Supports multiple windows/basic GUI
 
