@@ -80,6 +80,18 @@ file(GLOB ZLIB_SRC ${S}/modules/zlib/*.c)
 add_library(hostzlib STATIC ${ZLIB_SRC})
 target_compile_options(hostzlib PRIVATE -O2 ${WARN})
 
+# BearSSL with the code paths it picks on 68k, so the harness tests what the
+# Mac runs: no 64-bit, 128-bit multiply, AES-NI, SSE2 or RDRAND code, and no
+# unaligned word reads (undefined in C; UBSan stops on them). The 64-bit
+# P-256 code would also take the analyzer hours.
+file(GLOB_RECURSE BEARSSL_SRC ${S}/modules/bearssl/src/*.c)
+add_library(hostbearssl STATIC ${BEARSSL_SRC})
+target_include_directories(hostbearssl PUBLIC ${S}/modules/bearssl/inc
+	PRIVATE ${S}/modules/bearssl/src)
+target_compile_options(hostbearssl PRIVATE -O2 -std=gnu99 ${WARN})
+target_compile_definitions(hostbearssl PRIVATE BR_64=0 BR_INT128=0 BR_UMUL128=0
+	BR_AES_X86NI=0 BR_SSE2=0 BR_RDRAND=0 BR_LE_UNALIGNED=0)
+
 # The harness's own code is modern and warning-free.
 add_executable(nethost ${H}/nethost.c ${H}/prshim.c ${H}/stubs.c ${H}/unused.c
 	${S}/cmd/macfe68k/dlname.c)

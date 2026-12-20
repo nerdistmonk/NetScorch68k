@@ -1526,6 +1526,27 @@ the plan, and open issues found along the way are listed in `plan.md`.
   correctly. Mac build warning-free; analyzer clean; 159 loads as
   expected in every harness build.
 
+## Milestone 2: HTTPS
+
+- **Step 1: BearSSL in the builds.** BearSSL 7bea48e (2026-04-06, the
+  newest upstream, the same as elinks68k's) is in `modules/bearssl`,
+  with `VENDOR.txt` listing what was copied and changed.
+  - Mac: its own `bearssl` library, `-O2`, not position-independent
+    (PC-relative calls break between Retro68 code segments), with
+    `BR_USE_UNIX_TIME=1`. Not linked into NetScorch until the glue
+    (step 4) uses it.
+  - Host harness: `hostbearssl`, with the 64-bit, x86 and unaligned
+    paths turned off so Linux runs the 68k's code.
+  - Made warning-free under our flags and both analyzers (Mac GCC 16,
+    host GCC 13): redundant branches in the T0-generated parsers,
+    shadowed names, a `memcpy` that may overlap, unchecked curve IDs in
+    the generic EC code, and a loop bound in `aes_ct64_cbcdec.c` the
+    host analyzer couldn't prove.
+  - Tests: Mac, Mac analyzer, host and host analyzer builds
+    warning-free; check.sh passes; upstream's `test_crypto all`,
+    `test_x509` and `test_math` pass under ASan/UBSan with the 68k
+    code paths.
+
 ## Milestone 3: The modern web, readably
 
 - **CSS Stage 1: native parser and cascade.** Style sheets used to be

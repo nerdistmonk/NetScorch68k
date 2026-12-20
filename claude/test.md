@@ -475,6 +475,17 @@ are tested here, under ASan/UBSan as for nethost
 (`BUILD=/tmp/nhasan PORT=8051 claude/hosttest/check.sh`). Layout and
 drawing are only in the guest.
 
+**BearSSL** (`modules/bearssl`) builds in the harness as `hostbearssl`,
+with `BR_64=0 BR_INT128=0 BR_UMUL128=0 BR_AES_X86NI=0 BR_SSE2=0
+BR_RDRAND=0 BR_LE_UNALIGNED=0`, so Linux runs the same portable 32-bit
+code as the 68k. Its own tests aren't vendored; after changing its
+sources, run upstream's from a BearSSL 7bea48e checkout (`test/`) against
+our `src/` and `inc/`, with those defines and `-fsanitize=address,undefined`:
+`test_crypto all` (about 3 minutes), `test_x509` (run from the checkout's
+root, it reads `test/x509/`) and `test_math` (needs `-lgmp`; its one leak
+report is GMP's random generator in the test itself). All must pass with
+no sanitizer report.
+
 ## Habits that save time
 
 - **Which test first:** anything netlib does (HTTP, the cache, content

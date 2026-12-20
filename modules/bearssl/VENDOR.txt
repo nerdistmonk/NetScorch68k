@@ -1,0 +1,31 @@
+BearSSL, vendored for NetScorch.
+
+Upstream:  https://www.bearssl.org/git/BearSSL (master)
+Mirror:    https://github.com/status-im/BearSSL
+Commit:    7bea48e5e850ab4cafbe68d3765cdaba13a86d6f (2026-04-06), the newest
+           upstream; the same copy as elinks68k's third_party/bearssl.
+
+Copied: src/, inc/, tools/, LICENSE.txt, README.txt.
+Not copied: T0/ and T0Comp.exe (the generated .c files are in src/), test/,
+samples/, build/, conf/, mk/, Makefile, Doxyfile.
+
+Local changes (all to build warning-free with NetScorch's warning flags
+and GCC's -fanalyzer; none changes the result of a valid call):
+- T0-generated t0_parse7E_signed, in codec/pemdec.c, ssl/ssl_hs_client.c,
+  ssl/ssl_hs_server.c, x509/skey_decoder.c, x509/x509_decoder.c and
+  x509/x509_minimal.c: removed the redundant else branch
+  (-Wduplicated-branches). Regenerating these files with T0Comp brings
+  the warning back.
+- int/i15_moddiv.c, int/i31_moddiv.c: inner r renamed to gt (-Wshadow).
+- ssl/ssl_ccert_single_ec.c: inner x renamed to bit (-Wshadow).
+- ec/ec_prime_i15.c, ec/ec_prime_i31.c: run_code copies with memmove,
+  not memcpy; api_generator and api_order return NULL (and *len = 0)
+  for an unknown curve, and api_mulgen and api_muladd then return 0,
+  where upstream reads outside its curve table.
+- symcipher/aes_ct64_cbcdec.c: the last-block loop is bounded by 16 and
+  skips past j, after a check that 4 <= j < 16 (the analyzer can't see
+  that len is a multiple of 16 below 64).
+
+Checked with upstream's test/test_crypto.c (all), test_x509.c and
+test_math.c, under ASan/UBSan, with the 68k code paths forced on the
+host (see claude/test.md, "BearSSL").
