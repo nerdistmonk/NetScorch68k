@@ -53,10 +53,17 @@ extern char *NET_TLSOffer(PRFileDesc *sock, const char *url);
  * if the token isn't one on offer (each works once). */
 extern char *NET_TLSContinue(const char *token);
 
-/* Trusts these anchors as well as NET_TLSRoots (the caller keeps them
- * alive); for the host harness's test CA. */
+/* Trusts these anchors as well as NET_TLSRoots, in place of any given
+ * before (the caller keeps them alive). */
 extern void NET_TLSSetExtraAnchors(const br_x509_trust_anchor *tas,
 				   size_t count);
+
+/* Trusts the certificates in a file's contents (DER, or PEM with any
+ * number of certificates; other PEM objects such as keys are skipped) as
+ * well as those already added, until NetScorch quits: a CA certificate
+ * for all it signs, any other for itself only (tlstrust.c). Returns how
+ * many were added; 0 if none could be read. At most 64 in all. */
+extern int NET_TLSAddTrusted(const unsigned char *data, size_t len);
 
 /* The HTML page shown in place of url, whose certificate check on sock
  * failed with code (MK_TLS_CERT_...; host is url's host part): what went

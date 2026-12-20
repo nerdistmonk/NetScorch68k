@@ -2,7 +2,7 @@
  *
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
  *           [-m dont|normal|super] [-d DATA] [-l USER:PASS]
- *           [-x HOST:PORT] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS]
+ *           [-x HOST:PORT] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS]
  *           URL|-k ...
  *
  * The URLs are fetched one after another in one netlib session, so later
@@ -20,9 +20,9 @@
  *
  * TLS's random pool is filled from /dev/urandom at the start; -n empties
  * it for the URLs after it (https then fails, as on a Mac with no entropy
- * yet). -a trusts
- * the CA certificate in CA.der (DER) as well as the built-in roots, for
- * test servers. -T sets the clock certificate dates are checked against
+ * yet). -a trusts the certificates in FILE (DER or PEM; may be repeated)
+ * as well as the built-in roots, as the Mac's Trusted Certificates
+ * folder does. -T sets the clock certificate dates are checked against
  * for the URLs after it, in seconds since 1970 (0, the default, for the
  * real time). -k, in place of a URL, loads the previous page's certificate
  * error "load anyway" link (about:tls-continue?none if it had none).
@@ -309,41 +309,13 @@ static double now(void)
 extern PRLogModuleInfo *NETLIB;
 extern char *FE_CacheDir;
 
-static void dn_append(void *ctx, const void *buf, size_t len)
+/* -a: trusts the certificates in FILE (DER or PEM), as the Mac trusts the
+ * files in its Trusted Certificates folder. */
+static void add_trusted(const char *path)
 {
-	br_x509_trust_anchor *ta = ctx;
-	unsigned char *dn = realloc(ta->dn.data, ta->dn.len + len);
-
-	if (!dn) {
-		fprintf(stderr, "nethost: out of memory\n");
-		exit(2);
-	}
-	memcpy(dn + ta->dn.len, buf, len);
-	ta->dn.data = dn;
-	ta->dn.len += len;
-}
-
-static unsigned char *copy(const void *p, size_t len)
-{
-	unsigned char *c = malloc(len ? len : 1);
-
-	if (!c) {
-		fprintf(stderr, "nethost: out of memory\n");
-		exit(2);
-	}
-	memcpy(c, p, len);
-	return c;
-}
-
-/* -a: CA.der as a trust anchor. It stays allocated for the run. */
-static void add_anchor(const char *path)
-{
-	static br_x509_trust_anchor ta;
-	static br_x509_decoder_context dc;
-	unsigned char buf[8192];
+	static unsigned char buf[65536];
 	FILE *f = fopen(path, "rb");
 	size_t n;
-	const br_x509_pkey *pk;
 
 	if (!f) {
 		perror(path);
@@ -351,30 +323,17 @@ static void add_anchor(const char *path)
 	}
 	n = fread(buf, 1, sizeof buf, f);
 	fclose(f);
-	br_x509_decoder_init(&dc, dn_append, &ta);
-	br_x509_decoder_push(&dc, buf, n);
-	pk = br_x509_decoder_get_pkey(&dc);
-	if (!pk || !br_x509_decoder_isCA(&dc)) {
-		fprintf(stderr, "nethost: %s: not a CA certificate (%d)\n",
-			path, br_x509_decoder_last_error(&dc));
+	if (NET_TLSAddTrusted(buf, n) == 0) {
+		fprintf(stderr, "nethost: %s: no certificate\n", path);
 		exit(2);
 	}
-	ta.flags = BR_X509_TA_CA;
-	ta.pkey = *pk;
-	if (pk->key_type == BR_KEYTYPE_RSA) {
-		ta.pkey.key.rsa.n = copy(pk->key.rsa.n, pk->key.rsa.nlen);
-		ta.pkey.key.rsa.e = copy(pk->key.rsa.e, pk->key.rsa.elen);
-	} else {
-		ta.pkey.key.ec.q = copy(pk->key.ec.q, pk->key.ec.qlen);
-	}
-	NET_TLSSetExtraAnchors(&ta, 1);
 }
 
 static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
 		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] "
-		"[-x HOST:PORT] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS] URL|-k ...\n");
+		"[-x HOST:PORT] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] URL|-k ...\n");
 	exit(2);
 }
 
@@ -419,7 +378,7 @@ int main(int argc, char **argv)
 			nethost_set_pref(argv[i], eq + 1);
 			*eq = '=';
 		} else if (!strcmp(argv[i], "-a")) {
-			add_anchor(argv[++i]);
+			add_trusted(argv[++i]);
 		}
 	}
 	rf = fopen("/dev/urandom", "rb");

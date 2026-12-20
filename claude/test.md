@@ -131,9 +131,12 @@ a new one somewhere else nearby.
   `-startdate`/`-enddate` in the past.
 - Serve them with the host harness's TLS server on its usual ports (RSA,
   ECDSA, wrong name, self-signed, expired), then load
-  `https://nstest.lan:PORT/`. The Mac has no trust anchors for the test
-  CA, so every page shows the certificate error page; "Load the page
-  anyway" then loads it.
+  `https://nstest.lan:PORT/`. Without the test CA every page shows the
+  certificate error page; "Load the page anyway" then loads it.
+- To trust the test CA, put it in `:Trusted Certificates` beside the app
+  (with the emulator stopped): `hcopy -t DIR/ca.crt ":Trusted
+  Certificates:Test CA"` (`-t` gives Mac CR line ends, also accepted). A
+  DER file goes in with `hcopy -r`. The folder is read at launch.
 - On a first run (no `Random Seed` file in the volume root) HTTPS needs
   randomness first: about 13 s of mouse movement, or 64 clicks and keys,
   else the "no randomness" alert. The seed is saved at quit, so later
@@ -435,7 +438,7 @@ certificates name hosts). By hand:
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
         [-t SECS] [-m dont|normal|super] [-d DATA] [-l USER:PASS|-] \
-        [-x HOST:PORT|-] [-s BYTES] [-i] [-a CA.der] [-n] [-T SECS] URL|-k ...
+        [-x HOST:PORT|-] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] URL|-k ...
 
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
@@ -451,8 +454,10 @@ certificates name hosts). By hand:
   modsrv is such a proxy: its replies to CONNECT try to set a cookie,
   which must be ignored, and `CONNECT auth.HOST:PORT` asks for the proxy
   login first.
-- **TLS:** `-a CA.der` trusts that CA certificate as well as the built-in
-  roots (check.sh passes the test CA). The random pool is filled from
+- **TLS:** `-a FILE` trusts the certificates in FILE (DER or PEM) as well
+  as the built-in roots, as the Mac's Trusted Certificates folder does; it
+  can be given more than once, and a file with no certificate exits 2
+  (check.sh passes the test CA). The random pool is filled from
   `/dev/urandom` at the start; `-n` empties it for the URLs after it, so
   https is refused as on a Mac with no entropy yet. `-T SECS` sets the
   clock certificate dates are checked against (seconds since 1970; `0`,

@@ -53,6 +53,7 @@
 #include "download.h"
 #include "prefsdlg.h"
 #include "rand68k.h"
+#include "trust68k.h"
 #include "xp_thrmo.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
@@ -2701,6 +2702,7 @@ static int start_engine(void)
 	/* NET_InitNetLib opens the disk cache's index in this folder. */
 	fe68k_MakeCacheFolder();
 	fe68k_RandStart();
+	fe68k_LoadTrusted();
 	NET_InitNetLib(8192, 4);
 	InstallMemoryCacheFlusher(flush_image);
 	InstallMemoryCacheFlusher(flush_document);

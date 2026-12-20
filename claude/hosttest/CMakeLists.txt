@@ -51,7 +51,8 @@ endforeach()
 # TLS: the socket layer, the certificate error page, the random pool and
 # the root certificates (not rootcheck.c, which is mkroots.sh's).
 list(APPEND NET_SRC ${S}/network/ssl/tlsio.c ${S}/network/ssl/tlspage.c
-	${S}/network/ssl/tlsrand.c ${S}/network/ssl/tlsroots.c)
+	${S}/network/ssl/tlsrand.c ${S}/network/ssl/tlsroots.c
+	${S}/network/ssl/tlstrust.c)
 # mkinit.c is the Unix front end's converter setup; nethost.c does the Mac
 # one instead.
 list(REMOVE_ITEM NET_SRC ${S}/network/main/mkinit.c)

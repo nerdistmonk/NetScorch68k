@@ -1687,9 +1687,26 @@ the plan, and open issues found along the way are listed in `plan.md`.
     `CLKNOMEM` cleared D0, so `ReadLocation` got garbage for the time
     zone on the IIci ROM. Fixed in basilisk68k (its `completed.md`,
     "`CLKNOMEM` leaves D0 alone").
+  - Trusted Certificates folder: certificates in `:Trusted Certificates`
+    beside the app are trusted as well as the built-in roots, read once
+    at start (`cmd/macfe68k/trust68k.c`; the folder is made if missing).
+    Shared loader `network/ssl/tlstrust.c` (`NET_TLSAddTrusted`): DER or
+    PEM (Mac CR, LF or CRLF line ends; several certificates per file;
+    keys and other PEM objects skipped). A CA certificate trusts what it
+    signs; any other is trusted directly, for its own key and subject,
+    and the name is still checked. At most 64 certificates, 64 KB per
+    file; files with none are skipped silently. nethost `-a FILE` uses
+    the same loader and can repeat.
+  - Tested in the emulator (Quadra 650, uncapped) with the test CA (PEM,
+    CR line ends) and the self-signed certificate (DER) in the folder:
+    RSA, ECDSA and self-signed pages load with no error page; wrong name
+    and expired still show it. A deleted folder is made again at launch.
+    New check.sh cases: CA with CR line ends, a server certificate
+    trusted directly (its CA's other pages still refused), a PEM with a
+    key in it, and a key alone (no certificate).
   - Real HTTPS sites not tried: this sandbox has no internet or DNS.
-  - Host check.sh passes (188 loads); Mac and Mac analyzer builds
-    warning-free.
+  - Host check.sh passes (193 loads) in the plain, ASan/UBSan and stress
+    builds; host analyzer, Mac and Mac analyzer builds warning-free.
 
 ## Milestone 3: The modern web, readably
 

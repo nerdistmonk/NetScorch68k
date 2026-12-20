@@ -77,6 +77,17 @@ sed -e '/^#/d' -e '/^$/d' -e "s|^@\$|127.0.0.1:$PORT|" -e "s|//@|//127.0.0.1:$PO
 	"$H/cases.txt" >"$T/args"
 set +e
 (cd "$T" && tr '\n' '\0' <args | xargs -0 "$BUILD/nethost" -t 20) >"$T/out" 2>&1
+# Trusted-certificate files (-a, as the Mac's Trusted Certificates folder),
+# each in a run of its own: the CA as PEM with Mac (CR) line ends; a server's
+# own certificates, trusted for themselves only (the other server and the
+# wrong name still get the error page); a PEM file whose private key is
+# skipped; and a file with no certificate.
+tr '\n' '\r' <"$C/ca.crt" >"$C/ca-cr.crt"
+(cd "$T" && "$BUILD/nethost" -t 20 -c ta1 -a certs/ca-cr.crt "https://localhost:$TLS2/long.html"
+	"$BUILD/nethost" -t 20 -c ta2 -a certs/rsa.crt -a certs/wrong.crt "https://localhost:$TLS1/long.html" \
+		"https://localhost:$TLS2/long.html" "https://localhost:$TLS3/long.html"
+	"$BUILD/nethost" -t 20 -c ta3 -a certs/rsa.pem "https://localhost:$TLS2/long.html"
+	"$BUILD/nethost" -t 20 -c ta4 -a certs/rsa.key "https://localhost:$TLS1/long.html") >>"$T/out" 2>&1
 set -e
 sed -e 's/ secs=[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|{S2}|g" -e "s|localhost:$TLS3|{S3}|g" -e "s|localhost:$TLS4|{S4}|g" -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
 	"$T/out" >"$T/got"

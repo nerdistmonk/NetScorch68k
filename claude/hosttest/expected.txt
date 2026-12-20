@@ -266,3 +266,9 @@ url=https://{S2}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 
 url=https://{S1}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3
 alert: NetScorch can't open secure pages until it has gathered enough randomness to make secret keys. Move the mouse and type for a moment, then try again.
 url=https://{S3}/long.html status=-478 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=https://{S2}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S2}/long.html status=-479 http=0 type=text/html enc=- len=0 bytes=843 sum=373af8ae
+url=https://{S3}/long.html status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=9a715913
+url=https://{S2}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+nethost: certs/rsa.key: no certificate

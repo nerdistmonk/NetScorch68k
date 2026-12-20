@@ -97,9 +97,9 @@ from the first HTTPS load, not added afterwards. Order of work:
    (kept in memory only; nothing saved). Done.
 6. On the Mac: the entropy sources, then the exit-test servers in the
    emulator; handshake times on the IIci and Quadra 650. Entropy, the
-   seed file, the emulator tests and the times are done; left: whether
-   to add a user-trusted CA file (open question), and real sites, which
-   need a machine with internet.
+   seed file, the emulator tests, the times and the Trusted Certificates
+   folder are done; left: real sites, which need a machine with
+   internet.
 7. Session resumption and connection reuse, measured before and after.
 8. The secure mark, the insecure-image check, secure cookies and the SSL
    proxy field. An `http:` image on an HTTPS page loads in the clear and
@@ -121,8 +121,9 @@ from the first HTTPS load, not added afterwards. Order of work:
   stubs, with a non-blocking record pump on NSPR sockets. Server name
   indication (SNI) on.
 - **Certificates:** the standard root certificate bundle (curl's extract),
-  turned into a C file with BearSSL's `brssl ta`, plus an optional
-  user-trusted CA file. Check names and dates. A failed check shows a clear
+  turned into a C file with BearSSL's `brssl ta`, plus any certificates in
+  the `Trusted Certificates` folder beside the app (CA or server
+  certificates, DER or PEM). Check names and dates. A failed check shows a clear
   error page, with a choice to load anyway.
 - **Random numbers:** a pool fed by `Microseconds`, `TickCount`, mouse, key
   and network timing, saved as a seed file ("Random Seed", in the
