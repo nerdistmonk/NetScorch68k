@@ -41,7 +41,7 @@ INLINE char *
 stack_string (xpm_Args * args, int arg)
 {
 	va_list stack;
-	char * value;
+	char * value = NULL;
 	int i;
 	
 #ifdef VA_START_UGLINESS

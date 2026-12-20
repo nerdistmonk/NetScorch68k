@@ -661,7 +661,7 @@ Decompile(SprintStack *ss, jsbytecode *pc, intN nb)
     JSOp op, lastop, saveop;
     JSCodeSpec *cs, *topcs;
     jssrcnote *sn;
-    const char *lval, *rval, *xval;
+    const char *lval, *rval = NULL, *xval;
     jsint i, argc;
     char **argv;
     JSAtom *atom;
@@ -1185,6 +1185,8 @@ Decompile(SprintStack *ss, jsbytecode *pc, intN nb)
 
 	      do_forinloop:
 		LOCAL_ASSERT(*pc == JSOP_IFEQ);
+		/* The FOR*2 ops leave the iterated object on the stack; the
+		   others popped it into rval above. */
 		oplen = js_CodeSpec[JSOP_IFEQ].length;
 		len = GET_JUMP_OFFSET(pc);
 		js_printf(jp, "\tfor (%s%s",

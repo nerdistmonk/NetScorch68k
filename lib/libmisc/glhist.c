@@ -2185,6 +2185,10 @@ GH_UpdateURLTitle( URL_Struct *pUrl, char *pszTitle, Bool bFrameCell )
     dataNew.size = sizeof(int32) + sizeof(int32) + sizeof(int32) + sizeof(int32) + iNameLen*sizeof(char);
     
     pData = XP_ALLOC( dataNew.size );
+    if( !pData )
+    {
+        return -1;
+    }
 
     dataNew.data = (void *)pData;
     

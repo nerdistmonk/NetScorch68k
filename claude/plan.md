@@ -245,10 +245,11 @@ this order, each checked in the host harness and the emulator
 Sibling combinators (`+`, `~`) stay invalid: the tag stack has no
 siblings. Not planned: flexbox, grid, transitions, web fonts.
 
-**Measure on the IIci:** parse time and memory for a large modern sheet
-(100 KB or more, mostly rules that match nothing). If it's too slow,
-skip rules whose selectors can't match HTML 4 elements at parse time,
-or cap sheet size.
+**Measured on the IIci** (done, see completed.md): Bootstrap 3's
+146 KB sheet takes 7.3 s to parse and adds about 13 s to a first load
+(16 s with the download). Still to decide: speed up the parser (skip
+`@media` blocks that don't apply and rules that can't match HTML 4
+elements, faster lexing), or leave it.
 
 ### 4. JavaScript
 

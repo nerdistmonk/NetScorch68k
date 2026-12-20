@@ -394,7 +394,7 @@ ErrorExit:
 PRInt32 _MD_socket(int domain, int type, int protocol)
 {
 	OSStatus	err;
-	EndpointRef endpoint;
+	EndpointRef endpoint = NULL;
 
 	// We only deal with internet domain
 	if (domain != AF_INET) {

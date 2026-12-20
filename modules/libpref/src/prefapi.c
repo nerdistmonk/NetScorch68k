@@ -979,8 +979,12 @@ int pref_GetCharPref(const char *pref_name, char * return_buffer, int * length, 
 				*length = strlen(stringVal) + 1;
 			}
 			else {
-				strncpy(return_buffer, stringVal, PR_MIN((size_t)(*length - 1), strlen(stringVal) + 1));
-				return_buffer[*length - 1] = '\0';
+				size_t n = strlen(stringVal);
+
+				if (n > (size_t)(*length - 1))
+					n = (size_t)(*length - 1);
+				memcpy(return_buffer, stringVal, n);
+				return_buffer[n] = '\0';
 			}
 			result = PREF_OK;
 		}
@@ -1086,10 +1090,13 @@ PREF_GetColorPref(const char *pref_name, uint8 *red, uint8 *green, uint8 *blue)
 	
 	if (result == PREF_NOERROR) {
 		int r, g, b;
-		sscanf(colstr, "#%02X%02X%02X", &r, &g, &b);
-		*red = r;
-		*green = g;
-		*blue = b;
+		if (sscanf(colstr, "#%02X%02X%02X", &r, &g, &b) == 3) {
+			*red = r;
+			*green = g;
+			*blue = b;
+		}
+		else
+			result = PREF_ERROR;
 	}
 	
 	return result;
@@ -1108,12 +1115,15 @@ PREF_GetColorPrefDWord(const char *pref_name, uint32 *colorref)
 	
 	if (result == 0) {
 		int r, g, b;
-		sscanf(colstr, "#%02X%02X%02X", &r, &g, &b);
-		red = r;
-		green = g;
-		blue = b;
+		if (sscanf(colstr, "#%02X%02X%02X", &r, &g, &b) == 3) {
+			red = r;
+			green = g;
+			blue = b;
+			*colorref = MYRGB(red,green,blue);
+		}
+		else
+			result = PREF_ERROR;
 	}
-	*colorref = MYRGB(red,green,blue);
 	return result;
 }
 
@@ -1264,10 +1274,13 @@ PREF_GetDefaultColorPref(const char *pref_name, uint8 *red, uint8 *green, uint8 
 	
 	if (result == PREF_NOERROR) {
 		int r, g, b;
-		sscanf(colstr, "#%02X%02X%02X", &r, &g, &b);
-		*red = r;
-		*green = g;
-		*blue = b;
+		if (sscanf(colstr, "#%02X%02X%02X", &r, &g, &b) == 3) {
+			*red = r;
+			*green = g;
+			*blue = b;
+		}
+		else
+			result = PREF_ERROR;
 	}
 
 	return result;
@@ -1284,12 +1297,15 @@ PREF_GetDefaultColorPrefDWord(const char *pref_name, uint32 * colorref)
 	
 	if (result == PREF_NOERROR) {
 		int r, g, b;
-		sscanf(colstr, "#%02X%02X%02X", &r, &g, &b);
-		red = r;
-		green = g;
-		blue = b;
+		if (sscanf(colstr, "#%02X%02X%02X", &r, &g, &b) == 3) {
+			red = r;
+			green = g;
+			blue = b;
+			*colorref = MYRGB(red,green,blue);
+		}
+		else
+			result = PREF_ERROR;
 	}
-	*colorref = MYRGB(red,green,blue);
 	return result;
 }
 

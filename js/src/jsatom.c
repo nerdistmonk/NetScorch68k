@@ -158,7 +158,7 @@ js_alloc_atom(void *priv, const void *key)
     atom->flags = 0;
     atom->kwindex = -1;
     atom->number = state->number++;
-    return &atom->entry;
+    return (PRHashEntry *)atom;		/* entry is the first member */
 }
 
 PR_STATIC_CALLBACK(void)

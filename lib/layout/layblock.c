@@ -1614,8 +1614,11 @@ lo_begin_layer_internal(MWContext *context,
 	{
 		/* Add a new LO_LAYER dummy layout element to the line list.  Relayout will step through
 		   the line list and reflow the layer when the LO_LAYER element is encountered. */
-		if (!lo_AppendLayerElement(context, state, FALSE)) 
+		if (!lo_AppendLayerElement(context, state, FALSE)) {
+			state->top_state->out_of_memory = TRUE;
+			lo_DeleteLayerState(context, state, layer_state);
 			return;
+		}
 	}
     
 	/* Reset document layout state, saving old state to be restored
@@ -1853,10 +1856,10 @@ lo_RestoreLayerExitFn(void *myclosure,
 	lo_RestoreLayerClosure *closure = (lo_RestoreLayerClosure *)myclosure;
 	MWContext *context = closure->context;
 	lo_DocState *state = closure->state;
-	lo_TopState *top_state;
+	lo_TopState *top_state = NULL;
 	int32 doc_id = closure->doc_id;
 	PRBool flushp = (PRBool)(param->src == NULL);
-	LO_Element *blocking_element;
+	LO_Element *blocking_element = NULL;
 
 	if (doc_id == XP_DOCID(context)) {
 		top_state = state->top_state;

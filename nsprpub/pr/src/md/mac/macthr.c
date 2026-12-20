@@ -24,10 +24,11 @@
 
 #include <LowMem.h>
 
-// This should be in LowMem.h
+// This should be in LowMem.h. StkLowPt is the low-memory global at 0x110;
+// GCC treats addresses below 4K as invalid, so store it with an instruction.
 #ifndef LMSetStackLowPoint
 #define LMSetStackLowPoint(value)		\
-	*((UInt32 *)(0x110)) = (value)
+	__asm__ __volatile__("move.l %0,0x110" : : "g" ((UInt32)(value)) : "memory")
 #endif
 
 PRThread *gPrimaryThread = NULL;
@@ -251,6 +252,30 @@ void _MD_PauseCPU(PRIntervalTime timeout)
 /* THREAD SUPPORT FUNCTIONS */
 
 #include <OpenTransport.h> /* for error codes */
+
+#if defined(__GNUC__)
+/* Prepare a new thread: its first restore jumps to start on its own stack. */
+__attribute__((noinline)) void _MD_InitContext(PRThread *thread, char *top, void (*start)(void))
+{
+	(void) setjmp(thread->md.jb);
+	_MD_GET_SP(thread) = (long) INIT_STACKPTR(top);
+	_MD_GET_PC(thread) = (long) start;
+	thread->no_sched = 0;
+}
+
+/* Save this thread and run the scheduler; a later restore returns here. */
+__attribute__((noinline)) void _MD_SwitchContext(PRThread *thread)
+{
+	PR_ASSERT(thread->no_sched);
+	if (!setjmp(thread->md.jb)) {
+		_MD_SET_LAST_THREAD(thread);
+		_PR_Schedule();
+	} else {
+		PR_ASSERT(_MD_LAST_THREAD() != _MD_CURRENT_THREAD());
+		_MD_LAST_THREAD()->no_sched = 0;
+	}
+}
+#endif
 
 PRStatus _MD_InitThread(PRThread *thread)
 {

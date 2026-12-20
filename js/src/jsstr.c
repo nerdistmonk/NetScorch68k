@@ -113,7 +113,7 @@ str_escape(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
             (mask = (jsint)d) != d || 
             mask & ~(URL_XALPHAS | URL_XPALPHAS | URL_PATH))
         {
-            JS_ReportError(cx, "invalid string escape mask %x", mask);
+            JS_ReportError(cx, "invalid string escape mask %g", d);
             return JS_FALSE;
         }
     } else {
@@ -1412,7 +1412,7 @@ str_split(JSContext *cx, JSObject *obj, uintN argc, jsval *argv, jsval *rval)
     JSRegExp *re;
     JSSubString *sep, tmp;
     jsdouble d;
-    jsint len, limit, i, j, sublen;
+    jsint len, limit = 0, i, j, sublen;
     const jschar *substr;
 
     str = js_ValueToString(cx, OBJECT_TO_JSVAL(obj));

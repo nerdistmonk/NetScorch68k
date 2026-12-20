@@ -1145,6 +1145,7 @@ static int32 row_option(lo_FormElementOptionData *opt, int32 cnt, int32 row,
 {
 	int32 k, r = 0;
 
+	*label = 0;
 	for (k = 0; k < cnt; k++) {
 		if (opt[k].group_label) {
 			if (r++ == row) {
@@ -1689,6 +1690,8 @@ static void draw_list(const Rect *r, lo_FormElementSelectData *sel)
 		if (row.top >= in.bottom)
 			break;
 		k = row_option(opt, sel->option_cnt, rw, &label);
+		if (k < 0)
+			break;
 		x = (short)(r->left + FIELD_INSET);
 		if (label) {
 			ink(sel->disabled);

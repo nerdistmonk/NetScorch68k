@@ -8769,7 +8769,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 					}
 					else if (!strcasecomp((char *)buff, "prefetch"))
 					{
-						char *prefetchURL;
+						char *prefetchURL = NULL;
 						char *str;
 						PA_Block buff2 = lo_FetchParamValue(context, tag, PARAM_SRC);
 

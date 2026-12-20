@@ -1961,3 +1961,46 @@ the plan, and open issues found along the way are listed in `plan.md`.
     section in csscases); emulator: `css1/13-inline-block.html` items
     1-12 and 11b right, link in a box opens; 12-position, 11-items, 10-css21,
     5-box, 6-layout, html4table, html4audit and html4fieldset fine.
+- Optimised build (`-O2`) and big-sheet timing
+  - The whole Mac build was compiled with no optimisation (`-O0`). It
+    now uses `-O2 -fno-strict-aliasing` (the 1998 code type-puns).
+  - `-O2` crashed at launch ("illegal instruction"). Cause: NSPR's
+    `StackSpace` trap patch (`mdmac.c`) called the original trap through
+    asm glue that rewrote the caller's stack frame. That only worked
+    with frame pointers. The glue is now a plain tail jump.
+  - NSPR's thread switch (setjmp in a macro) moved into two non-inline
+    functions in `macthr.c`, and `LMSetStackLowPoint` is a volatile
+    store, so the optimiser can't reorder them.
+  - `-O2` and the analyzer found about 65 new warnings, all fixed. Real
+    bugs among them:
+    - NSPR: `PR_ShowStatus` read past the run queues; `prdtoa`'s
+      `spec_case` was used uninitialised (netlib's fix).
+    - JPEG: `add_huff_table` copied 256 values from shorter tables.
+    - JS: `arguments.length` crashed with no function frame;
+      `import` with nothing exported returned garbage; a regexp
+      ending in an anchor tested an uninitialised flag; a bad
+      `escape()` mask printed garbage.
+    - Layout: `prefetchURL` and `form_ele` used uninitialised; a layer
+      leaked its state when out of memory; the cell column/row scan
+      could walk off the element list.
+    - Prefs: a bad colour string left the colour uninitialised;
+      `GetCharPref` could leave a string unterminated.
+    - Mocha: a failed decoder left a half-started runtime; a bad
+      modifiers value was ignored.
+    - Bookmarks read the frame before checking the context; global
+      history didn't check an allocation.
+  - IIci (capped, 64 MB), `css1/14-nosheet.html` and `14-bigsheet.html`
+    (Bootstrap 3.4.1, 146 KB):
+
+    | | `-O0` | `-O2` |
+    |---|---|---|
+    | no sheet, first load | 14.3 s | 5.8 s |
+    | big sheet, first load | 42.5 s | 22.0 s |
+    | big sheet, again | 35.7 s | 13.0 s |
+    | parse the sheet | 14.9 s | 7.3 s |
+    | add the sheet | 0.22 s | 0.13 s |
+    | style matching | 8 ms a tag | 5 ms a tag |
+
+  - Tests: build and analyzer warning-free; check.sh passes; emulator:
+    all css1 pages and the HTML 4, form, cookie, JS, table and entity
+    pages render as before with no crash.

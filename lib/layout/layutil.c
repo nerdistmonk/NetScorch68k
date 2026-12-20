@@ -3563,13 +3563,13 @@ LO_Element *lo_GetFirstAndLastCellsInTable(MWContext *pContext, LO_Element *pEle
      *  that's before all the cells
     */
     tptr = pCurrentCell;
-    while (tptr && (tptr->lo_any.prev)->type != LO_TABLE )
+    while (tptr->lo_any.prev && tptr->lo_any.prev->type != LO_TABLE )
     {
         tptr = tptr->lo_any.prev;
     }
     
 	/* Scan forward to find last cell -- next is null or line-feed element */
-    do {
+    while (tptr && tptr->type != LO_LINEFEED) {
         if( tptr->type == LO_CELL )
         {
             if( !pFirstCell )
@@ -3578,7 +3578,7 @@ LO_Element *lo_GetFirstAndLastCellsInTable(MWContext *pContext, LO_Element *pEle
             pLastCell = tptr;
         }
         tptr = tptr->lo_any.next;
-    } while (tptr && tptr->type != LO_LINEFEED); 
+    }
 
     /* Return last cell element encountered */
     if( ppLastCell )
@@ -3600,7 +3600,7 @@ LO_Element *lo_GetFirstAndLastCellsInColumnOrRow(LO_Element *pCellElement, LO_El
      *  that's before all the cells
     */
     tptr = pCellElement;
-    while (tptr && (tptr->lo_any.prev)->type != LO_TABLE )
+    while (tptr->lo_any.prev && tptr->lo_any.prev->type != LO_TABLE )
     {
         tptr = tptr->lo_any.prev;
     }
@@ -3608,7 +3608,7 @@ LO_Element *lo_GetFirstAndLastCellsInColumnOrRow(LO_Element *pCellElement, LO_El
 	/* Scan forward to find first and last cells,
      *   based on sharing left edge (column) or top (row)
      */
-    do {
+    while (tptr && tptr->type != LO_LINEFEED) {
         if( tptr->type == LO_CELL )
         {
             if( (bInColumn && pCellElement->lo_any.x == tptr->lo_any.x) ||
@@ -3621,7 +3621,7 @@ LO_Element *lo_GetFirstAndLastCellsInColumnOrRow(LO_Element *pCellElement, LO_El
             }
         }
         tptr = tptr->lo_any.next;
-    } while (tptr && tptr->type != LO_LINEFEED); 
+    }
 
     /* Return last cell element encountered */
     if( ppLastCell )

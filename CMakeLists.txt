@@ -24,8 +24,9 @@ endif()
 # options jri_md.h insists on are on, the rest off), __declspec is dropped,
 # dprintf clashes with POSIX, and gnu89 avoids C23 keywords (bool). Assertion
 # messages name files relative to the repo. Messages name the product from
-# cmd/macfe68k/xp_brand.h.
-set(OLDC -m68020 -msoft-float ${WARN} -std=gnu89 -DXP_MAC -DDEBUG -DFEATURE_CUSTOM_BRAND -fmacro-prefix-map=${S}/=
+# cmd/macfe68k/xp_brand.h. -O2 roughly halves CPU time on a 68030; the old code
+# type-puns freely, so strict aliasing is off.
+set(OLDC -m68020 -msoft-float -O2 -fno-strict-aliasing ${WARN} -std=gnu89 -DXP_MAC -DDEBUG -DFEATURE_CUSTOM_BRAND -fmacro-prefix-map=${S}/=
 	"-D__option(x)=__option_##x" -D__option_enumsalwaysint=1 -D__option_fourbyteints=1
 	-D__option_bool=0 "-D__declspec(x)=" -Ddprintf=moz_dprintf "SHELL:-include time.h")
 

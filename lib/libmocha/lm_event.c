@@ -344,7 +344,8 @@ event_setProperty(JSContext *cx, JSObject *obj, jsval id, jsval *vp)
     else if (slot==EVENT_WHICH)
 	return GetUint32(cx, *vp, &event->which);
     else if (slot==EVENT_MODIFIERS) {
-	GetUint32(cx, *vp, &temp);
+	if (!GetUint32(cx, *vp, &temp))
+	    return JS_FALSE;
 	event->modifiers = temp;
 	return JS_TRUE;
     }

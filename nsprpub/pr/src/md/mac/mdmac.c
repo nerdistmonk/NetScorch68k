@@ -93,15 +93,13 @@ long StackSpacePatchCallThruGlue(long theAddress);
 
 #if !GENERATINGCFM
 
+/* The call-through tail-jumps to the original _StackSpace, which returns its result in D0
+   straight to our C caller; it must not touch the caller's stack frame. */
 __asm__(
 "\t.text\n"
 "\t.globl StackSpacePatchCallThruGlue\n"
 "StackSpacePatchCallThruGlue:\n"
 "\tmove.l 4(%sp),%a0\n"
-"\tjsr (%a0)\n"
-"\tmove.l (%sp)+,%a0\n"
-"\tadd.w #8,%sp\n"
-"\tmove.l %d0,-(%sp)\n"
 "\tjmp (%a0)\n"
 "\t.globl StackSpacePatchGlue\n"
 "StackSpacePatchGlue:\n"

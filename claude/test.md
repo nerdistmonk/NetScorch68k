@@ -77,8 +77,9 @@ A new session starts with nothing installed. You need:
     make -C build -j$(nproc)
 
 The whole app, Netscape's code included, builds with `-Wall -Wextra
--Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op` and must
-stay warning-free. Check with
+-Wshadow -Wduplicated-cond -Wduplicated-branches -Wlogical-op` at `-O2`
+(with `-fno-strict-aliasing`) and must stay warning-free. `-O2` finds
+uninitialised variables that `-O0` hides, so never drop it to quiet one. Check with
 `make -C build 2>&1 | grep -c warning:` after a clean build.
 
 GCC's static analyzer (`-fanalyzer`) must be clean too. It is opt-in, as

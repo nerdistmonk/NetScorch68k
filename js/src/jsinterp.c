@@ -782,9 +782,9 @@ ImportProperty(JSContext *cx, JSObject *obj, jsid id)
 	ida = JS_Enumerate(cx, obj);
 	if (!ida)
 	    return JS_FALSE;
+	ok = JS_TRUE;
 	if (ida->length == 0)
 	    goto out;
-	ok = JS_TRUE;
     } else {
 	ida = NULL;
 	if (!OBJ_LOOKUP_PROPERTY(cx, obj, id, &obj2, &prop))
@@ -815,6 +815,7 @@ ImportProperty(JSContext *cx, JSObject *obj, jsid id)
 	goto out;
     }
 
+    ok = JS_TRUE;
     i = 0;
     do {
 	if (ida) {

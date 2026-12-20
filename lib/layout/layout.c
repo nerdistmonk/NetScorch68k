@@ -2079,6 +2079,7 @@ lo_BlockTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	lo_TopState *top_state;
 	lo_DocState *new_state;
 	char *save_base;
+	PRBool is_base;
 
 	/*
 	 * All blocked tags should be at the top level of state
@@ -2101,9 +2102,10 @@ lo_BlockTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	 * the blocked base here as our real base so that
 	 * relative URLs are processed properly.
 	 */
-	if (tag->type != P_BASE)
+	is_base = (tag->type == P_BASE);
+	save_base = top_state->base_url;
+	if (!is_base)
     {
-        save_base = top_state->base_url;
         if (top_state->tag_from_inline_stream)
         {
             if (top_state->inline_stream_blocked_base_url)
@@ -2179,7 +2181,7 @@ lo_BlockTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	 * Now restore the base that you switched if it
 	 * wasn't a BASE tag.
 	 */
-	if (tag->type != P_BASE)
+	if (!is_base)
 	{
 		top_state->base_url = save_base;
 	}
@@ -6356,9 +6358,8 @@ LO_DiscardDocument(MWContext *context)
 	state = top_state->doc_state;
 	
 #ifdef MEMORY_ARENAS
-    if ( ! EDT_IS_EDITOR(context) ) {
-	    old_arena = top_state->first_arena;
-    }
+    /* NULL for the editor, which doesn't use arenas */
+    old_arena = EDT_IS_EDITOR(context) ? NULL : top_state->first_arena;
 #endif /* MEMORY_ARENAS */
 
 	/*
@@ -6391,7 +6392,7 @@ LO_DiscardDocument(MWContext *context)
 	/* see first lo_FreeRecycleList comment. safe */
 	lo_FreeRecycleList(context, recycle_list);
 #ifdef MEMORY_ARENAS
-    if ( ! EDT_IS_EDITOR(context) ) {
+    if (old_arena) {
 	    lo_FreeMemoryArena(old_arena);
     }
 #endif /* MEMORY_ARENAS */

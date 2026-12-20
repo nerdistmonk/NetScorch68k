@@ -764,7 +764,7 @@ XP_HandleHTMLDialog(URL_Struct *url)
     char *buttonString;
     XPDialogState *handle = NULL;
     unsigned int button;
-    PRBool ret;
+    PRBool ret = PR_FALSE;
     
     /* collect post data */
     av = cgi_ConvertStringToArgVec(url->post_data, url->post_data_size, &ac);
@@ -1078,7 +1078,7 @@ xp_DrawHTMLDialog(void *cx, XPDialogInfo *dialogInfo,
 		  void *state, PRBool utf8CharSet)
 {
     HTMLDialogStream *stream = NULL;
-    SECStatus rv;
+    SECStatus rv = SECFailure;
     char buf[50];
     XPDialogStrings *dlgstrings;
     int buttontag;
@@ -1466,7 +1466,7 @@ displayPanelCB(void *arg)
     XPPanelState *state;
     HTMLDialogStream *stream;
     XPDialogStrings *contentstrings;
-    SECStatus rv;
+    SECStatus rv = SECFailure;
     char buf[50];
     XPDialogStrings *dlgstrings;
     int buttontag;

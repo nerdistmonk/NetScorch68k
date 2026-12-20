@@ -1854,7 +1854,9 @@ SetIncOpKid(JSContext *cx, JSTokenStream *ts, JSTreeContext *tc,
 	break;
 
       default:
+	/* SetLvalKid only accepts names, a.b and a[b]. */
 	PR_ASSERT(0);
+	return JS_FALSE;
     }
     pn->pn_op = op;
     pn->pn_num = num;

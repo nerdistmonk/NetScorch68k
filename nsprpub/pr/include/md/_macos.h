@@ -233,6 +233,16 @@ extern PRStatus _MD_InitThread(PRThread *thread);
     (_MD_GET_TOC(_thread)) = (int) *(tvect+1);   		\
 	_thread->no_sched = 0;                              \
     PR_END_MACRO
+#elif defined(__GNUC__)
+/* setjmp lives in these out-of-line helpers (macthr.c), so no caller has a
+   setjmp in its own frame and the optimiser can keep its locals in registers. */
+extern void _MD_InitContext(PRThread *thread, char *top, void (*start)(void));
+extern void _MD_SwitchContext(PRThread *thread);
+#define _MD_INIT_CONTEXT(_thread, _sp, _main, _status)	\
+    PR_BEGIN_MACRO				      					\
+    *((PRBool *)_status) = PR_TRUE;              		\
+    _MD_InitContext((_thread), (char *)(_sp), (void (*)(void))(_main)); \
+    PR_END_MACRO
 #else
 #define _MD_INIT_CONTEXT(_thread, _sp, _main, _status)	\
     PR_BEGIN_MACRO				      					\
@@ -252,6 +262,9 @@ extern PRStatus _MD_InitThread(PRThread *thread);
 ** context switch because it might have changed.
 */
 /*    	ResetTimer();	before _PR_Schedule()		   		*/
+#if defined(__GNUC__) && !defined(powerc) && !defined(__powerc)
+#define _MD_SWITCH_CONTEXT(_thread) _MD_SwitchContext(_thread)
+#else
 #define _MD_SWITCH_CONTEXT(_thread)    	\
     PR_BEGIN_MACRO                     	\
     PR_ASSERT(_thread->no_sched);       \
@@ -263,6 +276,7 @@ extern PRStatus _MD_InitThread(PRThread *thread);
         _MD_LAST_THREAD()->no_sched = 0; \
 	}                              		\
     PR_END_MACRO
+#endif
 
 /*
 ** Restore a thread context that was saved by _MD_SWITCH_CONTEXT or

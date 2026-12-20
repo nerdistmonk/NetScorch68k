@@ -57,12 +57,13 @@ static short base_n;
 
 static void c2p(const char *s, Str255 p)
 {
-	size_t n = strlen(s);
+	size_t n = 0;
 
-	if (n > 255)
-		n = 255;
+	while (n < 255 && s[n]) {
+		p[n + 1] = (unsigned char)s[n];
+		n++;
+	}
 	p[0] = (unsigned char)n;
-	memcpy(p + 1, s, n);
 }
 
 static void p2c(ConstStr255Param p, char *s, size_t size)
@@ -75,10 +76,15 @@ static void p2c(ConstStr255Param p, char *s, size_t size)
 	s[n] = '\0';
 }
 
+/* Copies at most size - 1 characters and zero-fills the rest of to. */
 static void copy(char *to, const char *from, size_t size)
 {
-	strncpy(to, from ? from : "", size - 1);
-	to[size - 1] = '\0';
+	size_t n = 0;
+
+	if (from)
+		for (; n < size - 1 && from[n]; n++)
+			to[n] = from[n];
+	memset(to + n, 0, size - n);
 }
 
 static char *leaf_key(const char *key, const char *leaf)

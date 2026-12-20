@@ -4424,13 +4424,14 @@ PUBLIC void
 BM_ReadBookmarksFromDisk(MWContext* context, const char* filename,
 						 const char* relative_url)
 {
-  BM_Frame* f = GETFRAME(context);
+  BM_Frame* f;
   XP_File fp;
   char* buffer;
   UndoState* undo;
 
   CHKCONTEXTVOID(context);
 
+  f = context->bmframe;
   undo = f->undo;
   if (BM_Modified(context)) {
 	if (!bm_ConfirmSave(context)) return;
@@ -4504,18 +4505,21 @@ BM_ReadBookmarksFromDisk(MWContext* context, const char* filename,
 PUBLIC int32
 BM_SaveBookmarks(MWContext* context, const char* filename)
 {
-  BM_Frame* f = GETFRAME(context);
+  BM_Frame* f;
   XP_File fp = NULL;
   const char* bm_list_name;
   XP_FileType tmptype;
   char* tmpname = NULL;
   XP_StatStruct curstat;
   XP_Bool defaultFile;
-  BM_SortType enSortType = f->enSortType;
-  /* recognize if we're saving the current bookmarks file */
-  defaultFile = (filename == NULL || (f->gFile && XP_STRCMP(filename, f->gFile) == 0));
+  BM_SortType enSortType;
 
   CHKCONTEXT(context);
+
+  f = context->bmframe;
+  enSortType = f->enSortType;
+  /* recognize if we're saving the current bookmarks file */
+  defaultFile = (filename == NULL || (f->gFile && XP_STRCMP(filename, f->gFile) == 0));
 
   if (filename == NULL) {
 	filename = f->gFile;

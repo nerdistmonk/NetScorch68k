@@ -7742,11 +7742,15 @@ fprintf(stderr, "lo_EndTable called\n");
 			}
 			add_ptr = add_ptr->next;
 		}
-		if ( table->table_width_fixed )
+		/* The last span takes the rounding remainder (a table may have none). */
+		if ( add_ptr != NULL )
 		{
-			add_ptr->min_dim += (min_add_width - min_add);
+			if ( table->table_width_fixed )
+			{
+				add_ptr->min_dim += (min_add_width - min_add);
+			}
+			add_ptr->dim += (add_width - add);
 		}
-		add_ptr->dim += (add_width - add);
 	}
 
 	rowspan_pass = FALSE;

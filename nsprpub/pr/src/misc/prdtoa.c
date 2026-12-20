@@ -2277,9 +2277,11 @@ PR_dtoa(double d, int mode, int ndigits,
 	if (s5 > 0)
 		S = pow5mult(S, s5);
 
-	/* Check for special case that d is a normalized power of 2. */
+	/* Check for special case that d is a normalized power of 2.
+	 * Modes 4 and 5 also take the leftright path below (netlib fix). */
 
-	if (mode < 2) {
+	spec_case = 0;
+	if (mode < 2 || leftright) {
 		if (!word1(d) && !(word0(d) & Bndry_mask)
 #ifndef Sudden_Underflow
 			&& word0(d) & Exp_mask

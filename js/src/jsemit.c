@@ -1294,6 +1294,7 @@ js_EmitTree(JSContext *cx, JSCodeGenerator *cg, JSParseNode *pn)
       	 */
 	pn2 = pn->pn_left;
 	PR_ASSERT(pn2->pn_type != TOK_RP);
+	atomIndex = 0;	/* TOK_LB doesn't use it */
       	switch (pn2->pn_type) {
 	  case TOK_NAME:
 	    if (pn2->pn_slot >= 0) {

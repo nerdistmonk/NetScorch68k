@@ -90,7 +90,7 @@ void _PR_DumpThreads(PRFileDesc *fd)
     _PR_DumpThread(fd, t);
 
     _PR_DumpPrintf(fd, "Runnable Threads:\n");
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i <= PR_PRIORITY_LAST; i++) {
         DumpThreadQueue(fd, &_PR_RUNQ(t->cpu)[i]);
     }
 
@@ -106,14 +106,14 @@ void _PR_DumpThreads(PRFileDesc *fd)
 
 PR_IMPLEMENT(void) PR_ShowStatus(void)
 {
-    PRIntn is;
+    PRIntn is = 0;
+    PRBool userThread = _PR_MD_CURRENT_THREAD()
+        && !_PR_IS_NATIVE_THREAD(_PR_MD_CURRENT_THREAD());
 
-    if ( _PR_MD_CURRENT_THREAD()
-    && !_PR_IS_NATIVE_THREAD(_PR_MD_CURRENT_THREAD())) _PR_INTSOFF(is);
+    if (userThread) _PR_INTSOFF(is);
     _pr_dumpOut = _pr_stderr;
     _PR_DumpThreads(_pr_dumpOut);
-    if ( _PR_MD_CURRENT_THREAD()
-    && !_PR_IS_NATIVE_THREAD(_PR_MD_CURRENT_THREAD())) _PR_FAST_INTSON(is);
+    if (userThread) _PR_FAST_INTSON(is);
 }
 
 PR_IMPLEMENT(void)

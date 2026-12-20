@@ -2374,6 +2374,7 @@ MatchRegExp(MatchState *state, jsbytecode *pc, const jschar *cp)
 		  NONDOT_SINGLE_CASES
 		  default:
 		    PR_ASSERT(0);
+		    return NULL;
 		}
 		if (!matched)
 		    break;
@@ -2396,6 +2397,7 @@ MatchRegExp(MatchState *state, jsbytecode *pc, const jschar *cp)
 		  SINGLE_CASES
 		  default:
 		    PR_ASSERT(0);
+		    return NULL;
 		}
 		if (!matched)
 		    break;
@@ -2415,6 +2417,7 @@ MatchRegExp(MatchState *state, jsbytecode *pc, const jschar *cp)
 	      SINGLE_CASES
 	      default:
 		PR_ASSERT(0);
+		return NULL;
 	    }
 	    pc += oplen;
 	    if (matched) {
@@ -2502,8 +2505,12 @@ MatchRegExp(MatchState *state, jsbytecode *pc, const jschar *cp)
 
 	  case REOP_ANCHOR:
 	    pc2 = pc + oplen;
-	    if (pc2 == pcend)
+	    if (pc2 == pcend) {
+		/* Nothing follows the anchor: the empty string matches here. */
+		matched = JS_TRUE;
+		matchlen = 0;
 		break;
+	    }
 	    for (cp2 = cp; cp2 < cpend; cp2++) {
 		cp3 = MatchRegExp(state, pc2, cp2);
 		if (cp3) {
@@ -2523,6 +2530,7 @@ MatchRegExp(MatchState *state, jsbytecode *pc, const jschar *cp)
 		  NONDOT_SINGLE_CASES
 		  default:
 		    PR_ASSERT(0);
+		    return NULL;
 		}
 		if (matched) {
 		    cp3 = MatchRegExp(state, pc2, cp);
@@ -2571,7 +2579,7 @@ js_ExecuteRegExp(JSContext *cx, JSRegExp *re, JSString *str, size_t *indexp,
     ptrdiff_t matchlen;
     uintN num, morenum;
     JSString *parstr, *matchstr;
-    JSObject *obj;
+    JSObject *obj = NULL;	/* only built when !test */
 
     /*
      * Initialize a state struct to minimize recursive argument traffic.

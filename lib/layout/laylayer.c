@@ -2568,8 +2568,10 @@ lo_AltTextElement(MWContext *context)
     if (!text)
         return NULL;
     text->text_attr = XP_NEW_ZAP(LO_TextAttr);
-    if (!text->text_attr)
+    if (!text->text_attr) {
+        XP_FREE(text);
         return NULL;
+    }
 
     lo_SetDefaultFontAttr(state, text->text_attr, context);
 

@@ -1048,9 +1048,10 @@ PR_IMPLEMENT(PRThread*) _PR_CreateThread(PRThreadType type,
     PRThread *thread = NULL;
     PRThreadStack *stack;
     char *top;
-    PRIntn is;
+    PRIntn is = 0;
     PRIntn native = 0;
     PRBool status;
+    PRBool userCreator;
 
 	/* 
 	First, pin down the priority.  Not all compilers catch passing out of
@@ -1300,7 +1301,8 @@ PR_IMPLEMENT(PRThread*) _PR_CreateThread(PRThreadType type,
         else
             thread->cpu = _PR_MD_CURRENT_CPU();
 
-        if ((! (thread->flags & _PR_IDLE_THREAD)) && !_PR_IS_NATIVE_THREAD(me))
+        userCreator = (! (thread->flags & _PR_IDLE_THREAD)) && !_PR_IS_NATIVE_THREAD(me);
+        if (userCreator)
         	_PR_INTSOFF(is);
         if ((! (thread->flags & _PR_IDLE_THREAD)) && !_PR_IS_NATIVE_THREAD(thread)) {
             _PR_RUNQ_LOCK(thread->cpu);
@@ -1317,7 +1319,7 @@ PR_IMPLEMENT(PRThread*) _PR_CreateThread(PRThreadType type,
             */
             _PR_MD_WAKEUP_WAITER(NULL);
         }
-        if ((! (thread->flags & _PR_IDLE_THREAD)) && !_PR_IS_NATIVE_THREAD(me) )
+        if (userCreator)
         	_PR_INTSON(is);
     }
 

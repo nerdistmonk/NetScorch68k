@@ -1257,19 +1257,22 @@ lo_rl_FitCenter( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 
 /*
  * A laid-out MULTICOL is followed by a linefeed, a TABLE, its CELLs and a
- * closing linefeed. Reflow rebuilds the columns from that, so check it first.
+ * closing linefeed. Reflow rebuilds the columns from that, so check it first:
+ * returns the closing linefeed, or NULL if the structure isn't intact.
  */
-static Bool
-lo_rl_MulticolTableIntact( LO_Element *ele )
+static LO_LinefeedStruct *
+lo_rl_MulticolTableEnd( LO_Element *ele )
 {
 	if (ele == NULL || ele->lo_any.type != LO_LINEFEED)
-		return FALSE;
+		return NULL;
 	ele = ele->lo_any.next;
 	if (ele == NULL || ele->lo_any.type != LO_TABLE)
-		return FALSE;
+		return NULL;
 	for (ele = ele->lo_any.next; ele != NULL && ele->lo_any.type == LO_CELL; ele = ele->lo_any.next)
 		;
-	return ele != NULL && ele->lo_any.type == LO_LINEFEED;
+	if (ele == NULL || ele->lo_any.type != LO_LINEFEED)
+		return NULL;
+	return (LO_LinefeedStruct *) ele;
 }
 
 static LO_Element *
@@ -1283,6 +1286,7 @@ lo_rl_FitMulticolumn( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 	if (multicolElement->is_end == FALSE )
 	{
 		int32 doc_width;		
+		LO_LinefeedStruct *linefeedAfterTable;
 
 		lo_AppendMultiColToLineList(context, state, multicolElement);
 
@@ -1297,9 +1301,9 @@ lo_rl_FitMulticolumn( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 		}
 
 		lo_SetLineBreakState(context, state, FALSE, LO_LINEFEED_BREAK_SOFT, 2, TRUE);
-		if (multicolElement->multicol != NULL && lo_rl_MulticolTableIntact(next))
+		if (multicolElement->multicol != NULL &&
+			(linefeedAfterTable = lo_rl_MulticolTableEnd(next)) != NULL)
 		{
-			LO_LinefeedStruct *linefeedAfterTable;
 			LO_LinefeedStruct *linefeedBeforeTable;
 			LO_Element *lastElementInLastCell = NULL;
 			LO_CellStruct *lastCellElement;
@@ -1315,7 +1319,7 @@ lo_rl_FitMulticolumn( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 				fitted by the lo_rl_FitLayoutElements() loop */
 			linefeedBeforeTable = (LO_LinefeedStruct *) next;
 			next = next->lo_any.next;
-			linefeedAfterTable = lo_rl_RecreateElementListsFromCells(state, (LO_TableStruct *) next,
+			lo_rl_RecreateElementListsFromCells(state, (LO_TableStruct *) next,
 				&lastElementInLastCell);
 
 			/* Trash all the LO_TABLE and LO_CELL elements that were created to hold MULTICOL contents
@@ -1414,7 +1418,7 @@ static LO_LinefeedStruct * lo_rl_RecreateElementListsFromCells( lo_DocState *sta
 	*lastElementInLastCell = lineList;
 
 	/* ele is the first element after the last cell in the table and should be a linefeed*/
-	XP_ASSERT(ele->lo_any.type == LO_LINEFEED);
+	XP_ASSERT(ele != NULL && ele->lo_any.type == LO_LINEFEED);
 	return (LO_LinefeedStruct *) ele;
 }
 

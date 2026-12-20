@@ -180,7 +180,7 @@ PR_STATIC_CALLBACK(JSBool)
 lm_tracing(JSContext *cx, JSObject *obj,
            uint argc, jsval *argv, jsval *rval)
 {
-    JSBool bval;
+    JSBool bval = JS_FALSE;
     (void)obj;
 
     if (argc == 0) {
@@ -685,11 +685,17 @@ lm_ReallyInitMocha(void)
     if (!lm_runtime)
         return;
 
-    mochaInited = JS_TRUE;
-    
     /* Initialize a crippled decoder/context for use by Java. */
     lm_crippled_decoder = lm_new_decoder(lm_runtime, &lm_dummy_class);
+    if (!lm_crippled_decoder) {
+        /* Out of memory: leave JavaScript off. */
+        JS_Finish(lm_runtime);
+        lm_runtime = NULL;
+        return;
+    }
     lm_crippled_context = lm_crippled_decoder->js_context;
+
+    mochaInited = JS_TRUE;
 
 #ifdef JAVA
     LJ_JSJ_Init();
@@ -1462,7 +1468,7 @@ lm_FindEventHandler(MWContext *context, JSObject *obj, JSObject *eventObj,
 
     MochaDecoder *decoder;
     JSContext *cx;
-    JSBool ok, is_window;
+    JSBool ok = JS_TRUE, is_window;
     JSEventCapturer *js_cap;
     JSEvent *event;
     MWContext *mwcx;
