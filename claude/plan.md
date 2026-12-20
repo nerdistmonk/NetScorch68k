@@ -240,7 +240,7 @@ allows). Each property's inheritance is checked against the spec
 this order, each checked in the host harness and the emulator
 (`css1/10-css21.html`):
 1. ~~The child combinator `>`~~ and 2. ~~attribute selectors~~: done
-   (see completed.md).
+   (see completed.md). LI/DT/DD are now real style containers too.
 3. `position: relative` with `top`/`left`/`bottom`/`right`: the box's
    elements move after layout; the flow is untouched.
 4. `display: inline-block`: the box laid out as a one-cell table that

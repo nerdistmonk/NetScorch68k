@@ -1,0 +1,28 @@
+<html><head><title>LI DT DD as containers</title>
+<style>
+ul.a li { color: green }
+ul.a > li > b { text-decoration: underline }
+li.it { font-style: italic }
+li.big { font-size: 150% }
+ul.box li { background: #cfc; border: 1px solid green }
+dl.d dt { color: green; font-weight: bold }
+dl.d dd { color: blue }
+li.m { margin-left: 40px }
+ol.n li { color: green }
+ol.n ol li { color: blue }
+</style></head><body>
+<ul class=a>
+<li>1. Green item with <b>underlined green bold</b>
+<li class=it>2. Green italic, then <b>unclosed bold
+<li>3. Green, not italic; still bold from item 2 (as in HTML5)</b></li>
+outside text: still in the list, black
+</ul>
+<p>4. Black paragraph after the list.</p>
+<ul><li class=big>5. Big item<li>6. Normal size</ul>
+<ul class=box><li>7. Light green box with border<li>8. Second box</ul>
+<dl class=d><dt>9. Green bold term<dd>10. Blue definition<dt>11. Green bold term<dd>12. Blue</dl>
+<ul><li class=m>13. Indented 40px more<li>14. Normal indent</ul>
+<ol class=n><li>15. Green<ol><li>16. Blue nested</ol><li>17. Green again</ol>
+<table border=1><tr><td><ul><li>18. In a cell</td><td>19. Black cell</td></tr></table>
+<p>20. Black paragraph at the end.</p>
+</body></html>

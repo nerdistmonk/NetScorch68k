@@ -533,27 +533,111 @@ LO_PushTagOnStyleStack(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	return(rv);
 }
 
+PRIVATE int compare_tag_type_and_name(TagType tag_type, char *tag_name);
+
+static XP_Bool
+lo_tag_is_one_of(TagStruct *tag, const TagType *types)
+{
+	for(; *types != P_UNKNOWN; types++)
+		if(!compare_tag_type_and_name(*types, tag->name))
+			return TRUE;
+	return FALSE;
+}
+
+/*
+ * The depth from the top of the style stack of the nearest tag of one of
+ * the types in find (each list ends with P_UNKNOWN), looking no further
+ * than one of the types in stop; or -1.
+ */
+PRIVATE int32
+lo_find_open_tag(lo_DocState *state, const TagType *find, const TagType *stop)
+{
+	int32 index;
+	TagStruct *tag;
+
+	if(!state->top_state || !state->top_state->style_stack)
+		return -1;
+	for(index = 0;
+		(tag = STYLESTACK_GetTagByIndex(state->top_state->style_stack, index)) != NULL;
+		index++)
+	{
+		if(lo_tag_is_one_of(tag, find))
+			return index;
+		if(lo_tag_is_one_of(tag, stop))
+			return -1;
+	}
+	return -1;
+}
+
+/* Pops count tags off the top of the style stack. */
+PRIVATE void
+lo_pop_style_tags(MWContext *context, lo_DocState **state, int32 count)
+{
+	while(count-- > 0)
+	{
+		TagStruct *top = STYLESTACK_GetTagByIndex((*state)->top_state->style_stack, 0);
+		TagType type = top ? (TagType)pa_tokenize_tag(top->name) : P_UNKNOWN;
+
+		LO_PopStyleTagByIndex(context, state, type, 0);
+	}
+}
+
+static const TagType lo_list_items[] = { P_LIST_ITEM, P_UNKNOWN };
+static const TagType lo_desc_items[] = { P_DESC_TITLE, P_DESC_TEXT, P_NSDT, P_UNKNOWN };
+static const TagType lo_lists[] = { P_UNUM_LIST, P_NUM_LIST, P_MENU, P_DIRECTORY,
+	P_TABLE, P_TABLE_DATA, P_TABLE_HEADER, P_UNKNOWN };
+static const TagType lo_desc_lists[] = { P_DESC_LIST,
+	P_TABLE, P_TABLE_DATA, P_TABLE_HEADER, P_UNKNOWN };
+static const TagType lo_cells[] = { P_TABLE, P_TABLE_DATA, P_TABLE_HEADER, P_UNKNOWN };
+
 /* look for implicit tag pops.  For instance the close of a TR tag
  * implicitly pops all TD tags and any other open tags
  */
 PUBLIC XP_Bool
 LO_ImplicitPop(MWContext *context, lo_DocState **state, PA_Tag *tag)
 {
+	int32 index;
 
 	switch(tag->type) 
 	{
+		/* LI, DT and DD hold their content, up to the next item, their
+		 * end tag or the end of the list, as in HTML. A start or end
+		 * tag pops the open item and all above it; it's TRUE so that
+		 * an end tag pops nothing else.
+		 */
 		case P_LIST_ITEM:
-			/* NOTE: there should be no end LI */
-			if(tag->is_end)
-				return FALSE;
-
-			LO_PopAllTagsAbove(context, 
-				   			state, 
-				   			P_LIST_ITEM,
-				   			P_LIST_ITEM,
-							P_NUM_LIST,
-							P_UNUM_LIST);
+			index = lo_find_open_tag(*state, lo_list_items, lo_lists);
+			if(index >= 0)
+				lo_pop_style_tags(context, state, index + 1);
 			return TRUE;
+
+		case P_DESC_TITLE:
+		case P_DESC_TEXT:
+		case P_NSDT:
+			index = lo_find_open_tag(*state, lo_desc_items, lo_desc_lists);
+			if(index >= 0)
+				lo_pop_style_tags(context, state, index + 1);
+			return TRUE;
+
+		/* a list's end closes what's still open inside it (its last
+		 * item), so that the normal pop takes the list itself
+		 */
+		case P_UNUM_LIST:
+		case P_NUM_LIST:
+		case P_MENU:
+		case P_DIRECTORY:
+		case P_DESC_LIST:
+			if(tag->is_end)
+			{
+				TagType list[2];
+
+				list[0] = tag->type;
+				list[1] = P_UNKNOWN;
+				index = lo_find_open_tag(*state, list, lo_cells);
+				if(index > 0)
+					lo_pop_style_tags(context, state, index);
+			}
+			return FALSE;
 
 		case P_TABLE_DATA:
 			LO_PopAllTagsAbove(context, 
@@ -800,8 +884,8 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	
 	if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_FONT)) != NULL)
 	{
+		lo_PopStyleFont(*state, tag_type, XP_ATOI(property));
 		XP_FREE(property);
-		lo_PopFont(*state, tag_type);
 	}
 
 	if((property = STYLESTRUCT_GetString(top_style, 

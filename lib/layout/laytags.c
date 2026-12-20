@@ -464,8 +464,8 @@ lo_ProcessParagraphElement(MWContext *context,
 		{
 		  lo_AlignStack *aptr;
 		  
-		  lo_SetLineBreakState(context, *state, LO_LINEFEED_BREAK_SOFT,
-							   LO_CLEAR_NONE, 1, !in_relayout);
+		  lo_SetLineBreakState(context, *state, FALSE,
+							   LO_LINEFEED_BREAK_SOFT, 1, in_relayout);
 		  
 		  aptr = lo_PopAlignment(*state);
 		  if (aptr != NULL)
@@ -1243,8 +1243,8 @@ lo_ProcessCenterElement(MWContext *context, lo_DocState **state, LO_CenterStruct
 		lo_CloseParagraph(context, state, NULL, 2);
 	}
 
-	lo_SetLineBreakState(context, *state, LO_LINEFEED_BREAK_SOFT,
-						 LO_CLEAR_NONE, 1, !in_relayout);
+	lo_SetLineBreakState(context, *state, FALSE,
+						 LO_LINEFEED_BREAK_SOFT, 1, in_relayout);
 
 	if (center->is_end == FALSE)
 	{
@@ -1341,8 +1341,8 @@ lo_ProcessDescTitleElement(MWContext *context,
 	}
   else
 	{
-	  lo_SetLineBreakState(context, state, LO_LINEFEED_BREAK_SOFT,
-						   LO_CLEAR_NONE, 1, !in_relayout);
+	  lo_SetLineBreakState(context, state, FALSE,
+						   LO_LINEFEED_BREAK_SOFT, 1, in_relayout);
 	}
   state->x = state->left_margin;
 }
@@ -1373,8 +1373,8 @@ lo_ProcessDescTextElement(MWContext *context,
 		}
 	  else
 		{
-		  lo_SetLineBreakState(context, state, LO_LINEFEED_BREAK_SOFT,
-							   LO_CLEAR_NONE, 1, !in_relayout);
+		  lo_SetLineBreakState(context, state, FALSE,
+							   LO_LINEFEED_BREAK_SOFT, 1, in_relayout);
 		}
 	}
   else
@@ -1389,8 +1389,8 @@ lo_ProcessDescTextElement(MWContext *context,
 			}
 		  else
 			{
-			  lo_SetLineBreakState(context, state, LO_LINEFEED_BREAK_SOFT,
-								   LO_CLEAR_NONE, 1, !in_relayout);
+			  lo_SetLineBreakState(context, state, FALSE,
+								   LO_LINEFEED_BREAK_SOFT, 1, in_relayout);
 			}
 		}
 	  else
@@ -1419,8 +1419,8 @@ lo_ProcessBlockQuoteElement(MWContext *context,
 {
   if (quote->is_end == FALSE)
 	{
-	  lo_SetLineBreakState(context, state, LO_LINEFEED_BREAK_SOFT,
-						   LO_CLEAR_NONE, 2, !in_relayout);
+	  lo_SetLineBreakState(context, state, FALSE,
+						   LO_LINEFEED_BREAK_SOFT, 2, in_relayout);
 	  
 	  /* THIS BREAKS FLOATING IMAGES IN BLOCKQUOTES
 		 state->list_stack->old_left_margin =
@@ -1526,8 +1526,8 @@ lo_ProcessBlockQuoteElement(MWContext *context,
 		}
 	  else
 		{
-		  lo_SetLineBreakState(context, state, LO_LINEFEED_BREAK_SOFT,
-							   LO_CLEAR_NONE, 2, !in_relayout);
+		  lo_SetLineBreakState(context, state, FALSE,
+							   LO_LINEFEED_BREAK_SOFT, 2, in_relayout);
 		}
 	  
 	  state->x = state->left_margin;
@@ -3614,6 +3614,17 @@ lo_get_text_spacing(MWContext *context, lo_DocState *state,
 	return TRUE;
 }
 
+/* Notes that the element pushed a font, and how deep the stack was then,
+ * so that LO_PopStyleTagByIndex pops that one (lo_PopStyleFont). */
+PRIVATE void
+lo_mark_style_font(lo_DocState *state, StyleStruct *style_struct)
+{
+	char depth[16];
+
+	XP_SPRINTF(depth, "%ld", (long)lo_StyleFontDepth(state));
+	STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_FONT, depth, 0);
+}
+
 /* Makes attr the element's font: replaces the one it already pushed,
  * or pushes it. */
 static void
@@ -3627,7 +3638,7 @@ lo_use_style_font(lo_DocState *state, StyleStruct *style_struct,
 	else
 	{
 		lo_PushFont(state, P_UNKNOWN, attr);
-		STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_FONT, "1", 0);
+		lo_mark_style_font(state, style_struct);
 	}
 }
 
@@ -4101,7 +4112,7 @@ lo_SetStyleSheetFontProperties(MWContext *context,
          * and we don't want that special treatment
          */
 		lo_PushFont(state, P_UNKNOWN, attr);  
-		STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_FONT, "1", 0);
+		lo_mark_style_font(state, style_struct);
 	}
 
 	push_font = lo_set_text_spacing(context, state, style_struct, push_font);
@@ -5459,6 +5470,20 @@ lo_IsEmptyTag(TagType type)
 
 }
 
+/* An empty tag for the style stack: popped straight after it's laid
+ * out, its style set before. LI, DT and DD are containers there (until
+ * LO_ImplicitPop closes them), but still take their style before they're
+ * laid out, for the marker and the item's margins.
+ */
+static Bool
+lo_style_empty(TagType type)
+{
+	if(type == P_LIST_ITEM || type == P_DESC_TITLE || type == P_DESC_TEXT || type == P_NSDT)
+		return FALSE;
+	return lo_IsEmptyTag(type);
+}
+
+
 static void lo_ProcessFontTag( lo_DocState *state, PA_Tag *tag, int32 fontSpecifier, int32 attrSpecifier )
 {
 	LO_TextAttr tmp_attr;
@@ -6205,7 +6230,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
          * we have already pop'd empty tags.
          */
 		if((tag->type != P_UNKNOWN || state->in_relayout)
-            && !lo_IsEmptyTag(tag->type))
+            && !lo_style_empty(tag->type))
 		{
 			inline_box = lo_open_inline_box(state, tag);
 
@@ -9192,7 +9217,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		{
 			lo_SetStyleSheetProperties(context, style_struct, tag);
 		}
-		else
+		else if(lo_style_empty(tag->type))
 		{
 			/* get the new current state */
 			int32 doc_id = XP_DOCID(context);

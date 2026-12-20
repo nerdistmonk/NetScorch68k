@@ -999,6 +999,8 @@ extern void lo_ResetFontStack(MWContext *, lo_DocState *);
 extern void lo_ChangeBodyTextFGColor(MWContext *context, lo_DocState *state, LO_Color *color);
 extern void lo_PushFont(lo_DocState *, intn, LO_TextAttr *);
 extern LO_TextAttr *lo_PopFont(lo_DocState *, intn);
+extern int32 lo_StyleFontDepth(lo_DocState *);
+extern void lo_PopStyleFont(lo_DocState *, intn, int32);
 extern void lo_PopAllAnchors(lo_DocState *);
 extern void lo_FlushLineList(MWContext *, lo_DocState *, uint32, uint32, Bool);
 extern LO_LinefeedStruct *lo_NewLinefeed(lo_DocState *, MWContext *, uint32, uint32);

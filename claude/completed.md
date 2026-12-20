@@ -1864,3 +1864,28 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Found: LI, DT and DD are in `lo_IsEmptyTag`, so they're popped off
     the style stack straight after the tag; `li { color: green }` never
     reaches the item's text, and `li > b` can't match.
+
+- LI, DT and DD as style containers (`css1/11-items.html`):
+  - `lo_style_empty` (laytags.c) is `lo_IsEmptyTag` minus LI/DT/DD, used
+    for the style-stack pops, so an item's style covers its text;
+    `lo_IsEmptyTag` itself is unchanged (layers and titles use it).
+  - `LO_ImplicitPop` closes items as HTML does: a new LI (or `</li>`)
+    closes the open LI and everything inside it, stopping at its list
+    or a table; DT/DD likewise within their DL. The end of a list pops
+    whatever is still open inside it.
+  - Style fonts now pop by depth (`lo_mark_style_font`,
+    `lo_PopStyleFont`): an element removes its own font even if an
+    unclosed `<b>` etc. was pushed above it, so its colour/italic no
+    longer leaks. The unclosed `<b>` carries on, as in HTML5. This
+    applies to every styled element, not only list items.
+  - `css1/10-css21.html` item 3 (`ul > li > b`) is now right.
+- Fixed: text before a DT, DD, CENTER, BLOCKQUOTE or the end of
+  `<p align>` was never drawn (its space was kept). The seven
+  `lo_SetLineBreakState` calls in laytags.c passed `!in_relayout`, so
+  normal layout took the relayout break, which doesn't draw the line;
+  they now pass `in_relayout` (and their `breaking`/`break_type`
+  arguments are in the right order; both were 0, so no change there).
+  Pre-existing since the 1998 import.
+  - Tests: build and analyzer warning-free, check.sh passes;
+    emulator: 11-items, 10-css21, 8-inherit, 6-layout, 5-box and
+    html4audit look right.

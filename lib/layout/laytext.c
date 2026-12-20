@@ -3708,6 +3708,57 @@ lo_EndFirstLine(lo_DocState *state)
 	}
 }
 
+/* The font stack's depth, less :first-line's entries (which come and
+ * go on top), for lo_PopStyleFont. */
+int32
+lo_StyleFontDepth(lo_DocState *state)
+{
+	lo_FontStack *fptr;
+	int32 n = 0;
+
+	for (fptr = state->font_stack; fptr != NULL; fptr = fptr->next)
+	{
+		if (fptr->tag_type != LO_FIRST_LINE_FONT)
+			n++;
+	}
+	return(n);
+}
+
+/*
+ * Pops the font an element's style pushed, when lo_StyleFontDepth was
+ * depth: normally the top one. But a tag left open inside the element
+ * (<LI><B>x<LI>) has its fonts on top of it; those stay, remade without
+ * the element's.
+ */
+void
+lo_PopStyleFont(lo_DocState *state, intn tag_type, int32 depth)
+{
+	lo_FontStack *fptr, *prev;
+	int32 above;
+
+	above = lo_StyleFontDepth(state) - depth;
+	if (depth <= 0 || above <= 0)
+	{
+		lo_PopFont(state, tag_type);
+		return;
+	}
+	prev = NULL;
+	fptr = state->font_stack;
+	while (fptr != NULL && (above > 0 || fptr->tag_type == LO_FIRST_LINE_FONT))
+	{
+		if (fptr->tag_type != LO_FIRST_LINE_FONT)
+			above--;
+		prev = fptr;
+		fptr = fptr->next;
+	}
+	if (fptr == NULL || fptr->next == NULL || prev == NULL)
+		return;	/* can't happen: the default font is at the bottom */
+	prev->next = fptr->next;
+	lo_rebase_fonts(state, state->font_stack, fptr->next, fptr->text_attr,
+					fptr->next->text_attr);
+	XP_DELETE(fptr);
+}
+
 LO_TextAttr *
 lo_PopFont(lo_DocState *state, intn tag_type)
 {
