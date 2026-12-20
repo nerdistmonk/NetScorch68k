@@ -1,0 +1,28 @@
+<html><head><title>position: relative</title><style>
+body { font-family: Times }
+.box { background: #cfc; border: 1px solid green }
+.r1 { position: relative; left: 40px }
+.r2 { position: relative; top: 20px; left: 20px }
+.r3 { position: relative; right: 30px }
+.r4 { position: relative; bottom: 10px }
+.r5 { position: relative; left: 10% }
+.s  { position: relative; top: -6px; color: red }
+.both { position: relative; left: 30px; right: 500px }
+.st { position: static; left: 200px }
+</style></head><body>
+<p>1. Next box moved 40px right; text below stays put:</p>
+<div class="box r1">1. moved 40px right</div>
+<p>2. Next box moved 20px down and right, overlapping the line below:</p>
+<div class="box r2">2. moved down 20, right 20</div>
+<p>2b. This line is where it was; the box is drawn over it.</p>
+<p>3. <span class=box>right: 30px</span> moves left: <div class="box r3">3. moved 30px left</div>
+<p>4. Bottom 10px moves up: <div class="box r4">4. moved 10px up</div>
+<p>5. <div class="box r5">5. left: 10% of the page width</div>
+<p><a name=lower></a>6. Inline: a <span class=s>raised red</span> word; the gap stays.</p>
+<p>7. left and right both set: left wins (30px right).<div class="box both">7. 30px right</div>
+<p>8. <div class="box st">8. static: left ignored, not moved</div>
+<p>9. <span style="position:relative; left:20px; background:#cfc">9. inline span 20px right</span> rest of line in place</p>
+<p>10. In a box: <div class=box>the <span style="position:relative; top:8px; left:30px; background:#fcc">pink span</span> moves down over the text below it<br>second line of the box, under the pink span</div>
+<p>11. <div class="box r2"><a href="1-selectors.html">11. moved link</a>: clicking where it's drawn opens it</div>
+<p>12. Over this line; after everything: normal text.</p>
+</body></html>

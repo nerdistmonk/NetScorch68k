@@ -2181,9 +2181,9 @@ lo_NewElement(MWContext *context, lo_DocState *state, intn type,
 	{
 		eptr->lo_any.next = NULL;
 		eptr->lo_any.prev = NULL;
+		eptr->lo_any.edit_offset = 0;
 #ifdef EDITOR
 		eptr->lo_any.edit_element = NULL;
-		eptr->lo_any.edit_offset = 0;
 
 		if( EDT_IS_EDITOR(context) )
         {

@@ -764,3 +764,20 @@ p { color: green; x: (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((
 @end
 + p
 -
+@reset
+
+# --- position and its offsets (CSS 2.1)
+@sheet
+.a { position: relative; top: 10px; left: -2em; right: 5%; bottom: auto }
+.b { position: STATIC; top: 50% }
+.c { position: sticky; left: red; top: auto auto; bottom: 1px 2px }
+.d { position: absolute; position: bogus; right: 0 }
+@end
++ div .a
+-
++ div .b
+-
++ div .c
+-
++ div .d
+-

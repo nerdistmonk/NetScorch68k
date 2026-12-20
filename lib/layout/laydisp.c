@@ -939,6 +939,7 @@ lo_DisplayElement(MWContext *context, LO_Element *tptr,
     case LO_BLOCKQUOTE:
     case LO_HEADING:
 	case LO_SPAN:
+	case LO_DIV:
       /* all non-display, doc-state mutating elements. */
       break;
     case LO_TEXTBLOCK:

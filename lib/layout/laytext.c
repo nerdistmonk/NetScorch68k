@@ -6693,6 +6693,9 @@ void lo_LayoutTextBlock ( MWContext * context, lo_DocState * state, Bool flushLa
 
 				text_data->type = LO_TEXT;
 				text_data->ele_id = NEXT_ELEMENT;
+				/* a reflow makes the text afresh: it keeps the
+				 * block's position: relative offset (layout.h) */
+				text_data->edit_offset = block->edit_offset;
 				text_data->x = state->x;
 				text_data->x_offset = 0;
 				text_data->y = state->y;
@@ -8259,6 +8262,7 @@ void lo_BreakOldTextBlockElement(MWContext *context, lo_DocState *state)
 
 		new_text_data->type = LO_TEXT;
 		new_text_data->ele_id = NEXT_ELEMENT;
+		new_text_data->edit_offset = text_data->edit_offset;
 		new_text_data->x = state->x;
 		new_text_data->x_offset = 0;
 		new_text_data->y = state->y;

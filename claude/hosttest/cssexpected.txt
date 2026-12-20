@@ -299,3 +299,10 @@ p: color=#008000 fontWeight=bold
 reset
 sheet
 p: (none)
+reset
+# --- position and its offsets (CSS 2.1)
+sheet
+div .'a': bottom=auto left=-2em position=relative right=5% top=10px
+div .'b': position=static top=50%
+div .'c': (none)
+div .'d': position=absolute right=0px

@@ -1626,7 +1626,7 @@ static LO_Element * lo_rl_FitSpan( lo_RelayoutState *relay_state, LO_Element *lo
 
 static LO_Element * lo_rl_FitDiv( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 {
-	XP_ASSERT(0);
+	/* only position: relative's invisible line anchors; skip them */
 	return lo_tv_GetNextLayoutElement( relay_state->doc_state, lo_ele, TRUE);
 }
 

@@ -36,6 +36,7 @@
 #define STYLE_NEED_TO_POP_ALIGNMENT 	"POP_ALIGNMENT"
 #define STYLE_NEED_TO_POP_LINE_HEIGHT 	"POP_LINE_HEIGHT"
 #define STYLE_NEED_TO_POP_LAYER 	"POP_LAYER"
+#define STYLE_NEED_TO_POP_RELATIVE 	"POP_RELATIVE"
 #define STYLE_NEED_TO_POP_CONTENT_HIDING 	"POP_HIDE_CONTENT"
 
 #define STYLE_NEED_TO_RESET_PRE "RESET_PRE"
@@ -126,6 +127,8 @@
 #define RELATIVE_STYLE			"relative"
 #define TOP_STYLE				"top"
 #define LEFT_STYLE				"left"
+#define RIGHT_STYLE				"right"
+#define BOTTOM_STYLE			"bottom"
 #define CLIP_STYLE				"clip"
 #define ZINDEX_STYLE			"zIndex"
 #define VISIBILITY_STYLE		"visibility"

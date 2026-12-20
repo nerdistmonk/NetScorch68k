@@ -1889,3 +1889,44 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Tests: build and analyzer warning-free, check.sh passes;
     emulator: 11-items, 10-css21, 8-inherit, 6-layout, 5-box and
     html4audit look right.
+
+- `position: relative` with `top`/`left`/`bottom`/`right`
+  (`css1/12-position.html`):
+  - libstyle knows `position`, `top`, `left`, `bottom`, `right`
+    (lengths, %, `auto`); csscases.txt covers them.
+  - `lo_BeginRelative` (laystyle.c) records the element-id range of the
+    positioned element in its doc state; the style pop closes it.
+    `left` beats `right`, `top` beats `bottom`; `%` top/bottom count as
+    `auto` (no containing block height).
+  - `lo_ApplyRelative` shifts the line's elements in a range just
+    before the line is flushed, so nothing is redrawn and line wraps
+    don't matter. Box (border/background) blocks are one-cell tables
+    and move with `lo_ShiftCell`. The flow is untouched.
+  - Lines are found by their first element's y, so if that element
+    moves, an invisible LO_DIV dummy is put in front of it at the
+    line's real place.
+  - Repaint and hit tests look `rel_reach` (largest open offset) above
+    and below the point. A blank line end (linefeed) only counts as a
+    hit if no moved content is there, so moved links can be clicked.
+  - Fixed in `lo_SetStyleSheetLayerProperties`: the property strings
+    leaked on its early returns.
+  - Paint on top: each moved element carries a mark in `edit_offset`
+    (unused outside the editor; packed dx/dy, 16 bits each), since
+    cell reflow renumbers elements and id ranges go stale. Lines,
+    refresh and cells draw unmoved elements first, then moved ones;
+    while loading, moved elements within `rel_reach` are redrawn over
+    each newly flushed line. Hit tests try moved elements first. Pages
+    with no offsets (`rel_used` off) skip all of it.
+  - Fixed: a relative span inside a box or fixed-width table didn't
+    move, because cell reflow re-makes text pieces from their text
+    block. Pieces now inherit the block's mark (`lo_LayoutTextBlock`
+    and text splits). Found with a guest-side debug log.
+  - `lo_NewElement` always clears `edit_offset`; `lo_rl_FitDiv` skips
+    anchors instead of asserting.
+  - Limits: floats inside a moved element don't move; overlapping moved
+    boxes keep document order while loading; `absolute`/`fixed` are
+    ignored (no compositor).
+  - Tests: build and analyzer warning-free, check.sh passes; emulator:
+    12-position items 1-12 right (moved boxes draw on top, span in a
+    box moves, moved link opens); 11-items, 10-css21, 5-box, 6-layout,
+    html4table and html4audit unchanged.

@@ -931,6 +931,12 @@ struct lo_TopState_struct {
     StyleStruct *fl_style;
     struct lo_DocState_struct *fl_state;
     struct lo_CSSLoad *css_load;	/* style sheet being fetched (laycss.c) */
+    /* position: relative (laystyle.c): element id ranges shifted as
+     * their lines are flushed, and the largest vertical shift, which
+     * widens line searches for repaint and hit testing */
+    struct lo_RelRange *rel_ranges;
+    int32 rel_reach;
+    Bool rel_used;		/* something was moved: draw and hit in two passes */
     PRPackedBool in_style;		/* inside <STYLE> */
     PRPackedBool style_wanted;	/* and its sheet applies */
     char *small_bm_icon;
@@ -1122,6 +1128,19 @@ extern void lo_PlaceListMarker(MWContext *, lo_DocState *, Bool numbered);
 #define LO_FIRST_LINE_FONT	(-3)
 extern void lo_EndFirstLine(lo_DocState *);
 extern void lo_ClearPseudoElements(lo_TopState *);
+extern void lo_BeginRelative(MWContext *, lo_DocState *, StyleStruct *);
+extern void lo_EndRelative(lo_DocState *);
+extern void lo_ApplyRelative(MWContext *, lo_DocState *);
+extern void lo_ForgetRelative(lo_TopState *, lo_DocState *);
+/* An element moved by position: relative is drawn after (on top of) the
+ * rest and hit first. Its offset is kept in edit_offset (dx and dy as
+ * 16 bits each), which only the editor uses; lo_NewElement clears it.
+ * A cell's reflow renumbers its elements, so it moves them again by
+ * this, not by their ids. */
+#ifdef EDITOR
+#error "position: relative's mark needs edit_offset, which EDITOR uses"
+#endif
+#define LO_REL_MOVED(e)		((e)->lo_any.edit_offset != 0)
 extern LO_TextAttr *lo_InheritFontChange(lo_DocState *, LO_TextAttr *attr,
 									   LO_TextAttr *old_parent, LO_TextAttr *new_parent);
 extern void lo_PlaceMarkerImage(MWContext *, lo_DocState *, char *url, Bool inside,

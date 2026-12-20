@@ -941,7 +941,14 @@ lo_SetStyleSheetLayerProperties(MWContext *context,
     prop = STYLESTRUCT_GetString(style_struct, POSITION_STYLE);
 	src_prop = STYLESTRUCT_GetString(style_struct, LAYER_SRC_STYLE);
 
-	if(!prop && !src_prop)
+	/* position: relative is done without layers (lo_BeginRelative),
+	 * on any element; absolute and fixed need the compositor, which
+	 * the Mac build doesn't have, so they lay out as static for now. */
+	if(prop && !strcasecomp(prop, RELATIVE_STYLE))
+		lo_BeginRelative(context, state, style_struct);
+	XP_FREEIF(prop);
+
+	if(!src_prop)
 		return;
 
 	if(lo_IsEmptyTag(tag->type))
@@ -950,34 +957,20 @@ lo_SetStyleSheetLayerProperties(MWContext *context,
 		 * cause things to not work because of blocked image
 		 * problems, so don't allow it.
 		 */
+		XP_FREE(src_prop);
 		return;
 	}
 
-	if(prop && !strcasecomp(prop, ABSOLUTE_STYLE))
-	{
-		is_inflow = FALSE;
-	}
-	else if(prop && !strcasecomp(prop, RELATIVE_STYLE))
-	{
-		is_inflow = TRUE;
-	}
-	else if(src_prop)
-	{
-        /* not positioned, but an include src attribute */
-		is_inflow = TRUE;
-	}
-	else
-	{
-		XP_FREEIF(prop);
-		return;  /* don't do layers */
-	}
-
-	XP_FREEIF(prop);
+	/* not positioned, but an include src attribute */
+	is_inflow = TRUE;
 
 	param = XP_NEW_ZAP(LO_BlockInitializeStruct);
 
 	if(!param)
+	{
+		XP_FREE(src_prop);
 		return;
+	}
 
 	param->name = (char*)lo_FetchParamValue(context, tag, PARAM_NAME);
 	param->id = (char*)lo_FetchParamValue(context, tag, PARAM_ID);

@@ -579,6 +579,11 @@ lo_InitDocState(lo_DocState *state, MWContext *context,
 {
     lo_TopState *top_state = state->top_state;
     
+	/* a fresh state has no position: relative ranges yet; any left
+	 * under this address belonged to a freed one */
+	if (top_state)
+		lo_ForgetRelative(top_state, state);
+
 	/*
 	 * Set colors early so default text is correct.
 	 */
@@ -2696,9 +2701,16 @@ done:
  *
  * Returns: Nothing.
  *************************************/
-void
-lo_DisplayLine(MWContext *context, lo_DocState *state, int32 line_num,
-	int32 x, int32 y, uint32 w, uint32 h)
+/* which elements of a line to draw */
+#define LO_DRAW_ALL		0	/* all, moved ones last */
+#define LO_DRAW_STILL	1	/* only those not moved by position: relative */
+#define LO_DRAW_MOVED	2	/* only the moved ones */
+
+/* returns whether the line has elements moved by position: relative
+ * (those that `which` left out, for LO_DRAW_STILL) */
+static Bool
+lo_DisplayLinePass(MWContext *context, lo_DocState *state, int32 line_num,
+	int32 x, int32 y, uint32 w, uint32 h, int which)
 {
 	LO_Element *tptr;
 	LO_Element *end_ptr;
@@ -2707,14 +2719,16 @@ lo_DisplayLine(MWContext *context, lo_DocState *state, int32 line_num,
 #ifdef LOCAL_DEBUG
 XP_TRACE(("lo_DisplayLine(%d)\n", line_num));
 #endif
+	Bool moved = FALSE;
+
 	if (state == NULL)
 	{
-		return;
+		return FALSE;
 	}
 
 	if (state->display_blocked != FALSE)
 	{
-		return;
+		return FALSE;
 	}
 
 #ifdef XP_WIN16
@@ -2779,12 +2793,64 @@ XP_TRACE(("lo_DisplayLine(%d)\n", line_num));
 
 	while (tptr != NULL && tptr != end_ptr)
 	{
-		lo_DisplayElement(context, tptr,
-						  state->base_x, state->base_y,
-						  x, y, w, h);
-	  
+		if (LO_REL_MOVED(tptr))
+		{
+			moved = TRUE;
+			if (which == LO_DRAW_MOVED)
+				lo_DisplayElement(context, tptr,
+								  state->base_x, state->base_y,
+								  x, y, w, h);
+		}
+		else if (which != LO_DRAW_MOVED)
+		{
+			lo_DisplayElement(context, tptr,
+							  state->base_x, state->base_y,
+							  x, y, w, h);
+		}
 		tptr = tptr->lo_any.next;
 	}
+	if (moved && which == LO_DRAW_ALL)
+		lo_DisplayLinePass(context, state, line_num, x, y, w, h,
+						   LO_DRAW_MOVED);
+	return moved;
+}
+
+void
+lo_DisplayLine(MWContext *context, lo_DocState *state, int32 line_num,
+	int32 x, int32 y, uint32 w, uint32 h)
+{
+	(void)lo_DisplayLinePass(context, state, line_num, x, y, w, h,
+							 LO_DRAW_ALL);
+}
+
+/* A line has just been drawn: elements of the lines above it that
+ * position: relative moved down into it must be drawn again on top.
+ * Drawn in document order, so later moved elements stay on top. */
+static void
+lo_RedrawMovedOver(MWContext *context, lo_DocState *state, int32 line_num)
+{
+	int32 reach = state->top_state->rel_reach;
+	int32 top, i;
+	LO_Element **line_array;
+	Bool moved = FALSE;
+
+	if (reach <= 0 || line_num <= 0 || state->display_blocked ||
+		!state->line_array)
+		return;
+	XP_LOCK_BLOCK(line_array, LO_Element **, state->line_array);
+	top = lo_PointToLine(context, state, 0,
+		line_array[line_num]->lo_any.y - reach);
+	XP_UNLOCK_BLOCK(state->line_array);
+	if (top < 0)
+		return;
+	for (i = top; i < line_num; i++)
+		if (lo_DisplayLinePass(context, state, i, 0, 0,
+							   0x3fffffffL, 0x3fffffffL, LO_DRAW_MOVED))
+			moved = TRUE;
+	/* and this line's own moved elements over those */
+	if (moved)
+		lo_DisplayLinePass(context, state, line_num, 0, 0,
+						   0x3fffffffL, 0x3fffffffL, LO_DRAW_MOVED);
 }
 
 /*************************************
@@ -4830,18 +4896,33 @@ lo_RefreshDocumentArea(MWContext *context, lo_DocState *state, int32 x, int32 y,
 	/*	
 	 * Find which lines intersect the drawable region.
 	 */
-	lo_RegionToLines (context, state, x, y, width, height, FALSE,
-		&top, &bottom);
+	{
+		/* lines whose elements were moved by position: relative may
+		 * reach into the region from above or below */
+		int32 reach = state->top_state->rel_reach;
+
+		lo_RegionToLines (context, state, x, y - reach, width,
+			height + (uint32)(2 * reach), FALSE, &top, &bottom);
+	}
 
 	/*
 	 * Display all these lines, if there are any.
 	 */
 	if (bottom >= 0)
 	{
+		Bool moved = FALSE;
+
 		for (i=top; i <= bottom; i++)
 		{
-			lo_DisplayLine(context, state, i,
-				x, y, width, height);
+			if (lo_DisplayLinePass(context, state, i,
+					x, y, width, height, LO_DRAW_STILL))
+				moved = TRUE;
+		}
+		/* position: relative's moved elements go on top */
+		for (i=top; moved && i <= bottom; i++)
+		{
+			lo_DisplayLinePass(context, state, i,
+				x, y, width, height, LO_DRAW_MOVED);
 		}
 	}
 
@@ -5042,9 +5123,11 @@ lo_XYToDocumentElement2(MWContext *context, lo_DocState *state,
     Bool editMode, int32 *ret_x, int32 *ret_y)
 {
 	Bool in_table, is_inflow_layer;
-	int32 line;
+	int32 line, last_line, top_line;
+	int pass;
 	LO_Element *tptr, *eptr;
 	LO_Element *end_ptr;
+	LO_Element *fallback = NULL;
 
 	/*
 	 * No document state yet.
@@ -5062,7 +5145,31 @@ lo_XYToDocumentElement2(MWContext *context, lo_DocState *state,
 XP_TRACE(("lo_PointToLine says line %d\n", line));
 #endif /* LOCAL_DEBUG */
 
-    lo_GetLineEnds(context, state, line, &tptr, &end_ptr);
+	/* position: relative may have moved elements here from lines above
+	 * or below: look through those too, latest first, as it's drawn
+	 * last */
+	last_line = line;
+	if (state->top_state->rel_reach > 0)
+	{
+		int32 lo = lo_PointToLine(context, state, x,
+								  y - state->top_state->rel_reach);
+		int32 hi = lo_PointToLine(context, state, x,
+								  y + state->top_state->rel_reach);
+
+		if (lo >= 0 && lo < line)
+			line = lo;
+		if (hi > last_line)
+			last_line = hi;
+	}
+	top_line = last_line;
+
+  /* pass 0: only elements moved by position: relative, which are drawn
+   * on top; pass 1: the rest */
+  for (pass = state->top_state->rel_used ? 0 : 1;
+	   pass < 2 && tptr == NULL; pass++)
+  for (last_line = top_line; last_line >= line; last_line--)
+  {
+    lo_GetLineEnds(context, state, last_line, &tptr, &end_ptr);
 
 	in_table = FALSE;
 	while (tptr != end_ptr)
@@ -5071,7 +5178,8 @@ XP_TRACE(("lo_PointToLine says line %d\n", line));
         int32 x1;
 		int32 t_width, t_height;
 
-		if (lo_IsDummyLayoutElement(tptr))
+		if (lo_IsDummyLayoutElement(tptr) ||
+			(LO_REL_MOVED(tptr) ? pass == 1 : pass == 0))
 		{
 			tptr = tptr->lo_any.next;
 			continue;
@@ -5142,7 +5250,15 @@ XP_TRACE(("lo_PointToLine says line %d\n", line));
 			 * Tables are containers.  Don't stop on them,
 			 * look inside them.
 			 */
-			if (tptr->type != LO_TABLE)
+			if (tptr->type == LO_LINEFEED &&
+				state->top_state->rel_reach > 0)
+			{
+				/* a line's blank end may cover content moved
+				 * there: only take it if nothing else is hit */
+				if (!fallback)
+					fallback = tptr;
+			}
+			else if (tptr->type != LO_TABLE)
 			{
                 /* Inflow layers look just like table cells, but we
                    always look inside them, as if the layout elements
@@ -5176,6 +5292,11 @@ XP_TRACE(("lo_PointToLine says line %d\n", line));
 	{
 		tptr = NULL;
 	}
+	if (tptr != NULL)
+		break;
+  }
+	if (tptr == NULL)
+		tptr = fallback;
 
 	/*
 	 * Check the floating element list.
@@ -6053,6 +6174,9 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 	/* A resize reload parses the page again, style sheets and all. */
 	lo_CSSOrphanLoad(state->top_state);
 	lo_ClearPseudoElements(state->top_state);
+	lo_ForgetRelative(state->top_state, NULL);
+	state->top_state->rel_reach = 0;
+	state->top_state->rel_used = FALSE;
 	if (state->top_state->style_stack != 0)
 		STYLESTACK_Delete(state->top_state->style_stack);
 	state->top_state->style_stack = 0;
@@ -7938,6 +8062,7 @@ void lo_UpdateStateAfterFlushingLine( MWContext *context, lo_DocState *state, LO
 {
 	/* LO_LinefeedStruct *linefeed; */
 	
+	lo_ApplyRelative(context, state);
 	lo_AppendLineListToLineArray( context, state, (LO_Element *) linefeed );
 
 	/* 
@@ -7954,8 +8079,11 @@ void lo_UpdateStateAfterFlushingLine( MWContext *context, lo_DocState *state, LO
            value is approximately half the range of a 32-bit int, so
            it leaves room for overflow if arithmetic is done on these
            values. */
+    {
         lo_DisplayLine(context, state, (state->line_num - 2),
                        0, 0, 0x3fffffffL, 0x3fffffffL);
+        lo_RedrawMovedOver(context, state, (state->line_num - 2));
+    }
 
     /*
      * We are starting a new line.  Clear any old break

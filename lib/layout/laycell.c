@@ -37,11 +37,16 @@ lo_DisplayCellContents(MWContext *context, LO_CellStruct *cell,
 					   uint32 width, uint32 height)
 {
 	LO_Element *eptr;
+	Bool moved = FALSE;
 
 	eptr = cell->cell_list;
 	while (eptr)
 	{
-		lo_DisplayElement(context, eptr, base_x, base_y, x, y, width, height);
+		if (LO_REL_MOVED(eptr))
+			moved = TRUE;
+		else
+			lo_DisplayElement(context, eptr, base_x, base_y, x, y,
+							  width, height);
 		eptr = eptr->lo_any.next;
 	}
 
@@ -51,17 +56,33 @@ lo_DisplayCellContents(MWContext *context, LO_CellStruct *cell,
 		lo_DisplayElement(context, eptr, base_x, base_y, x, y, width, height);
 		eptr = eptr->lo_any.next;
 	}
+
+	/* position: relative's moved elements go on top */
+	for (eptr = moved ? cell->cell_list : NULL; eptr;
+		 eptr = eptr->lo_any.next)
+	{
+		if (LO_REL_MOVED(eptr))
+			lo_DisplayElement(context, eptr, base_x, base_y, x, y,
+							  width, height);
+	}
 }
 
 
 PRIVATE
 LO_Element *
-lo_search_element_list(MWContext *context, LO_Element *eptr, int32 x, int32 y)
+lo_search_element_list(MWContext *context, LO_Element *eptr, int32 x, int32 y,
+	Bool moved_only)
 {
 	(void)context;
 	while (eptr != NULL)
 	{
 		int32 width, height;
+
+		if (moved_only && !LO_REL_MOVED(eptr))
+		{
+			eptr = eptr->lo_any.next;
+			continue;
+		}
 
 		width = eptr->lo_any.width;
 		/*
@@ -152,13 +173,16 @@ lo_XYToCellElement(MWContext *context, lo_DocState *state,
 	LO_Element *eptr;
 	LO_Element *element;
 
+	/* position: relative's moved elements are on top: try them first */
 	eptr = cell->cell_list;
-	element = lo_search_element_list(context, eptr, x, y);
+	element = lo_search_element_list(context, eptr, x, y, TRUE);
+	if (element == NULL)
+		element = lo_search_element_list(context, eptr, x, y, FALSE);
 
 	if ((element == NULL)&&(check_float != FALSE))
 	{
 		eptr = cell->cell_float_list;
-		element = lo_search_element_list(context, eptr, x, y);
+		element = lo_search_element_list(context, eptr, x, y, FALSE);
 	}
 
 	if ((element != NULL)&&(element->type == LO_SUBDOC))

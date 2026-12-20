@@ -696,6 +696,221 @@ LO_ImplicitPop(MWContext *context, lo_DocState **state, PA_Tag *tag)
 
 }
 
+/*
+ * position: relative (CSS 2.1 9.4.3). The box is laid out as if static,
+ * then drawn shifted; the flow isn't touched. Elements get increasing
+ * ids, so an element's content is the id range from its start tag to
+ * its end. Each range belongs to the layout state the element opened in
+ * and is applied as that state flushes a line, before it's drawn. A
+ * table cell's content lives in its own state, so it moves with the
+ * cell (lo_ShiftCell) and is never shifted twice.
+ */
+struct lo_RelRange {
+	struct lo_RelRange *next;
+	lo_DocState *state;
+	int32 start, end;		/* ids [start, end); end is open until popped */
+	int32 dx, dy;
+};
+
+#define LO_REL_OPEN	0x7fffffffL
+
+/* the offset of one side, or FALSE for auto. Percentages of top and
+ * bottom need a containing block height, which isn't known while the
+ * flow is laid out, so they act as auto (CSS 2.1 9.3.2). */
+static Bool
+lo_rel_side(MWContext *context, lo_DocState *state, StyleStruct *style,
+			char *name, Bool vertical, int32 *out)
+{
+	char *str = STYLESTRUCT_GetString(style, name);
+	SS_Number *num;
+	Bool is_auto;
+
+	if (!str)
+		return FALSE;
+	is_auto = !strcasecomp(str, "auto");
+	XP_FREE(str);
+	if (is_auto)
+		return FALSE;
+	num = STYLESTRUCT_GetNumber(style, name);
+	if (!num)
+		return FALSE;
+	if (vertical && num->units && !XP_STRCMP(num->units, "%"))
+	{
+		STYLESTRUCT_FreeSSNumber(style, num);
+		return FALSE;
+	}
+	LO_AdjustSSUnits(num, name, context, state);
+	*out = vertical ? FEUNITS_Y((int32)num->value, context)
+					: FEUNITS_X((int32)num->value, context);
+	STYLESTRUCT_FreeSSNumber(style, num);
+	return TRUE;
+}
+
+void
+lo_BeginRelative(MWContext *context, lo_DocState *state, StyleStruct *style)
+{
+	lo_TopState *top_state = state->top_state;
+	struct lo_RelRange *r, *p;
+	int32 dx = 0, dy = 0, v, reach;
+
+	/* left wins over right, and top over bottom (left-to-right text) */
+	if (lo_rel_side(context, state, style, LEFT_STYLE, FALSE, &v))
+		dx = v;
+	else if (lo_rel_side(context, state, style, RIGHT_STYLE, FALSE, &v))
+		dx = -v;
+	if (lo_rel_side(context, state, style, TOP_STYLE, TRUE, &v))
+		dy = v;
+	else if (lo_rel_side(context, state, style, BOTTOM_STYLE, TRUE, &v))
+		dy = -v;
+
+	r = XP_NEW_ZAP(struct lo_RelRange);
+	if (!r)
+	{
+		top_state->out_of_memory = TRUE;
+		return;
+	}
+	r->state = state;
+	r->start = top_state->element_id;
+	r->end = LO_REL_OPEN;
+	r->dx = dx;
+	r->dy = dy;
+
+	/* nested offsets add up */
+	reach = 0;
+	for (p = top_state->rel_ranges; p; p = p->next)
+		if (p->state == state && p->end == LO_REL_OPEN)
+			reach += p->dy < 0 ? -p->dy : p->dy;
+	reach += dy < 0 ? -dy : dy;
+	if (reach > top_state->rel_reach)
+		top_state->rel_reach = reach;
+	if (dx != 0 || dy != 0)
+		top_state->rel_used = TRUE;
+
+	r->next = top_state->rel_ranges;
+	top_state->rel_ranges = r;
+	STYLESTRUCT_SetString(style, STYLE_NEED_TO_POP_RELATIVE, "1", 0);
+}
+
+/* close the newest open range: this state's if it has one (a box's
+ * table has closed by now, so this is the state the element opened in) */
+void
+lo_EndRelative(lo_DocState *state)
+{
+	struct lo_RelRange *r, *found = NULL;
+
+	for (r = state->top_state->rel_ranges; r; r = r->next)
+	{
+		if (r->end != LO_REL_OPEN)
+			continue;
+		if (r->state == state)
+		{
+			found = r;
+			break;
+		}
+		if (!found)
+			found = r;
+	}
+	if (found)
+		found->end = state->top_state->element_id;
+}
+
+/* the offset kept on a moved element, in edit_offset (see layout.h) */
+static int32
+lo_rel_pack(int32 dx, int32 dy)
+{
+	if (dx > 32767) dx = 32767;
+	if (dx < -32767) dx = -32767;
+	if (dy > 32767) dy = 32767;
+	if (dy < -32767) dy = -32767;
+	return (int32)(((uint32)(uint16)(int16)dx << 16) | (uint16)(int16)dy);
+}
+
+/* shift the line about to be flushed */
+void
+lo_ApplyRelative(MWContext *context, lo_DocState *state)
+{
+	struct lo_RelRange *r;
+	LO_Element *e;
+	LO_Element *first = state->line_list;
+	int32 first_x, first_y;
+
+	if (!first || !state->top_state->rel_used)
+		return;
+	first_x = first->lo_any.x;
+	first_y = first->lo_any.y;
+	for (e = state->line_list; e; e = e->lo_any.next)
+	{
+		int32 dx = 0, dy = 0;
+
+		for (r = state->top_state->rel_ranges; r; r = r->next)
+		{
+			if (r->state == state && e->lo_any.ele_id >= r->start &&
+				e->lo_any.ele_id < r->end)
+			{
+				dx += r->dx;
+				dy += r->dy;
+			}
+		}
+		if (dx == 0 && dy == 0)
+		{
+			/* a reflow: the element was moved when first laid out */
+			uint32 v = (uint32)e->lo_any.edit_offset;
+
+			if (v == 0)
+				continue;
+			dx = (int16)(uint16)(v >> 16);
+			dy = (int16)(uint16)(v & 0xffff);
+		}
+		e->lo_any.x += dx;
+		e->lo_any.y += dy;
+		e->lo_any.edit_offset = lo_rel_pack(dx, dy);
+		if (e->type == LO_CELL)
+			lo_ShiftCell((LO_CellStruct *)e, dx, dy);
+	}
+
+	/* Lines are found by their first element's y (lo_PointToLine's
+	 * binary search), so a line must not start with a moved element.
+	 * Put an invisible LO_DIV (a dummy that drawing and hit tests skip)
+	 * at the line's real position in front of it. */
+	if (first->lo_any.y != first_y)
+	{
+		LO_Element *anchor = lo_NewElement(context, state, LO_DIV,
+										   NULL, 0);
+
+		if (anchor)
+		{
+			XP_BZERO(anchor, sizeof(LO_DivStruct));
+			anchor->type = LO_DIV;
+			anchor->lo_any.ele_id = first->lo_any.ele_id;
+			anchor->lo_any.x = first_x;
+			anchor->lo_any.y = first_y;
+			anchor->lo_any.next = first;
+			first->lo_any.prev = anchor;
+			state->line_list = anchor;
+		}
+	}
+}
+
+/* drop the ranges of one state (it is being reset), or all of them */
+void
+lo_ForgetRelative(lo_TopState *top_state, lo_DocState *state)
+{
+	struct lo_RelRange **pp = &top_state->rel_ranges;
+
+	while (*pp)
+	{
+		struct lo_RelRange *r = *pp;
+
+		if (state == NULL || r->state == state)
+		{
+			*pp = r->next;
+			XP_DELETE(r);
+		}
+		else
+			pp = &r->next;
+	}
+}
+
 PUBLIC void
 LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state, 
 					  TagType tag_type, int32 index)
@@ -886,6 +1101,13 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	{
 		lo_PopStyleFont(*state, tag_type, XP_ATOI(property));
 		XP_FREE(property);
+	}
+
+	/* after the box's table has closed, so the cell moves with it */
+	if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_RELATIVE)) != NULL)
+	{
+		XP_FREE(property);
+		lo_EndRelative(*state);
 	}
 
 	if((property = STYLESTRUCT_GetString(top_style, 
