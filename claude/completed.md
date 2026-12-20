@@ -1546,6 +1546,24 @@ the plan, and open issues found along the way are listed in `plan.md`.
     warning-free; check.sh passes; upstream's `test_crypto all`,
     `test_x509` and `test_math` pass under ASan/UBSan with the 68k
     code paths.
+- **Step 2: trust anchors.** `network/ssl/tlsroots.c` holds the 113
+  roots of curl's extract of Mozilla's store (data as of 9 Dec 2026,
+  from curl's GitHub mirror, bagder/ca-bundle `d6e39ff`, as curl.se
+  wasn't reachable), as BearSSL trust anchors with each root's name as a
+  comment; `tlsroots.h` declares `NET_TLSRoots` and `NET_TLSRootCount`.
+  - `network/ssl/mkroots.sh [BUNDLE.pem]` regenerates it: it downloads
+    curl.se's `cacert.pem` and checks its SHA-256 (or takes a saved
+    bundle), builds BearSSL's `brssl` with the host's cc, runs `brssl
+    ta`, then builds `rootcheck.c` against the new file and verifies
+    every certificate in the bundle with BearSSL's X.509 checker. About
+    20 s.
+  - Roots: 74 RSA (2048 and 4096 bit), 39 EC (P-256, P-384, P-521);
+    none expires before 2028. 51 KB of constant data, which Retro68
+    puts in the data area, not a code segment.
+  - Tests: rootcheck passes, and fails (error 62, not trusted) with one
+    key byte changed; the file is warning-free with the Mac compiler,
+    our flags and `-fanalyzer`; a test app linked with it builds. Not in
+    the browser until the glue (step 4) uses it.
 
 ## Milestone 3: The modern web, readably
 

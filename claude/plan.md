@@ -83,7 +83,8 @@ from the first HTTPS load, not added afterwards. Order of work:
 1. BearSSL in the Mac build and the host harness, warning-free (analyzer
    and ASan/UBSan too), not position-independent on the Mac.
 2. Trust anchors: a C file from curl's root bundle (`brssl ta`), with a
-   script to regenerate it.
+   script to regenerate it (`network/ssl/mkroots.sh`; rerun it every few
+   months, as Mozilla adds and removes roots).
 3. Random pool and seed file; no entropy means no TLS. Time from
    `BR_USE_UNIX_TIME`.
 4. The netlib glue (record pump, SNI, name and date checks), first in
