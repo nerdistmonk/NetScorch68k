@@ -252,6 +252,8 @@ lo_SetDefaultFontAttr(lo_DocState *state, LO_TextAttr *tptr,
 	tptr->font_weight = 0;
 	tptr->letter_spacing = 0;
 	tptr->word_spacing = 0;
+	tptr->valign = LO_VALIGN_BASELINE;
+	tptr->valign_px = 0;
 }
 
 

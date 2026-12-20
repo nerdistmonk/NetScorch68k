@@ -1258,6 +1258,8 @@ lo_CopyTextAttr(LO_TextAttr *old_attr, LO_TextAttr *new_attr)
 	new_attr->font_weight = old_attr->font_weight;
 	new_attr->letter_spacing = old_attr->letter_spacing;
 	new_attr->word_spacing = old_attr->word_spacing;
+	new_attr->valign = old_attr->valign;
+	new_attr->valign_px = old_attr->valign_px;
 }
 
 
@@ -1296,7 +1298,9 @@ lo_FetchTextAttr(lo_DocState *state, LO_TextAttr *old_attr)
 			(attr_ptr->point_size == old_attr->point_size)&&
 			(attr_ptr->font_weight == old_attr->font_weight)&&
 			(attr_ptr->letter_spacing == old_attr->letter_spacing)&&
-			(attr_ptr->word_spacing == old_attr->word_spacing)
+			(attr_ptr->word_spacing == old_attr->word_spacing)&&
+			(attr_ptr->valign == old_attr->valign)&&
+			(attr_ptr->valign_px == old_attr->valign_px)
 #ifdef DOM
 			&& (state->in_span == FALSE)  /* Never reuse text attrs in SPANS */
 #endif		

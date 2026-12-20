@@ -7406,6 +7406,99 @@ lo_element_layer(LO_Element *tptr, int32 *border_width)
 	}
 }
 
+/* Moves a line's element down by dy (up if negative), with its layer
+ * or cell contents. */
+static void
+lo_shift_line_element(LO_Element *tptr, int32 dy)
+{
+	CL_Layer *layer;
+	int32 border_width;
+
+	if (dy == 0)
+		return;
+	tptr->lo_any.y_offset += dy;
+	if (tptr->type == LO_CELL)
+		lo_ShiftCell((LO_CellStruct *)tptr, 0, dy);
+	layer = lo_element_layer(tptr, &border_width);
+	if (layer)
+		CL_MoveLayer(layer,
+			tptr->lo_any.x + tptr->lo_any.x_offset + border_width,
+			tptr->lo_any.y + tptr->lo_any.y_offset + border_width);
+}
+
+/* CSS vertical-align on inline text (the text attribute's valign).
+ * Text sits on the line's baseline; this raises or lowers it, then
+ * grows the line to fit. top and bottom then go to the line's edges.
+ */
+static void
+lo_apply_vertical_align(lo_DocState *state)
+{
+	LO_Element *tptr;
+	int32 min_top = 0, max_bottom = state->line_height;
+	Bool any = FALSE;
+
+	if (state->cur_ele_type == LO_SUBDOC || state->line_list == NULL)
+		return;
+	for (tptr = state->line_list; tptr != NULL; tptr = tptr->lo_any.next)
+	{
+		LO_TextAttr *a;
+		int32 ascent, descent, raise;
+
+		if (tptr->type != LO_TEXT || !(a = tptr->lo_text.text_attr)
+		    || a->valign == LO_VALIGN_BASELINE)
+			continue;
+		any = TRUE;
+		ascent = state->baseline - tptr->lo_any.y_offset;
+		descent = tptr->lo_any.height - ascent;
+		switch (a->valign)
+		{
+		case LO_VALIGN_SHIFT:
+			raise = a->valign_px;
+			break;
+		case LO_VALIGN_TEXTTOP:
+			raise = a->valign_px - ascent;
+			break;
+		case LO_VALIGN_TEXTBOTTOM:
+			raise = descent - a->valign_px;
+			break;
+		case LO_VALIGN_MIDDLE:
+			raise = a->valign_px - (ascent - descent) / 2;
+			break;
+		default:
+			raise = 0;
+			break;
+		}
+		lo_shift_line_element(tptr, -raise);
+		if (tptr->lo_any.y_offset < min_top)
+			min_top = tptr->lo_any.y_offset;
+		if (tptr->lo_any.y_offset + tptr->lo_any.height > max_bottom)
+			max_bottom = tptr->lo_any.y_offset + tptr->lo_any.height;
+	}
+	if (!any)
+		return;
+	if (min_top < 0)
+	{
+		for (tptr = state->line_list; tptr != NULL; tptr = tptr->lo_any.next)
+			lo_shift_line_element(tptr, -min_top);
+		state->baseline -= min_top;
+		max_bottom -= min_top;
+	}
+	if (max_bottom > state->line_height)
+		state->line_height = max_bottom;
+	for (tptr = state->line_list; tptr != NULL; tptr = tptr->lo_any.next)
+	{
+		LO_TextAttr *a;
+
+		if (tptr->type != LO_TEXT || !(a = tptr->lo_text.text_attr))
+			continue;
+		if (a->valign == LO_VALIGN_TOP)
+			lo_shift_line_element(tptr, -tptr->lo_any.y_offset);
+		else if (a->valign == LO_VALIGN_BOTTOM)
+			lo_shift_line_element(tptr, state->line_height
+				- tptr->lo_any.height - tptr->lo_any.y_offset);
+	}
+}
+
 /* CSS line-height: the line box is the content's height plus the
  * leading, half above and half below, so the line's elements move down
  * by half and the line grows by all of it.
@@ -7424,19 +7517,7 @@ lo_apply_leading(lo_DocState *state)
 		leading = 1 - state->line_height;
 	half = leading / 2;
 	for (tptr = state->line_list; tptr != NULL; tptr = tptr->lo_any.next)
-	{
-		CL_Layer *layer;
-		int32 border_width;
-
-		tptr->lo_any.y_offset += half;
-		if (tptr->type == LO_CELL)
-			lo_ShiftCell((LO_CellStruct *)tptr, 0, half);
-		layer = lo_element_layer(tptr, &border_width);
-		if (layer)
-			CL_MoveLayer(layer,
-				tptr->lo_any.x + tptr->lo_any.x_offset + border_width,
-				tptr->lo_any.y + tptr->lo_any.y_offset + border_width);
-	}
+		lo_shift_line_element(tptr, half);
 	state->baseline += half;
 	state->line_height += leading;
 }
@@ -7592,6 +7673,7 @@ void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 	}
     }
 
+  lo_apply_vertical_align(state);
   lo_apply_leading(state);
 }
 

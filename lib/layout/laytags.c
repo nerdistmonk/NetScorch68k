@@ -3286,34 +3286,12 @@ lo_get_text_spacing(MWContext *context, lo_DocState *state,
 	return TRUE;
 }
 
-/* Inherited like the other font properties, so it rides on the text
- * attributes. Replaces the font just pushed, or pushes one. */
+/* Makes attr the element's font: replaces the one it already pushed,
+ * or pushes it. */
 static void
-lo_set_text_spacing(MWContext *context, lo_DocState *state,
-					StyleStruct *style_struct, XP_Bool pushed)
+lo_use_style_font(lo_DocState *state, StyleStruct *style_struct,
+				  LO_TextAttr *attr, XP_Bool pushed)
 {
-	LO_TextAttr *cur, *attr;
-	LO_TextAttr tmp_attr;
-	int16 letter, word;
-	Bool set;
-
-	if(!state->font_stack || !state->font_stack->text_attr)
-		return;
-	cur = state->font_stack->text_attr;
-	letter = cur->letter_spacing;
-	word = cur->word_spacing;
-	set = lo_get_text_spacing(context, state, style_struct,
-							  LETTERSPACING_STYLE, &letter);
-	set = lo_get_text_spacing(context, state, style_struct,
-							  WORDSPACING_STYLE, &word) || set;
-	if(!set || (letter == cur->letter_spacing && word == cur->word_spacing))
-		return;
-	lo_CopyTextAttr(cur, &tmp_attr);
-	tmp_attr.letter_spacing = letter;
-	tmp_attr.word_spacing = word;
-	attr = lo_FetchTextAttr(state, &tmp_attr);
-	if(!attr)
-		return;
 	if(pushed)
 	{
 		state->font_stack->text_attr = attr;
@@ -3323,6 +3301,194 @@ lo_set_text_spacing(MWContext *context, lo_DocState *state,
 		lo_PushFont(state, P_UNKNOWN, attr);
 		STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_FONT, "1", 0);
 	}
+}
+
+/* Inherited like the other font properties, so it rides on the text
+ * attributes. Returns TRUE if the element now has its own font. */
+static XP_Bool
+lo_set_text_spacing(MWContext *context, lo_DocState *state,
+					StyleStruct *style_struct, XP_Bool pushed)
+{
+	LO_TextAttr *cur, *attr;
+	LO_TextAttr tmp_attr;
+	int16 letter, word;
+	Bool set;
+
+	if(!state->font_stack || !state->font_stack->text_attr)
+		return pushed;
+	cur = state->font_stack->text_attr;
+	letter = cur->letter_spacing;
+	word = cur->word_spacing;
+	set = lo_get_text_spacing(context, state, style_struct,
+							  LETTERSPACING_STYLE, &letter);
+	set = lo_get_text_spacing(context, state, style_struct,
+							  WORDSPACING_STYLE, &word) || set;
+	if(!set || (letter == cur->letter_spacing && word == cur->word_spacing))
+		return pushed;
+	lo_CopyTextAttr(cur, &tmp_attr);
+	tmp_attr.letter_spacing = letter;
+	tmp_attr.word_spacing = word;
+	attr = lo_FetchTextAttr(state, &tmp_attr);
+	if(!attr)
+		return pushed;
+	lo_use_style_font(state, style_struct, attr, pushed);
+	return TRUE;
+}
+
+/* An element CSS lays out inline, so vertical-align applies to it.
+ * HTML's SUB and SUP keep their own handling. */
+static Bool
+lo_is_inline_box(StyleStruct *style_struct, PA_Tag *tag)
+{
+	char *display = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE);
+	Bool rv;
+
+	if(display)
+	{
+		rv = !strcasecomp(display, "inline");
+		XP_FREE(display);
+		return rv;
+	}
+	switch(tag->type)
+	{
+		case P_SPAN: case P_ANCHOR: case P_BOLD: case P_ITALIC:
+		case P_EMPHASIZED: case P_STRONG: case P_CODE: case P_SAMPLE:
+		case P_KEYBOARD: case P_VARIABLE: case P_CITATION: case P_FIXED:
+		case P_FONT: case P_BLINK: case P_BIG: case P_SMALL:
+		case P_STRIKE: case P_STRIKEOUT: case P_UNDERLINE:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
+/* The font metrics of a text attribute. */
+static void
+lo_attr_metrics(MWContext *context, LO_TextAttr *attr, LO_TextInfo *info)
+{
+	LO_TextStruct tmp_text;
+	PA_Block buff;
+	char *str;
+
+	XP_MEMSET(info, 0, sizeof(*info));
+	buff = PA_ALLOC(1);
+	if(buff == NULL)
+		return;
+	XP_MEMSET(&tmp_text, 0, sizeof(tmp_text));
+	PA_LOCK(str, char *, buff);
+	str[0] = 'x';
+	PA_UNLOCK(buff);
+	tmp_text.text = buff;
+	tmp_text.text_len = 1;
+	tmp_text.text_attr = attr;
+	FE_GetTextInfo(context, &tmp_text, info);
+	PA_FREE(buff);
+}
+
+/* CSS vertical-align on inline text, carried on the text attributes
+ * (LO_VALIGN_*) and applied as each line is finished (layout.c
+ * lo_apply_vertical_align). parent is the font around the element.
+ * Not inherited: a block inside resets it. */
+static void
+lo_set_vertical_align(MWContext *context, lo_DocState *state,
+					  StyleStruct *style_struct, PA_Tag *tag,
+					  LO_TextAttr *parent, XP_Bool pushed)
+{
+	LO_TextAttr *cur, *attr;
+	LO_TextAttr tmp_attr;
+	LO_TextInfo pinfo, info;
+	char *value;
+	int16 mode = LO_VALIGN_BASELINE, px = 0;
+
+	if(!state->font_stack || !(cur = state->font_stack->text_attr))
+		return;
+	value = STYLESTRUCT_GetString(style_struct, VERTICAL_ALIGN_STYLE);
+	if(!value || !parent || !lo_is_inline_box(style_struct, tag))
+	{
+		XP_FREEIF(value);
+		if(cur->valign == LO_VALIGN_BASELINE
+		   || lo_is_inline_box(style_struct, tag))
+			return;
+		/* a block or other box inside a raised span starts level */
+		mode = LO_VALIGN_BASELINE;
+	}
+	else
+	{
+		double v = 0;
+
+		lo_attr_metrics(context, parent, &pinfo);
+		lo_attr_metrics(context, cur, &info);
+		if(!strcasecomp(value, "sub"))
+		{
+			mode = LO_VALIGN_SHIFT;
+			v = -(pinfo.ascent + pinfo.descent) / 5.0;
+		}
+		else if(!strcasecomp(value, "super"))
+		{
+			mode = LO_VALIGN_SHIFT;
+			v = (pinfo.ascent + pinfo.descent) / 3.0;
+		}
+		else if(!strcasecomp(value, "text-top"))
+		{
+			mode = LO_VALIGN_TEXTTOP;
+			v = pinfo.ascent;
+		}
+		else if(!strcasecomp(value, "text-bottom"))
+		{
+			mode = LO_VALIGN_TEXTBOTTOM;
+			v = pinfo.descent;
+		}
+		else if(!strcasecomp(value, "middle"))
+		{
+			/* half the parent's x-height, taken as half its ascent */
+			mode = LO_VALIGN_MIDDLE;
+			v = pinfo.ascent / 4.0;
+		}
+		else if(!strcasecomp(value, "top"))
+			mode = LO_VALIGN_TOP;
+		else if(!strcasecomp(value, "bottom"))
+			mode = LO_VALIGN_BOTTOM;
+		else if(strcasecomp(value, "baseline"))
+		{
+			SS_Number *num = STYLESTRUCT_GetNumber(style_struct,
+												   VERTICAL_ALIGN_STYLE);
+			int32 own_h = info.ascent + info.descent;
+
+			if(num && num->units)
+			{
+				mode = LO_VALIGN_SHIFT;
+				/* em, ex and % are of the element's own font and
+				 * line height */
+				if(!strncasecomp(num->units, "em", 2))
+					v = num->value * own_h;
+				else if(!strncasecomp(num->units, "ex", 2))
+					v = num->value * own_h / 2;
+				else if(!XP_STRCMP(num->units, "%"))
+					v = num->value / 100.0 * (state->line_height_stack
+						? state->line_height_stack->height : own_h);
+				else
+				{
+					LO_AdjustSSUnits(num, VERTICAL_ALIGN_STYLE, context, state);
+					v = num->value;
+				}
+			}
+			STYLESTRUCT_FreeSSNumber(style_struct, num);
+		}
+		XP_FREE(value);
+		if(v > 1000.0)
+			v = 1000.0;
+		else if(v < -1000.0)
+			v = -1000.0;
+		px = (int16)(v < 0 ? v - 0.5 : v + 0.5);
+	}
+	if(mode == cur->valign && px == cur->valign_px)
+		return;
+	lo_CopyTextAttr(cur, &tmp_attr);
+	tmp_attr.valign = mode;
+	tmp_attr.valign_px = px;
+	attr = lo_FetchTextAttr(state, &tmp_attr);
+	if(attr)
+		lo_use_style_font(state, style_struct, attr, pushed);
 }
 
 PRIVATE
@@ -3338,10 +3504,12 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 	LO_TextAttr *attr;
 	LO_TextAttr tmp_attr;
 	XP_Bool push_font = FALSE;
+	LO_TextAttr *parent_attr;
 
 	if(!style_struct || !state)
 		return;
 
+	parent_attr = state->font_stack ? state->font_stack->text_attr : NULL;
 	if(state->font_stack)
     {
         lo_CopyTextAttr(state->font_stack->text_attr, &tmp_attr);
@@ -3606,7 +3774,9 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 		STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_FONT, "1", 0);
 	}
 
-	lo_set_text_spacing(context, state, style_struct, push_font);
+	push_font = lo_set_text_spacing(context, state, style_struct, push_font);
+	lo_set_vertical_align(context, state, style_struct, tag, parent_attr,
+						  push_font);
 }
 
 static SS_Number *
@@ -3695,6 +3865,17 @@ lo_is_block_box(StyleStruct *style_struct, PA_Tag *tag)
 		default:
 			return FALSE;
 	}
+}
+
+/* TRUE if the property's value is "auto" */
+PRIVATE Bool
+lo_style_is_auto(StyleStruct *style_struct, char *name)
+{
+	char *value = STYLESTRUCT_GetString(style_struct, name);
+	Bool rv = value && !strcasecomp(value, "auto");
+
+	XP_FREEIF(value);
+	return rv;
 }
 
 /* a border width in pixels, 0 if unset */
@@ -3815,6 +3996,15 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	if(right_margin && right_margin->value > 0)
 		right_margin_offset = (int32)right_margin->value;
 
+	/* the body's margins replace the page's built-in ones */
+	if(tag->type == P_BODY)
+	{
+		if(left_margin)
+			left_margin_offset = (int32)left_margin->value - state->win_left;
+		if(right_margin)
+			right_margin_offset = (int32)right_margin->value - state->win_right;
+	}
+
 	left_padding   = STYLESTRUCT_GetNumber(style_struct, LEFTPADDING_STYLE);
 	LO_AdjustSSUnits(left_padding, LEFTPADDING_STYLE, context, state);
 
@@ -3908,6 +4098,33 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			right_margin_offset += (int32)right_padding->value;
 	}
 
+
+	/* margin: auto on a block with a width: both auto centres it, a
+	 * left auto pushes it right. right_margin 5000 is the min-width
+	 * pass, where the space isn't known.
+	 */
+	if(text_width && text_width->value >= 0 && !align_value
+	   && state->right_margin != 5000
+	   && lo_is_block_box(style_struct, tag)
+	   && lo_style_is_auto(style_struct, LEFTMARGIN_STYLE))
+	{
+		Bool auto_right = lo_style_is_auto(style_struct, RIGHTMARGIN_STYLE);
+		int32 outer = (int32)text_width->value;
+		int32 free_space;
+
+		if(left_padding && left_padding->value > 0)
+			outer += (int32)left_padding->value;
+		if(right_padding && right_padding->value > 0)
+			outer += (int32)right_padding->value;
+		if(use_table_for_box)
+			outer += lo_border_px(borderleftwidth_value, borderwidth_value)
+			       + lo_border_px(borderrightwidth_value, borderwidth_value);
+		free_space = state->right_margin - state->left_margin - outer;
+		if(!auto_right && right_margin && right_margin->value > 0)
+			free_space -= (int32)right_margin->value;
+		if(free_space > 0)
+			left_margin_offset += auto_right ? free_space / 2 : free_space;
+	}
 
 	if(left_margin_offset || right_margin_offset || (text_width && !use_table_for_box))
 	{
@@ -4013,8 +4230,18 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			)
 		{
 			int32 prev_line_dist = lo_calc_distance_to_bottom_of_prev_line(state);
+			int32 top_px = FEUNITS_Y((int32)top_margin->value, context);
 
-			move_size = FEUNITS_Y((int32)top_margin->value, context) - prev_line_dist;
+			/* collapse with the gap already below the previous line
+			 * (its bottom margin): the larger positive margin wins; a
+			 * negative one is added to it
+			 */
+			if(tag->type == P_BODY && !state->end_last_line)
+				move_size = top_px - state->win_top;
+			else if(top_px >= 0)
+				move_size = top_px > prev_line_dist ? top_px - prev_line_dist : 0;
+			else
+				move_size = top_px;
 
 #ifndef ALLOW_NEG_MARGINS
 			if(move_size > 0)

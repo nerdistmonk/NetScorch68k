@@ -185,11 +185,15 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 		}
 		else 
 		{
-			/* all other percentage values are relative to the width */
-			if(!state->width)
-				number->value *= state->win_width/100; 
-			else
-				number->value *= state->width/100; 
+			/* all other percentages are of the containing block's
+			 * width: the space between the current margins. 5000 is
+			 * the min-width pass, where it isn't known.
+			 */
+			int32 cb_width = state->right_margin - state->left_margin;
+
+			if(cb_width <= 0 || state->right_margin >= 5000)
+				cb_width = state->win_width;
+			number->value = number->value * (double)cb_width / 100.0;
 		}
 	}
 	else if(units == REL)

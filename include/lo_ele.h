@@ -156,6 +156,17 @@
 #define	LO_ATTR_LAYER_BACKDROP       0x00100000
 #define LO_ATTR_OVERLINE    0x00200000
 
+/* LO_TextAttr valign, CSS vertical-align on inline text. valign_px is
+ * the raise for SHIFT (sub, super, lengths), else the parent font's
+ * ascent (TEXTTOP), descent (TEXTBOTTOM) or half x-height (MIDDLE). */
+#define LO_VALIGN_BASELINE   0
+#define LO_VALIGN_SHIFT      1
+#define LO_VALIGN_TEXTTOP    2
+#define LO_VALIGN_TEXTBOTTOM 3
+#define LO_VALIGN_MIDDLE     4
+#define LO_VALIGN_TOP        5
+#define LO_VALIGN_BOTTOM     6
+
 /*
  * Different bullet types.   The front end should only ever see
  *  bullets of type BULLET_ROUND and BULLET_SQUARE
@@ -286,6 +297,8 @@ struct LO_TextAttr_struct {
     uint16 font_weight;  /* 100, 200, ... 900 */
     int16 letter_spacing; /* CSS extra pixels after each character */
     int16 word_spacing;   /* CSS extra pixels per space */
+    int16 valign;         /* CSS vertical-align, LO_VALIGN_* */
+    int16 valign_px;      /* its pixels; see LO_VALIGN_* */
     void *FE_Data;     /* For the front end to store font IDs */
     struct LO_TextAttr_struct *next; /* to chain in hash table */
     int16 charset;

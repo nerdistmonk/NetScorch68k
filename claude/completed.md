@@ -1637,3 +1637,33 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Tests: build and analyzer warning-free; host tests pass;
     `css1/4-text.html` items 1-4 checked in the emulator; selectors,
     fonts, colour and index pages unchanged.
+- CSS Stage 2: margins.
+  - Vertical margins collapse: a top margin meeting the previous
+    block's bottom margin takes the larger; a negative one is added
+    (`laytags.c`). Before, the top margin replaced the bottom one.
+  - `margin-left: auto` on a block with a width centres it (both auto)
+    or pushes it right (left only).
+  - Percentages (margins, padding, width, text-indent) are of the
+    containing block (the space between the current margins); before
+    they used the element in progress, with integer division
+    (`laystyle.c` LO_AdjustSSUnits).
+  - `body` margins replace the page's built-in 8px margin instead of
+    adding to it.
+  - Tests: build and analyzer warning-free; host tests pass;
+    `css1/5-box.html` (boxes 3, 4, 5, 20) plus probe pages for
+    collapsing, auto margins and body margins 0 and 30 checked in the
+    emulator; selectors, layout and index pages unchanged.
+- CSS Stage 2: vertical-align on inline text.
+  - The text attributes carry a mode and pixels (`LO_VALIGN_*` in
+    `lo_ele.h`), set for inline elements (`laytags.c`
+    lo_set_vertical_align, using the parent font's metrics); a block
+    inside resets it. HTML SUB and SUP keep their own handling; images
+    and table cells already had theirs.
+  - When a line is finished, `layout.c` lo_apply_vertical_align raises
+    or lowers each text element (sub, super, lengths, %, text-top,
+    text-bottom, middle), grows the line to fit, then puts top and
+    bottom at the line's edges. Line-height leading is added after.
+  - Tests: build and analyzer warning-free; host tests pass;
+    `css1/4-text.html` item 5 plus a probe page (12px spans in 36px
+    text, every mode) checked in the emulator; selectors, layout and
+    index pages unchanged.
