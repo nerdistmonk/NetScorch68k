@@ -58,6 +58,9 @@ list(APPEND NET_SRC ${S}/network/ssl/tlsio.c ${S}/network/ssl/tlspage.c
 list(REMOVE_ITEM NET_SRC ${S}/network/main/mkinit.c)
 # Netscape's 1998 site crawler: nothing calls it.
 list(FILTER NET_SRC EXCLUDE REGEX "/network/main/(crawler|pagescan|robotxt|htmparse)\\.c$")
+# Proxy auto-config and cookie filter scripts need JavaScript, which
+# NetScorch doesn't have; mknojs.c stands in for them.
+list(FILTER NET_SRC EXCLUDE REGEX "/network/main/(jscookie|mkautocf|jsautocf)\\.c$")
 file(GLOB DS_SRC ${S}/nsprpub/lib/ds/*.c ${S}/nsprpub/lib/libc/src/*.c)
 # plevent.c needs NSPR internals (event queues); netlib doesn't use it.
 list(REMOVE_ITEM DS_SRC ${S}/nsprpub/lib/ds/plevent.c)

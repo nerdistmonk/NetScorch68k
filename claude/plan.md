@@ -18,7 +18,7 @@ HTTPS, with no proxy or helper computer.
 - It ships as a downloadable app with a Read Me.
 
 Not in 1.0: mail, news, the editor and Java (none are in this source), and
-plugins.
+plugins. JavaScript is never planned (`unimplemented.md`).
 
 ## Target machines
 
@@ -41,7 +41,12 @@ plugins.
   elements (`qdfe.c`), images (`qdimg.c`), and the glue the engine expects
   from a Mac front end.
 - **Netscape's engine**, used as is where possible: parser, layout, style,
-  netlib (HTTP, cache, cookies), the image library, JavaScript, prefs.
+  netlib (HTTP, cache, cookies), the image library, prefs. Netscape's
+  JavaScript (`js/src`, `lib/libmocha`, `modules/libhook`) isn't built
+  (561 KB off the app): `cmd/macfe68k/nojs.c` and
+  `network/main/mknojs.c` stand in for its entry points, doing what
+  Netscape did with JavaScript off, and `prefapi.c` reads the prefs
+  scripts with its own small parser.
 - **NSPR**: threads, files, and sockets over Open Transport.
 - **TLS**: BearSSL under netlib's HTTPS hooks (`network/ssl`).
   Netscape's own security code isn't in this source.
@@ -214,39 +219,22 @@ done (see `completed.md`). What's left out on purpose, and why, is in
 `unimplemented.md`. A large sheet is slow on the IIci
 (Bootstrap 3's 146 KB takes 7.3 s to parse); left as is.
 
-### 4. JavaScript
+### 4. Working without JavaScript
 
-- Start the JavaScript runtime (mocha) and turn `javascript.enabled` on.
-- Scripts that fail must not crash or hang the browser; limit run time.
-- `document.cookie`. Netlib ignores `HttpOnly` today, so scripts would see
-  those cookies too; hide them from scripts.
-- Controls outside a FORM sit in an implicit form (`implicit` in
-  `lo_FormData`) that isn't reflected, so scripts can't reach them yet.
-  Reflect them as form-less elements, and keep implicit forms out of
-  `document.forms` (`LO_EnumerateForms` and friends count every
-  `lo_FormData` today).
+NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
+"JavaScript"). The work here is making pages read well with scripts off:
 
-**Exit test:** the JavaScript pages on the test list work, and a page with a
-runaway script can be stopped.
+- `NOSCRIPT` content shows (seen in the emulator), and inline scripts,
+  `onload` and `onclick` don't run.
+- `javascript:` links and buttons do nothing quietly: no error alert,
+  no blank page. Not yet: a `javascript:` link shows "This Location
+  (URL) is not recognized" (the same before the engine was removed).
+- Scripts and handlers in a page are skipped without cost. Already so
+  for `<script src>`: nothing is fetched (seen in the emulator).
 
-**Then, upgrade path** (in order, each step only once the previous one works):
-
-1. **SpiderMonkey 1.5 engine.** Our `js/src` (JavaScript 1.3) is its direct
-   ancestor. 1.5 implements ECMAScript 3: `try`/`catch`/`throw`, Perl-style
-   regular expressions, proper `Error` objects and standard `Array` methods.
-   Its C API is mostly the same `JS_*` API libmocha calls (about 1,050 calls
-   in 25 files), so the glue needs adjusting, not rewriting. Source: the
-   Mozilla Suite 1.x era or Classilla trees.
-2. **`document.getElementById`** in libmocha. Layout must record each
-   element's `id`; today it tracks only names, anchors and layers.
-3. **`addEventListener`**, mapped onto the existing `onclick`/`onload`
-   handler slots.
-
-Not planned: ES5/ES6 syntax (`let`, arrow functions, classes, promises),
-`innerHTML` or a full element tree, or swapping in QuickJS. Each means a new
-engine or a new DOM, and elinks68k shows QuickJS with libdom is too slow and
-too large for a IIci (233 s for one scripted page, 32 MB asked for). A small
-`JSON` object written in JavaScript is a possible add-on.
+**Exit test:** pages on the test list that offer a no-script version
+(Wikipedia, news sites) read properly, and `javascript:` links do
+nothing.
 
 ### 5. Release 1.0
 
@@ -264,7 +252,7 @@ test list.
 - `claude/testpages/`: local pages for each feature, served to the emulator.
 - **The site test list** (to write after milestone 2): real HTTPS sites,
   mostly text-heavy (e.g. Wikipedia's mobile pages), chosen to cover tables,
-  forms, logins, images and JavaScript, plus bad-certificate test sites.
+  forms, logins, images and no-script fallbacks, plus bad-certificate test sites.
 - Every fix is confirmed in the emulator before and after.
 - **DNS answers** can't be tested directly here: the sandbox intercepts
   all UDP to port 53, and the guest has no internet. What worked: run

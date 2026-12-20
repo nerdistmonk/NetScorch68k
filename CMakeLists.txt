@@ -76,10 +76,12 @@ target_include_directories(bearssl PUBLIC ${S}/modules/bearssl/inc PRIVATE ${S}/
 target_compile_options(bearssl PRIVATE -m68020 -msoft-float -O2 -std=gnu99 ${WARN})
 target_compile_definitions(bearssl PRIVATE BR_USE_UNIX_TIME=0)
 
-# The browser engine: parser, layout, style, network, images, JavaScript, prefs.
-set(ENGINE_DIRS cmd/stubfe dbm/src jpeg js/src lib/htmldlgs lib/layout lib/libi18n
-	lib/liblayer/src lib/libmisc lib/libmocha lib/libparse lib/libstyle
-	lib/mac/Misc lib/xp modules/libhook/src modules/libimg/src modules/libpref/src
+# The browser engine: parser, layout, style, network, images, prefs. There
+# is no JavaScript: js/src, lib/libmocha and modules/libhook aren't built,
+# and nojs.c and mknojs.c stand in for what the rest of the engine called.
+set(ENGINE_DIRS cmd/stubfe dbm/src jpeg lib/htmldlgs lib/layout lib/libi18n
+	lib/liblayer/src lib/libmisc lib/libparse lib/libstyle
+	lib/mac/Misc lib/xp modules/libimg/src modules/libpref/src
 	modules/libutil/src modules/security/freenav network/cache network/cnvts
 	network/main network/protocol/file network/protocol/gopher network/protocol/ftp network/protocol/http)
 set(ENGINE_SRC)
@@ -95,8 +97,10 @@ list(FILTER ENGINE_SRC EXCLUDE REGEX "/network/main/(crawler|pagescan|robotxt|ht
 list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/libmisc/(dirprefs|hotlist|bkmutils)\\.c$")
 list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/layout/layinfo\\.c$")
 list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/xp/(xp_wrap|xp_sec)\\.c$")
+# Proxy auto-config and cookie filter scripts, which need JavaScript.
+list(FILTER ENGINE_SRC EXCLUDE REGEX "/network/main/(jscookie|mkautocf|jsautocf)\\.c$")
 add_library(engine STATIC ${ENGINE_SRC}
-	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/mochastubs.c
+	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/nojs.c
 	${FE}/posix68k.c ${FE}/prefs68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/rand68k.c ${FE}/trust68k.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
 	${FE}/xpfile68k.c ${FE}/xpstr68k.c
 	${S}/network/ssl/tlsio.c ${S}/network/ssl/tlspage.c

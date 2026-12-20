@@ -77,14 +77,11 @@ PREF_ReadLIJSFile(char *filename);
 PR_EXTERN(int) 
 PREF_Init(char *filename);
 
-PR_EXTERN(int)
-PREF_GetConfigContext(JSContext **js_context);
-
-PR_EXTERN(int)
-PREF_GetGlobalConfigObject(JSObject **js_object);
-
-PR_EXTERN(int)
-PREF_GetPrefConfigObject(JSObject **js_object);
+/* If the user prefs file that PREF_Init read has an error, so none of it
+ * was applied, sets *line (0 if the file couldn't be read at all) and
+ * *error (a short description) and returns TRUE. */
+PR_EXTERN(XP_Bool)
+PREF_UserPrefsError(int *line, const char **error);
 
 /*
 // Cleanup should be called at program exit to free the 

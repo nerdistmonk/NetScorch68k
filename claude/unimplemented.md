@@ -39,6 +39,22 @@ left out:
 
 ## Other standards
 
+- **JavaScript**: NetScorch is a no-JavaScript browser. Sites that need
+  scripts send megabytes of modern (ES2015 and later) code that
+  Netscape's JavaScript 1.3 engine, or even SpiderMonkey 1.5, can't
+  parse, and a 68030 or 68040 couldn't run it in useful time anyway:
+  elinks68k tried QuickJS with libdom and took 233 s for one scripted
+  page, asking for 32 MB. Sites that work without scripts (Wikipedia,
+  news sites) work better with none than with half-run ones, and
+  scripts would cost memory, crashes and security risk. The engine
+  (`js/src`, `lib/libmocha`, `modules/libhook`) stays in the tree but
+  isn't built; `NOSCRIPT` content shows instead. Two features that ran
+  on it go with it:
+  - **Proxy auto-config (PAC)**: a `.pac` file is a JavaScript
+    function. Only manual proxies work (`network.proxy.type` 1).
+  - **JavaScript cookie filters** (`network.cookie.filterName`, a
+    Netscape extension): cookies follow the normal cookie prefs.
+
 - **KEYGEN** (Netscape, then HTML5): a form control that generated a
   key pair and submitted the public key, for client certificates. The
   HTML Living Standard removed it and no current browser supports it;

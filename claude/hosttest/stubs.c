@@ -393,18 +393,6 @@ int PREF_CopyConfigString(const char *obj_name, char **return_buffer)
 	return PREF_ERROR;
 }
 
-int PREF_GetConfigContext(JSContext **js_context)
-{
-	*js_context = NULL;
-	return PREF_ERROR;
-}
-
-int PREF_GetGlobalConfigObject(JSObject **js_object)
-{
-	*js_object = NULL;
-	return PREF_ERROR;
-}
-
 /* The context, and alerts */
 
 static void cx_alert(MWContext *cx, const char *msg)
@@ -502,7 +490,7 @@ JSBool ET_PostMessageBox(MWContext *context, char *szMessage, JSBool bConfirm)
 	return JS_TRUE;
 }
 
-/* As cmd/macfe68k/mochastubs.c. */
+/* As cmd/macfe68k/nojs.c. */
 const char *LM_SkipWysiwygURLPrefix(const char *url_string)
 {
 	return url_string;

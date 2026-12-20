@@ -224,9 +224,9 @@ a new one somewhere else nearby.
   run (`bar<img>baz`, `bar<nobr>...</nobr>baz`) moves as a unit, and
   there must be no blank line between "4:" and its run. `#c4` jumps to
   the lower cases.
-- `jsevent.html` (milestone 4, once JavaScript runs): clicking sets
-  `event.type` in a handler; the page must then show "before 0 after 0"
-  (the modifiers must not change).
+- `jsevent.html`: for JavaScript, which isn't built
+  (`unimplemented.md`); kept as a page with handlers to load: clicking
+  Test must do nothing.
 - `http://10.0.2.2:1/`: port 1 is blocked by netlib, so it should show the
   "access to the port number given has been disabled" alert.
 
@@ -495,8 +495,8 @@ certificates name hosts). By hand:
   memory cache serves even a `no-cache` page to it, as for a redraw. Put
   another page between to test caching as a link would.
 - **Preferences:** the defaults come from the same scripts the Mac build
-  embeds (`modules/libpref/src`), with JavaScript off; `-p` overrides one
-  (a JavaScript literal: `-p 'browser.cache.disk_cache_size=0'`).
+  embeds (`modules/libpref/src`); `-p` overrides one (written as in a
+  prefs file: `-p 'browser.cache.disk_cache_size=0'`).
 - **Debugging:** `NETHOST_LOG=1` prints netlib's trace. It is a normal
   Linux program, so gdb, ASan and UBSan work on netlib directly. For a
   leak check, build it with ASan in its own folder and run the cases
@@ -519,7 +519,7 @@ certificates name hosts). By hand:
 What it can't show:
 - **Anything the Mac does:** Open Transport timing, Mac file names (the
   cache uses `xp_file.c`'s Unix names), memory limits, drawing, the parser
-  and layout (pages go to a byte-counting sink), images, JavaScript.
+  and layout (pages go to a byte-counting sink), images.
 - **`XP_UNIX` code:** netlib's `XP_UNIX` code is built in. After the first
   DNS failure it shows a "hosts are unknown" warning the Mac never does.
 - **Stubs that abort:** entry points in `unused.c` abort with their name.
@@ -622,8 +622,19 @@ failed check.
 **The source**
 - There is no `lib/libnet`; networking is `network/main`, `network/cache`,
   `network/protocol/*` and `network/cnvts`.
-- The client JS engine is `js/src`, not `js/ref`. Its `pr*.c` files
-  duplicate NSPR's and are left out, except `prmjtime.c`.
+- The JavaScript engine (`js/src`, `lib/libmocha`, `modules/libhook`)
+  isn't built. `cmd/macfe68k/nojs.c` (the `LM_`, `ET_` and `HK_`
+  entry points) and `network/main/mknojs.c` (PAC and the cookie filter)
+  stand in for it; the host harness uses the same.
+- Prefs files and the default prefs scripts are read by a small parser
+  in `prefapi.c` (`pref_ReadScript`), not JavaScript. It takes calls to
+  the pref functions with string, integer and boolean arguments
+  (strings may be joined with `+`), `//` and `/* */` comments, and CR,
+  LF or CRLF line ends; other statements are skipped. Integers are
+  32-bit; a number with a fraction is ignored. A file with an error
+  applies nothing. A broken user prefs file isn't overwritten, and once
+  the first window is up an alert gives its error line
+  (`PREF_UserPrefsError`, `check_prefs` in `browser.c`).
 - `cvmime.c` isn't built, so `browser.c` registers the stream converters
   itself:
   - HTML and the parser;
@@ -675,9 +686,8 @@ failed check.
   function table. `fedlgs68k.c` forwards them to `cx->funcs`.
 - `XP_GetString` takes an `int` id. Declaring it `int16`, as stubfe did,
   reads the wrong half of the argument on the big-endian 68k.
-- With JavaScript off, `ET_SendEvent` runs form event closures at once.
-  The startup order is `PREF_Init`, set `javascript.enabled` false, then
-  `LM_InitMocha`.
+- `ET_SendEvent` (`nojs.c`) runs form event closures at once, as
+  Netscape did with JavaScript off.
 - Drawing goes through the context's `ContextFuncs` table. `cmd/stubfe`
   supplies most entries, and `stubfe_extra.c` adds the handlers stubfe lacks.
 - No compositor is used. Layout draws images only on repaint, and fills

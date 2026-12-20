@@ -45,7 +45,7 @@
  *
  * The disk cache is in DIR (default nethost-cache in the current
  * directory, made if missing), and persists between runs, as the Mac's
- * "Cache" folder does. -p sets a preference (a JavaScript literal, as in
+ * "Cache" folder does. -p sets a preference (a value written as in
  * all.js: -p 'browser.cache.disk_cache_size=0'). -t is the time allowed
  * per URL (default 30 s).
  *

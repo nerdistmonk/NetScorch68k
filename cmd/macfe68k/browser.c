@@ -37,7 +37,6 @@
 #include "libi18n.h"
 #include "gui.h"
 #include "prefapi.h"
-#include "libmocha.h"
 #include "plevent.h"
 #include "glhist.h"
 #include "shist.h"
@@ -57,10 +56,6 @@
 #include "xp_thrmo.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
-/* The thread netlib and layout run on and its event queue (defined in
- * mochastubs.c). */
-extern PRThread *mozilla_thread;
-extern PREventQueue *mozilla_event_queue;
 
 #define BAR_W 16
 #define LINE_H 16
@@ -303,6 +298,31 @@ static void check_home(void)
 
 	have_home = url != NULL;
 	XP_FREEIF(url);
+}
+
+/* A user prefs file with an error is skipped whole and left as it is
+ * (prefapi.c); says so once the first window is up. */
+static void check_prefs(void)
+{
+	const char *error;
+	char *msg;
+	int line;
+
+	if (!PREF_UserPrefsError(&line, &error))
+		return;
+	if (line)
+		msg = PR_smprintf("The file \"NetScorch Preferences\" has an "
+			"error on line %d (%s), so the default settings are being "
+			"used. The file hasn't been changed, so it can be fixed.",
+			line, error);
+	else
+		msg = PR_smprintf("The file \"NetScorch Preferences\" couldn't be "
+			"read (%s), so the default settings are being used. The "
+			"file hasn't been changed.", error);
+	if (msg) {
+		fe_note(msg);
+		PR_smprintf_free(msg);
+	}
 }
 
 static int btn_enabled(int i)
@@ -2677,23 +2697,13 @@ static int start_engine(void)
 	XP_AppLanguage = "EN";
 	XP_AppPlatform = "Mac68k";
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
-	/* Netlib asks about a cookie (Preferences: "Ask me before accepting a
-	 * cookie") with ET_PostMessageBox, which shows the dialog at once on
-	 * this thread but refuses the cookie if there's no queue. */
-	mozilla_thread = PR_CurrentThread();
-	mozilla_event_queue = PR_CreateEventQueue("Mozilla Event Queue",
-						  mozilla_thread);
 	/* Loads the defaults, then the user's prefs from the app's folder if
 	 * the file exists; PREF_SavePrefFile writes them back at quit. */
 	/* The built-in file extension table (mktypes.h), before prefs are
 	 * read, as in CFrontApp::ProperStartup. */
 	NET_InitFileFormatTypes(NULL, NULL);
 	PREF_Init(":NetScorch Preferences");
-	/* With JavaScript off, ET_SendEvent runs form event closures (e.g.
-	 * Reset) at once. */
-	PREF_SetBoolPref("javascript.enabled", FALSE);
 	PrefsDlg_Apply();
-	LM_InitMocha();
 	funcs.mem_allocate = pa_alloc;
 	funcs.mem_free = pa_free;
 	funcs.PA_ParsedTag = process_tag;
@@ -2812,6 +2822,7 @@ int main(void)
 		return 1;
 	}
 	check_home();
+	check_prefs();
 	while (!quit) {
 		/* Inline images may still be loading after the page itself. */
 		busy = NET_PollSockets();
@@ -2831,8 +2842,6 @@ int main(void)
 			XP_FREE(u);
 		}
 		DL_Idle();
-		if (mozilla_event_queue)
-			PR_ProcessPendingEvents(mozilla_event_queue);
 		fe68k_FireTimeouts();
 		track_memory();
 		for (b = windows; b; b = b->next) {

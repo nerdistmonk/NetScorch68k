@@ -16,7 +16,6 @@
  * Reserved.
  */
 
-#include "jsapi.h"
 #include "xp_core.h"
 #include "xp_mcom.h"
 #include "xp_qsort.h"
@@ -47,17 +46,19 @@
 #pragma require_prototypes off
 #endif
 
-JSTaskState *			m_mochaTaskState = NULL;
-JSContext *				m_mochaContext = NULL;
-JSObject *				m_mochaPrefObject = NULL;
-JSObject *			    m_GlobalConfigObject = NULL;
-
 static char *				m_filename = NULL;
 static char *				m_lifilename = NULL;
 static struct CallbackNode*	m_Callbacks = NULL;
 static XP_Bool				m_ErrorOpeningUserPrefs = FALSE;
 static XP_Bool				m_CallbacksEnabled = FALSE;
 static XP_Bool				m_IsAnyPrefLocked = FALSE;
+static XP_Bool				m_DefaultsRead = FALSE;
+/* The last script error (pref_ReadScript), and the user prefs file's
+ * (pref_OpenFile) for PREF_UserPrefsError. */
+static int					m_ErrorLine = 0;
+static const char *			m_Error = NULL;
+static int					m_UserErrorLine = 0;
+static const char *			m_UserError = NULL;
 static PRHashTable*			m_HashTable = NULL;
 
 /* LI_STUFF - PREF_LILOCAL here to flag prefs as transferable or not */
@@ -86,8 +87,6 @@ typedef struct
 	PrefValue	userPref;
 	uint8		flags;
 } PrefNode;
-
-static JSBool pref_HashJSPref(unsigned int argc, jsval *argv, PrefAction action);
 
 /* Hash table allocation */
 PR_IMPLEMENT(void *)
@@ -164,8 +163,6 @@ int pref_CopyCharPref(const char *pref_name, char ** return_buffer, XP_Bool get_
 int pref_GetIntPref(const char *pref_name,int32 * return_int, XP_Bool get_default);
 int pref_GetBoolPref(const char *pref_name, XP_Bool * return_value, XP_Bool get_default);
 
-JSBool PR_CALLBACK pref_BranchCallback(JSContext *cx, JSScript *script);
-void pref_ErrorReporter(JSContext *cx, const char *message,JSErrorReport *report);
 void pref_Alert(char* msg);
 int pref_HashPref(const char *key, PrefValue value, PrefType type, PrefAction action);
 
@@ -174,53 +171,8 @@ int pref_HashPref(const char *key, PrefValue value, PrefType type, PrefAction ac
 extern JSBool pref_InitInitialObjects(void);
 #endif
 
-PRIVATE JSClass global_class = {
-    "global", 0,
-    JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
-    JSCLASS_NO_OPTIONAL_MEMBERS
-};
-
-JSBool PR_CALLBACK pref_NativeDefaultPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-JSBool PR_CALLBACK pref_NativeUserPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-JSBool PR_CALLBACK pref_NativeLockPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-JSBool PR_CALLBACK pref_NativeUnlockPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-JSBool PR_CALLBACK pref_NativeSetConfig(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-JSBool PR_CALLBACK pref_NativeGetPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-JSBool PR_CALLBACK pref_NativeGetLDAPAttr(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-/* LI_STUFF add nativelilocalpref */
-JSBool PR_CALLBACK pref_NativeLILocalPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-/* LI_STUFF add NativeLIUserPref - does both lilocal and user at once */
-JSBool PR_CALLBACK pref_NativeLIUserPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-JSBool PR_CALLBACK pref_NativeLIDefPref(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval);
-
-
-/* LI_STUFF added localPref	pref_NativeLILocalPref,	1 */
-PRIVATE JSFunctionSpec autoconf_methods[] = {
-    { "pref",				pref_NativeDefaultPref,	2, 0, 0 },
-    { "defaultPref",		pref_NativeDefaultPref,	2, 0, 0 },
-    { "user_pref",			pref_NativeUserPref,	2, 0, 0 },
-    { "lockPref",			pref_NativeLockPref,	2, 0, 0 },
-    { "unlockPref",			pref_NativeUnlockPref,	1, 0, 0 },
-    { "config",				pref_NativeSetConfig,	2, 0, 0 },
-    { "getPref",			pref_NativeGetPref,		1, 0, 0 },
-    { "getLDAPAttributes",	pref_NativeGetLDAPAttr, 4, 0, 0 },
-    { "localPref",			pref_NativeLILocalPref,	1, 0, 0 },
-    { "localUserPref",		pref_NativeLIUserPref,	2, 0, 0 },
-    { "localDefPref",		pref_NativeLIDefPref,	2, 0, 0 },
-    { NULL,                 NULL,                   0, 0, 0 }
-};
-
-PRIVATE JSPropertySpec autoconf_props[] = {
-    {0}
-};
-
-PRIVATE JSClass autoconf_class = {
-    "PrefConfig", 0,
-    JS_PropertyStub, JS_PropertyStub, JS_PropertyStub, JS_PropertyStub,
-    JS_EnumerateStub, JS_ResolveStub, JS_ConvertStub, JS_FinalizeStub,
-    JSCLASS_NO_OPTIONAL_MEMBERS
-};
+static JSBool pref_ReadScript(const char *buf, size_t length,
+	const char *filename, XP_Bool report);
 
 int pref_OpenFile(const char* filename, XP_Bool is_error_fatal, XP_Bool verifyHash, XP_Bool bGlobalContext)
 {
@@ -247,10 +199,17 @@ int pref_OpenFile(const char* filename, XP_Bool is_error_fatal, XP_Bool verifyHa
 			{
 				ok = PREF_BAD_LOCKFILE;
 			}
-			else if ( PREF_EvaluateConfigScript(readBuf, fileLength,
-						filename, bGlobalContext, FALSE ) == JS_TRUE )
+			else
 			{
-				ok = PREF_NOERROR;
+				/* As PREF_EvaluateConfigScript, but an error in the user
+				 * prefs file is left for the front end to report
+				 * (PREF_UserPrefsError) once it has a window. */
+				(void)bGlobalContext;
+				m_CallbacksEnabled = FALSE;
+				if (pref_ReadScript(readBuf, fileLength, filename,
+						!is_error_fatal))
+					ok = PREF_NOERROR;
+				m_CallbacksEnabled = TRUE;
 			}
 			free(readBuf);
 		}
@@ -258,14 +217,16 @@ int pref_OpenFile(const char* filename, XP_Bool is_error_fatal, XP_Bool verifyHa
 		
 		/* If the user prefs file exists but generates an error,
 		   don't clobber the file when we try to save it. */
-		if ((!readBuf || ok != PREF_NOERROR) && is_error_fatal)
+		if ((!readBuf || ok != PREF_NOERROR) && is_error_fatal) {
 			m_ErrorOpeningUserPrefs = TRUE;
+			m_UserErrorLine = readBuf ? m_ErrorLine : 0;
+			m_UserError = readBuf ? m_Error : "not enough memory";
+		}
 #ifdef XP_WIN
 		if (m_ErrorOpeningUserPrefs && is_error_fatal)
 			MessageBox(NULL,"Error in preference file (prefs.js).  Default preferences will be used.","Netscape - Warning", MB_OK);
 #endif
 	}
-	JS_GC(m_mochaContext);
 	return (ok);
 }
 
@@ -351,52 +312,12 @@ PREF_Init(char *filename)
 
     if (filename) m_filename = strdup(filename);
 
-    if (!m_mochaTaskState)
-		m_mochaTaskState = JS_Init((uint32) 0xffffffffL);
-
-    if (!m_mochaContext) {
-		m_mochaContext = JS_NewContext(m_mochaTaskState, 8192);  /* ???? What size? */
-		if (!m_mochaContext) {
-			return 0;
-		}
-
-		JS_SetVersion(m_mochaContext, JSVERSION_1_2);
-
-		m_GlobalConfigObject = JS_NewObject(m_mochaContext, &global_class, NULL, NULL);
-		if (!m_GlobalConfigObject) 
-		    return 0;
-
-		if (!JS_InitStandardClasses(m_mochaContext, m_GlobalConfigObject))
-		    return 0;
-
-		JS_SetBranchCallback(m_mochaContext, pref_BranchCallback);
-		JS_SetErrorReporter(m_mochaContext, NULL);
-
-		m_mochaPrefObject = JS_DefineObject(m_mochaContext, m_GlobalConfigObject, 
-						    "PrefConfig",
-						    &autoconf_class, 
-						    NULL, 
-						    JSPROP_ENUMERATE|JSPROP_READONLY);
-		
-		if (m_mochaPrefObject) {
-		    if (!JS_DefineProperties(m_mochaContext,
-					     m_mochaPrefObject,
-					     autoconf_props)) {
-			return 0;
-		    }
-
-		    if (!JS_DefineFunctions(m_mochaContext,
-					    m_mochaPrefObject,
-					    autoconf_methods)) {
-			return 0;
-		    }
-
-		}
-
 #if !defined(XP_WIN) && !defined(XP_OS2)
+	if (!m_DefaultsRead) {
 		ok = pref_InitInitialObjects();
-#endif
+		m_DefaultsRead = TRUE;
 	}
+#endif
 
 	if (ok && filename) {
 	    ok = (JSBool) (pref_OpenFile(filename, TRUE, FALSE, FALSE) == PREF_NOERROR);
@@ -407,39 +328,13 @@ PREF_Init(char *filename)
 	return ok;
 }
 
-PR_IMPLEMENT(int)
-PREF_GetConfigContext(JSContext **js_context)
+PR_IMPLEMENT(XP_Bool)
+PREF_UserPrefsError(int *line, const char **error)
 {
-	if (!js_context) return FALSE;
-
-	*js_context = NULL;
-    if (m_mochaContext)
-		*js_context = m_mochaContext;
-
-	return TRUE;
-}
-
-PR_IMPLEMENT(int)
-PREF_GetGlobalConfigObject(JSObject **js_object)
-{
-	if (!js_object) return FALSE;
-
-	*js_object = NULL;
-    if (m_GlobalConfigObject)
-		*js_object = m_GlobalConfigObject;
-
-	return TRUE;
-}
-
-PR_IMPLEMENT(int)
-PREF_GetPrefConfigObject(JSObject **js_object)
-{
-	if (!js_object) return FALSE;
-
-	*js_object = NULL;
-    if (m_mochaPrefObject)
-		*js_object = m_mochaPrefObject;
-
+	if (!m_UserError)
+		return FALSE;
+	*line = m_UserErrorLine;
+	*error = m_UserError;
 	return TRUE;
 }
 
@@ -456,11 +351,8 @@ PREF_Cleanup()
 		XP_FREE(node);
 		node = next_node;
 	}
-	if (m_mochaContext) JS_DestroyContext(m_mochaContext);
-	if (m_mochaTaskState) JS_Finish(m_mochaTaskState);                      
-	m_mochaContext = NULL;
-	m_mochaTaskState = NULL;
-	
+	m_DefaultsRead = FALSE;
+	m_UserError = NULL;
 	if (m_HashTable)
 		PR_HashTableDestroy(m_HashTable);
 }
@@ -480,33 +372,626 @@ PREF_ReadLockFile(const char *filename)
 	return PREF_ERROR;
 }
 
-/* This is more recent than the below 3 routines which should be obsoleted */
+/*
+ * Preference scripts are read without JavaScript. A statement that calls
+ * one of the preference functions below with literal arguments (strings,
+ * which may be joined with +; integers; true or false) is carried out, as
+ * the functions' native versions did; any other statement, like the
+ * function and variable definitions in initpref.js or macprefsNav.js's
+ * "platform.mac = true;", is skipped. A malformed call or a broken
+ * string, comment or bracket is an error, and then none of the script
+ * is carried out, as JavaScript ran nothing of a script that didn't
+ * compile.
+ */
+
+typedef enum { PT_END, PT_ERROR, PT_NAME, PT_STRING, PT_INT, PT_OTHER_NUMBER,
+			   PT_PUNCT } PrefToken;
+
+typedef struct {
+	const char *p, *end;
+	int line;
+	PrefToken type;
+	char punct;
+	char *text;			/* a PT_NAME or PT_STRING, NUL-terminated */
+	size_t len, size;
+	uint32 num;			/* a PT_INT */
+	const char *error;
+} PrefLexer;
+
+typedef enum { PFN_DEFAULT, PFN_USER, PFN_LOCK, PFN_UNLOCK, PFN_CONFIG,
+			   PFN_LOCAL, PFN_LOCAL_USER, PFN_LOCAL_DEFAULT, PFN_MIME_TYPE } PrefFunc;
+
+static const struct { const char *name; PrefFunc func; } pref_funcs[] = {
+	{ "pref", PFN_DEFAULT }, { "defaultPref", PFN_DEFAULT },
+	{ "default_pref", PFN_DEFAULT }, { "user_pref", PFN_USER },
+	{ "userPref", PFN_USER }, { "lockPref", PFN_LOCK },
+	{ "lock_pref", PFN_LOCK }, { "unlockPref", PFN_UNLOCK },
+	{ "unlock_pref", PFN_UNLOCK }, { "config", PFN_CONFIG },
+	{ "localPref", PFN_LOCAL }, { "localUserPref", PFN_LOCAL_USER },
+	{ "localDefPref", PFN_LOCAL_DEFAULT }, { "mime_type", PFN_MIME_TYPE }
+};
+
+#define PREF_MAX_ARGS 7
+
+typedef struct {
+	int type;			/* PREF_STRING, PREF_INT, PREF_BOOL, or 0 for a value
+						   the functions ignore: null, or a number that
+						   isn't an int32 */
+	char *str;
+	int32 num;
+} PrefArg;
+
+/* Keeps the first error, which is the one to report. */
+static XP_Bool pref_LexError(PrefLexer *lx, const char *error)
+{
+	if (lx->type != PT_ERROR) {
+		lx->type = PT_ERROR;
+		lx->error = error;
+	}
+	return FALSE;
+}
+
+static XP_Bool pref_LexAppend(PrefLexer *lx, char c)
+{
+	if (lx->len + 1 >= lx->size) {
+		size_t size = lx->size ? lx->size * 2 : 64;
+		char *text = (char *) realloc(lx->text, size);
+
+		if (!text)
+			return pref_LexError(lx, "out of memory");
+		lx->text = text;
+		lx->size = size;
+	}
+	lx->text[lx->len++] = c;
+	lx->text[lx->len] = '\0';
+	return TRUE;
+}
+
+/* CR, LF and CRLF each end a line, as in JavaScript: prefs files saved by
+ * Mac editors use CR. */
+#define PREF_IS_EOL(c) ((c) == '\n' || (c) == '\r')
+
+static void pref_LexNewline(PrefLexer *lx)
+{
+	if (*lx->p++ == '\r' && lx->p < lx->end && *lx->p == '\n')
+		lx->p++;
+	lx->line++;
+}
+
+static int pref_HexDigit(char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	return -1;
+}
+
+/* Reads a string literal's escape after the backslash. \u escapes keep
+ * their low byte, as JS_GetStringBytes did. */
+static XP_Bool pref_LexEscape(PrefLexer *lx)
+{
+	char c;
+	int digits = 0, value = 0, d;
+
+	if (PREF_IS_EOL(*lx->p)) {
+		pref_LexNewline(lx);	/* a continued line */
+		return TRUE;
+	}
+	c = *lx->p++;
+	switch (c) {
+	case 'n': c = '\n'; break;
+	case 'r': c = '\r'; break;
+	case 't': c = '\t'; break;
+	case 'b': c = '\b'; break;
+	case 'f': c = '\f'; break;
+	case 'v': c = '\v'; break;
+	case '0': c = '\0'; break;
+	case 'x': digits = 2; break;
+	case 'u': digits = 4; break;
+	default: break;
+	}
+	if (digits) {
+		while (digits--) {
+			if (lx->p >= lx->end || (d = pref_HexDigit(*lx->p)) < 0)
+				return pref_LexError(lx, "bad escape in string");
+			value = value * 16 + d;
+			lx->p++;
+		}
+		c = (char) (value & 0xff);
+	}
+	return pref_LexAppend(lx, c);
+}
+
+static void pref_Lex(PrefLexer *lx)
+{
+	char c;
+
+	for (;;) {
+		if (lx->p >= lx->end) {
+			lx->type = PT_END;
+			return;
+		}
+		c = *lx->p;
+		if (PREF_IS_EOL(c)) {
+			pref_LexNewline(lx);
+		} else if (c == ' ' || c == '\t' || c == '\f' ||
+				   c == '\v' || c == '\0') {
+			lx->p++;
+		} else if (c == '/' && lx->p + 1 < lx->end && lx->p[1] == '/') {
+			while (lx->p < lx->end && !PREF_IS_EOL(*lx->p))
+				lx->p++;
+		} else if (c == '/' && lx->p + 1 < lx->end && lx->p[1] == '*') {
+			for (lx->p += 2; ; ) {
+				if (lx->p + 1 >= lx->end) {
+					pref_LexError(lx, "unterminated comment");
+					return;
+				}
+				if (PREF_IS_EOL(*lx->p))
+					pref_LexNewline(lx);
+				else if (*lx->p == '*' && lx->p[1] == '/')
+					break;
+				else
+					lx->p++;
+			}
+			lx->p += 2;
+		} else {
+			break;
+		}
+	}
+
+	lx->len = 0;
+	if (lx->text)
+		lx->text[0] = '\0';
+	if (c == '"' || c == '\'') {
+		lx->p++;
+		lx->type = PT_STRING;
+		if (!pref_LexAppend(lx, '\0'))
+			return;
+		lx->len = 0;
+		for (;;) {
+			char ch;
+
+			if (lx->p >= lx->end || PREF_IS_EOL(*lx->p)) {
+				pref_LexError(lx, "unterminated string");
+				return;
+			}
+			ch = *lx->p++;
+			if (ch == c)
+				return;
+			if (!(ch == '\\' ? (lx->p < lx->end && pref_LexEscape(lx)) :
+				  pref_LexAppend(lx, ch))) {
+				if (lx->type != PT_ERROR)
+					pref_LexError(lx, "unterminated string");
+				return;
+			}
+		}
+	}
+	if ((c >= '0' && c <= '9') ||
+		(c == '.' && lx->p + 1 < lx->end && lx->p[1] >= '0' && lx->p[1] <= '9')) {
+		uint32 value = 0, base = 10;
+		XP_Bool overflow = FALSE;
+		int d;
+
+		lx->type = PT_INT;
+		if (c == '0' && lx->p + 1 < lx->end &&
+			(lx->p[1] == 'x' || lx->p[1] == 'X')) {
+			base = 16;
+			lx->p += 2;
+			if (lx->p >= lx->end || pref_HexDigit(*lx->p) < 0) {
+				pref_LexError(lx, "bad number");
+				return;
+			}
+		}
+		while (lx->p < lx->end && (d = pref_HexDigit(*lx->p)) >= 0 &&
+			   (uint32) d < base) {
+			if (value > (0xffffffffUL - (uint32) d) / base)
+				overflow = TRUE;
+			else
+				value = value * base + (uint32) d;
+			lx->p++;
+		}
+		if (base == 10 && lx->p < lx->end && *lx->p == '.') {
+			lx->type = PT_OTHER_NUMBER;
+			for (lx->p++; lx->p < lx->end && *lx->p >= '0' && *lx->p <= '9'; )
+				lx->p++;
+		}
+		if (base == 10 && lx->p < lx->end && (*lx->p == 'e' || *lx->p == 'E')) {
+			lx->type = PT_OTHER_NUMBER;
+			lx->p++;
+			if (lx->p < lx->end && (*lx->p == '+' || *lx->p == '-'))
+				lx->p++;
+			if (lx->p >= lx->end || *lx->p < '0' || *lx->p > '9') {
+				pref_LexError(lx, "bad number");
+				return;
+			}
+			while (lx->p < lx->end && *lx->p >= '0' && *lx->p <= '9')
+				lx->p++;
+		}
+		if (lx->p < lx->end && (*lx->p == '_' || *lx->p == '$' ||
+			(*lx->p >= 'A' && *lx->p <= 'Z') ||
+			(*lx->p >= 'a' && *lx->p <= 'z') ||
+			(*lx->p >= '0' && *lx->p <= '9'))) {
+			pref_LexError(lx, "bad number");
+			return;
+		}
+		if (overflow)
+			lx->type = PT_OTHER_NUMBER;
+		lx->num = value;
+		return;
+	}
+	if (c == '_' || c == '$' || (c >= 'A' && c <= 'Z') ||
+		(c >= 'a' && c <= 'z')) {
+		lx->type = PT_NAME;
+		while (lx->p < lx->end && (*lx->p == '_' || *lx->p == '$' ||
+			   (*lx->p >= 'A' && *lx->p <= 'Z') ||
+			   (*lx->p >= 'a' && *lx->p <= 'z') ||
+			   (*lx->p >= '0' && *lx->p <= '9'))) {
+			if (!pref_LexAppend(lx, *lx->p++))
+				return;
+		}
+		return;
+	}
+	lx->p++;
+	lx->type = PT_PUNCT;
+	lx->punct = c;
+}
+
+static XP_Bool pref_IsPunct(PrefLexer *lx, char c)
+{
+	return lx->type == PT_PUNCT && lx->punct == c;
+}
+
+/* An argument: a string or strings joined with +, an integer with an
+ * optional sign, true or false. Leaves the token after it current. */
+static XP_Bool pref_ReadArg(PrefLexer *lx, PrefArg *arg)
+{
+	if (lx->type == PT_STRING) {
+		char *str = XP_STRDUP(lx->text);
+
+		if (!str)
+			return pref_LexError(lx, "out of memory");
+		for (;;) {
+			char *joined;
+
+			pref_Lex(lx);
+			if (!pref_IsPunct(lx, '+'))
+				break;
+			pref_Lex(lx);
+			if (lx->type != PT_STRING) {
+				XP_FREE(str);
+				return pref_LexError(lx, "only strings can be joined with +");
+			}
+			joined = (char *) malloc(XP_STRLEN(str) + lx->len + 1);
+			if (!joined) {
+				XP_FREE(str);
+				return pref_LexError(lx, "out of memory");
+			}
+			XP_STRCPY(joined, str);
+			XP_STRCAT(joined, lx->text);
+			XP_FREE(str);
+			str = joined;
+		}
+		arg->type = PREF_STRING;
+		arg->str = str;
+		return lx->type != PT_ERROR;
+	}
+	if (lx->type == PT_INT || lx->type == PT_OTHER_NUMBER ||
+		(lx->type == PT_PUNCT && (lx->punct == '-' || lx->punct == '+'))) {
+		XP_Bool negative = FALSE;
+
+		if (lx->type == PT_PUNCT) {
+			negative = lx->punct == '-';
+			pref_Lex(lx);
+			if (lx->type != PT_INT && lx->type != PT_OTHER_NUMBER)
+				return pref_LexError(lx, "expected a number");
+		}
+		arg->type = PREF_INT;
+		if (lx->type == PT_OTHER_NUMBER ||
+			lx->num > (negative ? 0x80000000UL : 0x7fffffffUL))
+			arg->type = 0;
+		else if (negative)
+			arg->num = (int32) (0U - lx->num);
+		else
+			arg->num = (int32) lx->num;
+		pref_Lex(lx);
+		return lx->type != PT_ERROR;
+	}
+	if (lx->type == PT_NAME && !XP_STRCMP(lx->text, "null")) {
+		arg->type = 0;
+		pref_Lex(lx);
+		return lx->type != PT_ERROR;
+	}
+	if (lx->type == PT_NAME && (!XP_STRCMP(lx->text, "true") ||
+								!XP_STRCMP(lx->text, "false"))) {
+		arg->type = PREF_BOOL;
+		arg->num = lx->text[0] == 't';
+		pref_Lex(lx);
+		return lx->type != PT_ERROR;
+	}
+	return pref_LexError(lx, "expected a string, number, true, false or null");
+}
+
+static void pref_HashArg(const char *key, PrefArg *arg, PrefAction action)
+{
+	PrefValue value;
+
+	if (!arg->type)
+		return;
+	if (arg->type == PREF_STRING)
+		value.stringVal = arg->str;
+	else if (arg->type == PREF_INT)
+		value.intVal = arg->num;
+	else
+		value.boolVal = (XP_Bool) arg->num;
+	pref_HashPref(key, value, (PrefType) arg->type, action);
+}
+
+static void pref_MarkLocal(const char *key)
+{
+	PrefNode* pref = (PrefNode*) PR_HashTableLookup(m_HashTable, key);
+
+	if (pref && !PREF_HAS_LI_VALUE(pref)) {
+		pref->flags |= PREF_LILOCAL;
+		if (m_CallbacksEnabled)
+			pref_DoCallback(key);
+	}
+}
+
+static void pref_Unlock(const char *key)
+{
+	PrefNode* pref = (PrefNode*) PR_HashTableLookup(m_HashTable, key);
+
+	if (pref && PREF_IS_LOCKED(pref)) {
+		pref->flags &= ~PREF_LOCKED;
+		if (m_CallbacksEnabled)
+			pref_DoCallback(key);
+	}
+}
+
+/* mime_type(root, mimetype, extension, load_action, appname, appsig,
+ * filetype), as initpref.js defined it. */
+static void pref_MimeType(PrefArg *args, int argc)
+{
+	static const char *const leaf[] = { "mimetype", "extension",
+		"load_action", "mac_appname", "mac_appsig", "mac_filetype",
+		"description", "latent_plug_in" };
+	static char empty_string[] = "";
+	PrefArg extra[2];
+	int i;
+
+	extra[0].type = PREF_STRING;
+	extra[0].str = empty_string;
+	extra[1].type = PREF_BOOL;
+	extra[1].num = FALSE;
+	for (i = 0; i < 8; i++) {
+		PrefArg *value = i < 6 ? (i + 1 < argc ? &args[i + 1] : NULL) :
+			&extra[i - 6];
+		char *key;
+
+		if (!value)
+			continue;
+		key = PR_smprintf("%s.%s", args[0].str, leaf[i]);
+		if (key) {
+			pref_HashArg(key, value, PREF_SETDEFAULT);
+			XP_FREE(key);
+		}
+	}
+}
+
+static void pref_Call(PrefFunc func, PrefArg *args, int argc)
+{
+	const char *key;
+
+	if (argc < 1 || args[0].type != PREF_STRING)
+		return;
+	key = args[0].str;
+	switch (func) {
+	case PFN_UNLOCK:
+		pref_Unlock(key);
+		return;
+	case PFN_LOCAL:
+		pref_MarkLocal(key);
+		return;
+	case PFN_MIME_TYPE:
+		pref_MimeType(args, argc);
+		return;
+	default:
+		break;
+	}
+	if (argc < 2)
+		return;
+	switch (func) {
+	case PFN_DEFAULT: pref_HashArg(key, &args[1], PREF_SETDEFAULT); break;
+	case PFN_USER: pref_HashArg(key, &args[1], PREF_SETUSER); break;
+	case PFN_LOCK: pref_HashArg(key, &args[1], PREF_LOCK); break;
+	case PFN_CONFIG: pref_HashArg(key, &args[1], PREF_SETCONFIG); break;
+	case PFN_LOCAL_USER:
+		pref_HashArg(key, &args[1], PREF_SETUSER);
+		pref_HashArg(key, &args[1], PREF_SETLI);
+		break;
+	case PFN_LOCAL_DEFAULT:
+		pref_HashArg(key, &args[1], PREF_SETDEFAULT);
+		pref_HashArg(key, &args[1], PREF_SETLI);
+		break;
+	default:
+		break;
+	}
+}
+
+/* Skips the rest of a statement that isn't a preference call: up to a ';'
+ * or a block's closing '}' outside any bracket. */
+static XP_Bool pref_SkipStatement(PrefLexer *lx)
+{
+	int depth = 0;
+
+	for (;;) {
+		if (lx->type == PT_ERROR)
+			return FALSE;
+		if (lx->type == PT_END)
+			return depth ? pref_LexError(lx, "unbalanced brackets") : TRUE;
+		if (lx->type == PT_PUNCT) {
+			switch (lx->punct) {
+			case '(': case '[': case '{':
+				depth++;
+				break;
+			case ')': case ']': case '}':
+				if (--depth < 0)
+					return pref_LexError(lx, "unbalanced brackets");
+				if (depth == 0 && lx->punct == '}') {
+					pref_Lex(lx);
+					return lx->type != PT_ERROR;
+				}
+				break;
+			case ';':
+				if (depth == 0) {
+					pref_Lex(lx);
+					return lx->type != PT_ERROR;
+				}
+				break;
+			default:
+				break;
+			}
+		}
+		pref_Lex(lx);
+	}
+}
+
+static XP_Bool pref_RunScript(PrefLexer *lx, XP_Bool apply)
+{
+	PrefArg args[PREF_MAX_ARGS];
+	int argc = 0, i;
+	XP_Bool ok = TRUE;
+
+	pref_Lex(lx);
+	while (ok && lx->type != PT_END) {
+		size_t f;
+		PrefFunc func = PFN_DEFAULT;
+		XP_Bool known = FALSE;
+
+		if (lx->type == PT_ERROR)
+			return FALSE;
+		if (pref_IsPunct(lx, ';')) {
+			pref_Lex(lx);
+			continue;
+		}
+		if (lx->type == PT_NAME) {
+			for (f = 0; f < sizeof pref_funcs / sizeof pref_funcs[0]; f++) {
+				if (!XP_STRCMP(lx->text, pref_funcs[f].name)) {
+					func = pref_funcs[f].func;
+					known = TRUE;
+					break;
+				}
+			}
+			pref_Lex(lx);
+			if (!known || !pref_IsPunct(lx, '(')) {
+				ok = pref_SkipStatement(lx);
+				continue;
+			}
+		} else {
+			ok = pref_SkipStatement(lx);
+			continue;
+		}
+
+		/* A call: the current token is its '('. */
+		pref_Lex(lx);
+		argc = 0;
+		if (!pref_IsPunct(lx, ')')) {
+			for (;;) {
+				PrefArg arg;
+
+				arg.str = NULL;
+				if (!pref_ReadArg(lx, &arg)) {
+					XP_FREEIF(arg.str);
+					ok = FALSE;
+					break;
+				}
+				if (argc < PREF_MAX_ARGS)
+					args[argc++] = arg;
+				else
+					XP_FREEIF(arg.str);
+				if (pref_IsPunct(lx, ')'))
+					break;
+				if (!pref_IsPunct(lx, ',')) {
+					ok = pref_LexError(lx, "expected , or )");
+					break;
+				}
+				pref_Lex(lx);
+			}
+		}
+		if (ok) {
+			/* As in JavaScript, the ';' may be left out at a line's end. */
+			int line = lx->line;
+
+			pref_Lex(lx);
+			if (lx->type == PT_ERROR)
+				ok = FALSE;
+			else if (pref_IsPunct(lx, ';'))
+				pref_Lex(lx);
+			else if (lx->type != PT_END && lx->line == line)
+				ok = pref_LexError(lx, "expected ;");
+		}
+		if (ok && apply)
+			pref_Call(func, args, argc);
+		for (i = 0; i < argc; i++)
+			if (args[i].type == PREF_STRING)
+				XP_FREE(args[i].str);
+	}
+	return ok && lx->type != PT_ERROR;
+}
+
+/* Checks the whole script, then carries it out. */
+static JSBool pref_ReadScript(const char *buf, size_t length,
+	const char *filename, XP_Bool report)
+{
+	PrefLexer lx;
+	XP_Bool ok;
+
+	if (!m_HashTable)
+		return JS_FALSE;
+	XP_MEMSET(&lx, 0, sizeof lx);
+	lx.p = buf;
+	lx.end = buf + length;
+	lx.line = 1;
+	ok = pref_RunScript(&lx, FALSE);
+	if (ok) {
+		lx.p = buf;
+		lx.line = 1;
+		pref_RunScript(&lx, TRUE);
+	} else {
+		m_ErrorLine = lx.line;
+		m_Error = lx.error ? lx.error : "syntax error";
+	}
+	if (!ok && report) {
+		char *msg = PR_smprintf("An error occurred reading the startup "
+			"configuration file.  Please contact your administrator."
+			LINEBREAK LINEBREAK "%s%sline %d: %s.",
+			filename ? filename : "", filename ? ", " : "",
+			m_ErrorLine, m_Error);
+
+		if (msg) {
+			pref_Alert(msg);
+			XP_FREE(msg);
+		}
+	}
+	XP_FREEIF(lx.text);
+	return ok ? JS_TRUE : JS_FALSE;
+}
+
+/* bGlobalContext chose the JavaScript scope the script ran in; there is
+ * now only the one. */
 PR_IMPLEMENT(JSBool)
 PREF_EvaluateConfigScript(const char * js_buffer, size_t length,
 	const char* filename, XP_Bool bGlobalContext, XP_Bool bCallbacks)
 {
 	JSBool ok;
-	jsval result;
-	JSObject* scope;
-	JSErrorReporter errReporter;
-	
-	if (bGlobalContext)
-		scope = m_GlobalConfigObject;
-	else
-		scope = m_mochaPrefObject;
-		
-	if (!m_mochaContext || !scope)
-		return JS_FALSE;
 
-	errReporter = JS_SetErrorReporter(m_mochaContext, pref_ErrorReporter);
+	(void)bGlobalContext;
 	m_CallbacksEnabled = bCallbacks;
-
-	ok = JS_EvaluateScript(m_mochaContext, scope,
-			js_buffer, length, filename, 0, &result);
-	
+	ok = pref_ReadScript(js_buffer, length, filename, TRUE);
 	m_CallbacksEnabled = TRUE;		/* ?? want to enable after reading user/lock file */
-	JS_SetErrorReporter(m_mochaContext, errReporter);
-	
 	return ok;
 }
 
@@ -524,33 +1009,16 @@ PREF_EvaluateJSBuffer(const char * js_buffer, size_t length)
 PR_IMPLEMENT(int)
 PREF_QuietEvaluateJSBuffer(const char * js_buffer, size_t length)
 {
-	JSBool ok;
-	jsval result;
-	
-	if (!m_mochaContext || !m_mochaPrefObject)
+	if (!m_HashTable)
 		return PREF_NOT_INITIALIZED;
-
-	ok = JS_EvaluateScript(m_mochaContext, m_mochaPrefObject,
-			js_buffer, length, NULL, 0, &result);
-	
 	/* Hey, this really returns a JSBool */
-	return ok;
+	return pref_ReadScript(js_buffer, length, NULL, FALSE);
 }
 
 PR_IMPLEMENT(int)
 PREF_QuietEvaluateJSBufferWithGlobalScope(const char * js_buffer, size_t length)
 {
-	JSBool ok;
-	jsval result;
-	
-	if (!m_mochaContext || !m_GlobalConfigObject)
-		return PREF_NOT_INITIALIZED;
-	
-	ok = JS_EvaluateScript(m_mochaContext, m_GlobalConfigObject,
-			js_buffer, length, NULL, 0, &result);
-	
-	/* Hey, this really returns a JSBool */
-	return ok;
+	return PREF_QuietEvaluateJSBuffer(js_buffer, length);
 }
 
 static char * str_escape(const char * original) {
@@ -1149,7 +1617,7 @@ PREF_GetBinaryPref(const char *pref_name, void * return_value, int *size)
 	char* buf;
 	int result;
 
-	if (!m_mochaPrefObject || !return_value) return -1;
+	if (!m_HashTable || !return_value) return -1;
 
 	result = PREF_CopyCharPref(pref_name, &buf);
 
@@ -1177,7 +1645,7 @@ ReadCharPrefUsing(const char *pref_name, void** return_value, int *size, CharPre
 	char* buf;
 	int result;
 
-	if (!m_mochaPrefObject || !return_value)
+	if (!m_HashTable || !return_value)
 		return -1;
 	*return_value = NULL;
 
@@ -1626,118 +2094,6 @@ PREF_GetPrefType(const char *pref_name)
 	return PREF_ERROR;
 }
 
-JSBool PR_CALLBACK pref_NativeDefaultPref
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-	(void)cx; (void)obj; (void)rval;
-	return pref_HashJSPref(argc, argv, PREF_SETDEFAULT);
-}
-
-/* LI_STUFF    here is the hookup with js prefs calls */
-JSBool PR_CALLBACK pref_NativeLILocalPref
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-    (void)cx; (void)obj; (void)rval;
-    if (argc >= 1 && JSVAL_IS_STRING(argv[0])) {
-    	const char *key = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
-		PrefNode* pref = (PrefNode*) PR_HashTableLookup(m_HashTable, key);
-		
-		if (pref && !PREF_HAS_LI_VALUE(pref)) {
-			pref->flags |= PREF_LILOCAL;
-			if (m_CallbacksEnabled) {
-				pref_DoCallback(key);
-			}
-		}
-	}
-	return JS_TRUE;
-}
-
-/* combo li and user pref - save some time */
-JSBool PR_CALLBACK pref_NativeLIUserPref
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-	(void)cx; (void)obj; (void)rval;
-	return (JSBool)(pref_HashJSPref(argc, argv, PREF_SETUSER) && pref_HashJSPref(argc, argv, PREF_SETLI));
-}
-
-/* combo li and user pref - save some time */
-JSBool PR_CALLBACK pref_NativeLIDefPref
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-	(void)cx; (void)obj; (void)rval;
-	return (JSBool)(pref_HashJSPref(argc, argv, PREF_SETDEFAULT) && pref_HashJSPref(argc, argv, PREF_SETLI));
-}
-
-JSBool PR_CALLBACK pref_NativeUserPref
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-	(void)cx; (void)obj; (void)rval;
-	return pref_HashJSPref(argc, argv, PREF_SETUSER);
-}
-
-JSBool PR_CALLBACK pref_NativeLockPref
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-	(void)cx; (void)obj; (void)rval;
-	return pref_HashJSPref(argc, argv, PREF_LOCK);
-}
-
-JSBool PR_CALLBACK pref_NativeUnlockPref
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-    (void)cx; (void)obj; (void)rval;
-    if (argc >= 1 && JSVAL_IS_STRING(argv[0])) {
-    	const char *key = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
-		PrefNode* pref = (PrefNode*) PR_HashTableLookup(m_HashTable, key);
-		
-		if (pref && PREF_IS_LOCKED(pref)) {
-			pref->flags &= ~PREF_LOCKED;
-			if (m_CallbacksEnabled) {
-				pref_DoCallback(key);
-			}
-		}
-	}
-	return JS_TRUE;
-}
-
-JSBool PR_CALLBACK pref_NativeSetConfig
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-	(void)cx; (void)obj; (void)rval;
-	return pref_HashJSPref(argc, argv, PREF_SETCONFIG);
-}
-
-JSBool PR_CALLBACK pref_NativeGetPref
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-	PrefNode* pref;
-	(void)obj;
-	
-    if (argc >= 1 && JSVAL_IS_STRING(argv[0]))
-    {
-    	const char *key = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
-    	pref = (PrefNode*) PR_HashTableLookup(m_HashTable, key);
-    	
-    	if (pref) {
-    		XP_Bool use_default = (PREF_IS_LOCKED(pref) || !PREF_HAS_USER_VALUE(pref));
-    			
-    		if (pref->flags & PREF_STRING) {
-    			char* str = use_default ? pref->defaultPref.stringVal : pref->userPref.stringVal;
-    			JSString* jsstr = JS_NewStringCopyZ(cx, str);
-    			*rval = STRING_TO_JSVAL(jsstr);
-    		}
-    		else if (pref->flags & PREF_INT) {
-    			*rval = INT_TO_JSVAL(use_default ? pref->defaultPref.intVal : pref->userPref.intVal);
-    		}
-    		else if (pref->flags & PREF_BOOL) {
-    			*rval = BOOLEAN_TO_JSVAL(use_default ? pref->defaultPref.boolVal : pref->userPref.boolVal);
-    		}
-    	}
-    }
-	return JS_TRUE;
-}
-/* -- */
-
 PR_IMPLEMENT(XP_Bool)
 PREF_PrefIsLocked(const char *pref_name)
 {
@@ -1931,157 +2287,6 @@ PREF_IsAutoAdminEnabled()
 }
 #endif
 
-/* Called from JavaScript */
-typedef char* (*ldap_func)(char*, char*, char*, char*, char**); 
-
-JSBool PR_CALLBACK pref_NativeGetLDAPAttr
-	(JSContext *cx, JSObject *obj, unsigned int argc, jsval *argv, jsval *rval)
-{
-	(void)cx; (void)obj; (void)argc; (void)argv;
-#ifdef MOZ_ADMIN_LIB
-	ldap_func get_ldap_attributes = NULL;
-#if (defined (XP_MAC) && defined(powerc)) || defined (XP_WIN) || defined(XP_UNIX)
-	if (m_AutoAdminLib == NULL) {
-		m_AutoAdminLib = pref_LoadAutoAdminLib();
-	}
-		
-	if (m_AutoAdminLib) {
-		get_ldap_attributes = (ldap_func)
-#ifndef NSPR20
-			PR_FindSymbol(
-#ifndef XP_WIN16
-			"pref_get_ldap_attributes"
-#else
-			MAKEINTRESOURCE(1)
-#endif
-			, m_AutoAdminLib);
-#else /* NSPR20 */
-			PR_FindSymbol(
-			 m_AutoAdminLib,
-#ifndef XP_WIN16
-			"pref_get_ldap_attributes"
-#else
-			MAKEINTRESOURCE(1)
-#endif
-			);
-#endif /* NSPR20 */
-	}
-	if (get_ldap_attributes == NULL) {
-		/* This indicates the AutoAdmin dll was not found. */
-		*rval = JSVAL_NULL;
-		return JS_TRUE;
-	}
-#else
-	get_ldap_attributes = pref_get_ldap_attributes;
-#endif /* MOZ_ADMIN_LIB */
-
-	if (argc >= 4 && JSVAL_IS_STRING(argv[0])
-		&& JSVAL_IS_STRING(argv[1])
-		&& JSVAL_IS_STRING(argv[2])
-		&& JSVAL_IS_STRING(argv[3])) {
-		char *return_error = NULL;
-		char *value = get_ldap_attributes(
-			JS_GetStringBytes(JSVAL_TO_STRING(argv[0])),
-			JS_GetStringBytes(JSVAL_TO_STRING(argv[1])),
-			JS_GetStringBytes(JSVAL_TO_STRING(argv[2])),
-			JS_GetStringBytes(JSVAL_TO_STRING(argv[3])),
-			&return_error );
-		
-		if (value) {
-			JSString* str = JS_NewStringCopyZ(cx, value);
-			XP_FREE(value);
-			if (str) {
-				*rval = STRING_TO_JSVAL(str);
-				return JS_TRUE;
-			}
-		}
-		if (return_error) {
-			pref_Alert(return_error);
-		}
-	}
-#endif
-	
-	*rval = JSVAL_NULL;
-	return JS_TRUE;
-}
-
-#define MAYBE_GC_BRANCH_COUNT_MASK	4095
-
-JSBool PR_CALLBACK
-pref_BranchCallback(JSContext *cx, JSScript *script)
-{ 
-	static uint32	count = 0;
-	(void)script;
-	
-	/*
-	 * If we've been running for a long time, then try a GC to 
-	 * free up some memory.
-	 */	
-	if ( (++count & MAYBE_GC_BRANCH_COUNT_MASK) == 0 )
-		JS_MaybeGC(cx); 
-
-#ifdef LATER
-    JSDecoder *decoder;
-    char *message;
-    JSBool ok = JS_TRUE;
-
-    decoder = JS_GetPrivate(cx, JS_GetGlobalObject(cx));
-    if (decoder->window_context && ++decoder->branch_count == 1000000) {
-	decoder->branch_count = 0;
-	message = PR_smprintf("Lengthy %s still running.  Continue?",
-			      lm_language_name);
-	if (message) {
-	    ok = FE_Confirm(decoder->window_context, message);
-	    XP_FREE(message);
-	}
-    }
-#endif
-    return JS_TRUE;
-}
-
-/* copied from libmocha */
-void
-pref_ErrorReporter(JSContext *cx, const char *message,
-				 JSErrorReport *report)
-{
-	char *last;
-
-	const char *s, *t;
-	(void)cx;
-
-	last = PR_sprintf_append(0, "An error occurred reading the startup configuration file.  "
-		"Please contact your administrator.");
-
-	last = PR_sprintf_append(last, LINEBREAK LINEBREAK);
-	if (!report) {
-		last = PR_sprintf_append(last, "%s\n", message);
-	} else {
-		if (report->filename)
-			last = PR_sprintf_append(last, "%s, ",
-									 report->filename, report->filename);
-		if (report->lineno)
-			last = PR_sprintf_append(last, "line %u: ", report->lineno);
-		last = PR_sprintf_append(last, "%s. ", message);
-		if (report->linebuf) {
-			for (s = t = report->linebuf; *s != '\0'; s = t) {
-				for (; t != report->tokenptr && *t != '<' && *t != '\0'; t++)
-					;
-				last = PR_sprintf_append(last, "%.*s", t - s, s);
-				if (*t == '\0')
-					break;
-				last = PR_sprintf_append(last, (*t == '<') ? "" : "%c", *t);
-				t++;
-			}
-		}
-	}
-
-	if (last) {
-		pref_Alert(last);
-		XP_FREE(last);
-	}
-}
-
-/* Platform specific alert messages */
 void pref_Alert(char* msg)
 {
 #if defined(XP_MAC) || defined(XP_UNIX) || defined(XP_OS2)
@@ -2162,63 +2367,3 @@ pref_LoadAutoAdminLib()
 
 	return lib;
 }
-
-/*
- * Native implementations of JavaScript functions
-	pref		-> pref_NativeDefaultPref
-	defaultPref -> "
-	userPref	-> pref_NativeUserPref
-	lockPref	-> pref_NativeLockPref
-	unlockPref	-> pref_NativeUnlockPref
-	getPref		-> pref_NativeGetPref
-	config		-> pref_NativeSetConfig
- */
-static JSBool pref_HashJSPref(unsigned int argc, jsval *argv, PrefAction action)
-{	
-#ifdef NOPE1987
-	/* this is somehow fixing an internal compiler error for win16 */
-	PrefValue value;
-    const char *key;
-	XP_Bool bIsBool, bIsInt, bIsString;
-
-	;
-	if (argc < 2)
-		return JS_FALSE;
-	if (!JSVAL_IS_STRING(argv[0]))
-		return JS_FALSE;
-
-	bIsBool = JSVAL_IS_BOOLEAN(argv[1]);
-	bIsInt = JSVAL_IS_INT(argv[1]);
-	bIsString = JSVAL_IS_STRING(argv[1]);
-
-    key = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
-
-    if (bIsString) {
-    	value.stringVal = JS_GetStringBytes(JSVAL_TO_STRING(argv[1]));
-    	pref_HashPref(key, value, PREF_STRING, action);
-    }
-    
-#else
-    if (argc >= 2 && JSVAL_IS_STRING(argv[0])) {
-		PrefValue value;
-    	const char *key = JS_GetStringBytes(JSVAL_TO_STRING(argv[0]));
-    	
-    	if (JSVAL_IS_STRING(argv[1])) {
-    		value.stringVal = JS_GetStringBytes(JSVAL_TO_STRING(argv[1]));
-    		pref_HashPref(key, value, PREF_STRING, action);
-    	}
-    	else if (JSVAL_IS_INT(argv[1])) {
-    		value.intVal = JSVAL_TO_INT(argv[1]);
-    		pref_HashPref(key, value, PREF_INT, action);
-    	}
-    	else if (JSVAL_IS_BOOLEAN(argv[1])) {
-    		value.boolVal = JSVAL_TO_BOOLEAN(argv[1]);
-    		pref_HashPref(key, value, PREF_BOOL, action);
-    	}
-    }
-#endif
-
-	return JS_TRUE;
-}
-
-

@@ -1,6 +1,5 @@
 /* Entry points netlib links to but a plain fetch should never reach:
- * JavaScript (proxy autoconfig, cookie scripts), plugins, images, HTML
- * dialogs and the like. Each aborts with its name, so a test that wanders
+ * plugins, images, HTML dialogs and the like. Each aborts with its name, so a test that wanders
  * into one fails loudly instead of quietly doing nothing. No headers, as
  * their real prototypes pull in JavaScript and image library types; the
  * arguments are never looked at. A few that netlib calls on ordinary
@@ -21,30 +20,7 @@ static void unexpected(const char *name)
 
 UNUSED(FE_PromptForFileName)
 UNUSED(IL_PreferredStream)
-UNUSED(JS_AddRoot)
-UNUSED(JS_CallFunctionName)
-UNUSED(JS_ConvertStub)
-UNUSED(JS_DefineFunctions)
-UNUSED(JS_DefineObject)
-UNUSED(JS_DefineProperties)
-UNUSED(JS_EnumerateStub)
-UNUSED(JS_EvaluateScript)
-UNUSED(JS_FinalizeStub)
-UNUSED(JS_GC)
-UNUSED(JS_GetInstancePrivate)
-UNUSED(JS_GetPrivate)
-UNUSED(JS_GetStringBytes)
-UNUSED(JS_NewObject)
-UNUSED(JS_NewString)
-UNUSED(JS_NewStringCopyZ)
-UNUSED(JS_PropertyStub)
-UNUSED(JS_RemoveRoot)
-UNUSED(JS_ResolveStub)
-UNUSED(JS_SetErrorReporter)
-UNUSED(JS_SetPrivate)
-UNUSED(JS_ValueToBoolean)
 UNUSED(JS_ValueToInt32)
-UNUSED(JS_ValueToString)
 UNUSED(LM_SendOnHelp)
 UNUSED(LM_WysiwygCacheConverter)
 UNUSED(NET_ExtConverterConverter)
