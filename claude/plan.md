@@ -61,34 +61,16 @@ code for bugs before implementing it because the reference codebase from
 
 Each milestone ends with its exit test passing in the emulator.
 
-**Where we are:** milestone 1 is done; milestone 2 (HTTPS) is next.
-Setting up a fresh machine is in `claude/test.md`; the AppleBridge test
-loop is under Testing below. Notes on finished work are in
-`claude/completed.md`.
+**Where we are:** milestones 0 (foundation) and 1 (a browser you can
+use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
+from milestone 3. Milestone 2 (HTTPS) is next. Setting up a fresh machine is in
+`claude/test.md`; the AppleBridge test loop is under Testing below.
+Notes on finished work are in `claude/completed.md`.
 
-### 0. Foundation (done)
-
-The engine builds and runs on System 7, with HTTP, a scrolling page
-window, text, tables, forms, images and Netscape's alerts. Details in
-`claude/completed.md`.
-
-### 1. A browser you can use on plain HTTP (done)
-
-Finished work is in `claude/completed.md`, including full HTML 4.01
-(Strict, Transitional and Frameset) and HTML 3.2, checked against the
-local specs and test pages in `/root/work/html/html`. Left for
-milestone 3: characters Mac Roman lacks (`&euro;`, `&alpha;`,
-`&rarr;`) show as `?` until the character-set work, and `IFRAME` shows
-its fallback content until frames exist. ACCESSKEY is left out on
-purpose (`unimplemented.md`). Not planned: HTTP pipelining (optional in
-the RFC, broken in practice), HTTP/2 and HTTP/3.
-
-Still open: the download disk-full alert has never been seen, as no
-test fills the disk.
-
-**Exit test** (passed): an hour on the IIci setting browsing the local
-test pages and the plain-HTTP retro sites, reloading constantly, with no
-crash; the one memory leak it showed was fixed.
+Still open from milestone 1: the download disk-full alert has never been
+seen, as no test fills the disk. Not planned: ACCESSKEY
+(`unimplemented.md`), HTTP pipelining (optional in the RFC, broken in
+practice), HTTP/2 and HTTP/3.
 
 ### 2. HTTPS without a proxy
 
@@ -203,53 +185,17 @@ are sent over HTTPS only.
   fallback content.
 - Bookmarks menu.
 - `gophers://` once HTTPS is in.
-- Native CSS1 (see "CSS" below).
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.
 
 #### CSS
 
-**Stage 1, the native CSS1 parser and cascade, is done** (see
-`completed.md`): `<STYLE>`, `<LINK>`, `@import`, `@media` and `style`
-attributes apply without JavaScript, through the style stack and
-`StyleStruct` names layout already read (`laystyle.h`). Host tests are in
-`csshost` (`claude/hosttest`); the guest is only for drawing. JSSS is
-gone.
-
-**Goal:** CSS1 (W3C Recommendation, 2008 errata) done properly. Where
-CSS1 is vague, follow CSS 2.2, which defines the same features
-precisely.
-
-**Stage 2: layout gaps**, found with the CSS1 test pages
-(`claude/testpages/css1/`, one page per area, green = pass). Seen in the
-guest after Stage 1 (backgrounds and sizes now done, see completed.md):
-all of CSS1 is now in (`:first-line`/`:first-letter` last). Inheritance checked (`css1/8-inherit.html`). Ordered by how
-much real pages need them: `display:none`; colour, fonts and text
-properties; margins and padding on blocks; `background-color` and
-`background-image` on blocks (today faked by wrapping the block in a
-table, `use_table_for_box`); borders; `width`/`height`; `float` on any
-element (today only images and tables) and `clear` on blocks (`<div
-style="clear:left">` sits beside the float); list styles;
-`white-space`; `:first-line`/`:first-letter`; `background-position`
-and `background-attachment` (`fixed` may draw as `scroll`, which CSS1
-allows). Each property's inheritance is checked against the spec
-(done: see completed.md).
-
-**Stage 3: cheap, common CSS 2.1 parts** (CSS1 is done; `*` is in). In
-this order, each checked in the host harness and the emulator
-(`css1/10-css21.html`):
-1. ~~The child combinator `>`~~, 2. ~~attribute selectors~~,
-   3. ~~`position: relative`~~ and 4. ~~`display: inline-block`~~:
-   done (see completed.md). LI/DT/DD are now real style containers too.
-Sibling combinators (`+`, `~`) stay invalid: the tag stack has no
-siblings. Not planned: flexbox, grid, transitions, web fonts.
-
-**Measured on the IIci** (done, see completed.md): Bootstrap 3's
-146 KB sheet takes 7.3 s to parse and adds about 13 s to a first load
-(16 s with the download). Still to decide: speed up the parser (skip
-`@media` blocks that don't apply and rules that can't match HTML 4
-elements, faster lexing), or leave it.
+CSS1 and the cheap CSS 2.1 parts are done (see `completed.md`). Left
+out on purpose: sibling combinators (`+`, `~`; the tag stack has no
+siblings), `position: absolute`/`fixed` (no compositor), flexbox, grid,
+transitions and web fonts. A large sheet is slow on the IIci
+(Bootstrap 3's 146 KB takes 7.3 s to parse); left as is.
 
 ### 4. JavaScript
 
