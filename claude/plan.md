@@ -224,7 +224,7 @@ precisely.
 **Stage 2: layout gaps**, found with the CSS1 test pages
 (`claude/testpages/css1/`, one page per area, green = pass). Seen in the
 guest after Stage 1 (backgrounds and sizes now done, see completed.md):
-none open; still to do is the inheritance check below. Ordered by how
+none open (inheritance checked too, `css1/8-inherit.html`). Ordered by how
 much real pages need them: `display:none`; colour, fonts and text
 properties; margins and padding on blocks; `background-color` and
 `background-image` on blocks (today faked by wrapping the block in a
@@ -233,8 +233,8 @@ element (today only images and tables) and `clear` on blocks (`<div
 style="clear:left">` sits beside the float); list styles;
 `white-space`; `:first-line`/`:first-letter`; `background-position`
 and `background-attachment` (`fixed` may draw as `scroll`, which CSS1
-allows). Each property's inheritance is checked against the spec,
-since layout's stacks may pop some too early.
+allows). Each property's inheritance is checked against the spec
+(done: see completed.md).
 
 **Later, case by case:** cheap, common CSS 2.1 parts once CSS1 is done
 (`*`, `>`, attribute selectors, `display:inline-block`, `position:

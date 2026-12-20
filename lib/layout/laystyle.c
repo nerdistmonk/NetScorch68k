@@ -718,7 +718,7 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	{
 		XP_FREE(property);
 
-		lo_TeardownList(context, *state, NULL);
+		lo_TeardownList(context, *state, NULL, FALSE);
 	}
 
 	/* apply bottom margins */

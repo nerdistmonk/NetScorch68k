@@ -1658,7 +1658,8 @@ lo_add_leading_bullets(MWContext *context, lo_DocState *state,
                        int32 start,int32 end,int32 mquote_x);
 
 extern void
-lo_TeardownList(MWContext *context, lo_DocState *state, PA_Tag *tag);
+lo_TeardownList(MWContext *context, lo_DocState *state, PA_Tag *tag,
+				Bool own_margin);
 
 
 extern void 

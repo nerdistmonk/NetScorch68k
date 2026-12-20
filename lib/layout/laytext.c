@@ -2445,19 +2445,33 @@ lo_transform_text(char *ptr, int method)
 	}
 }
 
-/* see lo_transform_text
- *
- * This function just maps the string method to an int
- */
+/* Applies the text-transform in force to ptr. text-transform is
+ * inherited, so the nearest open element that sets it decides; "none"
+ * stops the search. */
 PRIVATE void
-lo_transform_text_from_string_method(char *ptr, char *method)
+lo_transform_style_text(lo_DocState *state, char *ptr)
 {
+	StyleStruct *style_struct;
+	char *method = NULL;
+	int32 i;
+
+	if(!state || !state->top_state || !state->top_state->style_stack)
+		return;
+	for(i = 0; !method; i++)
+	{
+		style_struct = STYLESTACK_GetStyleByIndex(
+							state->top_state->style_stack, i);
+		if(!style_struct)
+			return;
+		method = STYLESTRUCT_GetString(style_struct, TEXT_TRANSFORM_STYLE);
+	}
 	if(!strcasecomp(method, "capitalize"))
 		lo_transform_text(ptr, CAPITALIZE);
 	else if(!strcasecomp(method, "lowercase"))
 		lo_transform_text(ptr, LOWERCASE);
 	else if(!strcasecomp(method, "uppercase"))
 		lo_transform_text(ptr, UPPERCASE);
+	XP_FREE(method);
 }
 
 /*************************************
@@ -2575,6 +2589,8 @@ lo_LayoutFormattedText(MWContext *context,
 	 * words, and then grouping the words into lines.
 	 */
 	tptr = text;
+	if (multi_byte == FALSE)
+		lo_transform_style_text(state, tptr);
 	prev_word_breakable = FALSE;
 	while ((*tptr != '\0')&&(state->top_state->out_of_memory == FALSE))
 	{
@@ -2601,26 +2617,6 @@ lo_LayoutFormattedText(MWContext *context,
 
 		if (multi_byte == FALSE)
 		{
-			/* check for textTransform properties and apply them */
-			if(state->top_state && state->top_state->style_stack)
-			{
-				char *property;
-				StyleStruct *style_struct = STYLESTACK_GetStyleByIndex(
-												state->top_state->style_stack, 
-												0);
-
-				if(style_struct)
-				{
-					property = STYLESTRUCT_GetString(style_struct, 
-													 TEXT_TRANSFORM_STYLE);
-
-					if(property)
-					{
-						lo_transform_text_from_string_method(tptr, property);
-					}
-				}
-			}
-		
 			/*
 			 * Find the start of the word, skipping whitespace.
 			 */
@@ -5498,22 +5494,7 @@ lo_ParseSingleText ( lo_DocState * state, LO_TextBlock * block, Bool parseAllTex
 	Bool			skipped_space;
 	uint32			textLength;
 	
-	/* check for textTransform properties and aply them */
-	if( ( state != NULL ) && ( state->top_state && state->top_state->style_stack ) )
-		{
-		char * property;
-		
-		StyleStruct *style_struct = STYLESTACK_GetStyleByIndex( state->top_state->style_stack, 0);
-
-		if( style_struct )
-			{
-			property = STYLESTRUCT_GetString(style_struct, TEXT_TRANSFORM_STYLE);
-			if(property)
-				{
-				lo_transform_text_from_string_method(text, property);
-				}
-			}
-		}
+	lo_transform_style_text(state, text);
 
 	t_ptr = (uint8 *) text;
 	skipped_space = FALSE;	

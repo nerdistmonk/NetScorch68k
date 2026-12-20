@@ -1,0 +1,32 @@
+<html><head><title>CSS1 inheritance</title><style>
+div,p { margin: 0 }
+.c { color: #c00 }
+.f { font: italic bold 16px monospace }
+.ta { text-align: center }
+.ti { text-indent: 40px }
+.lh { line-height: 2 }
+.ls { letter-spacing: 4px; word-spacing: 12px }
+.tt { text-transform: uppercase }
+.ws { white-space: pre }
+.sq { list-style-type: square } ul.sq, ol.la { margin-top: 0; margin-bottom: 0 }
+.la { list-style-type: lower-alpha }
+.nb { border: 2px solid blue; padding: 6px; margin-left: 30px; background: #8f8 }
+.ud { text-decoration: underline }
+.g { color: green }
+</style></head><body>
+<div class=c>1 red <span>span red</span><p>p red</p>after p still red</div>
+<div class=f>2 bold italic mono <p>p same font</p>after p same font</div>
+<div class=ta>3 centred<p>p centred</p>after p centred</div>
+<div class=ti>4 indented 40px<p>p indented 40px too</p></div>
+<div class=lh>5 line-height 2 <p>p in it: these lines are spaced widely too, as this wraps onto a second line of text here</p></div>
+<div class=ls>6 spaced out <span>span</span><p>p spaced too</p></div>
+<div class=tt>7 upper <span>span upper</span><p>p upper</p></div>
+<div class=ws>8 pre   kept <span>span   kept</span><p>p   kept</p></div>
+<ul class=sq><li>9 square<li>square<ul><li>nested: circle (UA default)</ul></ul>
+<ol class=la><li>10 a.<li>b.</ol>
+<div class=nb>11 box: border, padding, margin, bg<p>inner p: no second border, no extra 30px</p></div>
+<div class=c>12 red cell: <table border=1><tr><td>cell red</td></tr></table>after table red</div>
+<div class=f>13 <table border=1><tr><td>cell bold italic mono</td></tr></table></div>
+<p class=c>14 red <b>bold red</b> <span class=g>green</span> red again</p>
+<div class=ud>15 underlined <span class=g>green, still underlined</span> end</div>
+</body></html>

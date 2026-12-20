@@ -1241,6 +1241,9 @@ typedef struct LO_ListStruct_struct {
     int32 bullet_start;
     int32 quote_type;
     Bool compact;
+    /* the list sets its own CSS top (start) or bottom (end) margin, so
+     * a top-level list adds no blank line there */
+    Bool own_margin;
 
 } LO_ListStruct;
 

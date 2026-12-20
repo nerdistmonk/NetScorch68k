@@ -1756,3 +1756,27 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Tests: build and analyzer warning-free; host tests pass; new
     `css1/5-box.html` item 30 checked in the emulator; items 16, 19,
     23, 24, 27 and the layout and text pages unchanged.
+- CSS Stage 2: inheritance checked against CSS1 with a new page,
+  `css1/8-inherit.html` (colour, fonts, text properties, white-space,
+  lists, boxes, tables). Colour, fonts, text-align, spacing,
+  white-space, list styles and underline already passed; fixed:
+  - `text-transform` only looked at the innermost element; it now
+    takes the nearest open element that sets it (`laytext.c`
+    lo_transform_style_text), once per text run instead of per word,
+    and no longer leaks the value it reads.
+  - `text-indent` now carries into child blocks without their own
+    (`laytags.c`, read up the style stack).
+  - Table cells and captions start with the font and colour around
+    the table, as in standards mode, not the page default
+    (`laysub.c` lo_inherit_parent_font); the inline box, background,
+    vertical-align and link look aren't carried over.
+  - `</p>` and the end of a top-level list added a blank line even
+    with `margin-bottom` set, because the element's style is popped
+    before they close: it's now read before the pop (`laytags.c`
+    lo_LayoutTag, lo_top_style_has). A top-level list with its own
+    `margin-top` no longer adds a blank line above either
+    (`LO_ListStruct` own_margin, kept for relayout). Plain HTML
+    paragraphs and lists keep their spacing.
+  - Tests: build and analyzer warning-free; host tests pass; the new
+    page, 4-text, 5-box, 6-layout, selectors, index and html4audit
+    checked in the emulator.

@@ -1224,9 +1224,25 @@ lo_ProcessBlockQuoteElement(MWContext *context,
 	}
 }
 
+/* TRUE if the innermost open element's style sets the property */
+static Bool
+lo_top_style_has(lo_DocState *state, char *name)
+{
+	StyleStruct *top = STYLESTACK_GetStyleByIndex(state->top_state->style_stack,
+												  0);
+	char *value = top ? STYLESTRUCT_GetString(top, name) : NULL;
+
+	if(!value)
+		return FALSE;
+	XP_FREE(value);
+	return TRUE;
+}
+
+/* bottom_margin: at </P>, whether the paragraph set its own (its style
+ * is already popped) */
 static void
 lo_process_paragraph_tag(MWContext *context, lo_DocState *state, PA_Tag *tag,
-			 StyleStruct *style_struct)
+			 StyleStruct *style_struct, Bool bottom_margin)
 {
 	if (tag->is_end == FALSE)
 	{
@@ -1253,20 +1269,9 @@ lo_process_paragraph_tag(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	}
 	else
 	{
-		char *property;
-		intn blank_lines=2;
-
-		if(style_struct
-		   && (property = STYLESTRUCT_GetString(style_struct,
-							BOTTOMMARGIN_STYLE)) != NULL)
-		{
-			/* there is a bottom margin for this paragraph,
-			 * so don't add two CR's just one 
-			 */
-			blank_lines = 1;
-			XP_FREE(property);
-		}
-		lo_CloseParagraph(context, &state, tag, blank_lines);
+		/* with a bottom margin of its own the paragraph just ends its
+		 * line; else the default blank line */
+		lo_CloseParagraph(context, &state, tag, bottom_margin ? 1 : 2);
 	}
 }
 
@@ -2738,7 +2743,7 @@ lo_SetupStateForList(MWContext *context,
 {
   int32 old_right_margin;
   
-  if (state->list_stack->level == 0)
+  if (state->list_stack->level == 0 && !list->own_margin)
 	{
 	  /*
       lo_SetSoftLineBreakState(context, state,
@@ -2814,7 +2819,6 @@ lo_UpdateStateAfterList(MWContext *context,
   Bool mquote = FALSE;
   int32 mquote_line_num = 0;
   int32 mquote_x = 0;
-  (void)list;
 
   /*
    * Reset fake linefeed state used to
@@ -2847,7 +2851,7 @@ lo_UpdateStateAfterList(MWContext *context,
    * there is a right-aligned image here.
    */
   lo_FindLineMargins(context, state, !in_resize_reflow);
-  if (state->list_stack->level == 0)
+  if (state->list_stack->level == 0 && !list->own_margin)
 	{
 	  if (state->linefeed_state >= 2)
 		{
@@ -3000,6 +3004,8 @@ lo_setup_list(lo_DocState *state,
 		list->bullet_start = val;
 		list->quote_type = quote_type;
 		list->compact = compact;
+		list->own_margin = state->top_state->style_stack
+						   && lo_top_style_has(state, TOPMARGIN_STYLE);
 		list->tag = PA_CloneMDLTag(tag);
 
 		list->lo_any.x = state->x;
@@ -3015,7 +3021,8 @@ lo_setup_list(lo_DocState *state,
 }
 
 MODULE_PRIVATE void
-lo_TeardownList(MWContext *context, lo_DocState *state, PA_Tag *tag)
+lo_TeardownList(MWContext *context, lo_DocState *state, PA_Tag *tag,
+				Bool own_margin)
 {
 		LO_ListStruct *list;
 
@@ -3031,6 +3038,7 @@ lo_TeardownList(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		list->lo_any.type = LO_LIST;
   		list->lo_any.ele_id = NEXT_ELEMENT;
 		list->is_end = TRUE;
+		list->own_margin = own_margin;
 		list->tag = PA_CloneMDLTag(tag);
 
 		list->lo_any.x = state->x;
@@ -4286,6 +4294,23 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	LO_AdjustSSUnits(right_padding, RIGHTPADDING_STYLE, context, state);
 
     text_indent = STYLESTRUCT_GetNumber(style_struct, TEXTINDENT_STYLE);
+	/* text-indent is inherited: a block without its own takes the
+	 * nearest open element's */
+	if(!text_indent && state->top_state->style_stack
+	   && lo_is_block_box(style_struct, tag))
+	{
+		StyleStruct *outer;
+		int32 i;
+
+		for(i = 1; !text_indent; i++)
+		{
+			outer = STYLESTACK_GetStyleByIndex(state->top_state->style_stack,
+											   i);
+			if(!outer)
+				break;
+			text_indent = STYLESTRUCT_GetNumber(outer, TEXTINDENT_STYLE);
+		}
+	}
 	LO_AdjustSSUnits(text_indent, TEXTINDENT_STYLE, context, state);
 
 	text_width = STYLESTRUCT_GetNumber(style_struct, WIDTH_STYLE);
@@ -5777,6 +5802,7 @@ lo_LayoutTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	LO_TextAttr tmp_attr;
 	StyleStruct *style_struct=NULL;
 	Bool inline_box = FALSE;
+	Bool end_margin = FALSE;
 	INTL_CharSetInfo c = LO_GetDocumentCharacterSetInfo(context);
 
 	XP_ASSERT(state);
@@ -5854,6 +5880,14 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
             && !lo_IsEmptyTag(tag->type))
 		{
 			inline_box = lo_open_inline_box(state, tag);
+
+			/* </P> and list ends close after the style is gone: note
+			 * now whether it set its own bottom margin */
+			if(state->top_state->style_stack
+			   && (tag->type == P_PARAGRAPH || tag->type == P_NUM_LIST
+				   || tag->type == P_UNUM_LIST || tag->type == P_MENU
+				   || tag->type == P_DIRECTORY || tag->type == P_DESC_LIST))
+				end_margin = lo_top_style_has(state, BOTTOMMARGIN_STYLE);
 
 			/* pop the previous style tag, since this is an end tag */
 			LO_PopStyleTag(context, &state, tag);
@@ -6149,7 +6183,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			else /* tag->is_end is TRUE */
 			{
-				lo_TeardownList(context, state, tag);
+				lo_TeardownList(context, state, tag, end_margin);
 			}
 
 			break;
@@ -6200,7 +6234,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			}
 			/* tag->is_end is TRUE */
 			else {
-				lo_TeardownList(context, state, tag);
+				lo_TeardownList(context, state, tag, end_margin);
 			}
 			break;
 
@@ -8505,7 +8539,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 * Paragraph break, a single line of whitespace.
 		 */
 		case P_PARAGRAPH:
-			lo_process_paragraph_tag(context, state, tag, style_struct);
+			lo_process_paragraph_tag(context, state, tag, style_struct,
+									 end_margin);
 			break;
 
 		/*

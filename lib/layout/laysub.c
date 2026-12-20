@@ -31,6 +31,34 @@
 #define	CELL_LINE_INC		10
 
 
+/* As CSS says, a table's cells inherit the font and colour of the text
+ * around the table (the 1998 code reset them). The inline box, the
+ * background, vertical-align and the link look don't carry over. */
+static void
+lo_inherit_parent_font(lo_DocState *child_state, lo_DocState *parent_state)
+{
+	LO_TextAttr tmp_attr, *base, *attr;
+
+	if (!parent_state->font_stack || !parent_state->font_stack->text_attr
+		|| !child_state->font_stack || !child_state->font_stack->text_attr)
+	{
+		return;
+	}
+	base = child_state->font_stack->text_attr;
+	lo_CopyTextAttr(parent_state->font_stack->text_attr, &tmp_attr);
+	tmp_attr.bg = base->bg;
+	tmp_attr.no_background = base->no_background;
+	tmp_attr.attrmask &= ~LO_ATTR_ANCHOR;
+	tmp_attr.valign = base->valign;
+	tmp_attr.valign_px = base->valign_px;
+	XP_MEMCPY(tmp_attr.box_border, base->box_border,
+			  sizeof(tmp_attr.box_border));
+	XP_MEMCPY(tmp_attr.box_pad, base->box_pad, sizeof(tmp_attr.box_pad));
+	attr = lo_FetchTextAttr(child_state, &tmp_attr);
+	if (attr)
+		child_state->font_stack->text_attr = attr;
+}
+
 void
 lo_InheritParentState(MWContext *context,
 	lo_DocState *child_state, lo_DocState *parent_state)
@@ -80,6 +108,11 @@ lo_InheritParentState(MWContext *context,
 	}
 
 	lo_InheritParentColors(context, child_state, parent_state);
+	if ((child_state->is_a_subdoc == SUBDOC_CELL)||
+		(child_state->is_a_subdoc == SUBDOC_CAPTION))
+	{
+		lo_inherit_parent_font(child_state, parent_state);
+	}
 }
 
 void
