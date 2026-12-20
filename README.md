@@ -1,6 +1,6 @@
 # NetScorch
 
-# Notice: Missing features like security currently, but it is usable as an HTML 4.01 browser.
+# Notice: Still under heavy development, not considered ready to ship until Milestone 5.
 # Status: Milestone 2 underway (out of 5 total milestones, milestone 5 = release 1.0)
 
 A web browser for 68k Macs running System 7, using a heavily modified NetScape
