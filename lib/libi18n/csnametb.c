@@ -148,6 +148,11 @@ MODULE_PRIVATE csname2id_t csname2id_tbl[] = {
 			{"ISO-8859-1-Windows-3.0-Latin-1", "", CS_LATIN1, {0}},
 			{"ISO-8859-1-Windows-3.1-Latin-1", "", CS_LATIN1, {0}},
 			{"windows-1252", "Cp1252", CS_LATIN1, {0}},
+			{"cp1252", "", CS_LATIN1, {0}},	/* WHATWG labels */
+			{"x-cp1252", "", CS_LATIN1, {0}},
+			{"iso8859-1", "", CS_LATIN1, {0}},
+			{"iso88591", "", CS_LATIN1, {0}},
+			{"csisolatin1", "", CS_LATIN1, {0}},
 			
 	/* aliases for ISO_8859-2:	*/
 			{"latin2", "", CS_LATIN2, {0}},			
@@ -267,6 +272,10 @@ MODULE_PRIVATE csname2id_t csname2id_tbl[] = {
 
 	/* aliases for UNICODE-1-1-UTF-8:	*/
 			{"UNICODE-1-1-UTF-8", "", CS_UTF8, {0}},
+			{"utf8", "", CS_UTF8, {0}},	/* WHATWG labels */
+			{"unicode11utf8", "", CS_UTF8, {0}},
+			{"unicode20utf8", "", CS_UTF8, {0}},
+			{"x-unicode20utf8", "", CS_UTF8, {0}},
 
 			{"x-user-defined", "", CS_USER_DEFINED_ENCODING, {0}},											
 			{"x-user-defined", "", CS_USRDEF2, {0}},											

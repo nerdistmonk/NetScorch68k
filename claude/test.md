@@ -190,8 +190,15 @@ a new one somewhere else nearby.
   border. Clicking the image submits `q=hello&go.x=N&go.y=N`, N being the
   point inside the image, border not counted (see the server log).
 - `entity.html`: named entities, decimal and hex references, bare `&`,
-  and a raw Latin-1 byte. `utf8.html`: UTF-8 text with a META charset.
-  See plan.md (milestone 3) for what doesn't convert yet.
+  and a raw Latin-1 byte. `utf8.html`: UTF-8 text with a META charset:
+  accents, stand-ins (`EUR5`, `1/2`, `->`), dropped invisible characters
+  and `?` for what has no stand-in. The same text with no label
+  (`utf8bare.html`, sniffed) and with a byte order mark (`utf8bom.html`)
+  should look the same. `latin1.html` and `ascii.html` are windows-1252
+  bytes labelled iso-8859-1 and us-ascii. `charform.html` (UTF-8) and
+  `charform1.html` (windows-1252) submit a field; each page shows what
+  the server log should get. Add `?1`, `?2`... to the URL for a fresh
+  load rather than the cache.
   Load these from the plain server on 8000: `modsrv` labels every page
   `charset=utf-8`, which changes how they convert.
 - `m1.html`: page `BGCOLOR` (pale yellow), an animated GIF (`anim.gif`) and
@@ -588,6 +595,12 @@ no sanitizer report.
 (`network/ssl/tlsrand.c`) and its seed file, which it writes under a
 temporary `$HOME`. It prints `randhost: all N checks passed` or each
 failed check.
+
+**charhost** (built and run by `check.sh` too) checks
+`lib/libi18n/macroman.c`, which turns page text into Mac Roman and form
+text back: UTF-8 errors as WHATWG says, every split of a block, the
+stand-ins, both euro settings, windows-1252 and the UTF-8 sniff. It
+prints `charhost: all N checks passed` or each failed check.
 
 ## Real sites, AppleBridge setup and DNS
 

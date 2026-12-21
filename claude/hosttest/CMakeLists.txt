@@ -140,3 +140,10 @@ target_compile_options(randhost PRIVATE -std=gnu99 ${WARN} -DXP_UNIX -DLINUX
 	-DDEBUG -fno-strict-aliasing
 	-DNETHOST_PREFDIR="${S}/modules/libpref/src" "SHELL:-include ${H}/include/hostprefix.h")
 target_link_libraries(randhost -Wl,--start-group netold hostzlib -Wl,--end-group)
+
+# charhost: page text to Mac Roman and back (lib/libi18n/macroman.c), built
+# as the Mac build builds it.
+add_executable(charhost ${H}/charhost.c ${S}/lib/libi18n/macroman.c)
+target_include_directories(charhost PRIVATE ${S}/lib/libi18n)
+target_compile_options(charhost PRIVATE ${WARN} -std=gnu89)
+set_source_files_properties(${H}/charhost.c PROPERTIES COMPILE_OPTIONS -std=gnu99)

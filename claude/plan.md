@@ -99,33 +99,13 @@ are sent over HTTPS only.
 
 ### 3. The modern web, readably
 
-- UTF-8 and Latin-1 pages convert to Mac Roman, with sensible fallbacks
-  for characters Mac Roman lacks. Almost every site today is UTF-8.
-  Today (`entity.html`, `utf8.html`): a Latin-1 byte shows as its Mac
-  Roman twin (é as È), UTF-8 shows as several Mac Roman characters each,
-  and characters Mac Roman lacks (€) show as `?`. Entities and decimal
-  references (decimal and hex) already convert.
-  But when a page is known to be UTF-8 before it is parsed (an HTTP
-  `charset=utf-8`, or any reload of a page with a UTF-8 META), the
-  window charset is UTF-8: entities, numeric references and `Q`'s quote
-  marks are converted to UTF-8 bytes and drawn as Mac Roman (`&eacute;`
-  as `√©`). On a first load with a META, the window is still Mac Roman
-  when they convert, so they look right. Seen in the guest with a
-  UTF-8 META page loaded twice.
-  For Latin-1 the 1998 path is in place but `FE_GetSingleByteTable`
-  (`fe68k.c`) returns NULL: there are no conversion tables. The plan
-  below replaces that path; any tables it needs are made from the
-  Unicode Consortium's mapping files.
-  Plan: keep page text in UTF-8 until it is drawn (window charset UTF-8
-  for every page) and have the front end pick a font per character:
-  Times or Courier for what Mac Roman has, Symbol for Greek, arrows and
-  maths, `?` only when no font has it. The parser can't do this today: it
-  turns entities into Mac Roman bytes as it reads them, so the missing
-  characters are lost before drawing. This also fixes the UTF-8 entity
-  bug above. Everything that handles page text needs the change:
-  measuring and line breaking, form fields, titles, the status bar and
-  link text. On System 7 neither Mac Roman nor Symbol has `€` (Mac OS
-  8.5 added it at Mac Roman 0xDB and Symbol 0xA0), so show `EUR` there.
+- Done: UTF-8 and Latin-1 pages convert to Mac Roman, with stand-ins for
+  characters Mac Roman lacks (see completed.md). Left: other legacy
+  charsets (windows-1251, Central European, Greek and the like) still
+  map to their Mac charsets, whose fonts a Roman System 7 doesn't have;
+  a META charset further than the first 1024 bytes is ignored
+  (`INTL_Relayout` is a stub); `<meta charset>` found by the parser
+  (rather than the prescan) isn't reported to libi18n.
 - Cookies, so logins work. Netlib already stores, saves and sends them,
   accepting all with no prompt (the 1998 default), but it follows the 1997
   rules, and today's sites send cookies it gets wrong (all in
@@ -296,9 +276,7 @@ Confirm each bug before fixing.
   (Macintosh; I; 68K)` (`browser.c` ~2675); the image Accept header
   also has no `*/*` (`mkhttp.c` ~1491). Check the status the image
   requests get in the emulator.
-- From milestone 3: no PNG (most broken-image icons on real sites),
-  and UTF-8 text as Mac Roman pairs ("×" as "√ó" in Wikipedia's language
-  list).
+- From milestone 3: no PNG (most broken-image icons on real sites).
 - **Form fields ignore CSS `width` and `height`** (`layform.c` uses
   `size` only); Google's field is 496px wide by CSS but drawn at
   `size=57`. Test page `gform.html`, case 3.

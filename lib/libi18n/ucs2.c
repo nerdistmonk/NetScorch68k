@@ -33,6 +33,9 @@
 #include "xpassert.h"
 #include "unicpriv.h"
 #include "libi18n.h"
+#ifdef XP_MAC
+#include "macroman.h"
+#endif
 #if defined(XP_WIN) || defined(XP_OS2)
 #include "prlink.h"
 #endif
@@ -1356,6 +1359,10 @@ PUBLIC uint32    INTL_UnicodeToStrLen(
 )
 {
 	(void)ustr;
+#ifdef XP_MAC
+	if (encoding == CS_MAC_ROMAN)	/* stand-ins such as "1/2" */
+		return ustrlen * MR_MAX_OUT + 1;
+#endif
 	/* for now, put a dump algorithm to caculate the length */
 	return ustrlen * ((encoding & MULTIBYTE) ?  4 : 1) + 1;
 }
@@ -1584,6 +1591,31 @@ PUBLIC void    INTL_UnicodeToStr(
 
 	if (destbuflen == 0)
 		return;
+
+#ifdef XP_MAC
+	if (encoding == CS_MAC_ROMAN)
+	{
+		unsigned char mr[MR_MAX_OUT];
+		int k, j;
+
+		for (cur = 0; cur < ustrlen; cur++)
+		{
+			u = ustr[cur];
+			if (u == 0x000a) {
+				mr[0] = 0x0d;
+				k = 1;
+			} else
+				k = intl_ucs_to_macroman(u, mr);
+			if ((uint32)k >= destbuflen)
+				break;
+			for (j = 0; j < k; j++)
+				*dest++ = mr[j];
+			destbuflen -= k;
+		}
+		*dest = '\0';
+		return;
+	}
+#endif
 
 	/* For every character, keeping one byte back for the terminator */
 	for(cur=0; cur < ustrlen && destbuflen > 1; cur++)

@@ -2409,6 +2409,55 @@ the plan, and open issues found along the way are listed in `plan.md`.
     (new sibling section in csscases); csshost clean under ASan/UBSan;
     emulator: new `css1/15-siblings.html` items 1-14 right.
 
+- **UTF-8 and Latin-1 to Mac Roman.** UTF-8 pages showed each character
+  as several Mac Roman ones ("é" as "√©"), a Latin-1 byte as its Mac
+  Roman twin (é as È), and anything Mac Roman lacks as `?`. System 7
+  can't draw Unicode, so instead of fonts per character (the old plan)
+  page text now becomes Mac Roman as it arrives:
+  - `lib/libi18n/macroman.c`: UTF-8 decoding as WHATWG says (one `?`
+    per bad byte or cut-short sequence; surrogates and overlongs are
+    bad); windows-1252 for pages labelled iso-8859-1, us-ascii or
+    windows-1252; Mac Roman back to UTF-8 and windows-1252 for forms
+    (what windows-1252 lacks is sent as `&#N;`, as browsers do).
+    Characters Mac Roman lacks get stand-ins of up to 3 bytes: `EUR`,
+    `1/2`, `x`, `->`, `-`, fullwidth to ASCII, Latin letters to the
+    nearest Mac Roman letter (ő to o, ầ to â). Invisible ones (combining
+    marks, zero-width spaces, soft hyphens, variation selectors, the
+    BOM) are dropped; the rest (Cyrillic, CJK, emoji) are `?`. The
+    tables came from Python's `mac_roman`/`cp1252` codecs and
+    `unicodedata`.
+  - The euro: Mac OS 8.5 moved 0xDB from the currency sign to the euro.
+    `main()` asks Gestalt and calls `intl_macroman_set_euro()`; before
+    8.5 the euro is `EUR`.
+  - `fe_ccc.c`: UTF-8 now goes to a Mac Roman window (its entry comes
+    before UTF-8 to UTF-8, which decides the window charset), as do
+    Latin-1 and ASCII; Mac Roman to Latin-1, ASCII and UTF-8 use the
+    new encoders. Form submission already converts window to document
+    charset through this table.
+  - `ucs2.c`: entities and numeric references (`&rarr;`, `&#8364;`)
+    use the same stand-ins; `INTL_UnicodeToStrLen` allows 3 bytes each.
+  - Choosing the encoding (`net_junk.c`), when HTTP gives none: the
+    first 1024 bytes are held (WHATWG's prescan) and then checked for a
+    UTF-8 BOM (`detectu2.c`), a META charset, and valid UTF-8 with some
+    non-ASCII (sniffed, as browsers do); else the default. Before, only
+    the first network read was looked at, which often ended before the
+    META, and the relayout that should have fixed that is a stub: a
+    fresh load of a UTF-8 META page was garbled, a cached one right.
+    The us-ascii shortcut (bytes passed unconverted) is gone. A UTF-8
+    sequence cut short at the end of a page is one `?`.
+  - `csnametb.c`: WHATWG's labels `utf8`, `unicode11utf8`,
+    `unicode20utf8`, `x-unicode20utf8`, `cp1252`, `x-cp1252`,
+    `iso8859-1`, `iso88591`, `csisolatin1`.
+  - Tests: new host test `charhost` (102 checks, run by check.sh),
+    clean under ASan/UBSan and the analyzer; Mac, analyzer and host
+    builds warning-free; check.sh passes. Emulator (Quadra, uncapped):
+    new pages `utf8.html` (extended), `utf8bare.html`, `utf8bom.html`,
+    `latin1.html`, `ascii.html` right on fresh and cached loads;
+    `charform.html` sent `caf%C3%A9+%E2%80%9Cq%E2%80%9D+%E2%80%94+EUR5+%CF%80`
+    and `charform1.html` `caf%E9+%93q%94+%97+EUR5+%26%23960%3B`; replayed
+    Wikipedia, Macintosh Garden and Slashdot have no mojibake left
+    (Wikipedia's Japanese and Russian names are `?`).
+
 ## Milestone 4: Working without JavaScript
 
 - **The JavaScript engine is gone from the build** (December 2026).

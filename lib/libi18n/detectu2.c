@@ -33,7 +33,8 @@
 MODULE_PRIVATE int DetectUCS2(CCCDataObject obj, unsigned char *pSrc, int len)
 {
 	(void)obj;
-	/* need to fix DetectUCS2 to look for UTF8 */
+	if(len >= 3 && pSrc[0] == 0xEF && pSrc[1] == 0xBB && pSrc[2] == 0xBF)
+		return(CS_UTF8);	/* UTF-8's byte order mark */
 	if(len < 2) return(CS_DEFAULT);
 
 	if(((pSrc[0]<<8) | pSrc[1]) == BYTE_ORDER_MARK)

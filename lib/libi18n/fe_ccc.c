@@ -29,6 +29,7 @@
 
 #ifdef XP_MAC
 #include "resgui.h"
+#include "macroman.h"
 #endif
 
 /* for XP_GetString() */
@@ -59,6 +60,17 @@ mz_mbNullConv(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
 
 PRIVATE unsigned char *
 mz_AnyToAnyThroughUCS2(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
+
+#ifdef XP_MAC
+PRIVATE unsigned char *
+mz_utf82macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
+PRIVATE unsigned char *
+mz_cp12522macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
+PRIVATE unsigned char *
+mz_macroman2utf8(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
+PRIVATE unsigned char *
+mz_macroman2cp1252(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
+#endif
 
 /*	intl_CharLenFunc is designed to used with mz_mbNullConv */
 typedef int16 (*intl_CharLenFunc) (	unsigned char ch);
@@ -129,11 +141,13 @@ PRIVATE int16 *availableFontCharSets = NULL;
 MODULE_PRIVATE cscvt_t		cscvt_tbl[] = {
 		/*	SINGLE BYTE */
 		/*	LATIN1 */
-		{CS_LATIN1,		CS_MAC_ROMAN,	0, (CCCFunc)One2OneCCC,	xlat_LATIN1_TO_MAC_ROMAN},
-		{CS_ASCII,		CS_MAC_ROMAN,	0, (CCCFunc)One2OneCCC,	xlat_LATIN1_TO_MAC_ROMAN},
+		/*	Pages labelled iso-8859-1 or us-ascii are read as windows-1252,
+			as WHATWG says; what Mac Roman lacks gets a stand-in (macroman.c). */
+		{CS_LATIN1,		CS_MAC_ROMAN,	0, (CCCFunc)mz_cp12522macroman,	0},
+		{CS_ASCII,		CS_MAC_ROMAN,	0, (CCCFunc)mz_cp12522macroman,	0},
 		{CS_MAC_ROMAN,	CS_MAC_ROMAN,	0, (CCCFunc)0,			0},
-		{CS_MAC_ROMAN,	CS_LATIN1,		0, (CCCFunc)One2OneCCC,	xlat_MAC_ROMAN_TO_LATIN1},
-		{CS_MAC_ROMAN,	CS_ASCII,		0, (CCCFunc)One2OneCCC,	xlat_MAC_ROMAN_TO_LATIN1},
+		{CS_MAC_ROMAN,	CS_LATIN1,		0, (CCCFunc)mz_macroman2cp1252,	0},
+		{CS_MAC_ROMAN,	CS_ASCII,		0, (CCCFunc)mz_macroman2cp1252,	0},
 
 		/*	LATIN2 */
 		{CS_LATIN2,		CS_MAC_CE,		0, (CCCFunc)One2OneCCC, xlat_LATIN2_TO_MAC_CE},
@@ -210,6 +224,9 @@ MODULE_PRIVATE cscvt_t		cscvt_tbl[] = {
 		{CS_BIG5,		CS_X_BIG5,		0, (CCCFunc)mz_mbNullConv,	INTL_CHARLEN_CGK},
 
 		/*  UNICODE */
+		/*	First, so that UTF-8 pages are shown in a Mac Roman window:
+			System 7 can't draw UTF-8. */
+		{CS_UTF8,		CS_MAC_ROMAN,	0, (CCCFunc)mz_utf82macroman,	0},
 		{CS_UTF8,		CS_UTF8,		0, (CCCFunc)mz_mbNullConv,	INTL_CHARLEN_UTF8 },
 
 		{CS_UTF8,		CS_UCS2,		0, (CCCFunc)mz_utf82ucs,	0},
@@ -223,7 +240,7 @@ MODULE_PRIVATE cscvt_t		cscvt_tbl[] = {
 		{CS_UTF7,		CS_UTF8,		0, (CCCFunc)mz_utf72utf8,	0},
 		{CS_IMAP4_UTF7,		CS_UTF8,		0, (CCCFunc)mz_imap4utf72utf8,	0},
 
- 		{CS_MAC_ROMAN,		CS_UTF8,		0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_SINGLEBYTE},
+		{CS_MAC_ROMAN,		CS_UTF8,		0, (CCCFunc)mz_macroman2utf8,	0},
  		{CS_MAC_CE,			CS_UTF8,		0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_SINGLEBYTE},
  		{CS_MAC_CYRILLIC,	CS_UTF8,		0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_SINGLEBYTE},
   		{CS_KOI8_R,			CS_UTF8,		0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_SINGLEBYTE},
@@ -234,7 +251,6 @@ MODULE_PRIVATE cscvt_t		cscvt_tbl[] = {
  		{CS_BIG5,		CS_UTF8,		0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_CGK},
  		{CS_GB_8BIT,	CS_UTF8,		0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_CGK},
  
-  		{CS_UTF8,		CS_MAC_ROMAN,	0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_UTF8},
  		{CS_UTF8,		CS_MAC_CE,		0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_UTF8},
  		{CS_UTF8,		CS_MAC_CYRILLIC,0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_UTF8},
   		{CS_UTF8,		CS_KOI8_R,		0, (CCCFunc)mz_AnyToAnyThroughUCS2,	INTL_CHARLEN_UTF8},
@@ -775,6 +791,94 @@ mz_mbNullConv(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
 
 	return ret;
 }
+
+#ifdef XP_MAC
+/* A new buffer, NUL-terminated, for a converter's output of len bytes. */
+PRIVATE unsigned char *
+mz_macroman_out(CCCDataObject obj, long len)
+{
+	unsigned char *ret = (unsigned char *)XP_ALLOC(len + 1);
+
+	if (!ret) {
+		INTL_SetCCCRetval(obj, MK_OUT_OF_MEMORY);
+		return NULL;
+	}
+	ret[len] = 0;
+	INTL_SetCCCLen(obj, len);
+	return ret;
+}
+
+/* UTF-8 to Mac Roman. A character cut off at the end of buf waits in the
+   unconverted buffer for the next block. */
+PRIVATE unsigned char *
+mz_utf82macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
+{
+	unsigned char *uncvtbuf, *in, *ret;
+	long held, total, used, n;
+
+	if (!obj || !buf || bufsz < 0)
+		return NULL;
+	uncvtbuf = INTL_GetCCCUncvtbuf(obj);
+	held = (long)strlen((char *)uncvtbuf);
+	total = held + bufsz;
+	in = (unsigned char *)XP_ALLOC(total + 1);
+	if (!in) {
+		INTL_SetCCCRetval(obj, MK_OUT_OF_MEMORY);
+		return NULL;
+	}
+	memcpy(in, uncvtbuf, held);
+	memcpy(in + held, buf, bufsz);
+	n = intl_utf8_to_macroman(in, total, NULL, &used);
+	ret = mz_macroman_out(obj, n);
+	if (ret) {
+		intl_utf8_to_macroman(in, total, ret, &used);
+		/* used leaves at most 3 bytes, all at or above 0x80 */
+		memcpy(uncvtbuf, in + used, total - used);
+		uncvtbuf[total - used] = '\0';
+	}
+	XP_FREE(in);
+	return ret;
+}
+
+PRIVATE unsigned char *
+mz_cp12522macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
+{
+	unsigned char *ret;
+
+	if (!obj || !buf || bufsz < 0)
+		return NULL;
+	ret = mz_macroman_out(obj, intl_cp1252_to_macroman(buf, bufsz, NULL));
+	if (ret)
+		intl_cp1252_to_macroman(buf, bufsz, ret);
+	return ret;
+}
+
+PRIVATE unsigned char *
+mz_macroman2utf8(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
+{
+	unsigned char *ret;
+
+	if (!obj || !buf || bufsz < 0)
+		return NULL;
+	ret = mz_macroman_out(obj, intl_macroman_to_utf8(buf, bufsz, NULL));
+	if (ret)
+		intl_macroman_to_utf8(buf, bufsz, ret);
+	return ret;
+}
+
+PRIVATE unsigned char *
+mz_macroman2cp1252(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
+{
+	unsigned char *ret;
+
+	if (!obj || !buf || bufsz < 0)
+		return NULL;
+	ret = mz_macroman_out(obj, intl_macroman_to_cp1252(buf, bufsz, NULL));
+	if (ret)
+		intl_macroman_to_cp1252(buf, bufsz, ret);
+	return ret;
+}
+#endif	/* XP_MAC */
 
 /*
 	buf -> mz_mbNullConv -> frombuf -> INTL_TextToUnicode -> ucs2buf

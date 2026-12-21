@@ -28,6 +28,7 @@
 #include <Scrap.h>
 #include <Resources.h>
 #include <Notification.h>
+#include <Gestalt.h>
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
@@ -2864,6 +2865,13 @@ int main(void)
 	InitDialogs(NULL);
 	InitCursor();
 	FlushEvents(everyEvent, 0);
+	{
+		long sys;
+
+		if (Gestalt(gestaltSystemVersion, &sys) == noErr &&
+		    (sys & 0xFFFF) >= 0x0850)
+			intl_macroman_set_euro(1);
+	}
 	make_menus();
 	/* The first page comes from the Open Application or Open Documents
 	 * event that the Finder sends at launch. */

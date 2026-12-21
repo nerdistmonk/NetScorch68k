@@ -23,6 +23,9 @@
 #include "libi18n.h"
 #include "net_junk.h"
 #include "libmocha.h"
+#ifdef XP_MAC
+#include "macroman.h"
+#endif
 
 
 MODULE_PRIVATE int16	PeekMetaCharsetTag (char *, uint32);
@@ -32,23 +35,44 @@ typedef struct {
 	Stream *current_stream;
 	Stream *next_stream;
 	CCCDataObject obj;
+	char *held;		/* the page's start, until its encoding is known */
+	int32 heldlen;
 } NetStreamData;
+
+/* How much of a page is looked at for its encoding, as in WHATWG's
+ * prescan. */
+#define NET_PRESCAN 1024
+
+extern int MK_OUT_OF_MEMORY;
 
 extern unsigned char *One2OneCCC(CCCDataObject,unsigned char *,int32);
 PRIVATE int net_AutoCharCodeConv (NET_StreamClass *stream, const char *s, int32 l);
 PRIVATE int net_1to1CCC (NET_StreamClass *stream, const unsigned char *s, int32 l);
+PRIVATE int net_FlushHeld(NetStreamData *nsd);
+PRIVATE int net_CharCodeConv(NET_StreamClass *stream,
+	const unsigned char *buf, int32 bufsz);
+PRIVATE int net_NoCharCodeConv(NET_StreamClass *stream, const char *s,
+	int32 l);
 
 PRIVATE void net_CvtCharCodeComplete (NET_StreamClass *stream)
 {
 	NetStreamData *nsd=stream->data_object;
 	unsigned char *uncvtbuf;	
 
+	(void) net_FlushHeld(nsd);
 	uncvtbuf = INTL_GetCCCUncvtbuf(nsd->obj);
 
-	/* pass downstream any uncoverted characters */
+	/* pass downstream any uncoverted characters; UTF-8 cut short at
+	 * the end is one U+FFFD, which Mac Roman shows as '?' */
 	if (uncvtbuf[0] != '\0')
-		(*nsd->next_stream->put_block)(nsd->next_stream,
-		(const char *)uncvtbuf, strlen((char *)uncvtbuf));
+	{
+		if (INTL_GetCCCFromCSID(nsd->obj) == CS_UTF8 &&
+		    INTL_GetCCCToCSID(nsd->obj) == CS_MAC_ROMAN)
+			(*nsd->next_stream->put_block)(nsd->next_stream, "?", 1);
+		else
+			(*nsd->next_stream->put_block)(nsd->next_stream,
+			(const char *)uncvtbuf, strlen((char *)uncvtbuf));
+	}
 
 	(*nsd->next_stream->complete)(nsd->next_stream);
 
@@ -61,6 +85,7 @@ PRIVATE void net_CvtCharCodeComplete (NET_StreamClass *stream)
 PRIVATE void net_CvtCharCodeAbort (NET_StreamClass *stream, int status)
 {
 	NetStreamData *nsd=stream->data_object;	
+	XP_FREEIF(nsd->held);
 	(*nsd->next_stream->abort)(nsd->next_stream, status);
 
 	XP_FREE(nsd->next_stream);
@@ -103,100 +128,108 @@ net_NoCharCodeConv (NET_StreamClass *stream, const char *s, int32 l)
 	return((*nsd->next_stream->put_block)(nsd->next_stream,s,l));
 }
 
+/* Converts a block with the converter installed in nsd->obj. */
+PRIVATE int
+net_ConvertBlock(NetStreamData *nsd, const char *s, int32 l)
+{
+	CCCFunc cvtfunc = INTL_GetCCCCvtfunc(nsd->obj);
+	unsigned char *tobuf;
+	int rv;
+
+	if (cvtfunc == NULL)
+		return((*nsd->next_stream->put_block)(nsd->next_stream,s,l));
+	tobuf = (unsigned char *)cvtfunc(nsd->obj, (unsigned char *)s, l);
+	if (!tobuf)
+		return(INTL_GetCCCRetval(nsd->obj));
+	rv = (*nsd->next_stream->put_block) (nsd->next_stream,
+		(const char *)tobuf, INTL_GetCCCLen(nsd->obj));
+	if (tobuf != (unsigned char*)s)
+		XP_FREE(tobuf);
+	return(rv);
+}
+
+/*
+ * Picks the page's encoding from its start (a byte order mark, a META
+ * charset, or UTF-8 that looks like it), installs the converter, and
+ * sends the held bytes on through it.
+ */
+PRIVATE int
+net_DecideCharset(NetStreamData *nsd, const char *s, int32 l)
+{
+	int16 doc_csid;
+
+	doc_csid = DetectUCS2(nsd->obj, (unsigned char *)s, l);
+	/* us-ascii is read as windows-1252, as WHATWG says, so it is
+	 * converted like any other. */
+	if (doc_csid == CS_DEFAULT)
+		doc_csid = PeekMetaCharsetTag((char *)s, l);
+#ifdef XP_MAC
+	/* Unlabelled, but valid UTF-8 with some non-ASCII: most of
+	 * today's web is UTF-8, and the default would garble it. */
+	if (doc_csid == CS_DEFAULT &&
+	    intl_looks_utf8((const unsigned char *)s, l))
+		doc_csid = CS_UTF8;
+#endif
+
+	if (doc_csid != CS_DEFAULT)
+	{
+		(void) INTL_GetCharCodeConverter(doc_csid, 0, nsd->obj);
+		INTL_CallCCCReportAutoDetect(nsd->obj, doc_csid);
+	}
+	else
+		(void) INTL_GetCharCodeConverter(INTL_GetCCCDefaultCSID(nsd->obj),0,nsd->obj);
+
+	nsd->current_stream->put_block = INTL_GetCCCCvtfunc(nsd->obj) ?
+		(MKStreamWriteFunc) net_CharCodeConv :
+		(MKStreamWriteFunc) net_NoCharCodeConv;
+	return(net_ConvertBlock(nsd, s, l));
+}
+
+/* Sends on what net_AutoCharCodeConv still holds, if anything. */
+PRIVATE int
+net_FlushHeld(NetStreamData *nsd)
+{
+	char *held = nsd->held;
+	int rv;
+
+	if (!held)
+		return(0);
+	nsd->held = NULL;
+	rv = net_DecideCharset(nsd, held, nsd->heldlen);
+	XP_FREE(held);
+	return(rv);
+}
+
+/*
+ * The first put_block for a page whose encoding isn't known yet. As
+ * WHATWG's prescan does, it holds the first NET_PRESCAN bytes (or all
+ * of a shorter page) before deciding, so that a META charset further
+ * than the first network read still counts.
+ */
 PRIVATE int
 net_AutoCharCodeConv (NET_StreamClass *stream, const char *s, int32 l)
 {
 	NetStreamData*nsd=stream->data_object;
-	int16	doc_csid;
-	unsigned char	*tobuf = NULL;
-	int				rv;
-	CCCFunc cvtfunc;
+	char *grown;
 
-	cvtfunc = INTL_GetCCCCvtfunc(nsd->obj);
+	/*  Somehow NET_PlainTextConverter() put a "<plaintext>" in the
+		first block. Try to bypass that block
+		We need this so we can detect UCS2 for the NT UCS2 plantext
+	*/
+	if(!nsd->held && (l == 11) && (strncmp(s, "<plaintext>", 11)==0))
+		return((*nsd->next_stream->put_block)(nsd->next_stream,s,l));
 
-/* for debugging -- erik */
-#if 0
-	{
-		static FILE *f = NULL;
-
-		if (!f)
-		{
-			f = fopen("/tmp/zzz", "w");
-		}
-
-		if (f && s && (l > 0))
-		{
-			(void) fwrite(s, 1, l, f);
-		}
-	}
-#endif /* 0 */
-
-	if (cvtfunc != NULL)
-		tobuf = (unsigned char *)cvtfunc(nsd->obj, (unsigned char *)s, l);
-	else
-	{
-		/* Look at the first block and see if we determine
-		 * what the charset is from that block.
-		 */
-
-		/*  Somehow NET_PlainTextConverter() put a "<plaintext>" in the
-			first block. Try to bypass that block
-			We need this so we can detect UCS2 for the NT UCS2 plantext
-		*/
-		if((l == 11) && (strncmp(s, "<plaintext>", 11)==0))
-		{
-			return((*nsd->next_stream->put_block)(nsd->next_stream,s,l));
-		} 
-		/* check for unicode (ucs2) */
-		doc_csid = DetectUCS2(nsd->obj, (unsigned char *)s, l);
-	 	if(doc_csid == CS_DEFAULT)
-		{
-			doc_csid = PeekMetaCharsetTag((char *)s, l) ;
-			if (doc_csid == CS_ASCII) /* the header said ascii. */
-			{
-				nsd->current_stream->put_block = (MKStreamWriteFunc) net_NoCharCodeConv;
-				return((*nsd->next_stream->put_block)(nsd->next_stream,s,l));
-			}
-		}
-
-		/* We looked at the first block but did not determine
-		 * what the charset is.  Install the default converter
-		 * now.  It could be a standard or an auto-detecting converter.
-		 */
-		if (doc_csid != CS_DEFAULT)
-		{
-			(void) INTL_GetCharCodeConverter(doc_csid, 0, nsd->obj);
-			INTL_CallCCCReportAutoDetect(nsd->obj, doc_csid);
-		}
-		else
-			(void) INTL_GetCharCodeConverter(INTL_GetCCCDefaultCSID(nsd->obj),0,nsd->obj);
-		cvtfunc = INTL_GetCCCCvtfunc(nsd->obj);
-
-		/* If no conversion needed, change put_block module for successive
-		 * data blocks.  For current data block, return unmodified buffer.
-		 */
-		if (cvtfunc == NULL) 
-		{
-			return((*nsd->next_stream->put_block)(nsd->next_stream,s,l));
-		}
-
-		/* For initial block, must call converter directly.  Success calls
-		 * to the converter will be called directly from net_CharCodeConv()
-		 */
-	}
-
-	if (tobuf == NULL)
-		tobuf = (unsigned char *)cvtfunc(nsd->obj, (unsigned char *)s, l);
-
-	if (tobuf) {
-		rv = (*nsd->next_stream->put_block) (nsd->next_stream,
-			(const char *)tobuf, INTL_GetCCCLen(nsd->obj));
-		if (tobuf != (unsigned char*)s)
-			XP_FREE(tobuf);
-    	return(rv);
-	} else {
-		return(INTL_GetCCCRetval(nsd->obj));
-	}
+	if (l <= 0)
+		return(1);
+	grown = (char *)XP_REALLOC(nsd->held, nsd->heldlen + l);
+	if (!grown)
+		return(MK_OUT_OF_MEMORY);
+	memcpy(grown + nsd->heldlen, s, l);
+	nsd->held = grown;
+	nsd->heldlen += l;
+	if (nsd->heldlen < NET_PRESCAN)
+		return(1);
+	return(net_FlushHeld(nsd));
 }
 
 	/* One-byte-to-one-byte Char Code Conversion module.

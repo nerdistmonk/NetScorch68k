@@ -2646,6 +2646,15 @@ INTL_ResourceCharSet(void);
 /*@}*/
 /*=======================================================*/
 
+#ifdef XP_MAC
+/**
+ * Pages are shown in Mac Roman (lib/libi18n/macroman.c). Mac OS 8.5 and
+ * later put the euro at 0xDB, where earlier systems had the currency
+ * sign; the FE says which at startup.
+ */
+void intl_macroman_set_euro(int on);
+#endif
+
 XP_END_PROTOS
 
 #endif /* INTL_LIBI18N_H */

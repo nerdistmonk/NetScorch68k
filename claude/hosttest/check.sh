@@ -2,7 +2,8 @@
 # Builds nethost, runs it over cases.txt against a private modsrv, and
 # compares what it prints (less the timings) with expected.txt; runs
 # csshost over csscases.txt and compares that with cssexpected.txt; and
-# runs randhost, which checks the TLS random pool.
+# runs randhost, which checks the TLS random pool, and charhost, which
+# checks the conversion of page text to Mac Roman.
 #   claude/hosttest/check.sh          check
 #   claude/hosttest/check.sh -u       rewrite the expected files from this run
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
@@ -43,8 +44,9 @@ else
 	CSSFAIL=1
 fi
 
-# randhost checks itself and prints one line, or each failure.
+# randhost and charhost check themselves; each prints one line, or each failure.
 "$BUILD/randhost" || CSSFAIL=1
+"$BUILD/charhost" || CSSFAIL=1
 
 sh "$H/mkcerts.sh" "$T/certs"
 C=$T/certs
