@@ -1707,6 +1707,35 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Real HTTPS sites not tried: this sandbox has no internet or DNS.
   - Host check.sh passes (193 loads) in the plain, ASan/UBSan and stress
     builds; host analyzer, Mac and Mac analyzer builds warning-free.
+- **Step 7, session resumption and connection reuse:**
+  - Connection reuse already worked over HTTPS: mkhttp.c keeps up to 4
+    kept-open connections (`http_connection_list`), and check.sh's
+    kept-open cases cover https.
+  - Session resumption (`network/ssl/tlsio.c`): the last 8 servers'
+    sessions (session ID; BearSSL has no tickets) are kept until quit,
+    keyed by lowercased name and port. A new connection offers the
+    cached session; if the server declines, BearSSL does a full
+    handshake. A failed handshake drops the entry. Resuming skips the
+    certificate check, which is safe because the key is per name and
+    port and "load anyway" lasts until quit anyway.
+  - Waiting: a page's images open their connections at once, so before
+    this each paid for a full handshake. Now a connection whose server
+    has another connection part-way through a full handshake waits
+    (`tls_poll` reports nothing ready) and then resumes that session.
+  - Bug found by the stress build: on a resumed handshake the client
+    sends the last flight, and a partial write left netlib waiting for
+    a read that never came. `tls_poll` now reports readable while the
+    handshake still has data to send.
+  - Tests: modsrv `/tls` answers `full`, `resumed` or `plain`. nethost
+    `-P N` loads N URLs at once. Cases: a second connection resumes,
+    and three at once to a new server give one full and two resumed.
+    check.sh passes (198 loads) in the plain, ASan/UBSan and stress
+    builds; the Mac build is warning-free.
+  - Measured on the IIci (capped), slashdot.org replayed (the page and
+    a CSS file and two images from a.fsdn.com), empty cache, from the
+    first handshake to the last request. Before: 4 full handshakes
+    (about 18 s each, one after another), 56 s. After: 2 full and 2
+    resumed (8 s and 4 s), 30 s.
 - **Fix: opening an image directly hung the Mac** (`modules/libimg/src/if.c`).
   - Opening a JPEG's own URL (not one inside a page) froze the guest on
     "Reading file...". The image document asks for

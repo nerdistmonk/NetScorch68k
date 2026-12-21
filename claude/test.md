@@ -457,7 +457,7 @@ certificates name hosts). By hand:
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
         [-t SECS] [-m dont|normal|super] [-d DATA] [-l USER:PASS|-] \
-        [-x HOST:PORT|-] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] URL|-k ...
+        [-x HOST:PORT|-] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] [-P N] URL|-k ...
 
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
@@ -478,7 +478,9 @@ certificates name hosts). By hand:
   can be given more than once, and a file with no certificate exits 2
   (check.sh passes the test CA). The random pool is filled from
   `/dev/urandom` at the start; `-n` empties it for the URLs after it, so
-  https is refused as on a Mac with no entropy yet. `-T SECS` sets the
+  https is refused as on a Mac with no entropy yet. `-P N` loads the
+  next N URLs (at most 8) at once, as a page's images, and prints their
+  lines sorted once all are in. `-T SECS` sets the
   clock certificate dates are checked against (seconds since 1970; `0`,
   the default, is the real time), for the URLs after it; a kept-open
   connection isn't checked again. A certificate error on a document

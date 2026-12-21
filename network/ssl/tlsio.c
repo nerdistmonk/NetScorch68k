@@ -95,10 +95,24 @@ typedef struct TLSConn {
 	XP_Bool eof;		/* the socket has reached its end */
 	PRErrorCode ioerr;	/* the socket's error, 0 if none */
 	int err;		/* the BearSSL error that ended TLS, 0 if none */
+	int phase;		/* WAITING, SHAKING or DONE */
+	XP_Bool full;		/* the handshake isn't a resumption */
+	char key[262];		/* the server's "name:port", for the cache */
+	struct TLSConn *next;	/* in the live list */
 	unsigned char buf[BR_SSL_BUFSIZE_BIDI];
 } TLSConn;
 
 #define CONN(fd) ((TLSConn *)(void *)(fd)->secret)
+
+/* A connection's handshake waits (WAITING) while another to the same
+ * server is in a full handshake, then resumes that one's session: a page's
+ * images on a new server would otherwise each start a full handshake at
+ * once, and on the IIci each takes about 20 s of the processor. */
+#define WAITING 0
+#define SHAKING 1
+#define DONE 2
+
+static TLSConn *live;		/* every connection with TLS on */
 
 static PRDescIdentity tls_identity = PR_INVALID_IO_LAYER;
 static PRIOMethods tls_methods;
@@ -119,8 +133,92 @@ wipe(void *p, size_t len)
 static void
 free_conn(TLSConn *tc)
 {
+	TLSConn **pp;
+
+	for (pp = &live; *pp; pp = &(*pp)->next)
+		if (*pp == tc) {
+			*pp = tc->next;
+			break;
+		}
 	wipe(tc, sizeof *tc);
 	PR_Free(tc);
+}
+
+/* Sessions to resume (RFC 5246's session IDs), by the server's name and
+ * port, until NetScorch quits: a resumed handshake skips the public-key
+ * work, about 20 s on the IIci. The server decides how long one lasts;
+ * one it no longer has gets a full handshake. A session is kept only
+ * after its handshake is done, and dropped when one with its server
+ * fails. */
+#define SESSIONS 8
+static struct {
+	char key[262];		/* "" if the slot is free */
+	br_ssl_session_parameters params;
+} sessions[SESSIONS];
+
+static int
+find_session(const char *key)
+{
+	int i;
+
+	for (i = 0; i < SESSIONS; i++)
+		if (sessions[i].key[0] && !strcmp(sessions[i].key, key))
+			return i;
+	return -1;
+}
+
+static void
+forget_session(const char *key)
+{
+	int i = find_session(key);
+
+	if (i >= 0)
+		wipe(&sessions[i], sizeof sessions[i]);
+}
+
+/* Newest first: the oldest goes when the cache is full. */
+static void
+save_session(TLSConn *tc)
+{
+	int i = find_session(tc->key);
+
+	if (i < 0)
+		i = SESSIONS - 1;
+	wipe(&sessions[i], sizeof sessions[i]);
+	memmove(&sessions[1], &sessions[0], (size_t)i * sizeof sessions[0]);
+	strcpy(sessions[0].key, tc->key);
+	br_ssl_engine_get_session_parameters(&tc->cc.eng, &sessions[0].params);
+	tc->phase = DONE;
+}
+
+/* Whether tc must wait for another connection's full handshake with its
+ * server. */
+static XP_Bool
+must_wait(TLSConn *tc)
+{
+	TLSConn *o;
+
+	for (o = live; o; o = o->next)
+		if (o != tc && o->phase == SHAKING && o->full &&
+		    !strcmp(o->key, tc->key))
+			return TRUE;
+	return FALSE;
+}
+
+/* Starts tc's handshake, resuming its server's session if there is one. */
+static XP_Bool
+begin(TLSConn *tc)
+{
+	int i = find_session(tc->key);
+
+	if (i >= 0)
+		br_ssl_engine_set_session_parameters(&tc->cc.eng,
+						     &sessions[i].params);
+	if (!br_ssl_client_reset(&tc->cc, tc->chk.name, i >= 0))
+		return FALSE;
+	tc->full = i < 0;
+	tc->phase = SHAKING;
+	return TRUE;
 }
 
 /* Certificates the user has chosen to trust, each for one host's name,
@@ -395,16 +493,26 @@ tls_write(PRFileDesc *fd, const void *buf, PRInt32 amount)
 }
 
 /* Readable without waiting for the socket: plaintext already decrypted,
- * or an end a read will report. Sends any records left over, too. */
+ * an end a read will report, or a handshake that's done but not yet
+ * reported. The last comes after a resumed handshake, which ends with the
+ * client's records: once they're out, the server waits for the request,
+ * so the socket won't turn readable. Sends any records left over, too. */
 static PRInt16 PR_CALLBACK
 tls_poll(PRFileDesc *fd, PRInt16 in_flags, PRInt16 *out_flags)
 {
 	TLSConn *tc = CONN(fd);
 
 	*out_flags = 0;
+	if (tc->phase == WAITING) {
+		/* Readable, so the handshake is moved on, once it may start. */
+		if (!must_wait(tc) && (in_flags & PR_POLL_READ))
+			*out_flags = PR_POLL_READ;
+		return in_flags;
+	}
 	if (send_out(tc, fd->lower) && !tc->eof &&
 	    !(br_ssl_engine_current_state(&tc->cc.eng) &
-	      (BR_SSL_RECVAPP | BR_SSL_CLOSED)))
+	      (BR_SSL_RECVAPP | BR_SSL_CLOSED |
+	       (tc->phase == DONE ? 0 : BR_SSL_SENDAPP))))
 		return in_flags;
 	if (in_flags & PR_POLL_READ)
 		*out_flags = PR_POLL_READ;
@@ -463,6 +571,31 @@ host_name(const char *host, char *out, size_t size)
 	return TRUE;
 }
 
+/* The cache's key for host: its name (as host_name, lowercased) and
+ * port (443 if none). */
+static XP_Bool
+host_key(const char *host, const char *name, char *out, size_t size)
+{
+	const char *at = strrchr(host, '@'), *port, *p;
+	size_t len = strlen(name);
+	char *q;
+
+	if (at)
+		host = at + 1;
+	p = *host == '[' ? strchr(host, ']') : host;
+	port = p ? strchr(p, ':') : NULL;
+	port = port && port[1] ? port + 1 : "443";
+	if (len + 1 + strlen(port) >= size)
+		return FALSE;
+	memcpy(out, name, len);
+	out[len] = ':';
+	strcpy(out + len + 1, port);
+	for (q = out; *q; q++)
+		if (*q >= 'A' && *q <= 'Z')
+			*q = (char)(*q - 'A' + 'a');
+	return TRUE;
+}
+
 void
 NET_TLSSetExtraAnchors(const br_x509_trust_anchor *tas, size_t count)
 {
@@ -514,6 +647,10 @@ NET_TLSStart(PRFileDesc *sock, const char *host)
 	br_ssl_client_init_full(&tc->cc, &tc->chk.xc, anchors, anchor_count);
 	tc->chk.vtable = &chk_class;
 	strcpy(tc->chk.name, name);
+	if (!host_key(host, name, tc->key, sizeof tc->key)) {
+		free_conn(tc);
+		return MK_TLS_FAILED;
+	}
 	br_ssl_engine_set_x509(eng, &tc->chk.vtable);
 	br_ssl_engine_set_versions(eng, BR_TLS12, BR_TLS12);
 	br_ssl_engine_set_suites(eng, suites, sizeof suites / sizeof suites[0]);
@@ -529,10 +666,7 @@ NET_TLSStart(PRFileDesc *sock, const char *host)
 	}
 	br_ssl_engine_inject_entropy(eng, seed, sizeof seed);
 	wipe(seed, sizeof seed);
-	if (!br_ssl_client_reset(&tc->cc, name, 0)) {
-		free_conn(tc);
-		return MK_TLS_FAILED;
-	}
+	tc->phase = WAITING;
 
 	layer = PR_CreateIOLayerStub(tls_identity, &tls_methods);
 	if (!layer) {
@@ -546,6 +680,8 @@ NET_TLSStart(PRFileDesc *sock, const char *host)
 		free_conn(tc);
 		return MK_TLS_FAILED;
 	}
+	tc->next = live;
+	live = tc;
 	return 0;
 }
 
@@ -558,9 +694,18 @@ NET_TLSHandshake(PRFileDesc *sock)
 	if (sock->identity != tls_identity || !sock->secret)
 		return MK_TLS_FAILED;
 	tc = CONN(sock);
+	if (tc->phase == WAITING) {
+		if (must_wait(tc))
+			return 0;
+		if (!begin(tc))
+			return MK_TLS_FAILED;
+	}
 	r = pump(tc, sock->lower, BR_SSL_SENDAPP | BR_SSL_RECVAPP);
+	if (r > 0 && tc->phase != DONE)
+		save_session(tc);
 	if (r >= 0)
 		return r;
+	forget_session(tc->key);
 	if (!tc->err)
 		tc->err = BR_ERR_IO;	/* the connection ended or failed */
 	switch (tc->err) {

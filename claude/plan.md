@@ -70,8 +70,8 @@ Each milestone ends with its exit test passing in the emulator.
 use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
 from milestone 3, HTML5 markup (read the HTML5 parsing way) and XHTML
 (see `completed.md`). The JavaScript engine is out of the build
-(milestone 4 started). Milestone 2 (HTTPS) is under way: steps 1 to 5 and
-most of 6 are done. The user's site list is recorded and replays to
+(milestone 4 started). Milestone 2 (HTTPS) is under way: steps 1 to 5 and 7
+and most of 6 are done. The user's site list is recorded and replays to
 the emulator without crashes; what's left from it is in "Open bugs".
 Setting up a fresh machine is in
 `claude/test.md`; the AppleBridge test loop is under Testing below.
@@ -97,7 +97,6 @@ every few months, as Mozilla adds and removes roots, and refresh
 
 6. Real sites: the user's list loads over HTTPS; Macintosh Garden
    needed bundled intermediates (done). Open items are in "Open bugs".
-7. Session resumption and connection reuse, measured before and after.
 8. The secure mark, the insecure-image check, secure cookies and the SSL
    proxy field. An `http:` image on an HTTPS page loads in the clear and
    drops the page's secure mark (no upgrade to `https:`, which costs a
@@ -106,8 +105,8 @@ every few months, as Mozilla adds and removes roots, and refresh
 9. TLS 1.3 with picotls (below).
 
 - **Speed:** a full handshake takes about 20 s on the IIci and 5 s on
-  the Quadra 650 (`completed.md`, step 6). Session resumption and
-  connection reuse are the ways to cut that.
+  the Quadra 650 (`completed.md`, step 6). Step 7 (session resumption,
+  done) cut slashdot.org's handshakes on the IIci from 56 s to 30 s.
 - A padlock or "Secure" mark in the window. Check the insecure-image
   icon (an HTTP image on an HTTPS page), which hasn't been seen yet.
 - An SSL proxy field in the Proxies panel of Preferences.
@@ -329,7 +328,8 @@ test list.
 
 - **HTTPS speed.** About 30 s per new connection on a IIci (elinks68k's
   measurement). A page with images on several hosts multiplies that;
-  session resumption and connection reuse are essential, not optional.
+  session resumption and connection reuse are essential (both in, step
+  7; a page's images on one host now pay for one full handshake).
 - **TLS 1.3-only servers** can't be reached until picotls is in
   (milestone 2's last step). They are few today: in June 2025 Qualys SSL
   Pulse had 75% of top sites offering 1.3, nearly all still taking 1.2.

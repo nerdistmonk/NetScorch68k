@@ -231,6 +231,9 @@ alert: This Location (URL) is not recognized:   about:foo  Check the Location an
 url=about:foo status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=https://{S2}/long.html status=-481 http=0 type=text/html enc=- len=0 bytes=929 sum=7affb228
 url=https://{S2}/long.html status=-481 http=0 type=text/html enc=- len=0 bytes=929 sum=1fed4e85
+url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=5 bytes=5 sum=62951e02
+url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00
+url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00
 url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
 url=https://{S1}/big.html?cl status=1 http=200 type=text/html enc=- len=68882 bytes=68882 sum=5f43e952
 url=https://{S1}/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
@@ -241,6 +244,8 @@ url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=28
 alert: A network error occurred while NetScorch was receiving data. (Network Error: Message -5961)  Try connecting again.
 url=https://{S1}/reset status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=https://{S2}/big.html?enc=gzip&cl status=1 http=200 type=text/html enc=- len=13369 bytes=68882 sum=5f43e952
+url=https://{S1}/long.html?fin status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00
 url=https://{S3}/long.html status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=9a715913
 url=https://{S4}/long.html status=-479 http=0 type=text/html enc=- len=0 bytes=843 sum=63d147d0
 alert: The certificate of {S4} isn't from an authority NetScorch trusts (it may be self-signed), so the connection may not be private.

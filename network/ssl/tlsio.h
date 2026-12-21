@@ -13,6 +13,13 @@
  * time now (FE_UTCTime), unless the user has chosen to trust that
  * certificate for that host (NET_TLSContinue). The keys come from the random pool
  * (tlsrand.h): with too little entropy, no TLS.
+ *
+ * The last few servers' sessions are kept until NetScorch quits, and a
+ * new connection to one (the same name and port) offers to resume its
+ * session, which skips the certificate check and the public-key work.
+ * A connection made while another to the same server is part-way through
+ * a full handshake waits for it to finish, then resumes its session, so a
+ * page's images don't each pay for a full handshake.
  */
 #ifndef TLSIO_H
 #define TLSIO_H

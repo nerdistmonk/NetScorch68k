@@ -302,6 +302,14 @@ https://{S2}/long.html
 https://{S2}/long.html
 -T
 0
+# Three at once to a server not yet seen, as a page's images: one full
+# handshake, which the others wait for, then resume (/tls: "full" is
+# len=5, "resumed" len=8).
+-P
+3
+https://{S1}/tls
+https://{S1}/tls
+https://{S1}/tls
 # On one kept-open connection: chunked, Content-Length, gzip, a POST, a
 # 404; a close by the server, then a new connection; a reset (retried
 # once, as the connection was kept open, then an error).
@@ -316,6 +324,10 @@ https://{S1}/long.html?fin
 https://{S1}/long.html
 https://{S1}/reset
 https://{S2}/big.html?enc=gzip&cl
+# A new connection to a server seen before resumes its TLS session:
+# /tls says "resumed" (len=8), not "full" (len=5).
+https://{S1}/long.html?fin
+https://{S1}/tls
 # Certificates for another name, and self-signed: the error page. As an
 # image, the self-signed one is an alert, with no page. The page's "load
 # anyway" link (-k) loads it, and the certificate stays trusted; the

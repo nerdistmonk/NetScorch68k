@@ -3,7 +3,7 @@
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
  *           [-m dont|normal|super] [-d DATA] [-l USER:PASS]
  *           [-x HOST:PORT] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS]
- *           URL|-k ...
+ *           [-P N] URL|-k ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
@@ -16,7 +16,10 @@
  * next URL only, as the Stop button does, once BYTES of its body are in.
  * -i loads the next URL only as an image in a page is loaded
  * (FO_CACHE_AND_INTERNAL_IMAGE), rather than as a document. -x also
- * sends https URLs through the proxy, in a CONNECT tunnel.
+ * sends https URLs through the proxy, in a CONNECT tunnel. -P loads the
+ * next N URLs (at most 8) at once, as a page's images are, and prints
+ * their lines sorted when all are in (without secs, and with no masking
+ * of certificate error pages).
  *
  * TLS's random pool is filled from /dev/urandom at the start; -n empties
  * it for the URLs after it (https then fails, as on a Mac with no entropy
@@ -83,7 +86,36 @@ typedef struct {
 	FILE *fp;
 	int32 bytes;
 	uint32 sum;
+	URL_Struct *url;
 } Sink;
+
+/* -P: the URLs being loaded together. */
+#define GROUP_MAX 8
+static struct grp {
+	URL_Struct *url;
+	int32 bytes;
+	uint32 sum;
+	int done;
+	char line[1200];
+} group[GROUP_MAX];
+static int group_n;
+
+/* Lines in order, so the output doesn't depend on which finished first. */
+static int group_cmp(const void *a, const void *b)
+{
+	return strcmp(((const struct grp *)a)->line,
+		      ((const struct grp *)b)->line);
+}
+
+static int group_slot(URL_Struct *url)
+{
+	int i;
+
+	for (i = 0; i < group_n; i++)
+		if (group[i].url == url)
+			return i;
+	return -1;
+}
 
 static int done;
 static int32 last_bytes;
@@ -140,6 +172,12 @@ static void mask_after(char *body, const char *tag, size_t n)
 
 static void sink_end(Sink *k)
 {
+	int g = group_slot(k->url);
+
+	if (g >= 0) {
+		group[g].bytes = k->bytes;
+		group[g].sum = k->sum;
+	}
 	last_bytes = k->bytes;
 	last_sum = k->sum;
 	/* A certificate error page: its token is random and check.sh's
@@ -183,9 +221,9 @@ static NET_StreamClass *sink_converter(FO_Present_Types format_out,
 
 	(void)format_out;
 	(void)data_obj;
-	(void)url;
 	if (!k)
 		return NULL;
+	k->url = url;
 	k->sum = 2166136261u;
 	if (out_prefix) {
 		snprintf(path, sizeof path, "%s.%d", out_prefix, url_index);
@@ -231,11 +269,28 @@ static NET_StreamClass *save_converter(FO_Present_Types format_out,
 
 static void url_exit(URL_Struct *url, int status, MWContext *cx)
 {
+	int g = group_slot(url);
+
 	(void)cx;
 	/* As browser.c's exit routine. */
 	if (status < 0 && url->error_msg)
 		nethost_alert(url->error_msg);
 	nethost_history_add();
+	if (g >= 0) {
+		snprintf(group[g].line, sizeof group[g].line,
+			 "url=%s status=%d http=%d type=%s enc=%s len=%ld "
+			 "bytes=%ld sum=%08x", url->address, status,
+			 url->server_status,
+			 url->content_type ? url->content_type : "-",
+			 url->content_encoding ? url->content_encoding : "-",
+			 (long)url->content_length, (long)group[g].bytes,
+			 (unsigned)group[g].sum);
+		group[g].url = NULL;
+		group[g].done = status < 0 ? -1 : 1;
+		if (status != MK_CHANGING_CONTEXT)
+			NET_FreeURLStruct(url);
+		return;
+	}
 	printf("url=%s status=%d http=%d type=%s enc=%s len=%ld bytes=%ld "
 	       "sum=%08x", url->address, status, url->server_status,
 	       url->content_type ? url->content_type : "-",
@@ -333,7 +388,7 @@ static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
 		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] "
-		"[-x HOST:PORT] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] URL|-k ...\n");
+		"[-x HOST:PORT] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] [-P N] URL|-k ...\n");
 	exit(2);
 }
 
@@ -345,7 +400,7 @@ int main(int argc, char **argv)
 	const char *post = NULL;
 	int image = 0;
 	char proxy[300];
-	int i, failed = 0;
+	int i, j, failed = 0, par = 0;
 	unsigned char rnd[32];
 	FILE *rf;
 
@@ -471,6 +526,13 @@ int main(int argc, char **argv)
 			image = 1;
 			continue;
 		}
+		if (!strcmp(argv[i], "-P") && i + 1 < argc) {
+			par = atoi(argv[++i]);
+			if (par < 1 || par > GROUP_MAX)
+				usage();
+			group_n = 0;
+			continue;
+		}
 		if (!strcmp(argv[i], "-k")) {
 			const char *p = strstr(last_body,
 					       "\"about:tls-continue?");
@@ -506,6 +568,43 @@ int main(int argc, char **argv)
 				"Content-length: %d\r\n", (int)strlen(post));
 			StrAllocCopy(url->post_headers, hdr);
 			post = NULL;
+		}
+		if (par > 0) {
+			j = group_n++;
+			group[j].url = url;
+			group[j].done = 0;
+			group[j].bytes = 0;
+			group[j].sum = 2166136261u;
+			group[j].line[0] = '\0';
+			NET_GetURL(url, FO_CACHE_AND_PRESENT, cx, url_exit);
+			if (--par > 0)
+				continue;
+			t0 = now();
+			for (;;) {
+				for (j = 0; j < group_n && group[j].done; j++)
+					;
+				if (j == group_n || now() - t0 >= timeout)
+					break;
+				if (!NET_PollSockets())
+					nethost_idle();
+				nethost_fire_timeouts();
+			}
+			if (j < group_n)
+				NET_InterruptWindow(cx);
+			qsort(group, (size_t)group_n, sizeof group[0], group_cmp);
+			for (j = 0; j < group_n; j++) {
+				if (group[j].done)
+					printf("%s\n", group[j].line);
+				else
+					printf("url=(group %d) TIMEOUT after %.0f s\n",
+					       j, timeout);
+				if (group[j].done <= 0)
+					failed = 1;
+			}
+			group_n = 0;
+			fflush(stdout);
+			url_index++;
+			continue;
 		}
 		done = 0;
 		nethost_login_reset();

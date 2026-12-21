@@ -47,6 +47,8 @@ Chunked bodies split a CR from its LF across writes on purpose.
                   encodes it as /file's enc does, size=N makes it N bytes,
                   slow=S sends it 1 KB every S seconds
   /posts          text/plain: how many POSTs the server has had so far
+  /tls            text/plain: how this connection's TLS began: "full" (a
+                  full handshake), "resumed" (a resumed session) or "plain"
   /info100        a 100 Continue, then the page, in one write; also /info102,
                   /info103 (with a Link header); -split sends them 0.5 s apart
 POST is accepted anywhere; the body (Content-Length only) is logged.
@@ -363,6 +365,15 @@ def handle(conn, addr):
                              b"Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n"
                              % len(body) + body)
                 log("  -> 200 posts %d" % posts)
+                continue
+            if path == "/tls":
+                body = (b"resumed\n" if getattr(conn, "session_reused", False)
+                        else b"full\n" if isinstance(conn, ssl.SSLSocket)
+                        else b"plain\n")
+                conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                             b"Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n"
+                             % len(body) + body)
+                log("  -> 200 tls %s" % body.decode().strip())
                 continue
             if path == "/echo":
                 body = ("<html><head><title>Echo</title></head><body><p>Method: %s</p>"
