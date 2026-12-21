@@ -70,15 +70,16 @@ Each milestone ends with its exit test passing in the emulator.
 use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
 from milestone 3. The JavaScript engine is out of the build (milestone 4
 started). Milestone 2 (HTTPS) is under way: steps 1 to 5 and
-most of 6 are done; real sites are being tried now (see "Open bugs").
+most of 6 are done. The user's site list is recorded and replays to
+the emulator without crashes; what's left from it is in "Open bugs".
 Setting up a fresh machine is in
 `claude/test.md`; the AppleBridge test loop is under Testing below.
 Notes on finished work are in `claude/completed.md`.
 
 Still open from milestone 1: the download disk-full alert has never been
-seen, as no test fills the disk. Not planned: ACCESSKEY
-(`unimplemented.md`), HTTP pipelining (optional in the RFC, broken in
-practice), HTTP/2 and HTTP/3.
+seen, as no test fills the disk. Not planned: ACCESSKEY, HTTP/2 and
+HTTP/3 (see `unimplemented.md`), and HTTP pipelining (optional in the
+RFC, broken in practice).
 
 ### 2. HTTPS
 
@@ -93,7 +94,8 @@ every few months, as Mozilla adds and removes roots, and refresh
 `network/ssl/intermediates.pem` from CCADB when CAs add issuing CAs
 (Let's Encrypt and Google rotate theirs yearly). Left:
 
-6. Real sites: the user is trying them (see "Open bugs").
+6. Real sites: the user's list loads over HTTPS; Macintosh Garden
+   needed bundled intermediates (done). Open items are in "Open bugs".
 7. Session resumption and connection reuse, measured before and after.
 8. The secure mark, the insecure-image check, secure cookies and the SSL
    proxy field. An `http:` image on an HTTPS page loads in the clear and
@@ -253,9 +255,19 @@ test list.
 
 - `claude/test.md`: emulator setup, build, run and debugging.
 - `claude/testpages/`: local pages for each feature, served to the emulator.
-- **The site test list** (to write after milestone 2): real HTTPS sites,
-  mostly text-heavy (e.g. Wikipedia's mobile pages), chosen to cover tables,
-  forms, logins, images and no-script fallbacks, plus bad-certificate test sites.
+- **The site test list** (the user's, Dec 2026): emaculation.com forum,
+  macintoshgarden.org, youtube.com (only to check alien markup doesn't
+  break anything), google.com, wikipedia.org, phoronix.com,
+  slashdot.org, pcgamer.com, retrogametalk.com, emulation.gametechwiki.com,
+  ebay.com, plus the Wikipedia Terminator 2 article. Record them with
+  the netscorch-webtest workflow (`gh workflow run webtest.yml -R
+  nerdistmonk/netscorch-webtest -f url="URL ..."`; it also saves each
+  HTTPS page's certificate chain) and replay to the emulator with its
+  `replay.py REC.jsonl CADIR`, every recorded host in the guest's
+  `:System Folder:Hosts` (read at boot) and the replay CA in Trusted
+  Certificates. Cloudflare answers the runner with a JavaScript check
+  (403) for emaculation, gametechwiki and phoronix, so those recordings
+  are the check page.
 - Every fix is confirmed in the emulator before and after.
 - **DNS answers** can't be tested directly here: the sandbox intercepts
   all UDP to port 53, and the guest has no internet. What worked: run
@@ -295,8 +307,10 @@ test list.
        emulator process has exited.
     2. Install with `claude/tools/install.sh` (it copies the app onto
        `system7-ab.img` and checks the image with `fsck.hfs`).
-    3. Boot with `DISPLAY=:99 basilisk68k --config prefs-ab-fast` (no CPU
-       limit; `prefs-ab` or `prefs-iici-ab` only for timings). Poll
+    3. Boot with `DISPLAY=<the Xvfb display> basilisk68k --config
+       prefs-ab-fast` (no CPU limit; `prefs-iici-big`, an uncapped IIci
+       at 1366x768, for wide real pages, since some bugs show only
+       zoomed; `prefs-ab` or `prefs-iici-ab` only for timings). Poll
        `LISTDIR:untitled:` until it answers (about 2 s after boot), then
        send `LAUNCH:untitled:NetScorch`.
     4. Drive it from Python with `claude/tools/ab.py`: `open_url(url)`
@@ -319,8 +333,9 @@ test list.
   (milestone 2's last step). They are few today: in June 2025 Qualys SSL
   Pulse had 75% of top sites offering 1.3, nearly all still taking 1.2.
 - **Modern pages.** The goal is CSS1 plus a few CSS 2.1 parts (milestone
-  3, "CSS"); no flexbox or grid. Pages built on those will look plain,
-  and heavy sites may be unusable. The test list defines what must work.
+  3, "CSS"); flexbox and grid only approximated (see "Web tech review"
+  under Open decisions). Pages built on them will look plain, and heavy
+  sites may be unusable. The site test list defines what must work.
 - **Memory.** Large pages and images may not fit; we need a budget and
   graceful failure ("not enough memory" rather than a crash).
 - **The 1998 code.** Untried parts of the engine may need fixing as we
@@ -330,45 +345,64 @@ test list.
 
 - **The memory budget.** Set at a 12 MB partition (16 MB preferred). The
   About box shows free heap now and the lowest since launch; the HTML 3.2
-  spec needed about 5.3 MB. Re-check against real sites once the site test
-  list exists.
-- **The site test list.** Deferred until milestone 2 (HTTPS) is done.
+  spec needed about 5.3 MB. With a 16 MB partition, T2 leaves about
+  11.5 MB free and the test-list sites 13 to 14 MB, steady over
+  reloads; re-check at 12 MB.
 - **Cookie controls.** There's no way to see, delete or refuse cookies.
   Netlib has "refuse third-party" and "never accept" settings, but no
   window to set them. The 1998 per-site allow and block lists and the
   cookie viewer (`CookieManagement`) aren't built. Decide whether 1.0
   needs any of these.
+- **Idea: certificates in a swappable file.** Ship the trust store
+  (roots plus `intermediates.pem`) as a plain `cacert.pem`-style file
+  beside the app, so anyone can update it by dropping in a newer copy
+  of curl's bundle, with no rebuild; fall back to the built-in
+  `tlsroots.c` if the file is missing or broken. Measure parse time at
+  IIci speed first; if slow, read it on the first HTTPS load. Raise or
+  remove the Trusted Certificates folder's 64-certificate cap too. Goal:
+  the browser shouldn't need a developer to keep HTTPS working.
+- **Web tech review (Dec 2026)**, with the user:
+  - *XHTML 1.0/1.1:* tolerate, don't parse as XML. Add `&apos;`, ignore
+    `<?xml ...?>`, show `application/xhtml+xml` as HTML, test CDATA in
+    styles. About an hour; queued after the Google form fix.
+  - *XML:* no strict XML parsing, no XSLT. Show raw `.xml` as text
+    (cheap). Idea for after 1.0: render RSS/Atom feeds as a page of
+    headlines, which makes news sites usable on a 68030.
+  - *HTTP/2 and HTTP/3:* skip (see `unimplemented.md`). Connection
+    reuse and TLS session resumption (step 7) get most of the benefit.
+  - *Markdown:* show `text/markdown` and `.md` as plain text (cheap).
+    Idea: a small Markdown to HTML converter for READMEs.
+  - *CSS past 1.x:* worth doing: width media queries, custom properties
+    (`var()`), `max-width`, `rem`, `rgb()`/`rgba()`/`hsl()`, `:not()`
+    (unimplemented.md says `>`, `+`, `~` and attribute selectors work).
+    Approximate flexbox (row as inline-blocks, column as blocks) and
+    grid (stacked blocks). The skipped ones are in `unimplemented.md`.
+    Check what the CSS code already parses first.
 
-## Open bugs (Wikipedia, December 2026)
+## Open bugs (real sites, December 2026)
 
-Seen by the user on real Wikipedia; this sandbox had no route to
-Wikimedia, so none of these is reproduced yet. Confirm each one before
-fixing.
+Real pages are replayed to the emulator from recordings (see Testing).
+Confirm each bug before fixing.
 
-- **Assertion `cvchunk.c:182`** (the STRIP_CRLF `PR_ASSERT(0)`: chunk
-  data not followed by CRLF) loading
-  `https://en.wikipedia.org/wiki/Terminator_2`, after "156K read".
-  Ruled out in the emulator: big gzip+chunked pages over HTTP and TLS,
-  random chunk sizes, keep-alive with 4 stylesheets and 20 images at
-  once, a proxy splitting and delaying packets at random; the host
-  harness (4.7 MB page) too. Nothing but the main loop polls the
-  network, so the decoder isn't re-entered. Next: fetch the real page
-  (headers and raw chunked body) and replay it byte for byte; or log the
-  bytes around the failure.
 - **In-page Wikipedia JPEGs don't load** (broken-image icon), though
   opening the same thumbnail URL directly works. Ruled out: redirects
-  (301/302/307/308, cross-host, HTTP and HTTPS all followed), scaling to
-  `width`/`height`, and the URL itself (MediaWiki asks for a standard
-  width, e.g. 960px, and scales it in HTML). Suspects: Wikimedia's
-  rate limit for clients it can't identify (429), given our 1998-style
-  User-Agent `Mozilla/5.0 [en] (Macintosh; I; 68K)` (`browser.c` ~2675);
-  or the image Accept header having no `*/*` (`mkhttp.c` ~1491). Check
-  the HTTP status the image requests get.
-- **No PNG** (`il_png_init` in `fe68k.c` is a stub) and no SVG: the
-  Wikipedia emblem (PNG) and wordmark (SVG) can't show.
-- **UTF-8 "×" shows as "√ó"** on a Wikipedia File: page (charset).
-- **Text overlapping itself** in a long plain page after loading (seen
-  once in a screenshot; may be a redraw glitch).
+  and scaling. The recording runs got a few 429s (rate limited) for
+  Wikimedia images, which fits the suspicion that Wikimedia throttles
+  clients it can't identify, given our User-Agent `Mozilla/5.0 [en]
+  (Macintosh; I; 68K)` (`browser.c` ~2675); the image Accept header
+  also has no `*/*` (`mkhttp.c` ~1491). Check the status the image
+  requests get in the emulator.
+- **No PNG or SVG** (milestone 3): most broken-image icons on real
+  sites are PNGs.
+- **UTF-8 text shows as Mac Roman pairs** ("×" as "√ó"; Wikipedia's
+  language list): milestone 3's UTF-8 plan.
+- **Google's search field doesn't show**, so there is nowhere to type;
+  the buttons stretch to full width. The field is an `<input>` in an
+  inline-block `div` in a table cell; the buttons are blocks inside
+  inline-blocks. Test page `gform.html`. Form fields also ignore CSS
+  `width` and `height` (`layform.c` uses `size` only).
+- Waiting on the user: an alert for a missing (404) image, an arrow-key
+  quirk, and how Bing looks.
 
 ## How to work on it
 

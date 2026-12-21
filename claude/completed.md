@@ -2326,6 +2326,58 @@ the plan, and open issues found along the way are listed in `plan.md`.
     `onclick` don't run, prefs (CR line ends too) load and save, and a
     broken file brings the alert.
 
+### Real sites: Wikipedia crashes and memory (Dec 2026)
+
+- How it was tested: the netscorch-webtest repo's workflow loads pages
+  live through nethost (ASan/UBSan) on a GitHub runner and records every
+  response; `replay.py` serves the recording to the emulator byte for
+  byte, with the guest's Hosts file pointing the sites' names at the
+  host and a replay CA in Trusted Certificates.
+- The Terminator 2 article crashed the Mac on reload (16 MB partition:
+  11 MB free, then 7.4 MB by the third load, then out of memory).
+  - Memory cache (`mkmemcac.c`): a write that ran out of memory dropped
+    the cache copy but only marked it `delete_me`, so it and its
+    segments leaked, and a later abort (a reload during the load) used
+    the NULL copy and wrote into Mac low memory. Both paths check for
+    NULL; copies nobody can read are freed at once;
+    `NET_MemCacheConverter` read `mem_seg` after freeing it.
+  - Layout (`layout.c`, `laycell.c`): a table cell or caption still open
+    at the end of the page was deleted without freeing its saved tags
+    or its elements, about 1 MB per load of that article. The outermost
+    open cell's tag chain and contents are now freed as normal cells
+    are.
+  - After both, T2 held steady at about 11.5 to 11.8 MB free over four
+    loads.
+- `cl_layer.c` line 595 assertion on the second load: a table cell
+  reflow moved an inline image whose layer was NULL. Guarded in
+  `lo_UpdateElementPosition` (`laytext.c`).
+- The `cvchunk.c:182` assertion from the old open-bugs list never came
+  back: three live nethost runs and the replays loaded all 158
+  responses cleanly. The crash the user saw was the out-of-memory one.
+
+### HTML5 markup and floats (Dec 2026)
+
+- Parser (`pa_mdl.c`): HTML5 and unknown elements lay out as DIV (block
+  elements such as `header`, `nav`, `section`, `main`, `figure`) or
+  SPAN, keeping their own name for CSS selectors and end tags.
+  `template`, `svg` and a closed `dialog` are hidden; `details` shows
+  open; media elements show their fallback. `<br/>`, `<hr/>` and
+  `<link/>` parse as void tags. End tags match the open element by its
+  own name, generically (`laystyle.c`).
+  - Found with malloc canaries on the way: the buffer for the rewritten
+    tag was `len + 32`, too small for the hidden-style text, a heap
+    overflow on `<dialog>`. Now sized from the strings it holds.
+- A 404 or 500 answer for a stylesheet no longer replaces the page
+  (`mkhttp.c` keeps the preset content type for error statuses).
+- Floats: a float's margins now keep text away from it (`laytable.c`
+  adds them to the margin stack); closing a block with margins no
+  longer drops the floats beside the line, which drew the next text on
+  top of the float (`laystyle.c`); a float's bottom margin isn't added
+  below the line; a float's CSS width no longer narrows the text
+  column, which put right floats on the left (`laytags.c`).
+- Tests: `html5.html`, `floats.html`; T2 and the pages that crashed
+  during the hunt load zoomed without crashing in the emulator.
+
 ### Missing intermediate certificates (Dec 2026)
 
 - Bug: https://macintoshgarden.org/ failed with "isn't from an authority

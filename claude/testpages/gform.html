@@ -1,0 +1,21 @@
+<html><head><title>gform</title><style>body,td,a,p,.h{font-family:sans-serif}
+td{line-height:.8em}
+form{margin-bottom:20px}
+.lst{height:25px;width:496px}
+.gsfi,.lst{font:18px sans-serif}
+.ds{display:inline-box;display:inline-block;margin:3px 0 4px;margin-left:4px}
+input{font-family:inherit}
+.sblc{padding-top:5px}
+.sblc a{display:block;margin:2px 0;margin-left:13px;font-size:11px}
+.lsbb{background:#f3f5f6;border:solid 1px;border-color:#d2d2d2 #70757a #70757a #d2d2d2;height:30px}
+.lsbb{display:block}
+.lsb{color:#1f1f1f;border:none;cursor:pointer;height:30px;margin:0;outline:0;font:15px sans-serif;vertical-align:top}</style></head><body>
+<p>1. Google's form as served (scripts removed):</p>
+<form action="/search" name="f"><table cellpadding="0" cellspacing="0"><tr valign="top"><td width="25%">&nbsp;</td><td align="center" nowrap=""><input value="en" name="hl" type="hidden"><input name="source" type="hidden" value="hp"><input name="biw" type="hidden"><input name="bih" type="hidden"><div class="ds" style="height:32px;margin:4px 0"><input class="lst" style="margin:0;padding:5px 8px 0 6px;vertical-align:top;color:#1f1f1f" autocomplete="off" value="" title="Google Search" maxlength="2048" name="q" size="57"></div><br style="line-height:0"><span class="ds"><span class="lsbb"><input class="lsb" value="Google Search" name="btnG" type="submit"></span></span><span class="ds"><span class="lsbb"><input class="lsb" id="tsuid_iFQpa7WsIrv-0PEPnaKzwAc_1" value="I'm Feeling Lucky" name="btnI" type="submit"><input value="AHSINFcAAAAAaylimGUx97gskKwrsmwocnHaTwBNwyza" name="iflsig" type="hidden"></span></span></td><td class="fl sblc" align="left" nowrap="" width="25%"><a href="/advanced_search?hl=en&amp;authuser=0">Advanced search</a></td></tr></table><input id="gbv" name="gbv" type="hidden" value="1"></form>
+<p>2. Field alone in an inline-block div:</p>
+<div class="ds" style="height:32px"><input class="lst" name="q2" size="57"></div>
+<p>3. Field with CSS width only, no wrapper:</p>
+<input style="width:200px" name="q3">
+<p>4. Button in block span inside inline-block span:</p>
+<span class="ds"><span class="lsbb"><input class="lsb" type="submit" value="Search"></span></span> after
+</body></html>

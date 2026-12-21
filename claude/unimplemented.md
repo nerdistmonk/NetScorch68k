@@ -37,6 +37,12 @@ left out:
   needs Brotli. That costs time and memory a 68k Mac can't spare.
   `font-family` falls back to the installed fonts.
 
+- **Transforms, filters, shadows, gradients and rounded corners**
+  (CSS Transforms, Filter Effects, `box-shadow`, `text-shadow`,
+  `linear-gradient()`, `border-radius`): decoration, and each would
+  need drawing code QuickDraw doesn't have, run on every redraw. Pages
+  show square, flat, unrotated boxes, which read the same.
+
 ## Other standards
 
 - **JavaScript**: NetScorch is a no-JavaScript browser. Sites that need
@@ -76,6 +82,20 @@ left out:
 - **`about:` URLs other than `about:blank`** (RFC 6694): there are no
   internal pages (`about:cache` and the like), so they give "Location
   (URL) is not recognized".
+
+- **HTTP/2 and HTTP/3** (RFC 9113, RFC 9114): NetScorch speaks
+  HTTP/1.1, which every server still accepts. HTTP/2's multiplexing and
+  header compression save network round trips, but on a 68k Mac the
+  time goes on TLS and layout, so tens of KB of framing code would buy
+  little. HTTP/3 runs over QUIC on UDP with TLS 1.3, which BearSSL
+  doesn't have. Reusing connections and TLS sessions gets most of the
+  gain.
+
+- **XML parsing of web pages and XSLT**: XHTML is read by the lenient
+  HTML parser, as browsers do for `text/html`, so a page with one XML
+  error still shows instead of blanking. XSLT (XML transformed into a
+  page by a stylesheet) is big, almost unused, and being removed from
+  Chrome.
 
 ## Preferences
 
