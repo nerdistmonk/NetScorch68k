@@ -3609,6 +3609,36 @@ lo_CloseMochaWriteStream(lo_TopState *top_state, int mocha_event)
 
 
 
+/*
+ * A sub-state still open when layout finishes (an unclosed table cell or
+ * caption) owns the tags saved for re-parsing it.  Nested cells share
+ * their parent's chain, so only the outermost one frees it, from its head
+ * to the end of the chain because nested tags hang off its tail.
+ */
+static void
+lo_free_dangling_subdoc_tags(lo_DocState *parent_state, lo_DocState *sub_state)
+{
+	if ((sub_state->subdoc_tags != NULL)&&
+		(parent_state->is_a_subdoc != SUBDOC_CELL)&&
+		(parent_state->is_a_subdoc != SUBDOC_CAPTION))
+	{
+		PA_Tag *tptr;
+		PA_Tag *tag;
+
+		tptr = sub_state->subdoc_tags;
+		while (tptr != NULL)
+		{
+			tag = tptr;
+			tptr = tptr->next;
+			tag->next = NULL;
+			PA_FreeTag(tag);
+		}
+	}
+	sub_state->subdoc_tags = NULL;
+	sub_state->subdoc_tags_end = NULL;
+}
+
+
 void
 lo_FinishLayout_OutOfMemory(MWContext *context, lo_DocState *state)
 {
@@ -3643,8 +3673,9 @@ lo_FinishLayout_OutOfMemory(MWContext *context, lo_DocState *state)
 		}
 		if (state != NULL)
 		{
+			lo_free_dangling_subdoc_tags(state, sub_state);
 			lo_free_layout_state_data(context, sub_state);
-			XP_DELETE(sub_state);
+			lo_FreeDanglingSubDocState(context, state, sub_state);
 			state->sub_state = NULL;
 		}
 		sub_state = lo_TopSubState(top_state);
@@ -3751,8 +3782,9 @@ lo_FinishLayout(MWContext *context, lo_DocState *state, int32 mocha_event)
 		}
 		if (state != NULL)
 		{
+			lo_free_dangling_subdoc_tags(state, sub_state);
 			lo_free_layout_state_data(context, sub_state);
-			XP_DELETE(sub_state);
+			lo_FreeDanglingSubDocState(context, state, sub_state);
 			state->sub_state = NULL;
 		}
 		sub_state = lo_TopSubState(top_state);

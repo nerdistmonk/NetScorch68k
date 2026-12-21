@@ -1099,6 +1099,8 @@ extern void lo_CloseMochaWriteStream(lo_TopState *top_state, int mocha_event);
 struct pa_DocData_struct;
 extern LO_Element *lo_InternalDiscardDocument(MWContext *, lo_DocState *, struct pa_DocData_struct *, Bool bWholeDoc);
 extern void lo_FreePartialTable(MWContext *, lo_DocState *, lo_TableRec *);
+extern void lo_FreeDanglingSubDocState(MWContext *, lo_DocState *,
+	lo_DocState *);
 extern void lo_FreePartialSubDoc(MWContext *, lo_DocState *, LO_SubDocStruct *);
 extern void lo_FreePartialCell(MWContext *context, lo_DocState *state,
 				LO_CellStruct *cell);

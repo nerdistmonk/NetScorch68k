@@ -793,6 +793,18 @@ lo_free_subdoc_state(MWContext *context, lo_DocState *parent_state,
 
 
 
+/*
+ * Free a sub-state left open when layout ends, including the elements
+ * laid out in it, which nothing else references.
+ */
+void
+lo_FreeDanglingSubDocState(MWContext *context, lo_DocState *parent_state,
+	lo_DocState *state)
+{
+	lo_free_subdoc_state(context, parent_state, state, TRUE);
+}
+
+
 void
 lo_FreePartialSubDoc(MWContext *context, lo_DocState *state,
 	LO_SubDocStruct *subdoc)
