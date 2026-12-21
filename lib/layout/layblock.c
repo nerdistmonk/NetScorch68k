@@ -792,7 +792,7 @@ lo_BeginLayerTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
     /* Process backdrop (BACKGROUND) image attribute, if present. */
     param->bgimage = lo_ParseBackgroundAttribute(context,
                                                      state,
-                                                     tag, FALSE);
+                                                     tag);
 
 	param->src = (char*)PA_FetchParamValue(tag, PARAM_SRC, win_csid);
 

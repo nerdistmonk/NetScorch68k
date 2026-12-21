@@ -115,6 +115,9 @@ a new one somewhere else nearby.
    held for 0.3 s (seen on the IIci setting; perhaps the press arrives
    before the guest has seen the move, untested). Typing the icon's name
    to select it, then `alt+o`, always works.
+   If the emulator's title says "mouse grabbed", xdotool moves no longer
+   land where aimed (the guest pointer moves relatively); AppleBridge's
+   `ab.click` still works, but held menus then can't be driven.
 6. Quit with Command-Q, then shut down with Special > Shut Down
    (`claude/cputest/mac_shutdown.sh` in the basilisk68k repo). Wait for the
    emulator process to exit before stopping Xvfb. **Never kill the emulator**:
@@ -143,6 +146,20 @@ a new one somewhere else nearby.
   runs work at once.
 - The expired-certificate page shows the Mac's clock in UTC: a quick
   check that the time zone is read right.
+- Mixed content and the padlock: run `modsrv.py claude/testpages 8001
+  8443:CERT.pem` (each extra `PORT:PEM` argument is a TLS port; the PEM
+  holds the certificate and key, named for the guest's Hosts entry).
+  `secure.html` on the TLS port shows the padlock at the left of the
+  status strip and links to `mixed.html` (an `http:` image),
+  `mixedbg.html` (an `http:` BODY background) and `mixedcss.html` (an
+  `http:` stylesheet), which load their plain part from
+  `10.0.2.2:8001` and show no padlock, also after Back. Its two forms
+  post to http (the "insecure POST" alert) and to https (no alert).
+- HTTPS proxy: set Preferences > Proxies to manual with the HTTPS
+  proxy `10.0.2.2` port `8001`; modsrv's log shows `CONNECT
+  host:port`. Put the setting back afterwards: with the emulator
+  stopped, the `network.proxy.*` lines in `:NetScorch Preferences` can
+  be deleted (`hcopy -r` out and back, type TEXT).
 
 ## Test pages
 
@@ -452,7 +469,8 @@ to `cases.txt`, run `-u`, and read the new line in `expected.txt` before
 committing it. In `cases.txt`, `//@` (or a line of just `@`) is modsrv's
 host:port, `%%` http.server's, `{G}` gophersrv's, `{F}` ftpsrv's and
 `{S1}` to `{S4}` the TLS servers' (as `localhost:PORT`, since
-certificates name hosts). By hand:
+certificates name hosts) and `{H}` modsrv's plain port under the name
+`localhost` (for cookies shared with the TLS servers). By hand:
 
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
@@ -462,7 +480,8 @@ certificates name hosts). By hand:
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
   cache unasked, 304 revalidated), type, encoding, `Content-Length`, and
-  the size and FNV-1a sum of the decoded body. Alerts print as `alert:`
+  the size and FNV-1a sum of the decoded body, then ` secure` if the
+  page counts as secure (its history entry's `security_on`). Alerts print as `alert:`
   lines, as the browser would show them. `-o` saves each body.
 - **POST:** `-d DATA` POSTs DATA, form-encoded, to the next URL only.
 - **Logins:** `-l USER:PASS` answers login prompts, at most three per

@@ -154,6 +154,7 @@ free_conn(TLSConn *tc)
 static struct {
 	char key[262];		/* "" if the slot is free */
 	br_ssl_session_parameters params;
+	XP_Bool overridden;	/* its certificate was trusted by the user */
 } sessions[SESSIONS];
 
 static int
@@ -188,6 +189,7 @@ save_session(TLSConn *tc)
 	memmove(&sessions[1], &sessions[0], (size_t)i * sizeof sessions[0]);
 	strcpy(sessions[0].key, tc->key);
 	br_ssl_engine_get_session_parameters(&tc->cc.eng, &sessions[0].params);
+	sessions[0].overridden = tc->chk.overridden;
 	tc->phase = DONE;
 }
 
@@ -211,9 +213,13 @@ begin(TLSConn *tc)
 {
 	int i = find_session(tc->key);
 
-	if (i >= 0)
+	/* A resumed session's certificate isn't checked again, so it keeps
+	 * the first one's verdict; a full handshake's check starts afresh. */
+	if (i >= 0) {
 		br_ssl_engine_set_session_parameters(&tc->cc.eng,
 						     &sessions[i].params);
+		tc->chk.overridden = sessions[i].overridden;
+	}
 	if (!br_ssl_client_reset(&tc->cc, tc->chk.name, i >= 0))
 		return FALSE;
 	tc->full = i < 0;
@@ -732,6 +738,17 @@ NET_TLSError(PRFileDesc *sock)
 	if (sock->identity != tls_identity || !sock->secret)
 		return 0;
 	return CONN(sock)->err;
+}
+
+XP_Bool
+NET_TLSSecure(PRFileDesc *sock)
+{
+	TLSConn *tc;
+
+	if (!sock || sock->identity != tls_identity || !sock->secret)
+		return FALSE;
+	tc = CONN(sock);
+	return tc->phase == DONE && !tc->chk.overridden;
 }
 
 XP_Bool

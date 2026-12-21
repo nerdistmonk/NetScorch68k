@@ -41,7 +41,8 @@
  * and len are the URL_Struct's after the load; bytes and sum (FNV-1a) are
  * of the body that reached FO_PRESENT or FO_SAVE_AS, decoded (on a
  * certificate error page, with its token and fingerprint as x's, as they
- * differ each run). -o writes
+ * differ each run). " secure" follows when netlib marked the page
+ * secure (security_on: TLS with its certificate passing the check). -o writes
  * each body to PREFIX.N. Alerts netlib raises go to stdout as "alert: ..."
  * lines (confirms are answered yes). The exit status is 0 if every URL
  * loaded with status >= 0.
@@ -275,7 +276,7 @@ static void url_exit(URL_Struct *url, int status, MWContext *cx)
 	/* As browser.c's exit routine. */
 	if (status < 0 && url->error_msg)
 		nethost_alert(url->error_msg);
-	nethost_history_add();
+	nethost_history_add(url);
 	if (g >= 0) {
 		snprintf(group[g].line, sizeof group[g].line,
 			 "url=%s status=%d http=%d type=%s enc=%s len=%ld "
@@ -285,6 +286,9 @@ static void url_exit(URL_Struct *url, int status, MWContext *cx)
 			 url->content_encoding ? url->content_encoding : "-",
 			 (long)url->content_length, (long)group[g].bytes,
 			 (unsigned)group[g].sum);
+		if (url->security_on > 0)
+			strncat(group[g].line, " secure",
+				sizeof group[g].line - strlen(group[g].line) - 1);
 		group[g].url = NULL;
 		group[g].done = status < 0 ? -1 : 1;
 		if (status != MK_CHANGING_CONTEXT)
@@ -299,6 +303,8 @@ static void url_exit(URL_Struct *url, int status, MWContext *cx)
 	       (unsigned)last_sum);
 	if (url->content_name)
 		printf(" name=\"%s\"", url->content_name);
+	if (url->security_on > 0)
+		printf(" secure");
 	if (status != MK_CHANGING_CONTEXT)
 		NET_FreeURLStruct(url);
 	done = status < 0 ? -1 : 1;

@@ -1027,9 +1027,10 @@ extern void lo_CloseJavaApp(MWContext *, lo_DocState *, LO_JavaAppStruct *);
 void lo_RelayoutJavaApp(MWContext *, lo_DocState *, PA_Tag *, LO_JavaAppStruct * );
 extern void lo_ProcessSpacerTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_ProcessBodyTag(MWContext *, lo_DocState *, PA_Tag *);
+extern void lo_NoteInsecureContent(MWContext *, lo_TopState *,
+				   const char *);
 extern char *lo_ParseBackgroundAttribute(MWContext *, 
-                                         lo_DocState *, PA_Tag *, 
-                                         Bool);
+                                         lo_DocState *, PA_Tag *);
 extern void lo_BodyBackground(MWContext *, lo_DocState *, PA_Tag *, Bool);
 extern void lo_FreeDocBackdrop(lo_TopState *);
 extern void lo_LoadCellBackdrop(MWContext *, lo_TopState *, LO_CellStruct *);

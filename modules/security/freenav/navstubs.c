@@ -18,6 +18,9 @@
 #include "libmocha.h"
 #include "prlink.h"
 #include "prinrval.h"
+#include "xpgetstr.h"
+
+extern int XP_TLS_INSECURE_POST;
 
 int
 SSL_SetSockPeerID(PRFileDesc *fd, char *peerID)
@@ -60,11 +63,16 @@ SECNAV_UnMungeString(const char *munged_string)
     return(NULL);
 }
 
+/* NetScorch: as browsers today, no notices on entering or leaving secure
+ * pages or for redirects between them; only a form on a secure page that
+ * would be sent unencrypted asks first. TRUE to go on. */
 PRBool
 SECNAV_SecurityDialog(MWContext *context, int state)
 {
-	(void)context;
-	return (state == SD_INSECURE_POST_FROM_INSECURE_DOC);
+	if (state == SD_INSECURE_POST_FROM_SECURE_DOC)
+		return (PRBool)FE_Confirm(context,
+					  XP_GetString(XP_TLS_INSECURE_POST));
+	return PR_TRUE;
 }
 
 JSObject *

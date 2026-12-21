@@ -29,6 +29,7 @@
 #include "laylayer.h"
 #include "laystyle.h"
 #include "secnav.h"
+#include "shist.h"
 #include "prefapi.h"
 #include "xlate.h"
 #include "layers.h"
@@ -404,6 +405,34 @@ LO_ParseStyleSheetRGB(char *rgb, uint8 *red_ptr, uint8 *green_ptr, uint8 *blue_p
 	}
 }
 
+/*
+ * NetScorch: an image or style sheet from a plain connection on a secure
+ * page (mixed content) still loads, but the page loses its secure mark:
+ * its history entry, which the front end reads, says ON_LOW, which here
+ * means a secure page with insecure parts. A form on it sent over http
+ * still asks first, as from any secure page.
+ */
+void
+lo_NoteInsecureContent(MWContext *context, lo_TopState *top_state,
+		       const char *url)
+{
+	History_entry *h;
+	int type;
+
+	if (url == NULL || top_state == NULL ||
+	    top_state->security_level <= 0 || top_state->insecure_images)
+		return;
+	type = NET_URL_Type((char *)url);
+	if (type != HTTP_TYPE_URL && type != FTP_TYPE_URL &&
+	    type != GOPHER_TYPE_URL && type != WAIS_TYPE_URL &&
+	    !(type == NEWS_TYPE_URL && XP_TO_UPPER(*url) != 'S'))
+		return;
+	top_state->insecure_images = TRUE;
+	h = SHIST_GetCurrent(&context->hist);
+	if (h != NULL && h->security_on == SSL_SECURITY_STATUS_ON_HIGH)
+		h->security_on = SSL_SECURITY_STATUS_ON_LOW;
+}
+
 /* 
  * Parses the BACKGROUND attribute (if one exists) and returns a url.
  * If there is no attribute specified, it returns NULL. For code sharing
@@ -411,7 +440,7 @@ LO_ParseStyleSheetRGB(char *rgb, uint8 *red_ptr, uint8 *green_ptr, uint8 *blue_p
  */
 char *
 lo_ParseBackgroundAttribute(MWContext *context, lo_DocState *state, 
-                            PA_Tag *tag, Bool from_user)
+                            PA_Tag *tag)
 {
 	PA_Block buff, image_url;
 	char *str;
@@ -468,43 +497,6 @@ lo_ParseBackgroundAttribute(MWContext *context, lo_DocState *state,
 		PA_FREE(buff);
 		image_url = new_buff;
 
-        /*
-         * Make sure we don't load insecure images inside
-         * a secure document.
-         */
-        if (state->top_state->security_level > 0)
-        {
-            PA_LOCK(str, char *, image_url);
-            
-            if (((from_user == FALSE)&&(str != NULL))||
-                ((from_user != FALSE)&&(str != NULL)&&
-                 (XP_STRNCMP(str, "file:/", 6) != 0)))
-             {
-                 if (NET_IsURLSecure(str) == FALSE)
-                 {
-                     PA_UNLOCK(image_url);
-                     PA_FREE(image_url);
-                     image_url = PA_ALLOC(
-                         XP_STRLEN("internal-icon-insecure") + 1);
-                     PA_LOCK(str, char *, image_url);
-                     if (image_url != NULL)
-                     {
-                         XP_STRCPY(str, "internal-icon-insecure");
-                     }
-                     else
-                     {
-                         state->top_state->out_of_memory = TRUE;
-                     }
-                     if (state->top_state->insecure_images == FALSE)
-                     {
-                         state->top_state->insecure_images = TRUE;
-                         SECNAV_SecurityDialog(context,
-											   SD_INSECURE_DOCS_WITHIN_SECURE_DOCS_NOT_SHOWN);
-                     }
-                 }
-             }
-            PA_UNLOCK(image_url);
-        }
         
         return (char*)image_url;
 	}
@@ -853,7 +845,7 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
     /* If there isn't a style sheet backdrop get one from the BODY's
        BACKGROUND attribute, if present */
     if (!image_url)
-        image_url = lo_ParseBackgroundAttribute(context, state, tag, from_user);
+        image_url = lo_ParseBackgroundAttribute(context, state, tag);
 
     /*
      * Get the BGCOLOR parameter.  This is for a color background
@@ -1429,43 +1421,6 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	image->border_horiz_space = FEUNITS_X(image->border_horiz_space,
 						context);
 
-	/*
-	 * Make sure we don't load insecure images inside
-	 * a secure document.
-	 */
-	if (state->top_state->security_level > 0)
-	{
-		if (image->image_url != NULL)
-		{
-			PA_LOCK(str, char *, image->image_url);
-			if (NET_IsURLSecure(str) == FALSE)
-			{
-				PA_UNLOCK(image->image_url);
-				PA_FREE(image->image_url);
-				image->image_url = PA_ALLOC(
-				    XP_STRLEN("internal-icon-insecure") + 1);
-				if (image->image_url != NULL)
-				{
-				    PA_LOCK(str, char *, image->image_url);
-				    XP_STRCPY(str, "internal-icon-insecure");
-				    PA_UNLOCK(image->image_url);
-				}
-				else
-				{
-				    state->top_state->out_of_memory = TRUE;
-				}
-				if (state->top_state->insecure_images == FALSE)
-				{
-					state->top_state->insecure_images = TRUE;
-					SECNAV_SecurityDialog(context, SD_INSECURE_DOCS_WITHIN_SECURE_DOCS_NOT_SHOWN);
-				}
-			}
-			else
-			{
-				PA_UNLOCK(image->image_url);
-			}
-		}
-	}
 
     if (context->compositor) {
         image->layer = lo_CreateImageLayer(context, image, NULL);
@@ -2233,43 +2188,6 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 
 	lo_FillInImageGeometry( state, image );
 
-	/*
-	 * Make sure we don't load insecure images inside
-	 * a secure document.
-	 */
-	if (state->top_state->security_level > 0)
-	{
-		if (image->image_url != NULL)
-		{
-			PA_LOCK(str, char *, image->image_url);
-			if (NET_IsURLSecure(str) == FALSE)
-			{
-				PA_UNLOCK(image->image_url);
-				PA_FREE(image->image_url);
-				image->image_url = PA_ALLOC(
-				    XP_STRLEN("internal-icon-insecure") + 1);
-				if (image->image_url != NULL)
-				{
-				    PA_LOCK(str, char *, image->image_url);
-				    XP_STRCPY(str, "internal-icon-insecure");
-				    PA_UNLOCK(image->image_url);
-				}
-				else
-				{
-				    state->top_state->out_of_memory = TRUE;
-				}
-				if (state->top_state->insecure_images == FALSE)
-				{
-					state->top_state->insecure_images = TRUE;
-					SECNAV_SecurityDialog(context, SD_INSECURE_DOCS_WITHIN_SECURE_DOCS_NOT_SHOWN);
-				}
-			}
-			else
-			{
-				PA_UNLOCK(image->image_url);
-			}
-		}
-	}
 
 #ifdef MOCHA
     layer_id = lo_CurrentLayerId(state);
@@ -3417,6 +3335,9 @@ void lo_GetImage(MWContext *context, IL_GroupContext *img_cx,
             trans_pixel = NULL;
         }
     }
+
+    lo_NoteInsecureContent(context, lo_FetchTopState(XP_DOCID(context)),
+                           url_to_fetch);
 
     /* Fetch the image.  We ignore the return value and only set the lo_image's
        image handle in the observer.  Any context-specific scaling of images,

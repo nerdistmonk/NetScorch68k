@@ -192,6 +192,7 @@ lo_css_fetch(lo_CSSLoad *load, const char *url)
 	load->too_big = FALSE;
 	load->next = lo_css_loads;
 	lo_css_loads = load;
+	lo_NoteInsecureContent(load->context, load->top_state, url);
 	NET_GetURL(url_struct, FO_CACHE_AND_PRESENT, load->context, lo_css_exit);
 	return TRUE;
 }

@@ -70,10 +70,11 @@ done
 # cases.txt: one argument per line (URLs and nethost options); //@ or a line
 # of just @ stands for 127.0.0.1:PORT (so ftp://user@{F} keeps its @), %% for
 # 127.0.0.1:PORT2, {G} for PORT3, {F} for PORT4, {S1} to {S4} for
-# localhost:PORT+4 to PORT+7 and $TP for the test pages' directory.
+# localhost:PORT+4 to PORT+7, {H} for localhost:PORT (plain http on the
+# https servers' name, for cookies) and $TP for the test pages' directory.
 sed -e '/^#/d' -e '/^$/d' -e "s|^@\$|127.0.0.1:$PORT|" -e "s|//@|//127.0.0.1:$PORT|g" \
 	-e "s|{S1}|localhost:$TLS1|g" -e "s|{S2}|localhost:$TLS2|g" -e "s|{S3}|localhost:$TLS3|g" -e "s|{S4}|localhost:$TLS4|g" \
-	-e "s|%%|127.0.0.1:$PORT2|g" -e "s|{G}|127.0.0.1:$PORT3|g" -e "s|{F}|127.0.0.1:$PORT4|g" -e "s|\$TP|$S/claude/testpages|g" \
+	-e "s|{H}|localhost:$PORT|g" -e "s|%%|127.0.0.1:$PORT2|g" -e "s|{G}|127.0.0.1:$PORT3|g" -e "s|{F}|127.0.0.1:$PORT4|g" -e "s|\$TP|$S/claude/testpages|g" \
 	"$H/cases.txt" >"$T/args"
 set +e
 (cd "$T" && tr '\n' '\0' <args | xargs -0 "$BUILD/nethost" -t 20) >"$T/out" 2>&1
@@ -89,7 +90,7 @@ tr '\n' '\r' <"$C/ca.crt" >"$C/ca-cr.crt"
 	"$BUILD/nethost" -t 20 -c ta3 -a certs/rsa.pem "https://localhost:$TLS2/long.html"
 	"$BUILD/nethost" -t 20 -c ta4 -a certs/rsa.key "https://localhost:$TLS1/long.html") >>"$T/out" 2>&1
 set -e
-sed -e 's/ secs=[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|{S2}|g" -e "s|localhost:$TLS3|{S3}|g" -e "s|localhost:$TLS4|{S4}|g" -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
+sed -e 's/ secs=[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|{S2}|g" -e "s|localhost:$TLS3|{S3}|g" -e "s|localhost:$TLS4|{S4}|g" -e "s|localhost:$PORT|{H}|g" -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
 	"$T/out" >"$T/got"
 
 if [ "$1" = -u ]; then

@@ -1,0 +1,20 @@
+<html>
+<head><title>HTTPS: the padlock</title></head>
+<body>
+<p>Load this over https (see test.md, "HTTPS in the emulator"), with the
+plain server at 10.0.2.2:8001. Its own image is secure, so the status
+strip shows a padlock. Each page below has one part from the plain server,
+which still loads but takes the padlock away.</p>
+<p><img src="test.gif" alt="secure image"></p>
+<ul>
+<li><a href="mixed.html">a plain image</a></li>
+<li><a href="mixedbg.html">a plain BODY background</a></li>
+<li><a href="mixedcss.html">a plain style sheet</a></li>
+<li><a href="http://10.0.2.2:8001/secure.html">this page over http</a> (no padlock, no question)</li>
+</ul>
+<p>Sending this form to the plain server asks first; sending it to this
+server doesn't.</p>
+<form method="post" action="http://10.0.2.2:8001/echo"><input type="hidden" name="x" value="1"><input type="submit" value="Send over http"></form>
+<form method="post" action="/echo"><input type="hidden" name="x" value="2"><input type="submit" value="Send over https"></form>
+</body>
+</html>

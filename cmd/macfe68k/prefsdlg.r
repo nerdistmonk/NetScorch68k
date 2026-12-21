@@ -175,9 +175,13 @@ resource 'DITL' (146) {
 		{106, 133, 122, 313}, EditText { enabled, "" };
 		{106, 325, 122, 360}, StaticText { disabled, "Port:" };
 		{106, 365, 122, 417}, EditText { enabled, "" };
-		{136, 40, 152, 130}, StaticText { disabled, "No proxy for:" };
-		{136, 133, 152, 417}, EditText { enabled, "" };
-		{160, 133, 192, 417}, StaticText { disabled,
+		{130, 40, 146, 130}, StaticText { disabled, "HTTPS proxy:" };
+		{130, 133, 146, 313}, EditText { enabled, "" };
+		{130, 325, 146, 360}, StaticText { disabled, "Port:" };
+		{130, 365, 146, 417}, EditText { enabled, "" };
+		{160, 40, 176, 130}, StaticText { disabled, "No proxy for:" };
+		{160, 133, 176, 417}, EditText { enabled, "" };
+		{184, 133, 216, 417}, StaticText { disabled,
 			"Host names or domains, separated by commas, "
 			"e.g. example.com, .local" }
 	}

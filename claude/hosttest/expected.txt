@@ -231,21 +231,27 @@ alert: This Location (URL) is not recognized:   about:foo  Check the Location an
 url=about:foo status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=https://{S2}/long.html status=-481 http=0 type=text/html enc=- len=0 bytes=929 sum=7affb228
 url=https://{S2}/long.html status=-481 http=0 type=text/html enc=- len=0 bytes=929 sum=1fed4e85
-url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=5 bytes=5 sum=62951e02
-url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00
-url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00
-url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
-url=https://{S1}/big.html?cl status=1 http=200 type=text/html enc=- len=68882 bytes=68882 sum=5f43e952
-url=https://{S1}/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
-url=https://{S1}/echo status=1 http=200 type=text/html enc=- len=93 bytes=93 sum=7a3dd370
-url=https://{S1}/status/404 status=1 http=404 type=text/html enc=- len=75 bytes=75 sum=ab7275a2
-url=https://{S1}/long.html?fin status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
-url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=5 bytes=5 sum=62951e02 secure
+url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00 secure
+url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00 secure
+url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=https://{S1}/big.html?cl status=1 http=200 type=text/html enc=- len=68882 bytes=68882 sum=5f43e952 secure
+url=https://{S1}/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=https://{S1}/echo status=1 http=200 type=text/html enc=- len=93 bytes=93 sum=7a3dd370 secure
+url=https://{S1}/status/404 status=1 http=404 type=text/html enc=- len=75 bytes=75 sum=ab7275a2 secure
+url=https://{S1}/long.html?fin status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
 alert: A network error occurred while NetScorch was receiving data. (Network Error: Message -5961)  Try connecting again.
 url=https://{S1}/reset status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
-url=https://{S2}/big.html?enc=gzip&cl status=1 http=200 type=text/html enc=- len=13369 bytes=68882 sum=5f43e952
-url=https://{S1}/long.html?fin status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
-url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00
+url=https://{S2}/big.html?enc=gzip&cl status=1 http=200 type=text/html enc=- len=13369 bytes=68882 sum=5f43e952 secure
+url=https://{S1}/long.html?fin status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=https://{S1}/tls status=1 http=200 type=text/plain enc=- len=8 bytes=8 sum=76747d00 secure
+confirm: This form will be sent without encryption, so others could read it. Send it anyway? (yes)
+url=http://@/echo status=1 http=200 type=text/html enc=- len=93 bytes=93 sum=7a3dd370
+url=http://@/echo status=1 http=200 type=text/html enc=- len=93 bytes=93 sum=f587c245
+url=https://{S1}/long.html?fin status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=https://{S1}/echo status=1 http=200 type=text/html enc=- len=93 bytes=93 sum=70519ada secure
+url=http://@/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
 url=https://{S3}/long.html status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=9a715913
 url=https://{S4}/long.html status=-479 http=0 type=text/html enc=- len=0 bytes=843 sum=63d147d0
 alert: The certificate of {S4} isn't from an authority NetScorch trusts (it may be self-signed), so the connection may not be private.
@@ -256,24 +262,33 @@ url=https://{S4}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=28
 alert: This link has expired. Load the page again to see what's wrong with its certificate.
 url=about:tls-continue?none status=-485 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=https://{S3}/long.html status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=9a715913
-url=https://{S2}/cookies?set status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=b4ae785b
-url=https://{S2}/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
-url=https://{S2}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3
+url=https://{S2}/cookies?set status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=b4ae785b secure
+url=https://{S2}/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=https://{S2}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3 secure
 confirm: Proxy authorization failed.  Retry? (yes)
 login: Proxy authentication required for modsrv basic at @: (cancel)
 alert: NetScorch is unable to connect to your proxy server. The server may be down or may be incorrectly configured.  Please verify that your Proxy preferences are correct and try again, or contact the server's administrator.
 url=https://auth.{S1}/long.html status=-246 http=407 type=- enc=- len=0 bytes=0 sum=811c9dc5
-url=https://auth.{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://auth.{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
 url=https://{S3}/long.html status=-480 http=200 type=text/html enc=- len=0 bytes=809 sum=9a715913
 alert: NetScorch is unable to connect to your proxy server. The server may be down or may be incorrectly configured.  Please verify that your Proxy preferences are correct and try again, or contact the server's administrator.
 url=https://localhost:1/x status=-246 http=502 type=- enc=- len=0 bytes=0 sum=811c9dc5
-url=https://{S2}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3
-url=https://{S1}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3
+url=http://{H}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S2}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=http://{H}/long.html?2 status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=https://{S2}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3 secure
+url=https://{S1}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3 secure
+url=https://{S1}/cookies?c=s%3D1%3B%20Secure&c=p%3D1%3B%20Comment%3Dsecure&c=__Secure-a%3D1%3B%20Secure&c=__Host-b%3D1%3B%20Secure%3B%20Path%3D%2F&c=__Host-c%3D1%3B%20Secure%3B%20Path%3D%2Fcookies&c=__Secure-d%3D1 status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3 secure
+url=https://{S1}/cookies status=1 http=200 type=text/html enc=- len=83 bytes=83 sum=7002b868 secure
+url=http://{H}/cookies?c=t%3D1%3B%20Secure&c=s%3D2 status=1 http=200 type=text/html enc=- len=52 bytes=52 sum=4e543d92
+url=http://{H}/cookies status=1 http=200 type=text/html enc=- len=52 bytes=52 sum=4e543d92
+url=https://{S1}/cookies status=1 http=200 type=text/html enc=- len=83 bytes=83 sum=7002b868 secure
 alert: NetScorch can't open secure pages until it has gathered enough randomness to make secret keys. Move the mouse and type for a moment, then try again.
 url=https://{S3}/long.html status=-478 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
-url=https://{S2}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
-url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S2}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=https://{S1}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
 url=https://{S2}/long.html status=-479 http=0 type=text/html enc=- len=0 bytes=843 sum=373af8ae
 url=https://{S3}/long.html status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=9a715913
-url=https://{S2}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=https://{S2}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
 nethost: certs/rsa.key: no certificate

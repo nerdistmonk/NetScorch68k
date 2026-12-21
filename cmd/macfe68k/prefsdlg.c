@@ -46,7 +46,8 @@ enum { IMG_AUTO = 1 };
 enum { CK_ALL = 1, CK_WARN = 4 };
 enum { CA_MEM = 2, CA_MEM_CLEAR = 4, CA_DISK = 6, CA_DISK_CLEAR = 8,
        CA_SESSION = 10 };
-enum { PX_DIRECT = 1, PX_MANUAL, PX_HTTP = 4, PX_PORT = 6, PX_NONE = 8 };
+enum { PX_DIRECT = 1, PX_MANUAL, PX_HTTP = 4, PX_PORT = 6, PX_SSL = 8,
+       PX_SSL_PORT = 10, PX_NONE = 12 };
 
 /* browser.startup.page and network.proxy.type values. */
 enum { START_BLANK = 0, START_HOME = 1 };
@@ -80,6 +81,8 @@ typedef struct {
 	int32 proxy;
 	char http[256];
 	int32 http_port;
+	char ssl[256];
+	int32 ssl_port;
 	char no_proxy[256];
 } prefs_vals;
 
@@ -141,6 +144,8 @@ static void load_vals(prefs_vals *v)
 	PREF_GetIntPref("network.proxy.type", &v->proxy);
 	get_str("network.proxy.http", v->http, sizeof v->http);
 	PREF_GetIntPref("network.proxy.http_port", &v->http_port);
+	get_str("network.proxy.ssl", v->ssl, sizeof v->ssl);
+	PREF_GetIntPref("network.proxy.ssl_port", &v->ssl_port);
 	get_str("network.proxy.no_proxies_on", v->no_proxy,
 		sizeof v->no_proxy);
 }
@@ -177,6 +182,8 @@ static void save_vals(const prefs_vals *v, const prefs_vals *old)
 	/* Netlib reads the proxy host and port when the type is set. */
 	SAVE_STR(http, "network.proxy.http");
 	SAVE_INT(http_port, "network.proxy.http_port");
+	SAVE_STR(ssl, "network.proxy.ssl");
+	SAVE_INT(ssl_port, "network.proxy.ssl_port");
 	SAVE_STR(no_proxy, "network.proxy.no_proxies_on");
 	SAVE_INT(proxy, "network.proxy.type");
 #undef SAVE_INT
@@ -532,6 +539,9 @@ static void load_panel(DialogPtr d, int p)
 		set_text(d, PX_HTTP, vals.http);
 		if (vals.http_port)
 			set_num(d, PX_PORT, vals.http_port);
+		set_text(d, PX_SSL, vals.ssl);
+		if (vals.ssl_port)
+			set_num(d, PX_SSL_PORT, vals.ssl_port);
 		set_text(d, PX_NONE, vals.no_proxy);
 		first_edit = PX_HTTP;
 		break;
@@ -585,6 +595,8 @@ static void save_panel(DialogPtr d, int p)
 			vals.proxy = i ? PROXY_MANUAL : PROXY_NONE;
 		get_text(d, PX_HTTP, vals.http, sizeof vals.http);
 		vals.http_port = get_num(d, PX_PORT, vals.http_port, 65535);
+		get_text(d, PX_SSL, vals.ssl, sizeof vals.ssl);
+		vals.ssl_port = get_num(d, PX_SSL_PORT, vals.ssl_port, 65535);
 		get_text(d, PX_NONE, vals.no_proxy, sizeof vals.no_proxy);
 		break;
 	default:

@@ -7817,6 +7817,12 @@ ResDef(XP_TLS_PAGE_CLOCK, (XP_MSG_BASE + 1433),
 ResDef(XP_TLS_PAGE_DETAIL, (XP_MSG_BASE + 1434),
 "Error %d. The certificate's SHA-256 fingerprint is %s.")
 
+/* NetScorch: a form on a secure page that would be sent over plain http
+ * (modules/security/freenav/navstubs.c). */
+ResDef(XP_TLS_INSECURE_POST, (XP_MSG_BASE + 1435),
+"This form will be sent without encryption, so others could read it. \
+Send it anyway?")
+
 #define LI_MSG_BASE XP_MSG_BASE + 1500
 ResDef(LI_DOWN_CONFLICT_1, LI_MSG_BASE+1,  "\
 Local and server copies of %0% are in conflict. What would you like to do:</P><P>\

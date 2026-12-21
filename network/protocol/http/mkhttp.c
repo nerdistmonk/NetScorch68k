@@ -2445,15 +2445,14 @@ net_parse_first_http_line (ActiveEntry *ce)
 		  }
 	  }
 
-	/* this is where kipp says that I can finally query
-     * for the security data.  We can't do it after the
-	 * connect since the handshake isn't done yet...
+	/* The handshake is done by now. Secure only over TLS whose certificate
+	 * passed its check; a proxy's own reply (before CONNECT's tunnel is
+	 * up) is plain, and the real reply comes through here again.
 	 */
-    /* clear existing data
-     */
     PR_FREEIF(CE_URL_S->sec_info);
-    ce->URL_s->sec_info = SECNAV_SSLSocketStatus(cd->connection->sock,
-                                                 &ce->URL_s->security_on);
+    ce->URL_s->sec_info = NULL;
+    ce->URL_s->security_on = NET_TLSSecure(cd->connection->sock) ?
+        SSL_SECURITY_STATUS_ON_HIGH : SSL_SECURITY_STATUS_OFF;
 
 #ifdef MOZILLA_CLIENT
 	if ( ce->URL_s->redirect_sec_info &&
@@ -3767,15 +3766,25 @@ net_HTTPLoad (ActiveEntry * ce)
 #endif /* MOZILLA_CLIENT */
 	  }
   
-	if(CD_PROXY_SERVER)
+	if(ce->protocol == SECURE_HTTP_TYPE_URL)
+		url_is_secure = TRUE;
+	if(CD_PROXY_SERVER && url_is_secure)
+	  {
+		/* A CONNECT tunnel through the proxy leads to one site only:
+		 * key it by both, so neither a plain connection to the proxy
+		 * nor a tunnel to another site is reused for it. */
+		char *site = NET_ParseURL(ce->URL_s->address, GET_HOST_PART);
+
+		use_host = site ? PR_smprintf("%s %s", CD_PROXY_SERVER, site) : NULL;
+		PR_FREEIF(site);
+	  }
+	else if(CD_PROXY_SERVER)
 	  {
 		use_host = PL_strdup(CD_PROXY_SERVER);
 	  }
 	else
 	  {
 		use_host = NET_ParseURL(ce->URL_s->address, GET_HOST_PART);
-		if(!PL_strncasecmp(ce->URL_s->address, "https:", 6))
-			url_is_secure = TRUE;
 	  }
 
 	if(!use_host)
@@ -3835,15 +3844,11 @@ net_HTTPLoad (ActiveEntry * ce)
         HTTPConnection * tmp_con;
         XP_List * list_entry = http_connection_list;
 
-        /* If the url is secure and we are using a proxy server 
-	 	 * then never use a cached connection
-	 	 */
-		/* Nor for a POST: a kept-open connection the server has since
+		/* Not for a POST: a kept-open connection the server has since
 		 * closed is retried (HTTP_ERROR_DONE), which would send the
 		 * POST twice. A new connection is never retried.
 		 */
-		if(!cd->use_proxy_tunnel
-		   && ce->URL_s->method != URL_POST_METHOD)
+		if(ce->URL_s->method != URL_POST_METHOD)
           {
 
             while((tmp_con = (HTTPConnection *)XP_ListNextObject(list_entry))
@@ -3864,6 +3869,12 @@ net_HTTPLoad (ActiveEntry * ce)
 				    CE_SOCK = cd->connection->sock;
                     cd->connection->prev_cache = TRUE;  /* this was from the cache */
 				    TRACEMSG(("Found cached HTTP connection: %d", cd->connection->sock));
+				    /* a kept tunnel: CONNECT and TLS are done */
+				    if(CD_PROXY_SERVER && url_is_secure)
+				      {
+					    CD_USE_PROXY_TUNNEL = TRUE;
+					    CD_PROXY_TUNNEL_SETUP_DONE = TRUE;
+				      }
 
 				    /* reorder the connection in the list to keep most recently
 				     * used connections at the end

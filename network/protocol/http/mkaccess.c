@@ -1685,6 +1685,52 @@ net_CheckForPrevCookie(char * path,
     return(NULL);
 }
 
+/* Whether host is domain or a host within it (leading dots ignored). */
+PRIVATE PRBool
+net_CookieDomainWithin(const char *host, const char *domain)
+{
+	size_t h, d;
+
+	while(*host == '.')
+		host++;
+	while(*domain == '.')
+		domain++;
+	h = PL_strlen(host);
+	d = PL_strlen(domain);
+	if(h < d || PL_strcasecmp(host + h - d, domain))
+		return PR_FALSE;
+	return (PRBool)(h == d || host[h - d - 1] == '.');
+}
+
+/* Whether a cookie from an http page would shadow a secure one: the same
+ * name, either's domain within the other's, and its path within the
+ * secure one's (RFC 6265bis 5.7, "Leave Secure Cookies Alone").
+** This routine should only be called while holding the cookie lock
+*/
+PRIVATE PRBool
+net_ShadowsSecureCookie(const char *path, const char *host, const char *name)
+{
+    XP_List * list_ptr = net_cookie_list;
+    net_CookieStruct * cookie_s;
+	size_t n;
+
+    while((cookie_s = (net_CookieStruct *) XP_ListNextObject(list_ptr))!=0)
+      {
+		if(!cookie_s->secure || !cookie_s->path || !cookie_s->host
+			|| !cookie_s->name || PL_strcmp(name, cookie_s->name))
+			continue;
+		if(!net_CookieDomainWithin(host, cookie_s->host)
+			&& !net_CookieDomainWithin(cookie_s->host, host))
+			continue;
+		n = PL_strlen(cookie_s->path);
+		if(!PL_strncmp(path, cookie_s->path, n)
+			&& (path[n] == '\0' || path[n] == '/'
+				|| (n && cookie_s->path[n - 1] == '/')))
+			return PR_TRUE;
+      }
+	return PR_FALSE;
+}
+
 /* cookie utility functions */
 PRIVATE void
 NET_SetCookieBehaviorPref(NET_CookieBehaviorEnum x)
@@ -2084,62 +2130,54 @@ net_IntSetCookieString(MWContext * context,
 			break;
 		}
 
-	/* parse path and expires attributes from header if
- 	 * present
+	/* The attributes, after the first semicolon: each "name" or
+	 * "name=value", the name in any case, and the last of a name wins
+	 * (RFC 6265 5.2). Unknown ones are skipped.
 	 */
 	semi_colon = PL_strchr(set_cookie_header, ';');
 
 	if(semi_colon)
 	  {
+		char *attr, *next, *value, *domain_from_header=NULL;
+
 		/* truncate at semi-colon and advance 
 		 */
 		*semi_colon++ = '\0';
 
-		/* there must be some attributes. (hopefully)
-		 */
-		if(PL_strcasestr(semi_colon, "secure"))
-			set_secure = TRUE;
+		for(attr = semi_colon; attr; attr = next) {
+			next = PL_strchr(attr, ';');
+			if(next)
+				*next++ = '\0';
+			value = PL_strchr(attr, '=');
+			if(value) {
+				*value++ = '\0';
+				value = XP_StripLine(value);
+			  }
+			attr = XP_StripLine(attr);
 
-		/* look for the path attribute
-		 */
-		ptr = PL_strcasestr(semi_colon, "path=");
-
-		if(ptr) {
-			/* allocate more than we need */
-			StrAllocCopy(path_from_header, XP_StripLine(ptr+5));
-			/* terminate at first space or semi-colon
-			 */
-			for(ptr=path_from_header; *ptr != '\0'; ptr++)
-				if(NET_IS_SPACE(*ptr) || *ptr == ';' || *ptr == ',') {
-					*ptr = '\0';
-					break;
-				  }
+			if(!PL_strcasecmp(attr, "secure")) {
+				set_secure = TRUE;
+			  } else if(!value) {
+				continue;
+			  } else if(!PL_strcasecmp(attr, "path")) {
+				/* one not starting with a slash means the default */
+				PR_FREEIF(path_from_header);
+				if(*value == '/')
+					StrAllocCopy(path_from_header, value);
+			  } else if(!PL_strcasecmp(attr, "domain")) {
+				StrAllocCopy(domain_from_header, value);
+			  } else if(!PL_strcasecmp(attr, "expires")) {
+				if(timeToExpire)
+					expires = timeToExpire;
+				else
+					expires = NET_ParseDate(value);
+				TRACEMSG(("Have expires date: %ld", expires));
+			  }
 		  }
 
-		/* look for the URI or URL attribute
-		 *
-		 * This might be a security hole so I'm removing
-		 * it for now.
-		 */
-
-		/* look for a domain */
-        ptr = PL_strcasestr(semi_colon, "domain=");
-
-        if(ptr) {
-			char *domain_from_header=NULL;
+        if(domain_from_header) {
 			char *dot;
 			int domain_length, cur_host_length;
-
-            /* allocate more than we need */
-			StrAllocCopy(domain_from_header, XP_StripLine(ptr+7));
-
-            /* terminate at first space or semi-colon
-             */
-            for(ptr=domain_from_header; *ptr != '\0'; ptr++)
-                if(NET_IS_SPACE(*ptr) || *ptr == ';' || *ptr == ',') {
-                    *ptr = '\0';
-                    break;
-                  }
 
             /* verify that this host has the authority to set for
              * this domain.   We do this by making sure that the
@@ -2159,6 +2197,7 @@ net_IntSetCookieString(MWContext * context,
 				/* did not pass two dot test. FAIL
 				 */
 				PR_Free(domain_from_header);
+				PR_FREEIF(path_from_header);
 				PR_Free(cur_path);
 				PR_Free(cur_host);
 				TRACEMSG(("DOMAIN failed two dot test"));
@@ -2177,6 +2216,7 @@ net_IntSetCookieString(MWContext * context,
 				TRACEMSG(("DOMAIN failed host within domain test."
 					  " Domain: %s, Host: %s", domain_from_header, cur_host));
 				PR_Free(domain_from_header);
+				PR_FREEIF(path_from_header);
 				PR_Free(cur_path);
 				PR_Free(cur_host);
 				return;
@@ -2184,36 +2224,11 @@ net_IntSetCookieString(MWContext * context,
 
 			/* all tests passed, copy in domain to hostname field
 			 */
-			StrAllocCopy(host_from_header, domain_from_header);
+			host_from_header = domain_from_header;
 			is_domain = TRUE;
 
 			TRACEMSG(("Accepted domain: %s", host_from_header));
-
-			PR_Free(domain_from_header);
           }
-
-		/* now search for the expires header 
-		 * NOTE: that this part of the parsing
-		 * destroys the original part of the string
-		 */
-		ptr = PL_strcasestr(semi_colon, "expires=");
-
-		if(ptr) {
-			char *date =  ptr+8;
-			/* terminate the string at the next semi-colon
-			 */
-			for(ptr=date; *ptr != '\0'; ptr++)
-				if(*ptr == ';') {
-					*ptr = '\0';
-					break;
-				  }
-			if(timeToExpire)
-				expires = timeToExpire;
-			else
-				expires = NET_ParseDate(date);
-
-			TRACEMSG(("Have expires date: %ld", expires));
-		  }
 	  }
 
 	if(!path_from_header) {
@@ -2250,6 +2265,37 @@ net_IntSetCookieString(MWContext * context,
 		StrAllocCopy(cookie_from_header, XP_StripLine(set_cookie_header));
 		StrAllocCopy(name_from_header, "");
 	  }
+
+	/* Secure cookies (RFC 6265bis 4.1.3 and 5.7): only an https page may
+	 * set one, or overwrite one; a name starting "__Secure-" must be
+	 * secure, and one starting "__Host-" also for this host alone (no
+	 * domain) and the path "/".
+	 */
+	if(name_from_header && cookie_from_header
+		&& path_from_header && host_from_header) {
+		PRBool from_https = !PL_strncasecmp(cur_url, "https:", 6);
+		PRBool bad = (PRBool)(set_secure && !from_https);
+
+		if(!PL_strncasecmp(name_from_header, "__Secure-", 9) && !set_secure)
+			bad = PR_TRUE;
+		if(!PL_strncasecmp(name_from_header, "__Host-", 7)
+			&& (!set_secure || is_domain || PL_strcmp(path_from_header, "/")))
+			bad = PR_TRUE;
+		if(!bad && !from_https) {
+			net_lock_cookie_list();
+			bad = net_ShadowsSecureCookie(path_from_header, host_from_header,
+										  name_from_header);
+			net_unlock_cookie_list();
+		}
+		if(bad) {
+			TRACEMSG(("Secure cookie rules refused %s", name_from_header));
+			PR_FREEIF(path_from_header);
+			PR_FREEIF(host_from_header);
+			PR_FREEIF(name_from_header);
+			PR_FREEIF(cookie_from_header);
+			return;
+		}
+	}
 
     /* If there's a script, call it now */
     script_name = NET_GetCookieScriptPref();

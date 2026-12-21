@@ -55,7 +55,8 @@ POST is accepted anywhere; the body (Content-Length only) is logged.
   /reset          close the connection with a RST at once
   /reset-late     the same after one second
   /cookies        a page showing the request's Cookie header; ?set also
-                  sends Set-Cookie: site=1
+                  sends Set-Cookie: site=1, and each ?c=V (URL-encoded)
+                  Set-Cookie: V
 CONNECT HOST:PORT opens a tunnel to HOST:PORT, as an https proxy does; its
 reply sets a cookie (proxy=1), which a browser must ignore. CONNECT
 auth.HOST:PORT wants the proxy login first (Basic, as /auth/basic/), with
@@ -264,9 +265,14 @@ def handle(conn, addr):
                       if h.lower().startswith("cookie:")]
                 body = ("<html><body><p>Cookie: %s</p></body></html>"
                         % ("; ".join(ck) or "(none)")).encode()
+                q = urllib.parse.urlsplit(parts[1]).query
+                sets = [v for k, v in urllib.parse.parse_qsl(q) if k == "c"]
+                if "set" in q.split("&"):
+                    sets.insert(0, "site=1")
                 conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n%s"
                              b"Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n"
-                             % (b"Set-Cookie: site=1\r\n" if "set" in parts[1] else b"",
+                             % (b"".join(b"Set-Cookie: %s\r\n" % v.encode("latin-1")
+                                         for v in sets),
                                 len(body)) + body)
                 log("  -> 200 cookies", ck)
                 continue

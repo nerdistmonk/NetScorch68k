@@ -1736,6 +1736,55 @@ the plan, and open issues found along the way are listed in `plan.md`.
     first handshake to the last request. Before: 4 full handshakes
     (about 18 s each, one after another), 56 s. After: 2 full and 2
     resumed (8 s and 4 s), 30 s.
+- **Step 8, the secure mark, mixed content, secure cookies and the SSL
+  proxy:**
+  - Secure mark: mkhttp.c sets the history entry's `security_on` from
+    the new `NET_TLSSecure()` (tlsio.c), which is true only for a
+    verified connection. A page loaded with "load anyway" past a
+    certificate error is not secure; the session cache keeps that
+    `overridden` flag, so a resumed session carries it too.
+  - Padlock (`cmd/macfe68k/browser.c`): an 8x10 padlock at the left of
+    the status strip when the top page's own history entry is secure and
+    `XP_GetSecurityStatus` says nothing on it is insecure. A plain
+    frameset holding secure frames shows no padlock.
+  - Mixed content (`lib/layout/layimage.c`, `laycss.c`): an `http:`
+    image (including BODY and block backgrounds) or stylesheet on an
+    HTTPS page still loads, but `lo_NoteInsecureContent` drops the
+    page's mark from high to low, so the padlock goes and stays gone
+    when going back to the page. Netscape's broken-padlock "insecure
+    image" icon substitutions are gone. Modern browsers block mixed
+    stylesheets and scripts; we load them (no JavaScript yet).
+  - Security dialogs (`modules/security/freenav/navstubs.c`): the
+    1998 "entering/leaving a secure page" alerts are gone. The only
+    one left asks before an `http:` form POST from a secure page
+    (`XP_TLS_INSECURE_POST`), as browsers do today.
+  - Cookies (`network/protocol/http/mkaccess.c`): attributes are now
+    parsed one by one, so `secure` inside another attribute's value no
+    longer marks a cookie secure. A `Secure` cookie is refused from an
+    `http:` page and not sent over `http:`. `__Secure-` and `__Host-`
+    prefixes are enforced (Secure; `__Host-` also no Domain, Path `/`),
+    and an `http:` page can't set a cookie that would shadow a secure
+    one (RFC 6265bis).
+  - SSL proxy: Preferences > Proxies has an HTTPS proxy and port
+    (`network.proxy.ssl`, `network.proxy.ssl_port`), which netlib
+    already read.
+  - Bug found testing the proxy: an `https:` URL through a proxy reused
+    a kept-open plain connection to that proxy and was sent in the
+    clear (`GET https://...`). The "never reuse" check read
+    `use_proxy_tunnel` before it was set, and the cache key's secure
+    flag was set only without a proxy. Now the key for https through a
+    proxy is the proxy plus the site's host and port, it is always
+    marked secure, and a reused tunnel skips the CONNECT.
+  - Tests: nethost prints " secure" after a secure page; check.sh
+    cases for leaving a secure page, the cookie rules (modsrv
+    `/cookies?c=`) and the proxy reuse (404 without the fix). Test
+    pages `secure.html`, `mixed.html`, `mixedbg.html`, `mixedcss.html`
+    with modsrv on 8001 (plain) and 8443 (TLS as a.fsdn.com). In the
+    emulator (uncapped): padlock on the secure page, none on the three
+    mixed pages or after going back; the http form asks, the https one
+    doesn't; with the HTTPS proxy set NetScorch sends `CONNECT
+    a.fsdn.com:8443`. check.sh passes (212 loads) in the plain,
+    ASan/UBSan and stress builds; the Mac build is warning-free.
 - **Fix: opening an image directly hung the Mac** (`modules/libimg/src/if.c`).
   - Opening a JPEG's own URL (not one inside a page) froze the guest on
     "Reading file...". The image document asks for

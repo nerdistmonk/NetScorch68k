@@ -43,6 +43,11 @@ extern int NET_TLSHandshake(PRFileDesc *sock);
 /* The BearSSL error code (BR_ERR_...) that ended sock's TLS, 0 if none. */
 extern int NET_TLSError(PRFileDesc *sock);
 
+/* Whether sock has TLS with its handshake done and its certificate
+ * passing the check: not when the user chose to trust it ("load anyway"),
+ * so such a page gets no secure mark. */
+extern XP_Bool NET_TLSSecure(PRFileDesc *sock);
+
 /* After a failed certificate check: the SHA-256 of the server's own
  * certificate (FALSE if it couldn't be read). */
 extern XP_Bool NET_TLSCertHash(PRFileDesc *sock, unsigned char hash[32]);

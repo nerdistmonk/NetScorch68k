@@ -40,6 +40,7 @@
 #include "plevent.h"
 #include "glhist.h"
 #include "shist.h"
+#include "secnav.h"
 #include "il_strm.h"
 #include "libimg.h"
 #include "cvchunk.h"
@@ -102,6 +103,7 @@ typedef struct bwin {
 	int stopped; /* Command-. stopped the current load */
 	char status[256];
 	char hover[256]; /* TITLE under the pointer; shown over status */
+	int lock_shown; /* the status strip shows the padlock */
 	unsigned long prog_total, prog_read, prog_start;
 	int prog_unknown; /* connections of unknown length */
 	RgnHandle damage; /* updates held back by a modal dialog */
@@ -196,6 +198,36 @@ static void c2p(const char *s, Str255 p)
 	memcpy(p + 1, s, n);
 }
 
+/* Whether the page came wholly over checked TLS: the top page itself
+ * (a plain frameset of secure frames doesn't count) and every frame.
+ * A secure page with plain images or style sheets is ON_LOW. */
+static int page_locked(void)
+{
+	History_entry *h = SHIST_GetCurrent(&B->cx->hist);
+	int all;
+
+	if (!h || h->security_on != SSL_SECURITY_STATUS_ON_HIGH)
+		return 0;
+	all = XP_GetSecurityStatus(B->cx);
+	return all == SSL_SECURITY_STATUS_ON_HIGH ||
+	       all == SSL_SECURITY_STATUS_NOOPT;
+}
+
+/* A closed padlock, 8 by 10, its bottom on the status text's baseline. */
+static void draw_lock(short x, short base)
+{
+	Rect body;
+
+	SetRect(&body, x, (short)(base - 5), (short)(x + 8), (short)(base + 1));
+	PaintRect(&body);
+	MoveTo((short)(x + 1), (short)(base - 6));
+	LineTo((short)(x + 1), (short)(base - 8));
+	MoveTo((short)(x + 2), (short)(base - 9));
+	LineTo((short)(x + 5), (short)(base - 9));
+	MoveTo((short)(x + 6), (short)(base - 8));
+	LineTo((short)(x + 6), (short)(base - 6));
+}
+
 /* The status strip below the page and scroll bar. */
 static void draw_status(void)
 {
@@ -215,7 +247,10 @@ static void draw_status(void)
 	TextSize(9);
 	TextFace(0);
 	c2p(B->hover[0] ? B->hover : B->status, p);
-	MoveTo((short)(r.left + 4), (short)(r.bottom - 4));
+	B->lock_shown = page_locked();
+	if (B->lock_shown)
+		draw_lock((short)(r.left + 4), (short)(r.bottom - 4));
+	MoveTo((short)(r.left + (B->lock_shown ? 16 : 4)), (short)(r.bottom - 4));
 	DrawString(p);
 	TextFont(font);
 	TextSize(size);
@@ -241,7 +276,8 @@ static void set_status(const char *msg)
 {
 	if (!msg)
 		msg = "";
-	if (!strncmp(B->status, msg, sizeof B->status - 1))
+	if (!strncmp(B->status, msg, sizeof B->status - 1) &&
+	    page_locked() == B->lock_shown)
 		return;
 	strncpy(B->status, msg, sizeof B->status - 1);
 	draw_status();

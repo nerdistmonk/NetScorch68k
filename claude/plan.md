@@ -70,7 +70,7 @@ Each milestone ends with its exit test passing in the emulator.
 use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
 from milestone 3, HTML5 markup (read the HTML5 parsing way) and XHTML
 (see `completed.md`). The JavaScript engine is out of the build
-(milestone 4 started). Milestone 2 (HTTPS) is under way: steps 1 to 5 and 7
+(milestone 4 started). Milestone 2 (HTTPS) is under way: steps 1 to 5, 7 and 8
 and most of 6 are done. The user's site list is recorded and replays to
 the emulator without crashes; what's left from it is in "Open bugs".
 Setting up a fresh machine is in
@@ -90,26 +90,19 @@ so we follow it.
 Steps 1 to 5 (BearSSL in the builds, trust anchors, the random pool, the
 netlib glue, the certificate error page) are done, and so is most of
 step 6 (the Mac side: entropy, seed file, emulator tests, times, Trusted
-Certificates folder); see `completed.md`. Rerun `network/ssl/mkroots.sh`
-every few months, as Mozilla adds and removes roots, and refresh
+Certificates folder), and so are steps 7 (session resumption) and 8
+(padlock, mixed content, secure cookies, SSL proxy); see
+`completed.md`. Rerun `network/ssl/mkroots.sh` every few months, as Mozilla adds and removes roots, and refresh
 `network/ssl/intermediates.pem` from CCADB when CAs add issuing CAs
 (Let's Encrypt and Google rotate theirs yearly). Left:
 
 6. Real sites: the user's list loads over HTTPS; Macintosh Garden
    needed bundled intermediates (done). Open items are in "Open bugs".
-8. The secure mark, the insecure-image check, secure cookies and the SSL
-   proxy field. An `http:` image on an HTTPS page loads in the clear and
-   drops the page's secure mark (no upgrade to `https:`, which costs a
-   handshake per host). An `https:` image with a bad certificate shows the
-   broken-image icon; only the page itself offers "load anyway".
 9. TLS 1.3 with picotls (below).
 
 - **Speed:** a full handshake takes about 20 s on the IIci and 5 s on
   the Quadra 650 (`completed.md`, step 6). Step 7 (session resumption,
   done) cut slashdot.org's handshakes on the IIci from 56 s to 30 s.
-- A padlock or "Secure" mark in the window. Check the insecure-image
-  icon (an HTTP image on an HTTPS page), which hasn't been seen yet.
-- An SSL proxy field in the Proxies panel of Preferences.
 - **Licence:** elinks68k's glue code is GPL and can't go into this NPL
   source; write our own.
 - **TLS 1.3, once the above works:** picotls (MIT) for 1.3, with
@@ -170,9 +163,6 @@ are sent over HTTPS only.
     cookie can be pushed out. Raise the limits after measuring memory use
     (Firefox allows 180 per host).
   - A cookie over 4 KB is cut short and stored broken; refuse it instead.
-  - Attributes are found with a substring search, so `secure` anywhere
-    after the first `;`, even inside another attribute's value, marks
-    the cookie secure. Parse the attributes properly.
 - PNG images (then add a `PNGf` FREF to `bundle.r` so they can be
   dropped, like GIF and JPEG). Today they are stubbed: `if.c` recognises PNGs and hands
   them to `il_png_*` stubs in `fe68k.c`, so each shows the broken-image

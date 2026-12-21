@@ -328,6 +328,20 @@ https://{S2}/big.html?enc=gzip&cl
 # /tls says "resumed" (len=8), not "full" (len=5).
 https://{S1}/long.html?fin
 https://{S1}/tls
+# Leaving a secure page (" secure" on its line): a form sent over http
+# asks first (the confirm line); from an http page, or over https, it
+# doesn't. A link to an http page loads with no question.
+-d
+a=1
+http://@/echo
+-d
+a=2
+http://@/echo
+https://{S1}/long.html?fin
+-d
+a=3
+https://{S1}/echo
+http://@/long.html
 # Certificates for another name, and self-signed: the error page. As an
 # image, the self-signed one is an alert, with no page. The page's "load
 # anyway" link (-k) loads it, and the certificate stays trusted; the
@@ -360,10 +374,28 @@ https://auth.{S1}/long.html
 -
 https://{S3}/long.html
 https://localhost:1/x
+# Kept connections through the proxy: a plain one isn't reused for
+# https (it went to the proxy in the clear), nor a tunnel for http or for
+# another site.
+http://{H}/long.html
+https://{S2}/long.html
+http://{H}/long.html?2
+https://{S1}/long.html
 -x
 -
 https://{S2}/cookies
 # Cookies ignore the port: {S2}'s is sent to {S1} too.
+https://{S1}/cookies
+# Secure cookies (RFC 6265bis). Over https: s is secure; p only has
+# "secure" inside another attribute's value, so it isn't; __Secure-a and
+# __Host-b keep their prefixes' rules, __Host-c (a path) and __Secure-d
+# (not secure) don't, and are refused. Over http on the same name, only
+# site and p are sent; t (secure, from http) is refused, and s=2 can't
+# overwrite the secure s.
+https://{S1}/cookies?c=s%3D1%3B%20Secure&c=p%3D1%3B%20Comment%3Dsecure&c=__Secure-a%3D1%3B%20Secure&c=__Host-b%3D1%3B%20Secure%3B%20Path%3D%2F&c=__Host-c%3D1%3B%20Secure%3B%20Path%3D%2Fcookies&c=__Secure-d%3D1
+https://{S1}/cookies
+http://{H}/cookies?c=t%3D1%3B%20Secure&c=s%3D2
+http://{H}/cookies
 https://{S1}/cookies
 # No randomness yet: https is refused before the handshake ({S3} has no
 # kept-open connection to reuse).

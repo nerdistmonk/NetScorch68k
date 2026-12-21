@@ -558,9 +558,12 @@ void NET_RegisterEnableUrlMatchCallback(void)
 static History_entry hist_current;
 static int hist_count;
 
-void nethost_history_add(void)
+/* The page just loaded becomes the current one, for netlib's checks on
+ * leaving a secure page. */
+void nethost_history_add(URL_Struct *url)
 {
 	hist_count++;
+	hist_current.security_on = url ? url->security_on : 0;
 }
 
 History_entry *SHIST_GetCurrent(History *hist)
