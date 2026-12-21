@@ -58,6 +58,7 @@ this on the host:
 ## Licence
 
 Netscape Public License 1.0; see `LICENSE` and `LEGAL`.
+Designed by R.Shaklfrd and Programmed by Claude Opus.
 
 ## Notice
 
