@@ -68,8 +68,9 @@ Each milestone ends with its exit test passing in the emulator.
 
 **Where we are:** milestones 0 (foundation) and 1 (a browser you can
 use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
-from milestone 3. The JavaScript engine is out of the build (milestone 4
-started). Milestone 2 (HTTPS) is under way: steps 1 to 5 and
+from milestone 3, HTML5 markup (read the HTML5 parsing way) and XHTML
+(see `completed.md`). The JavaScript engine is out of the build
+(milestone 4 started). Milestone 2 (HTTPS) is under way: steps 1 to 5 and
 most of 6 are done. The user's site list is recorded and replays to
 the emulator without crashes; what's left from it is in "Open bugs".
 Setting up a fresh machine is in
@@ -362,10 +363,8 @@ test list.
   remove the Trusted Certificates folder's 64-certificate cap too. Goal:
   the browser shouldn't need a developer to keep HTTPS working.
 - **Web tech review (Dec 2026)**, with the user:
-  - *XHTML 1.0/1.1, raw XML, Markdown as text:* done (see
-    `completed.md`). Ideas for after 1.0: render RSS/Atom feeds as a
-    page of headlines, which makes news sites usable on a 68030. No
-    strict XML parsing, no XSLT.
+  - *RSS/Atom (idea, after 1.0):* render feeds as a page of headlines,
+    which makes news sites usable on a 68030.
   - *HTTP/2 and HTTP/3:* skip (see `unimplemented.md`). Connection
     reuse and TLS session resumption (step 7) get most of the benefit.
   - *Markdown:* idea: a small Markdown to HTML converter for READMEs.

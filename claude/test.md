@@ -322,6 +322,12 @@ Testing section) and find its clone through `$AB_DIR` (default
   Done, and screenshot each to `DIR/NN.png`. It also writes `times.txt`
   and `sheet.png`, a contact sheet three across, captioned with each URL
   and its time. One look at the sheet checks a batch of pages.
+  Seen in Dec 2026 on `prefs-iici-big`: it waited out the full timeout
+  on every page (Done not detected, perhaps `learn_done` not run for
+  that setting); a plain `open_url` loop and a `montage` did the job.
+- Don't drive the guest while the shutdown and `install.sh` step is
+  running: a test sent in parallel once left the guest failing GURL
+  (-1) and LAUNCH (-192); a clean reboot fixed it.
 - `readfile.py <path>`: print a guest text file, e.g.
   `"untitled:NetScorch Preferences"`.
 - `ghist.py`: list Global History (last and first visit, count, URL,
