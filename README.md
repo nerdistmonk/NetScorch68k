@@ -17,6 +17,7 @@ QuickDraw. It handles:
 - GIF and JPEG images
 - HTML 3.2 and HTML 4.01 Fully supported as per W3C Specifications
 - Lightweight Basic HTML5 Interpreter
+- xHTML 1.0 supported per W3C Appendix C specifications (the XML variant is not supported as xml is not supported)
 - HTTP 1.0 and HTTP 1.1 supported
 - CSS 1.X fully supported as per W3C Specifications (Some lightweight CSS 2.X support is included too)
 - HTTPS with TLS 1.1 and 1.2 supported via BearSSL
