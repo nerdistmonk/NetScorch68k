@@ -26,6 +26,11 @@ http://@/long.html?enc=trunc
 # Redirects
 http://@/redir?http://@/long.html?cl
 http://@/redir307?http://@/long.html?enc=gzip&cl
+# A style sheet (type preset, as layout fetches it) keeps its type
+# through a redirect; the 301's own text/html once replaced it
+-y
+text/css
+http://@/redir?http://@/mixed.css
 
 # Framing, each followed by a load on the same connection: chunked with
 # a stray Content-Length, two Content-Lengths that disagree (an error), a

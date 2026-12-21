@@ -3,7 +3,7 @@
  *   nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS]
  *           [-m dont|normal|super] [-d DATA] [-l USER:PASS]
  *           [-x HOST:PORT] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS]
- *           [-P N] URL|-k ...
+ *           [-P N] [-y TYPE] URL|-k ...
  *
  * The URLs are fetched one after another in one netlib session, so later
  * ones can come from the memory cache, as Back does in the browser. -m sets
@@ -19,7 +19,8 @@
  * sends https URLs through the proxy, in a CONNECT tunnel. -P loads the
  * next N URLs (at most 8) at once, as a page's images are, and prints
  * their lines sorted when all are in (without secs, and with no masking
- * of certificate error pages).
+ * of certificate error pages). -y loads the next URL only with its type
+ * preset to TYPE and must_cache, as layout fetches a style sheet.
  *
  * TLS's random pool is filled from /dev/urandom at the start; -n empties
  * it for the URLs after it (https then fails, as on a Mac with no entropy
@@ -394,7 +395,8 @@ static void usage(void)
 {
 	fprintf(stderr, "usage: nethost [-c DIR] [-p NAME=VALUE] [-o PREFIX] [-t SECS] "
 		"[-p NAME=VALUE] [-m dont|normal|super] [-d DATA] [-l USER:PASS] "
-		"[-x HOST:PORT] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] [-P N] URL|-k ...\n");
+		"[-x HOST:PORT] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] [-P N]\n"
+		"       [-y TYPE] URL|-k ...\n");
 	exit(2);
 }
 
@@ -405,6 +407,7 @@ int main(int argc, char **argv)
 	double timeout = 30, t0;
 	const char *post = NULL;
 	int image = 0;
+	const char *preset = NULL;
 	char proxy[300];
 	int i, j, failed = 0, par = 0;
 	unsigned char rnd[32];
@@ -532,6 +535,10 @@ int main(int argc, char **argv)
 			image = 1;
 			continue;
 		}
+		if (!strcmp(argv[i], "-y") && i + 1 < argc) {
+			preset = argv[++i];
+			continue;
+		}
 		if (!strcmp(argv[i], "-P") && i + 1 < argc) {
 			par = atoi(argv[++i]);
 			if (par < 1 || par > GROUP_MAX)
@@ -619,6 +626,12 @@ int main(int argc, char **argv)
 		last_len = 0;
 		last_body[0] = '\0';
 		t0 = now();
+		if (preset) {
+			url->must_cache = TRUE;
+			url->preset_content_type = TRUE;
+			StrAllocCopy(url->content_type, preset);
+			preset = NULL;
+		}
 		NET_GetURL(url, image ? FO_CACHE_AND_INTERNAL_IMAGE
 				   : FO_CACHE_AND_PRESENT, cx, url_exit);
 		image = 0;

@@ -1748,12 +1748,12 @@ the plan, and open issues found along the way are listed in `plan.md`.
     `XP_GetSecurityStatus` says nothing on it is insecure. A plain
     frameset holding secure frames shows no padlock.
   - Mixed content (`lib/layout/layimage.c`, `laycss.c`): an `http:`
-    image (including BODY and block backgrounds) or stylesheet on an
-    HTTPS page still loads, but `lo_NoteInsecureContent` drops the
-    page's mark from high to low, so the padlock goes and stays gone
-    when going back to the page. Netscape's broken-padlock "insecure
-    image" icon substitutions are gone. Modern browsers block mixed
-    stylesheets and scripts; we load them (no JavaScript yet).
+    image (including BODY and block backgrounds) on an HTTPS page
+    still loads, but `lo_NoteInsecureContent` drops the page's mark
+    from high to low, so the padlock goes and stays gone when going
+    back to the page. Netscape's broken-padlock "insecure image" icon
+    substitutions are gone. Stylesheets were first treated the same;
+    now they are blocked (next entry).
   - Security dialogs (`modules/security/freenav/navstubs.c`): the
     1998 "entering/leaving a secure page" alerts are gone. The only
     one left asks before an `http:` form POST from a secure page
@@ -1785,6 +1785,28 @@ the plan, and open issues found along the way are listed in `plan.md`.
     doesn't; with the HTTPS proxy set NetScorch sends `CONNECT
     a.fsdn.com:8443`. check.sh passes (212 loads) in the plain,
     ASan/UBSan and stress builds; the Mac build is warning-free.
+- **Mixed stylesheets blocked; redirected stylesheets fixed:**
+  - An `http:` stylesheet (LINK or `@import`) on an HTTPS page is not
+    fetched at all (`lo_IsInsecureContent` in `layimage.c`, checked in
+    `laycss.c`'s `lo_css_fetch`), as the mixed-content spec and every
+    current browser do: a tampered sheet can restyle or hide a secure
+    page's text. One that reaches `http:` through a redirect is fetched
+    but dropped (`lo_css_exit`). The padlock stays on, as nothing
+    insecure was used. Images still load and drop the padlock.
+  - Bug found by the test (from 1998, `mkhttp.c`): a missing pair of
+    braces after `if(!CE_URL_S->preset_content_type)` cleared the
+    preset type on every redirect, so a redirected stylesheet took the
+    301's `text/html`. The sheet was then shown as the whole page (an
+    https redirect) or tripped `cvchunk.c`'s assertion (http). Every
+    redirected stylesheet was affected; CDNs do redirect them.
+  - Tests: nethost `-y TYPE` loads the next URL with its type preset,
+    as layout fetches a sheet; a new check.sh case redirects one (was
+    `text/html`, now `text/css`). `mixedcss.html` now has a plain
+    sheet, one through an https redirect (both would turn text red)
+    and a secure one (green). In the emulator (uncapped): both plain
+    sheets blocked, the secure one applied, padlock on; a redirected
+    sheet on a plain page applies. check.sh passes (213 loads) in the
+    plain and ASan/UBSan builds; the Mac build is warning-free.
 - **Fix: opening an image directly hung the Mac** (`modules/libimg/src/if.c`).
   - Opening a JPEG's own URL (not one inside a page) froze the guest on
     "Reading file...". The image document asks for

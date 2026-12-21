@@ -18,6 +18,8 @@ url=http://@/big.html?enc=trunc&cl status=1 http=200 type=text/html enc=- len=66
 url=http://@/long.html?enc=trunc status=1 http=200 type=text/html enc=- len=0 bytes=121 sum=90c142de
 url=http://@/long.html?cl status=1 http=200 type=text/html enc=- len=2898 bytes=2898 sum=1bacba89
 url=http://@/long.html?enc=gzip&cl status=1 http=200 type=text/html enc=- len=260 bytes=2898 sum=1bacba89
+save: name="mixed.css" fit="mixed.css" type=TEXT creator=ttxt
+url=http://@/mixed.css status=1 http=200 type=text/css enc=- len=24 bytes=24 sum=c41c0ef4
 url=http://@/long.html?trailer status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
 url=http://@/long.html?tecl status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
 url=http://@/long.html?cl status=1 http=200 type=text/html enc=- len=2898 bytes=2898 sum=1bacba89

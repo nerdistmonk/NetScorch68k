@@ -1,9 +1,14 @@
 <html>
-<head><title>HTTPS: a plain style sheet</title>
+<head><title>HTTPS: plain style sheets</title>
 <link rel="stylesheet" type="text/css" href="http://10.0.2.2:8001/mixed.css">
+<link rel="stylesheet" type="text/css" href="/redir?http://10.0.2.2:8001/mixed.css">
+<link rel="stylesheet" type="text/css" href="securesheet.css">
 </head>
 <body>
-<p>A style sheet from the plain server: this text is green, and there's
-no padlock.</p>
+<p class="a">A style sheet from the plain server would make this red: it
+should be black, as the sheet is blocked.</p>
+<p class="b">The same sheet again by way of an https redirect: black.</p>
+<p class="c">A style sheet from this secure server: this line is green.</p>
+<p>The padlock stays on, as nothing insecure was loaded.</p>
 </body>
 </html>

@@ -3217,8 +3217,10 @@ net_setup_http_stream(ActiveEntry * ce)
 
 		/* clear these */
 		if(!CE_URL_S->preset_content_type)
+		{
     		PR_FREEIF(CE_URL_S->content_type);
     		CE_URL_S->content_type = NULL;
+		}
     	PR_FREEIF(CE_URL_S->content_encoding);
     	CE_URL_S->content_encoding = NULL;
 		CE_URL_S->content_length = 0;       /* reset */

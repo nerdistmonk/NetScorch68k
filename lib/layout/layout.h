@@ -1027,6 +1027,7 @@ extern void lo_CloseJavaApp(MWContext *, lo_DocState *, LO_JavaAppStruct *);
 void lo_RelayoutJavaApp(MWContext *, lo_DocState *, PA_Tag *, LO_JavaAppStruct * );
 extern void lo_ProcessSpacerTag(MWContext *, lo_DocState *, PA_Tag *);
 extern void lo_ProcessBodyTag(MWContext *, lo_DocState *, PA_Tag *);
+extern XP_Bool lo_IsInsecureContent(lo_TopState *, const char *);
 extern void lo_NoteInsecureContent(MWContext *, lo_TopState *,
 				   const char *);
 extern char *lo_ParseBackgroundAttribute(MWContext *, 

@@ -151,9 +151,10 @@ a new one somewhere else nearby.
   holds the certificate and key, named for the guest's Hosts entry).
   `secure.html` on the TLS port shows the padlock at the left of the
   status strip and links to `mixed.html` (an `http:` image),
-  `mixedbg.html` (an `http:` BODY background) and `mixedcss.html` (an
-  `http:` stylesheet), which load their plain part from
-  `10.0.2.2:8001` and show no padlock, also after Back. Its two forms
+  `mixedbg.html` (an `http:` BODY background), which load their plain
+  part from `10.0.2.2:8001` and show no padlock, also after Back, and
+  `mixedcss.html`, whose `http:` stylesheets are blocked (no red text,
+  padlock on). Its two forms
   post to http (the "insecure POST" alert) and to https (no alert).
 - HTTPS proxy: set Preferences > Proxies to manual with the HTTPS
   proxy `10.0.2.2` port `8001`; modsrv's log shows `CONNECT
@@ -475,7 +476,7 @@ certificates name hosts) and `{H}` modsrv's plain port under the name
     cmake -S claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
     /tmp/nethost-build/nethost [-c CACHEDIR] [-p NAME=VALUE] [-o PREFIX] \
         [-t SECS] [-m dont|normal|super] [-d DATA] [-l USER:PASS|-] \
-        [-x HOST:PORT|-] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] [-P N] URL|-k ...
+        [-x HOST:PORT|-] [-s BYTES] [-i] [-a FILE] [-n] [-T SECS] [-P N] [-y TYPE] URL|-k ...
 
 - **Output:** one line per URL: netlib's exit status (negative is an
   error from `merrors.h`), the server's status (0 means served from the
@@ -484,6 +485,8 @@ certificates name hosts) and `{H}` modsrv's plain port under the name
   page counts as secure (its history entry's `security_on`). Alerts print as `alert:`
   lines, as the browser would show them. `-o` saves each body.
 - **POST:** `-d DATA` POSTs DATA, form-encoded, to the next URL only.
+- **Preset type:** `-y TYPE` loads the next URL only with its type
+  preset to TYPE, as layout fetches a stylesheet (`-y text/css`).
 - **Logins:** `-l USER:PASS` answers login prompts, at most three per
   load, for the URLs after it; `-l -` (the default) cancels them. Each
   prompt prints as a `login:` line.

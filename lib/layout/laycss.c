@@ -175,6 +175,9 @@ lo_css_fetch(lo_CSSLoad *load, const char *url)
 {
 	URL_Struct *url_struct;
 
+	/* a plain http sheet on a secure page is blocked (mixed content) */
+	if (lo_IsInsecureContent(load->top_state, url))
+		return FALSE;
 	url_struct = NET_CreateURLStruct((char *)url,
 		load->top_state->force_reload);
 	if (!url_struct)
@@ -192,7 +195,6 @@ lo_css_fetch(lo_CSSLoad *load, const char *url)
 	load->too_big = FALSE;
 	load->next = lo_css_loads;
 	lo_css_loads = load;
-	lo_NoteInsecureContent(load->context, load->top_state, url);
 	NET_GetURL(url_struct, FO_CACHE_AND_PRESENT, load->context, lo_css_exit);
 	return TRUE;
 }
@@ -262,6 +264,7 @@ lo_css_exit(URL_Struct *url_struct, int status, MWContext *context)
 	lo_css_unlist(load);
 	/* a redirect moves the URL that the sheet's own URLs resolve against */
 	if (status >= 0 && !load->too_big && load->buf && load->top_state &&
+	    !lo_IsInsecureContent(load->top_state, url_struct->address) &&
 	    (url_struct->server_status == 0 ||
 	     (url_struct->server_status >= 200 && url_struct->server_status < 300)))
 	{

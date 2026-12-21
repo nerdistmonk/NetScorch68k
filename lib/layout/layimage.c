@@ -406,26 +406,38 @@ LO_ParseStyleSheetRGB(char *rgb, uint8 *red_ptr, uint8 *green_ptr, uint8 *blue_p
 }
 
 /*
- * NetScorch: an image or style sheet from a plain connection on a secure
- * page (mixed content) still loads, but the page loses its secure mark:
- * its history entry, which the front end reads, says ON_LOW, which here
- * means a secure page with insecure parts. A form on it sent over http
- * still asks first, as from any secure page.
+ * NetScorch: whether url comes over a plain connection while the page is
+ * secure (mixed content).
+ */
+XP_Bool
+lo_IsInsecureContent(lo_TopState *top_state, const char *url)
+{
+	int type;
+
+	if (url == NULL || top_state == NULL || top_state->security_level <= 0)
+		return FALSE;
+	type = NET_URL_Type((char *)url);
+	return (XP_Bool)(type == HTTP_TYPE_URL || type == FTP_TYPE_URL ||
+	    type == GOPHER_TYPE_URL || type == WAIS_TYPE_URL ||
+	    (type == NEWS_TYPE_URL && XP_TO_UPPER(*url) != 'S'));
+}
+
+/*
+ * NetScorch: an image from a plain connection on a secure page still
+ * loads, but the page loses its secure mark: its history entry, which the
+ * front end reads, says ON_LOW, which here means a secure page with
+ * insecure parts. A form on it sent over http still asks first, as from
+ * any secure page. (Style sheets like that are not loaded at all; see
+ * laycss.c.)
  */
 void
 lo_NoteInsecureContent(MWContext *context, lo_TopState *top_state,
 		       const char *url)
 {
 	History_entry *h;
-	int type;
 
-	if (url == NULL || top_state == NULL ||
-	    top_state->security_level <= 0 || top_state->insecure_images)
-		return;
-	type = NET_URL_Type((char *)url);
-	if (type != HTTP_TYPE_URL && type != FTP_TYPE_URL &&
-	    type != GOPHER_TYPE_URL && type != WAIS_TYPE_URL &&
-	    !(type == NEWS_TYPE_URL && XP_TO_UPPER(*url) != 'S'))
+	if (top_state == NULL || top_state->insecure_images ||
+	    !lo_IsInsecureContent(top_state, url))
 		return;
 	top_state->insecure_images = TRUE;
 	h = SHIST_GetCurrent(&context->hist);

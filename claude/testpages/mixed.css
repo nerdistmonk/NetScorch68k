@@ -1,1 +1,1 @@
-p { color: green }
+p.a, p.b { color: red }
