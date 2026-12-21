@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HTML5 robustness</title>
+<style>
+.box { float: left; width: 180px; border: 1px solid black; background: #ddd; margin: 0 8px 4px 0; }
+.wide { border: 1px solid blue; }
+nav, .green { color: green; }
+section > h3 { color: blue; }
+</style>
+</head>
+<body>
+<h1>HTML5 robustness</h1>
+<p>Each case ends with an "OK" line. Every OK line must start at the left
+edge, below the case above, in plain black text.</p>
+
+<h2>1. Void tags written as XML in the body</h2>
+<div class="box"><link rel="stylesheet" href="none.css"/><meta name="x" content="y"/>
+<div>Floated box with link/meta inside. <hr/> after rule.<br/>after br</div></div>
+<p>Text beside the box.</p>
+<div style="clear:both"></div>
+<p>OK 1</p>
+
+<h2>2. Stray and misnested end tags</h2>
+<div class="wide"><b>bold <i>bold italic</b> italic?</i></span></em> plain</div>
+</div></div></p>
+<div class="wide"><p>unclosed paragraph<div>inner div</div></div>
+<p>OK 2</p>
+
+<h2>3. Sectioning elements</h2>
+<header>header</header><nav>nav</nav><main><article><section><h3>Section</h3>
+<p>Para in section.</p><aside>aside</aside></section></article></main>
+<footer>footer</footer><address>address</address><search>search</search>
+<p>OK 3</p>
+
+<h2>4. Figure</h2>
+<figure class="box"><img src="test.gif" alt="test image" width="32" height="32">
+<figcaption>Caption</figcaption></figure>
+<p>Text beside the figure.</p>
+<div style="clear:both"></div>
+<p>OK 4</p>
+
+<h2>5. Media fallback</h2>
+<audio controls><source src="a.ogg" type="audio/ogg"><source src="a.mp3">Audio fallback text.</audio>
+<video controls width="160"><source src="v.webm"><track src="t.vtt">Video fallback text.</video>
+<picture><source srcset="test.webp" type="image/webp"><img src="test.gif" alt="picture img"></picture>
+<p>OK 5</p>
+
+<h2>6. Hidden content</h2>
+<template><p>TEMPLATE TEXT MUST NOT SHOW</p></template>
+<svg width="20" height="20"><title>SVG TITLE MUST NOT SHOW</title><circle cx="10" cy="10" r="5"/></svg>
+<dialog><p>CLOSED DIALOG MUST NOT SHOW</p></dialog>
+<p>OK 6</p>
+
+<h2>7. Inline elements</h2>
+<p><mark>mark</mark> <time datetime="2024-01-01">time</time> <data value="1">data</data>
+<bdi>bdi</bdi> <ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby> <output>output</output>
+<wbr>wbr <abbr title="x">abbr</abbr> <kbd>kbd</kbd> <small>small</small></p>
+<p>OK 7</p>
+
+<h2>8. Details</h2>
+<details><summary>Summary</summary><p>Details body.</p></details>
+<p>OK 8</p>
+
+<h2>9. Unknown and custom elements</h2>
+<my-widget class="box"><p>custom element content</p></my-widget>
+<foo:bar>namespaced</foo:bar>
+<div style="clear:both"></div>
+<p>OK 9</p>
+
+<h2>10. CSS on HTML5 elements</h2>
+<nav>This nav text is green.</nav>
+<section><h3>This heading is blue</h3></section>
+<my-tag class="green">This custom element text is green.</my-tag>
+<p>OK 10</p>
+</body>
+</html>

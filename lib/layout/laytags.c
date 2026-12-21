@@ -4834,7 +4834,8 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		 * a table, since a table already has established margins
 		 */
 		/* an image is inline: its width sizes it (layimage.c), and new
-		 * margins would send the line back to the left edge
+		 * margins would send the line back to the left edge. A float's
+		 * table takes its width, so it doesn't narrow the line here.
 		 */
 		if(!is_table_relayout_begin_dummy_tag
 		   && tag->type != P_IMAGE && tag->type != P_NEW_IMAGE)
@@ -4843,7 +4844,8 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			lo_SetNewMarginsForStyle(state, 
 									 tag, 
 									 style_struct, 
-									 text_width ? (int32)text_width->value : 0,
+									 (text_width && !align_value)
+									 ? (int32)text_width->value : 0,
 									 left_margin_offset, 
 									 right_margin_offset);
 		}
@@ -5164,12 +5166,12 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	    if(state->current_table && state->current_table->table_ele)
 			lo_set_side_borders(style_struct, state->current_table->table_ele);
 
-		if(ib_box && state->current_table)
+		if((ib_box || align_value) && state->current_table)
 		{
 			lo_TableRec *ib_table = state->current_table;
 			SS_Number *m;
 
-			ib_table->inline_block = TRUE;
+			ib_table->inline_block = ib_box;
 			m = STYLESTRUCT_GetNumber(style_struct, TOPMARGIN_STYLE);
 			LO_AdjustSSUnits(m, TOPMARGIN_STYLE, context, state);
 			ib_table->ib_margin[0] = (m && m->value > 0) ? (int32)m->value : 0;
@@ -5515,6 +5517,7 @@ lo_IsEmptyTag(TagType type)
        || type == P_NSDT
        || type == P_DESC_TEXT
        || type == P_COL
+       || type == P_LINK
        || type == P_BASE)
     {
         return TRUE;

@@ -371,7 +371,8 @@ typedef struct lo_TableRec_struct {
 	intn section_halign;		/* the open THEAD/TBODY/TFOOT's ALIGN */
 	intn section_valign;		/* the open THEAD/TBODY/TFOOT's VALIGN */
 	Bool inline_block;		/* a CSS display:inline-block box */
-	int32 ib_margin[4];		/* its margins: top, right, bottom, left */
+	int32 ib_margin[4];		/* an inline-block's or float's margins:
+					   top, right, bottom, left */
 	int32 ib_placed_yoff;		/* table_ele->y_offset its cells match */
 	Bool no_cell_borders;		/* a CSS box or FIELDSET: cells unbordered */
 } lo_TableRec;

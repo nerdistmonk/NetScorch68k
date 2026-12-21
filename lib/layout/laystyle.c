@@ -353,6 +353,42 @@ LO_StyleSheetsEnabled(MWContext *context)
     return(lo_style_sheets_enabled);
 }
 
+/*
+ * Whether the parser gave tag its element's own name (pa_mdl.c's
+ * pa_html5_element: " ns_ss_name=" leads its data); if so and name isn't
+ * NULL, *name is a copy of it, or NULL if out of memory.
+ */
+static XP_Bool
+lo_tag_own_name(PA_Tag *tag, char **name)
+{
+	static const char lead[] = " "NS_STYLE_NAME_ATTR"=\"";
+	char *data, *end;
+	XP_Bool rv = FALSE;
+
+	if(name)
+		*name = NULL;
+	if(!tag || !tag->data || tag->data_len < (int32)sizeof(lead))
+		return FALSE;
+	PA_LOCK(data, char *, tag->data);
+	if(!XP_STRNCMP(data, lead, sizeof(lead) - 1))
+	{
+		rv = TRUE;
+		data += sizeof(lead) - 1;
+		end = XP_STRCHR(data, '"');
+		if(name && end)
+		{
+			*name = (char *)XP_ALLOC(end - data + 1);
+			if(*name)
+			{
+				XP_MEMCPY(*name, data, end - data);
+				(*name)[end - data] = '\0';
+			}
+		}
+	}
+	PA_UNLOCK(tag->data);
+	return rv;
+}
+
 PA_Tag *
 LO_CreateStyleSheetDummyTag(PA_Tag *old_tag)
 {
@@ -360,7 +396,10 @@ LO_CreateStyleSheetDummyTag(PA_Tag *old_tag)
 	if(new_tag)
 	{
 		new_tag->type = P_UNKNOWN;
-		/* print the tag name into an attribute to save it */
+		/* print the tag name into an attribute to save it, unless the
+		 * parser put the element's own name there already */
+		if(lo_tag_own_name(old_tag, NULL))
+			return(new_tag);
 		XP_FREE(new_tag->data);
 		new_tag->data = (PA_Block)PR_smprintf(NS_STYLE_NAME_ATTR"=\"%s\" %s", 
 										pa_PrintTagToken(old_tag->type),
@@ -569,6 +608,27 @@ lo_find_open_tag(lo_DocState *state, const TagType *find, const TagType *stop)
 	return -1;
 }
 
+/* As lo_find_open_tag, for the element named name. */
+PRIVATE int32
+lo_find_open_name(lo_DocState *state, const char *name, const TagType *stop)
+{
+	int32 index;
+	TagStruct *tag;
+
+	if(!state->top_state || !state->top_state->style_stack)
+		return -1;
+	for(index = 0;
+		(tag = STYLESTACK_GetTagByIndex(state->top_state->style_stack, index)) != NULL;
+		index++)
+	{
+		if(tag->name && !strcasecomp(tag->name, name))
+			return index;
+		if(lo_tag_is_one_of(tag, stop))
+			return -1;
+	}
+	return -1;
+}
+
 /* Pops count tags off the top of the style stack. */
 PRIVATE void
 lo_pop_style_tags(MWContext *context, lo_DocState **state, int32 count)
@@ -691,9 +751,38 @@ LO_ImplicitPop(MWContext *context, lo_DocState **state, PA_Tag *tag)
 			return TRUE;
 
 		default:
-			return FALSE;
+			break;
 	}
 
+	/* Any other end tag closes its own element and whatever was left
+	 * open inside it, as in HTML5; one with no open element (up to the
+	 * enclosing cell) is ignored rather than closing something else.
+	 * Relayout replays tags with hidden names, so it keeps the plain pop.
+	 */
+	if(tag->is_end && tag->type != P_UNKNOWN && !(*state)->in_relayout)
+	{
+		char *name;
+
+		if(lo_tag_own_name(tag, &name))
+		{
+			if(!name)
+				return FALSE;
+			index = lo_find_open_name(*state, name, lo_cells);
+			XP_FREE(name);
+		}
+		else
+		{
+			TagType find[2];
+
+			find[0] = tag->type;
+			find[1] = P_UNKNOWN;
+			index = lo_find_open_tag(*state, find, lo_cells);
+		}
+		if(index > 0)
+			lo_pop_style_tags(context, state, index);
+		return index < 0;
+	}
+	return FALSE;
 }
 
 /*
@@ -969,8 +1058,13 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 		XP_FREE(property);
 	}
 
-	bottom_margin = is_inline ? NULL
+	/* a float's bottom margin is in the space it keeps clear
+	 * (lo_EndTable), not added below the line */
+	property = STYLESTRUCT_GetString(top_style, HORIZONTAL_ALIGN_STYLE);
+	bottom_margin = (is_inline || (property && strcasecomp(property, "none")))
+					? NULL
 					: STYLESTRUCT_GetNumber(top_style, BOTTOMMARGIN_STYLE);
+	XP_FREEIF(property);
 	LO_AdjustSSUnits(bottom_margin, BOTTOMMARGIN_STYLE, context, *state);
 
 	if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_PRE)) != NULL)
@@ -1060,6 +1154,10 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
         	(*state)->right_margin = (*state)->list_stack->old_right_margin;
 
 			lo_SetSoftLineBreakState(context, *state, FALSE, 1);
+			/* the restored margins don't know about floats still
+			 * beside the line: put them back */
+			if((*state)->at_begin_line)
+				lo_FindLineMargins(context, *state, TRUE);
 			(*state)->x = (*state)->left_margin;
 		}	 
 	}

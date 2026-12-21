@@ -1697,17 +1697,20 @@ void lo_UpdateElementPosition ( lo_DocState * state, LO_Element * element )
 	element->lo_any.y = state->y;
 	state->x = state->x + element->lo_any.width;
 	
-	/* move any element specific items */
+	/* move any element specific items; without a compositor
+	 * elements have no layers */
 	switch ( element->lo_any.type )
 		{
 		case LO_IMAGE:
-			CL_MoveLayer(element->lo_image.layer,
-                         element->lo_any.x, element->lo_any.y);
+			if (element->lo_image.layer)
+				CL_MoveLayer(element->lo_image.layer,
+	                         element->lo_any.x, element->lo_any.y);
 			break;
 			
 		case LO_EMBED:
-			CL_MoveLayer(element->lo_embed.objTag.layer,
-                         element->lo_any.x, element->lo_any.y);
+			if (element->lo_embed.objTag.layer)
+				CL_MoveLayer(element->lo_embed.objTag.layer,
+	                         element->lo_any.x, element->lo_any.y);
 			break;
 		}
 }

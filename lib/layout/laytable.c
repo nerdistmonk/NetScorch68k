@@ -8469,6 +8469,23 @@ fprintf(stderr, "lo_EndTable called\n");
 			table->table_ele->border_horiz_space,
                         (intn)table->table_ele->alignment);
 
+		/* a CSS float's margins keep the text away from it: the
+		 * side towards the text and the bottom. The other side's
+		 * margin already moved it, through the state's margins. */
+		{
+			lo_MarginStack *mptr;
+			Bool right = (table->table_ele->alignment == LO_ALIGN_RIGHT);
+
+			mptr = right ? state->right_margin_stack
+						 : state->left_margin_stack;
+			if (mptr != NULL && mptr->y_min < 0)
+			{
+				mptr->margin += right ? -table->ib_margin[3]
+									  : table->ib_margin[1];
+				mptr->y_max += table->ib_margin[2];
+			}
+		}
+
 		/*
 		 * Restore state to pre-table values.
 		 */

@@ -105,6 +105,95 @@ PA_CloneMDLTag(PA_Tag * src)
 	return(tag);
 }
 
+/*
+ * HTML5 elements, and any other element the parser doesn't know, are
+ * laid out as a known tag: a block element as DIV, anything else as SPAN
+ * (an unknown element is inline in HTML5). Their own name goes in the
+ * ns_ss_name attribute, first so that it wins, which the style stack
+ * uses in place of the tag's, so CSS selectors and end tags still match
+ * it. Elements that never show (TEMPLATE, a closed DIALOG, SVG, which
+ * can't be drawn) also get display:none. SOURCE and TRACK are void and
+ * have nothing to show, so they stay unknown, as does what isn't an
+ * element name.
+ */
+static const char *pa_html5_blocks[] = {
+	"article", "aside", "details", "dialog", "figcaption", "figure",
+	"footer", "header", "hgroup", "main", "nav", "search", "section",
+	"summary", "template", "svg", NULL
+};
+
+static void
+pa_html5_element(PA_Tag *tag, char *name, int32 len)
+{
+	const char **b;
+	char *buf, *data, *open_value;
+	int32 skip;
+	char *open_name[1];
+	int32 i, hide = 0, add;
+	TagType type = P_SPAN;
+	static const char lead[] = " ns_ss_name=\"";
+	static const char tail[] = "\"";
+	static const char tail_hidden[] = "\" style=\"display:none\"";
+
+	if (len <= 0 || len > 32 || !XP_IS_ALPHA(name[0]))
+		return;
+	for (i = 1; i < len; i++)
+		if (name[i] == '"' || name[i] == '\'' || name[i] == '<' ||
+		    name[i] == '=' || name[i] == '`')
+			return;
+	if ((len == 6 && !strncasecomp(name, "source", 6)) ||
+	    (len == 5 && !strncasecomp(name, "track", 5)))
+		return;
+	for (b = pa_html5_blocks; *b; b++)
+		if ((int32)XP_STRLEN(*b) == len && !strncasecomp(name, *b, len))
+		{
+			type = P_DIVISION;
+			hide = !tag->is_end && (!XP_STRCMP(*b, "template") ||
+				!XP_STRCMP(*b, "svg"));
+			if (!tag->is_end && !XP_STRCMP(*b, "dialog"))
+			{
+				open_name[0] = "open";
+				open_value = NULL;
+				PA_FetchRequestedNameValuesBare(tag, open_name, 1,
+					&open_value, 0);
+				hide = (open_value == NULL);
+				XP_FREEIF(open_value);
+			}
+			break;
+		}
+
+	/* an unknown tag's data starts with its name (see above): drop it */
+	skip = (tag->data_len >= len) ? len : 0;
+	add = (int32)(sizeof(lead) - 1) + len +
+		(int32)XP_STRLEN(hide ? tail_hidden : tail);
+	/* the data, or the '>' added when there is none, and the '\0' */
+	buf = (char *)PA_ALLOC(add + (tag->data ? tag->data_len - skip : 1) + 1);
+	if (buf == NULL)
+		return;
+	XP_STRCPY(buf, lead);
+	i = sizeof(lead) - 1;
+	XP_MEMCPY(buf + i, name, len);
+	i += len;
+	XP_STRCPY(buf + i, hide ? tail_hidden : tail);
+	i += XP_STRLEN(buf + i);
+	if (tag->data != NULL)
+	{
+		PA_LOCK(data, char *, tag->data);
+		XP_MEMCPY(buf + i, data + skip, tag->data_len - skip);
+		PA_UNLOCK(tag->data);
+		i += tag->data_len - skip;
+		PA_FREE(tag->data);
+	}
+	else
+	{
+		buf[i++] = '>';
+	}
+	buf[i] = '\0';
+	tag->data = (PA_Block)buf;
+	tag->data_len = i;
+	tag->type = type;
+}
+
 /*************************************
  * Function: pa_CreateMDLTag
  *
@@ -130,6 +219,7 @@ pa_CreateMDLTag(pa_DocData *doc_data, char *buf, int32 len)
 	PA_Block buff;
 	char *locked_buff;
 	int32 blen;
+	int32 name_len;
 
 	/*
 	 * Allocate a new tag structure, return NULL
@@ -167,7 +257,8 @@ pa_CreateMDLTag(pa_DocData *doc_data, char *buf, int32 len)
 	/*
 	 * Find the end of the tag element text
 	 */
-	while ((*tptr != '>')&&(!XP_IS_SPACE(*tptr)))
+	while ((*tptr != '>')&&(!XP_IS_SPACE(*tptr))&&
+		(tptr == start || *tptr != '/'))
 	{
 		tptr++;
 		cnt++;
@@ -189,6 +280,7 @@ pa_CreateMDLTag(pa_DocData *doc_data, char *buf, int32 len)
 	*tptr = '\0';
 	tag->type = pa_tokenize_tag(start);
 	*tptr = tchar;
+	name_len = (int32)(tptr - start);
 
 	/*
 	 * For UNKNOWN tags, stick the tag name in the
@@ -224,6 +316,11 @@ pa_CreateMDLTag(pa_DocData *doc_data, char *buf, int32 len)
 
 	tag->next = NULL;
 	tag->edit_element = NULL;
+
+	if (tag->type == P_UNKNOWN)
+	{
+		pa_html5_element(tag, start, name_len);
+	}
 
 	return(tag);
 }

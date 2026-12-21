@@ -2811,7 +2811,9 @@ parse:
                 
               case 4:    /* client error */
 
-				CE_URL_S->preset_content_type = FALSE;
+				/* NetScorch: a preset type (a style sheet or script that
+				 * layout fetched) is kept, so its error page goes to that
+				 * loader, which drops it, instead of replacing the page */
 
 				/* NetScorch: 416, the cached part no longer fits the
 				 * file (RFC 9110 15.5.17); load the whole file */
@@ -2867,7 +2869,6 @@ parse:
               case 5:    /* server error code */
                 TRACEMSG(("Server did not return success: NOT CACHEING!!!"));
 				CE_URL_S->dont_cache = TRUE;
-				CE_URL_S->preset_content_type = FALSE;
 #ifdef DO_503
 				if(CE_URL_S->server_status == 503 && !CD_ACTING_AS_PROXY)
 				  {
