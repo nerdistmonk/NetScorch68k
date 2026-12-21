@@ -2325,3 +2325,36 @@ the plan, and open issues found along the way are listed in `plan.md`.
     line; emulator: pages load, `NOSCRIPT` shows, scripts, `onload` and
     `onclick` don't run, prefs (CR line ends too) load and save, and a
     broken file brings the alert.
+
+### Missing intermediate certificates (Dec 2026)
+
+- Bug: https://macintoshgarden.org/ failed with "isn't from an authority
+  NetScorch trusts" (BearSSL error 62). Its server sends only its own
+  certificate, without the Sectigo "Public Server Authentication CA DV
+  R36" intermediate that signed it; `openssl s_client` fails the same
+  way. Chrome fetches the missing certificate and Firefox ships the
+  known intermediates; servers set up like this are common.
+- Fix: `network/ssl/intermediates.pem` holds 66 issuing CAs of the big
+  public CAs (Let's Encrypt, Google Trust Services, Sectigo, ZeroSSL,
+  DigiCert, GoDaddy, Starfield, Amazon, GlobalSign, SSL.com), taken
+  from Mozilla's CCADB report of non-revoked, unexpired intermediates
+  with the Websites bit, one per subject and key. `mkroots.sh` adds
+  them to `tlsroots.c` after the roots as trust anchors, each only if
+  `openssl verify` chains it to a root in the bundle and it is valid
+  now, its extended key usage (if any) allows TLS servers, and it has
+  no name constraints (BearSSL doesn't check an anchor's own
+  extensions). The netlib code is unchanged. 21 KB more in the app.
+- `tlsroots.c` was regenerated from curl.se's bundle (SHA-256
+  e356a521…, Mozilla data of 3 Dec); its 113 roots are byte for byte
+  the ones from the 9 Dec mirror bundle before.
+- The chain came from a new step in the netscorch-webtest workflow
+  that saves `openssl s_client -showcerts` for each HTTPS page in
+  `out/certs/`.
+- Tests: a BearSSL check of macintoshgarden.org's own certificate alone
+  gave error 62 with the old `tlsroots.c` and 0 with the new one, and
+  still 56 (wrong name) for another host name; rootcheck passes for all
+  179 anchors; check.sh passes; the Mac build is warning-free.
+- Also found: emaculation.com, emulation.gametechwiki.com and
+  phoronix.com answer GitHub's runners with Cloudflare's "Just a
+  moment..." JavaScript check (403), so they can't be recorded from
+  there; not a NetScorch bug.

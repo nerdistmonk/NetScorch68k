@@ -16,6 +16,12 @@
 # rootcheck.c against the result and verifies every certificate in the
 # bundle with it. Review the diff (each root's name is a comment) before
 # committing.
+#
+# It also adds the intermediates in intermediates.pem (see that file),
+# each only if openssl(1) finds it chains to a root in the bundle, is
+# valid now and may issue TLS server certificates (no extended key
+# usage, or one with serverAuth), and it has no name constraints. Any it
+# leaves out are listed.
 
 set -eu
 
@@ -43,6 +49,39 @@ else
 	fi
 fi
 
+# The bundle plus the intermediates that pass, each under its name.
+all=$tmp/all.pem
+cp "$bundle" "$all"
+mkdir "$tmp/inter"
+awk -v dir="$tmp/inter" '
+	/^=+$/ { n++; print prev > (dir "/" n ".name"); next }
+	/^-----BEGIN CERTIFICATE-----$/ { out = dir "/" n ".pem" }
+	out { print > out }
+	/^-----END CERTIFICATE-----$/ { out = "" }
+	{ prev = $0 }
+' "$here/intermediates.pem"
+inter=0
+i=1
+while [ -f "$tmp/inter/$i.pem" ]; do
+	c=$tmp/inter/$i.pem
+	i=$((i + 1))
+	name=$(cat "${c%.pem}.name")
+	eku=$(openssl x509 -noout -ext extendedKeyUsage -in "$c" 2>/dev/null)
+	if ! openssl verify -x509_strict -CAfile "$bundle" "$c" >/dev/null 2>&1
+	then
+		echo "$0: left out $name: doesn't verify" >&2
+	elif [ -n "$eku" ] && ! echo "$eku" | grep -q 'TLS Web Server'; then
+		echo "$0: left out $name: not for TLS servers" >&2
+	elif openssl x509 -noout -ext nameConstraints -in "$c" 2>/dev/null |
+	    grep -q 'Name Constraints'; then
+		echo "$0: left out $name: has name constraints" >&2
+	else
+		printf '\n%s\n%s\n' "$name" "$(echo "$name" | sed 's/./=/g')" >> "$all"
+		cat "$c" >> "$all"
+		inter=$((inter + 1))
+	fi
+done
+
 mkdir "$tmp/obj"
 for c in $(find "$bearssl/src" -name '*.c'); do
 	"$cc" -O1 -I"$bearssl/inc" -I"$bearssl/src" -c "$c" \
@@ -51,15 +90,15 @@ done
 ar rcs "$tmp/libbearssl.a" "$tmp"/obj/*.o
 "$cc" -O1 -I"$bearssl/inc" -I"$bearssl/src" -o "$tmp/brssl" \
 	"$bearssl"/tools/*.c "$tmp/libbearssl.a"
-"$tmp/brssl" ta -q "$bundle" > "$tmp/ta.c"
+"$tmp/brssl" ta -q "$all" > "$tmp/ta.c"
 
 count=$(sed -n 's/^#define TAs_NUM *\([0-9][0-9]*\)$/\1/p' "$tmp/ta.c")
 # Each certificate in curl's bundle follows its name, underlined with '='.
-awk '/^=+$/ { print prev } { prev = $0 }' "$bundle" | sed 's,\*/,* /,g' \
+awk '/^=+$/ { print prev } { prev = $0 }' "$all" | sed 's,\*/,* /,g' \
 	> "$tmp/names"
 if [ -z "$count" ] || [ "$count" -eq 0 ] ||
    [ "$(wc -l < "$tmp/names")" -ne "$count" ]; then
-	echo "$0: $bundle: $count trust anchors, $(wc -l < "$tmp/names") names" >&2
+	echo "$0: $all: $count trust anchors, $(wc -l < "$tmp/names") names" >&2
 	exit 1
 fi
 
@@ -75,7 +114,8 @@ out=$tmp/tlsroots.c
 	if [ -n "$asof" ]; then
 		echo " * Certificate data from Mozilla as of $asof."
 	fi
-	echo " * $count roots. The certificate data is Mozilla's, under the MPL 2.0."
+	echo " * $((count - inter)) roots, then $inter intermediates from intermediates.pem."
+	echo " * The certificate data is Mozilla's, under the MPL 2.0."
 	echo " */"
 	echo
 	echo '#include "tlsroots.h"'
@@ -97,7 +137,7 @@ out=$tmp/tlsroots.c
 
 "$cc" -O1 -Wall -Wextra -Werror -I"$bearssl/inc" -I"$here" -o "$tmp/rootcheck" \
 	"$here/rootcheck.c" "$out" "$tmp/libbearssl.a"
-"$tmp/rootcheck" "$bundle"
+"$tmp/rootcheck" "$all"
 
 cp "$out" "$here/tlsroots.c"
-echo "$here/tlsroots.c: $count roots"
+echo "$here/tlsroots.c: $((count - inter)) roots, $inter intermediates"

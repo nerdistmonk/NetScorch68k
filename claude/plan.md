@@ -89,7 +89,9 @@ Steps 1 to 5 (BearSSL in the builds, trust anchors, the random pool, the
 netlib glue, the certificate error page) are done, and so is most of
 step 6 (the Mac side: entropy, seed file, emulator tests, times, Trusted
 Certificates folder); see `completed.md`. Rerun `network/ssl/mkroots.sh`
-every few months, as Mozilla adds and removes roots. Left:
+every few months, as Mozilla adds and removes roots, and refresh
+`network/ssl/intermediates.pem` from CCADB when CAs add issuing CAs
+(Let's Encrypt and Google rotate theirs yearly). Left:
 
 6. Real sites: the user is trying them (see "Open bugs").
 7. Session resumption and connection reuse, measured before and after.
