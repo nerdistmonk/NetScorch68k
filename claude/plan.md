@@ -66,10 +66,10 @@ code for bugs before implementing it because the reference codebase from
 
 Each milestone ends with its exit test passing in the emulator.
 
-**Where we are:** milestones 0 (foundation) and 1 (a browser you can
-use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
-from milestone 3, HTML5 markup (read the HTML5 parsing way) and XHTML.
-Milestone 2 (HTTPS) is done but for its exit test. The JavaScript engine
+**Where we are:** milestones 0 (foundation), 1 (a browser you can
+use on plain HTTP, with full HTML 4.01) and 2 (HTTPS) are done, and so
+is native CSS from milestone 3, HTML5 markup (read the HTML5 parsing
+way) and XHTML. The JavaScript engine
 is out of the build (milestone 4 started). The user's site list is
 recorded and replays to the emulator without crashes; what's left from
 it is in "Open bugs". Setting up a machine and the test loop are in
@@ -82,10 +82,10 @@ RFC, broken in practice).
 
 ### 2. HTTPS
 
-Done but for the exit test: BearSSL TLS 1.2 under netlib, trust
+Done, exit test passed (Dec 2026): BearSSL TLS 1.2 under netlib, trust
 anchors and bundled intermediates, the certificate error page, session
 resumption, the padlock, mixed content and secure cookies (steps 1 to 8
-in `completed.md`). TLS 1.3 is left out (`unimplemented.md`). Upkeep:
+and the exit test in `completed.md`). TLS 1.3 is left out (`unimplemented.md`). Upkeep:
 rerun `network/ssl/mkroots.sh` every few months, as Mozilla adds and
 removes roots, and refresh `network/ssl/intermediates.pem` from CCADB
 when CAs add issuing CAs (Let's Encrypt and Google rotate theirs

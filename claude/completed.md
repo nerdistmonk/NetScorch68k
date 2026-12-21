@@ -1885,6 +1885,28 @@ the plan, and open issues found along the way are listed in `plan.md`.
     and baseline, 4000x3000 baseline and a 1013x757 4:2:0 progressive
     JPEG all right; the 1600x1200 JPEG in a page stays full size. Not
     timed on the IIci. Mac and Mac analyzer builds warning-free.
+- **Exit test passed (Dec 2026)**, Quadra 650 uncapped, AppleBridge loop:
+  - Test CA (`mkcerts.sh DIR nstest.lan`, plus one signed with `openssl
+    ca -startdate 20250101000000Z -enddate 20250201000000Z` for expired)
+    in `:Trusted Certificates`; `nstest.lan` in the Hosts file; modsrv on
+    8001 and TLS on 8443 (RSA), 8444 (ECDSA), 8445 (wrong name), 8446
+    (self-signed), 8447 (expired).
+  - RSA and ECDSA pages load with the padlock. Wrong name, self-signed
+    and expired each get their own error page, and modsrv sees no request
+    from them; the expired one shows the Mac's clock in UTC, correctly.
+    "Load the page anyway" on the expired one loads it, images too, with
+    no padlock.
+  - Cookies (modsrv's log of the Cookie header): `sec=1; Secure`, set
+    over HTTPS, is sent over HTTPS only (`site=1; sec=1` there, `site=1`
+    over plain HTTP); `insec=1; Secure`, set over plain HTTP, is dropped.
+  - Real sites: the 11 sites on the test list, recorded again by
+    netscorch-webtest (run 50908956492, after its recorder sent CONNECT's
+    200 before making the leaf certificate, giving "not yet valid", and
+    missed intermediates sites leave out) and replayed with `replay.py`:
+    all load with the padlock in 2-6 s, no crashes. emaculation, phoronix
+    and gametechwiki recorded Cloudflare's challenge page and eBay its
+    bot-block page. What they show wrong (PNGs, UTF-8, YouTube mostly
+    blank, retrogametalk's logo twice) is milestone 3's.
 
 ## Milestone 3: The modern web, readably
 

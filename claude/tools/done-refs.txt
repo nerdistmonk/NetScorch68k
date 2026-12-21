@@ -1,3 +1,4 @@
 # status-bar hashes that mean "Document: Done" (ab.learn_done adds them)
 5ffbecd66b3d277d 8-bit colour, Quadra/basilisk68k 640x480
 ab9db41e8d8349a3 1-bit IIci
+7713dbaa32e99d1a 8-bit colour, Quadra 640x480, secure (padlock)
