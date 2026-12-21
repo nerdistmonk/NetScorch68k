@@ -136,6 +136,7 @@ typedef struct lo_NameList_struct {
 	LO_Element *element;
 	PA_Block name; 	/* really a (char *) */
 	struct lo_NameList_struct *next;
+	Bool pending;	/* an id: bind to the next element laid out */
 #ifdef MOCHA
         uint32 index;           /* Needed because with nested tables, the list
                                    is not guaranteed to be ordered. */
@@ -1331,6 +1332,7 @@ extern PA_Block lo_ConvertToFELinebreaks(char *, int32, int32 *);
 extern PA_Block lo_FEToNetLinebreaks(PA_Block);
 extern void lo_CleanFormElementData(LO_FormElementData *);
 extern Bool lo_SetNamedAnchor(lo_DocState *, PA_Block);
+extern void lo_SetIdAnchor(MWContext *, lo_DocState *, PA_Tag *);
 
 #ifdef DOM
 extern Bool lo_SetNamedSpan(lo_DocState *, PA_Block);

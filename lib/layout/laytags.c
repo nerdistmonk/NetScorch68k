@@ -6219,6 +6219,41 @@ lo_inline_block_font(lo_DocState *state, PA_Tag *tag)
 	lo_PushFont(state, tag->type, attr);
 }
 
+/* Any element's id is a fragment target (#id), as a NAME on <A> is. */
+void
+lo_SetIdAnchor(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	PA_Block buff;
+	char *id;
+	Bool empty;
+
+	buff = lo_FetchParamValue(context, tag, PARAM_ID);
+	if (buff == NULL)
+		return;
+	PA_LOCK(id, char *, buff);
+	empty = (*id == '\0');
+	if (!empty && state->display_blocking_element_id == -1 &&
+	    state->top_state->name_target != NULL &&
+	    XP_STRCMP(id, state->top_state->name_target + 1) == 0)
+	{
+		XP_FREE(state->top_state->name_target);
+		state->top_state->name_target = NULL;
+		state->display_blocking_element_id =
+			state->top_state->element_id;
+	}
+	PA_UNLOCK(buff);
+	if (empty)
+	{
+		PA_FREE(buff);
+		return;
+	}
+	if (lo_SetNamedAnchor(state, buff))
+	{
+		lo_BindNamedAnchorToElement(state, buff, NULL);
+		lo_GetCurrentDocLists(state)->name_list->pending = TRUE;
+	}
+}
+
 void
 lo_LayoutTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -6263,6 +6298,9 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 	lo_PreLayoutTag(context, state, tag);
 	if ( state->top_state->out_of_memory )
 		return;
+
+	if (!tag->is_end && tag->type != P_TEXT && !state->in_relayout)
+		lo_SetIdAnchor(context, state, tag);
 		
 	/* implicitly pop tags before we push a new one on the stack 
 	 * the call to this may alter the state variable due to

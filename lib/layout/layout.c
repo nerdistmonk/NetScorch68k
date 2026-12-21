@@ -3815,11 +3815,15 @@ lo_FinishLayout(MWContext *context, lo_DocState *state, int32 mocha_event)
 	if (state->display_blocked != FALSE)
 	{
 		int32 y;
+		Bool missing = FALSE;
 
+		/* The #name was never found: stay at the top, as the
+		 * HTML spec says, rather than jump to the end. */
 		if (state->top_state->name_target != NULL)
 		{
 			XP_FREE(state->top_state->name_target);
 			state->top_state->name_target = NULL;
+			missing = TRUE;
 		}
 		state->display_blocking_element_id = 0;
 		state->display_blocked = FALSE;
@@ -3829,7 +3833,9 @@ lo_FinishLayout(MWContext *context, lo_DocState *state, int32 mocha_event)
 
 		LO_SetDocumentDimensions(context, state->max_width, state->y);
 
-		if (y != state->win_top)
+		if (missing)
+			y = 0;
+		else if (y != state->win_top)
 		{
 			y = state->y - state->win_height;
 			if (y < 0)

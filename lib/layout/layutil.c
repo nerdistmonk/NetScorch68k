@@ -2212,6 +2212,30 @@ lo_NewElement(MWContext *context, lo_DocState *state, intn type,
 }
 
 
+/* Elements with an id (lo_SetIdAnchor) are new at the head of the name
+   list; point them at the first element laid out after them. An <A NAME>
+   still waiting for its element may sit in front of them. */
+static void
+lo_BindPendingIds(lo_DocState *state, LO_Element *element)
+{
+	lo_NameList *nptr;
+
+	for (nptr = lo_GetCurrentDocLists(state)->name_list; nptr != NULL;
+	     nptr = nptr->next)
+	{
+		if (!nptr->pending)
+		{
+			if (nptr->name == state->current_named_anchor)
+				continue;
+			break;
+		}
+		nptr->pending = FALSE;
+		nptr->element = element;
+		nptr->x = element->lo_any.x;
+		nptr->y = element->lo_any.y;
+	}
+}
+
 /* Add a named anchor to the global list of named anchors.  This does not
    associate the anchor with a layout element.  lo_SetNamedAnchor should be
    followed by a call to lo_BindNamedAnchorToElement in order to associate
@@ -2284,6 +2308,7 @@ lo_SetNamedAnchor(lo_DocState *state, PA_Block name)
     name_rec->y = 0;
     name_rec->name = name;
     name_rec->element = NULL;   /* Set by lo_BindNamedAnchorToElement. */
+    name_rec->pending = FALSE;
 
 	name_rec->next = doc_lists->name_list;
 	doc_lists->name_list = name_rec;
@@ -2656,6 +2681,8 @@ lo_AppendToLineList(MWContext *context, lo_DocState *state,
 	}
 #endif
 	
+	if (lo_GetCurrentDocLists(state)->name_list != NULL)
+		lo_BindPendingIds(state, element);
 	if (state->current_named_anchor != NULL) {
 		if (!lo_BindNamedAnchorToElement(state, state->current_named_anchor,
                                          element)) {

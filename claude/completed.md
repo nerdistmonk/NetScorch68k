@@ -2423,6 +2423,30 @@ scripts. Three things were missing:
   plain text (`browser.c`); `.md` and `.markdown` files are
   `text/markdown`. Test files: `testpages/note.xml`, `testpages/readme.md`.
 
+### Jumping to an id (Dec 2026)
+
+Checking the XHTML 1.0 compatibility guidelines (Appendix C, with
+`testpages/xhtml2.html`) showed that `#name` in a URL only found
+`<A NAME>`. HTML 4 and 5 make any element's `id` a target, and modern
+sites (Wikipedia's section links, for one) only use ids.
+`lo_SetIdAnchor` (`laytags.c`), called from `lo_LayoutTag` for every
+start tag, adds the id to the same name list `<A NAME>` uses, marked
+`pending`; `lo_BindPendingIds` (`layutil.c`) points it at the next
+element laid out, so the jump lands on the element's first line. It
+also does the `<A NAME>` check for a page loaded with a #fragment.
+
+A fragment that matches nothing used to scroll to the end of the page
+(the 1998 code); it now stays at the top, as the HTML spec says
+(`layout.c`, the end-of-document branch).
+
+Test: `testpages/ids.html` jumps to an h2 id, a div in a table cell, an
+`<A NAME>`, a span holding an `<A NAME>`, an `<A>` with both, a missing
+one, and `xhtml2.html#target` on another page, both by loading the URL
+and by clicking. The rest of `xhtml2.html` already worked: full boolean
+attributes (`checked="checked"`, `selected="selected"`,
+`noshade="noshade"`, `nowrap="nowrap"`), `<br></br>` and line breaks
+in attribute values.
+
 ### Missing intermediate certificates (Dec 2026)
 
 - Bug: https://macintoshgarden.org/ failed with "isn't from an authority
