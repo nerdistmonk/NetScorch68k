@@ -75,6 +75,7 @@ static PA_N2U PA_Name2Unicode[] = {
 	{"QUOT",	4,	0x0022 },
 	{"amp",		3,	0x0026 },
 	{"AMP",		3,	0x0026 },
+	{"apos",	4,	0x0027 },
 	{"lt",		2,	0x003c },
 	{"LT",		2,	0x003c },
 	{"gt",		2,	0x003e },

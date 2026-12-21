@@ -1013,6 +1013,10 @@ NET_ParseContentTypeHeader(MWContext *context, char *value, URL_Struct *URL_s, P
 	strtok(value, ";");
 
 	StrAllocCopy(URL_s->content_type, XP_StripLine(value));
+	/* XHTML is parsed as HTML, as browsers do with text/html: the
+	 * parser already copes with its XML spellings. */
+	if(!PL_strcasecmp(URL_s->content_type, APPLICATION_XHTML))
+		StrAllocCopy(URL_s->content_type, TEXT_HTML);
 	TRACEMSG(("Found content_type: %s",URL_s->content_type));
    
 	/* assign and compare

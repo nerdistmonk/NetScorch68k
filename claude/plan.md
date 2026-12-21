@@ -362,16 +362,13 @@ test list.
   remove the Trusted Certificates folder's 64-certificate cap too. Goal:
   the browser shouldn't need a developer to keep HTTPS working.
 - **Web tech review (Dec 2026)**, with the user:
-  - *XHTML 1.0/1.1:* tolerate, don't parse as XML. Add `&apos;`, ignore
-    `<?xml ...?>`, show `application/xhtml+xml` as HTML, test CDATA in
-    styles. About an hour; queued after the Google form fix.
-  - *XML:* no strict XML parsing, no XSLT. Show raw `.xml` as text
-    (cheap). Idea for after 1.0: render RSS/Atom feeds as a page of
-    headlines, which makes news sites usable on a 68030.
+  - *XHTML 1.0/1.1, raw XML, Markdown as text:* done (see
+    `completed.md`). Ideas for after 1.0: render RSS/Atom feeds as a
+    page of headlines, which makes news sites usable on a 68030. No
+    strict XML parsing, no XSLT.
   - *HTTP/2 and HTTP/3:* skip (see `unimplemented.md`). Connection
     reuse and TLS session resumption (step 7) get most of the benefit.
-  - *Markdown:* show `text/markdown` and `.md` as plain text (cheap).
-    Idea: a small Markdown to HTML converter for READMEs.
+  - *Markdown:* idea: a small Markdown to HTML converter for READMEs.
   - *CSS past 1.x:* worth doing: width media queries, custom properties
     (`var()`), `max-width`, `rem`, `rgb()`/`rgba()`/`hsl()`, `:not()`
     (unimplemented.md says `>`, `+`, `~` and attribute selectors work).

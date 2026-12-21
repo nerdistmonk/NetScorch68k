@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="iso-8859-1"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
+<title>XHTML tolerance</title>
+<link rel="stylesheet" type="text/css" href="nothere.css" />
+<style type="text/css">
+/*<![CDATA[*/
+.ok { color: green; font-weight: bold }
+/*]]>*/
+</style>
+<script type="text/javascript">
+//<![CDATA[
+if (a < b && c > d) { document.write("SCRIPT TEXT SHOWS"); }
+//]]>
+</script>
+</head>
+<body>
+<p>Each case ends with a green bold <span class="ok">OK</span> and shows no stray markup.
+The first line of the page is this paragraph: no "?xml" text above it.</p>
+<p>1. Entities: it&apos;s, &quot;quoted&quot;, &lt;tag&gt;, &amp; &#39;39&#39; &#x27;x27&#x27;: <span class="ok">OK</span></p>
+<p>2. Void tags: line<br />break, rule below<hr />image <img src="test.gif" alt="green" width="16" height="16" /> field <input type="text" name="t" size="8" /> <span class="ok">OK</span></p>
+<p>3. CDATA in the body is a comment up to the first "&gt;": [<![CDATA[ hidden ]]>] shows as [] <span class="ok">OK</span></p>
+<p>4. A processing instruction in the body is a comment: [<?php echo "hidden"; ?>] shows as [] <span class="ok">OK</span></p>
+<div>5. Empty element written short: [<span class="ok"/>after] "after" is green bold (the / is ignored, so the span stays open) </div>
+<div>6. xml:lang and xmlns attributes are ignored: <span xml:lang="fr" xmlns:foo="urn:x" class="ok">OK</span></div>
+<p>7. Unclosed-style XHTML list:</p>
+<ul><li>one</li><li>two</li></ul>
+<p><span class="ok">OK</span> end</p>
+</body>
+</html>

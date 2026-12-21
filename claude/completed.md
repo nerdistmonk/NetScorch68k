@@ -2402,6 +2402,27 @@ the plan, and open issues found along the way are listed in `plan.md`.
   side; Wikipedia, RetroGameTalk and the table, fieldset, background
   and HTML5 test pages are unchanged.
 
+### XHTML, XML and Markdown files (Dec 2026)
+
+XHTML is read as HTML, as every browser does with pages served as
+`text/html`; nothing parses it as XML. `testpages/xhtml.html` (and the
+same file as `xhtml.xhtml`) showed the HTML5 parser already coped with
+the XML declaration, the XHTML doctype, `xmlns` and `xml:lang`, `<br />`
+and other void tags, `<![CDATA[ ]]>` and `<?php ?>` in the body (both
+become comments, per the HTML spec), `<span/>` (the slash is ignored,
+so the span stays open) and the commented CDATA idiom in styles and
+scripts. Three things were missing:
+
+- `&apos;` showed as text; it's in the entity table now (`pa_amp.c`).
+- A page served as `application/xhtml+xml` brought up the Save dialog.
+  `NET_ParseContentTypeHeader` (`mkutils.c`) now turns that type into
+  `text/html`, so the cache, view source and charset code all treat it
+  as HTML. `.xhtml` and `.xht` files are `text/html` too (`mktypes.h`).
+- `.xml` and Markdown files were saved rather than shown. `text/xml`,
+  `application/xml`, `text/markdown` and `text/x-markdown` now show as
+  plain text (`browser.c`); `.md` and `.markdown` files are
+  `text/markdown`. Test files: `testpages/note.xml`, `testpages/readme.md`.
+
 ### Missing intermediate certificates (Dec 2026)
 
 - Bug: https://macintoshgarden.org/ failed with "isn't from an authority

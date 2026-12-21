@@ -4,8 +4,12 @@
 desc=\"Plain Text\"               icon=internal-gopher-text",
 "exts=\"html,htm\"                  type=text/html                 \
 desc=\"Hypertext Markup Language\" icon=internal-gopher-text",
+"exts=\"xhtml,xht\"                type=text/html                 \
+desc=\"XHTML\"                    icon=internal-gopher-text",
 "exts=\"xml\"	                  type=text/xml                 \
 desc=\"Extensible Markup Language\" icon=internal-gopher-text",
+"exts=\"md,markdown\"              type=text/markdown             \
+desc=\"Markdown\"                 icon=internal-gopher-text",
 "exts=\"rtf\"                      type=application/rtf            \
 desc=\"Rich Text Format\"         icon=internal-gopher-text",
 "exts=\"pdf\"                      type=application/pdf            \

@@ -2726,6 +2726,15 @@ static int start_engine(void)
 	/* Plain text is shown as HTML after a <PLAINTEXT> tag (cvmime.c). */
 	NET_RegisterContentTypeConverter(TEXT_PLAIN, FO_PRESENT, NULL,
 					 NET_PlainTextConverter);
+	/* XML and Markdown files are shown as their text. */
+	NET_RegisterContentTypeConverter(TEXT_XML, FO_PRESENT, NULL,
+					 NET_PlainTextConverter);
+	NET_RegisterContentTypeConverter(APPLICATION_XML, FO_PRESENT, NULL,
+					 NET_PlainTextConverter);
+	NET_RegisterContentTypeConverter(TEXT_MARKDOWN, FO_PRESENT, NULL,
+					 NET_PlainTextConverter);
+	NET_RegisterContentTypeConverter(TEXT_X_MARKDOWN, FO_PRESENT, NULL,
+					 NET_PlainTextConverter);
 	/* Style sheets layout fetches; one opened as a page shows as text. */
 	NET_RegisterContentTypeConverter(TEXT_CSS, FO_PRESENT, NULL,
 					 LO_NewCSSStream);

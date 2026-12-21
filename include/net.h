@@ -682,6 +682,10 @@ typedef struct _mdata {
 #define TEXT_VCARD							"text/x-vcard"
 #define TEXT_CSS							"text/css"
 #define TEXT_XML                            "text/xml"
+#define APPLICATION_XML                     "application/xml"
+#define APPLICATION_XHTML                   "application/xhtml+xml"
+#define TEXT_MARKDOWN                       "text/markdown"
+#define TEXT_X_MARKDOWN                     "text/x-markdown"
 
 #define VIDEO_MPEG							"video/mpeg"
 
