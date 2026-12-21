@@ -570,6 +570,7 @@ PRIVATE int net_MemCacheWrite (NET_StreamClass *stream, CONST char* buffer, int3
 		
 			if(!new_mem_seg)
 			  {
+				obj->memory_copy->aborted = TRUE;
 				net_FreeMemoryCopy(obj->memory_copy);
 				obj->memory_copy = 0;
 				goto EndOfMemWrite;
@@ -593,6 +594,7 @@ PRIVATE int net_MemCacheWrite (NET_StreamClass *stream, CONST char* buffer, int3
 			if(!new_mem_seg->segment)
 			  {
 				PR_Free(new_mem_seg);
+				obj->memory_copy->aborted = TRUE;
 				net_FreeMemoryCopy(obj->memory_copy);
 				obj->memory_copy = 0;
 				goto EndOfMemWrite;
@@ -756,7 +758,12 @@ PRIVATE void net_MemCacheAddObjectToCache (CacheDataObject * obj)
                                     (XP_HashCompFunction) net_CacheHashComp); 
         if(!net_MemoryCacheHashList)
           {
-			net_FreeMemoryCopy(obj->memory_copy);
+			if(obj->memory_copy)
+			  {
+				obj->memory_copy->aborted = TRUE;
+				net_FreeMemoryCopy(obj->memory_copy);
+				obj->memory_copy = 0;
+			  }
 			goto loser;
             return;
           }
@@ -770,7 +777,12 @@ PRIVATE void net_MemCacheAddObjectToCache (CacheDataObject * obj)
 		net_MemoryCacheList = XP_ListNew();
 		if(!net_MemoryCacheList)
 		  {
-			net_FreeMemoryCopy(obj->memory_copy);
+			if(obj->memory_copy)
+			  {
+				obj->memory_copy->aborted = TRUE;
+				net_FreeMemoryCopy(obj->memory_copy);
+				obj->memory_copy = 0;
+			  }
 			goto loser;
 			return;
 		  }
@@ -862,8 +874,11 @@ PRIVATE void net_MemCacheAbort (NET_StreamClass *stream, int status)
 
 	/* set the aborted flag so that the object will really be deleted
 	 * if there are no read locks. */
-	obj->memory_copy->aborted = TRUE;
-	net_FreeMemoryCopy(obj->memory_copy);
+	if(obj->memory_copy)
+	  {
+		obj->memory_copy->aborted = TRUE;
+		net_FreeMemoryCopy(obj->memory_copy);
+	  }
 
 	PR_REMOVE_LINK(&obj->links);
     PR_Free(obj);
@@ -942,8 +957,8 @@ NET_MemCacheConverter (FO_Present_Types format_out,
 	memory_copy = PR_NEW(net_MemoryCacheObject);
 	if(!memory_copy)
       {
-		PR_Free(mem_seg);
 		PR_Free(mem_seg->segment);
+		PR_Free(mem_seg);
 		goto malloc_failure;  /* skip memory cacheing */
       }
 	memset(memory_copy, 0, sizeof(net_MemoryCacheObject));
@@ -951,8 +966,8 @@ NET_MemCacheConverter (FO_Present_Types format_out,
 	memory_copy->list = XP_ListNew();
 	if(!memory_copy->list)
 	  {
-		PR_Free(mem_seg);
 		PR_Free(mem_seg->segment);
+		PR_Free(mem_seg);
 		PR_Free(memory_copy);
 		goto malloc_failure;  /* skip memory cacheing */
 	  }
@@ -992,6 +1007,7 @@ NET_MemCacheConverter (FO_Present_Types format_out,
 	/* check for malloc failure on critical fields above */
 	if(!memory_copy->cache_obj.address || !memory_copy->cache_obj.content_type)
 	  {
+		memory_copy->aborted = TRUE;
 		net_FreeMemoryCopy(memory_copy);
 		goto malloc_failure;  /* skip memory cacheing */
 	  }
@@ -1005,6 +1021,7 @@ NET_MemCacheConverter (FO_Present_Types format_out,
     stream = PR_NEW(NET_StreamClass);
     if(!stream)
 	  {
+		memory_copy->aborted = TRUE;
 		net_FreeMemoryCopy(memory_copy);
 		goto malloc_failure;  /* skip memory cacheing */
 	  }
