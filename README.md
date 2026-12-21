@@ -11,19 +11,20 @@ cross-compiled on Linux with the Retro68 GCC toolchain.
 
 ## What it does
 
-NetScorch loads pages over HTTP through Open Transport and draws them with
+NetScorch is a web browser that uses Open Transport and renders with
 QuickDraw. It handles:
 
 - GIF and JPEG images
 - HTML 3.2 and HTML 4.01 Fully supported as per W3C Specifications
 - HTTP 1.0 and HTTP 1.1 supported
 - CSS 1.X fully supported as per W3C Specifications (Some lightweight CSS 2.X support is included too)
+- HTTPS with TLS 1.1 and 1.2 supported via BearSSL
 - Gopher and FTP protocols supported
 - Supports multiple windows/basic GUI
 
 Not yet:
 
-- HTTPS (Milestone 2)
+- TLS 1.3
 - bookmarks
 - PNG format
 - Markdown Support
