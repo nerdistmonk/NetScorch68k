@@ -26,7 +26,6 @@ QuickDraw. It handles:
 
 Not yet:
 
-- TLS 1.3
 - bookmarks
 - PNG format
 - Markdown Support
@@ -48,14 +47,6 @@ You need the Retro68 m68k toolchain and CMake.
 This produces `build/NetScorch.bin`, a MacBinary application. It needs System 7.6
 or later with Open Transport and a 12 MB memory partition (16 MB
 preferred), so a Mac with at least 16 MB of RAM.
-
-## Trying it
-
-The start page is `http://10.0.2.2:8000/`, which is the host machine as seen
-from an emulator using slirp networking. To serve the test pages there, run
-this on the host:
-
-    python3 -m http.server 8000 -d claude/testpages
 
 ## Licence
 
