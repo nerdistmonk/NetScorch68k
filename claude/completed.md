@@ -2415,13 +2415,29 @@ scripts. Three things were missing:
 
 - `&apos;` showed as text; it's in the entity table now (`pa_amp.c`).
 - A page served as `application/xhtml+xml` brought up the Save dialog.
-  `NET_ParseContentTypeHeader` (`mkutils.c`) now turns that type into
-  `text/html`, so the cache, view source and charset code all treat it
-  as HTML. `.xhtml` and `.xht` files are `text/html` too (`mktypes.h`).
+  That type now has the same converters as `text/html` (`browser.c`),
+  and `.xhtml` and `.xht` files get it too (`mktypes.h`).
 - `.xml` and Markdown files were saved rather than shown. `text/xml`,
   `application/xml`, `text/markdown` and `text/x-markdown` now show as
   plain text (`browser.c`); `.md` and `.markdown` files are
   `text/markdown`. Test files: `testpages/note.xml`, `testpages/readme.md`.
+
+### Empty elements in real XHTML (Dec 2026)
+
+Under HTML rules `<script src="x.js"/>` opens a script that swallows the
+rest of the page, and `<div/>` or `<span/>` leaks its style onward; XML
+reads them as whole empty elements. For a page served as
+`application/xhtml+xml` (and only those), the parser now follows such a
+tag with its end tag (`pa_close_empty` in `pa_parse.c`) and doesn't
+enter script, style, title or textarea text mode for it. HTML's void
+elements (`br`, `img`, `input`...) are left alone, since an end tag
+would make a second one. The charset converter (`net_junk.c`) records
+the type in `URL_s->xhtml` before renaming it for the parser; the cache
+keeps the real type, so a page from the cache behaves the same.
+
+Test: `testpages/xhtml3.xhtml` shows every line in plain text;
+`xhtml3.html`, the same file as `text/html`, shows the HTML behaviour
+(everything after the empty script in the head turns into script text).
 
 ### Jumping to an id (Dec 2026)
 

@@ -1491,7 +1491,9 @@ PRIVATE void net_CacheAbort (NET_StreamClass *stream, int status)
 		  }
 		else if(status == MK_INTERRUPTED 
 				&& obj->URL_s->content_length
-				&& !PL_strcasecmp(obj->URL_s->content_type, TEXT_HTML))
+				&& (!PL_strcasecmp(obj->URL_s->content_type, TEXT_HTML)
+					|| !PL_strcasecmp(obj->URL_s->content_type,
+							  APPLICATION_XHTML)))
 		  {
 			/* temporarly cache interrupted HTML pages for history navigation */
 			obj->URL_s->last_modified = 0;

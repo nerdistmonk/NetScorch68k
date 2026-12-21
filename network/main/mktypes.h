@@ -4,7 +4,7 @@
 desc=\"Plain Text\"               icon=internal-gopher-text",
 "exts=\"html,htm\"                  type=text/html                 \
 desc=\"Hypertext Markup Language\" icon=internal-gopher-text",
-"exts=\"xhtml,xht\"                type=text/html                 \
+"exts=\"xhtml,xht\"                type=application/xhtml+xml    \
 desc=\"XHTML\"                    icon=internal-gopher-text",
 "exts=\"xml\"	                  type=text/xml                 \
 desc=\"Extensible Markup Language\" icon=internal-gopher-text",

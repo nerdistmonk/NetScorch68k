@@ -321,8 +321,11 @@ INTL_ConvCharCode (int         format_out,
 
     TRACEMSG(("Returning stream from NET_CvtCharCodeConverter\n"));
 	
-	/* remap content type to be to INTERNAL_PARSER
+	/* remap content type to be to INTERNAL_PARSER; the parser still
+	 * needs to know a page was XHTML (pa_parse.c).
  	 */
+	URL_s->xhtml = (URL_s->content_type &&
+			!XP_STRCASECMP(URL_s->content_type, APPLICATION_XHTML));
 	StrAllocCopy(URL_s->content_type, INTERNAL_PARSER);
 
 #ifdef JSDEBUGGER

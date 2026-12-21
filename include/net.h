@@ -444,8 +444,10 @@ struct URL_Struct_ {
 			mailto_post,				  /* is this a mailto: post? */
 			content_is_attachment,		  /* NetScorch: Content-Disposition
 										   * asks for the file to be saved */
-			saving_to_disk;				  /* NetScorch: NET_StreamBuilder
+			saving_to_disk,				  /* NetScorch: NET_StreamBuilder
 										   * sent it to FO_SAVE_AS */
+			xhtml;						  /* NetScorch: served as
+										   * application/xhtml+xml */
 #ifdef XP_CPLUSPLUS
     class MSG_Pane                *msg_pane; 
 #else

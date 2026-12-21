@@ -821,6 +821,54 @@ PA_ParserInit(PA_Functions *funcs)
  *
  * Returns: a status code.  1 = success, -1 = failure.
  *************************************/
+/* HTML's void elements, which never take an end tag. */
+static Bool
+pa_is_void(int32 type)
+{
+	switch (type)
+	{
+	case P_INDEX: case P_BASE: case P_LINK: case P_IMAGE:
+	case P_NEW_IMAGE: case P_INPUT: case P_HRULE: case P_LINEBREAK:
+	case P_WORDBREAK: case P_BASEFONT: case P_EMBED: case P_META:
+	case P_PARAM: case P_AREA: case P_KEYGEN: case P_SPACER:
+	case P_GRID_CELL: case P_COL:
+		return TRUE;
+	default:
+		return FALSE;
+	}
+}
+
+/* In a page served as XHTML, "<div/>" or "<script src=x />" is a whole
+ * empty element, as an XML parser reads it, not an open tag that
+ * swallows the rest of the page: follow it with its end tag. tag_text
+ * is the start tag as written, from its '<'.
+ */
+static intn
+pa_close_empty(pa_DocData *doc_data, void *data_object, const char *tag_text)
+{
+	char end[40];
+	int32 n = 0;
+	PA_Tag *tag;
+	const char *p = tag_text + 1;
+
+	end[0] = '<';
+	end[1] = '/';
+	while (*p != '>' && *p != '/' && !XP_IS_SPACE(*p))
+	{
+		if (n >= (int32)sizeof(end) - 4)
+			return 0;
+		end[2 + n++] = *p++;
+	}
+	if (n == 0)
+		return 0;
+	end[2 + n] = '>';
+	end[3 + n] = '\0';
+	tag = pa_CreateMDLTag(doc_data, end, n + 3);
+	if (tag == NULL)
+		return 0;
+	return doc_data->output_tag(data_object, tag, PA_PARSED);
+}
+
 intn
 PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
 {
@@ -832,6 +880,7 @@ PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
     char *buf;
     char *hold_buf;
     XP_Block buff;
+    Bool self_closed;
 #ifdef XP_WIN16
     int32 extra;
     char *extra_ptr;
@@ -1405,12 +1454,18 @@ PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
 		    }
 		}
 
+		self_closed = (tag != NULL && tag->is_end == FALSE &&
+			       doc_data->url_struct != NULL &&
+			       doc_data->url_struct->xhtml &&
+			       text_len >= 3 && buf[text_len - 2] == '/' &&
+			       !pa_is_void(tag->type));
+
 		/*
 		 * These tags are special in that, after opening one
 		 * of them, all other tags are ignored until the matching
 		 * closing tag.
 		 */
-		if ((tag != NULL)&&(tag->is_end == FALSE)&&
+		if ((tag != NULL)&&(tag->is_end == FALSE)&&!self_closed&&
 		    ((tag->type == P_TITLE)||
 		     (tag->type == P_TEXTAREA)||
 		     (tag->type == P_PLAIN_PIECE)||
@@ -1426,7 +1481,7 @@ PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
 		 * These tags are special in that, after opening one
 		 * of them, the lose_newline heuristic is applied.
 		 */
-		if ((tag != NULL)&&(tag->is_end == FALSE)&&
+		if ((tag != NULL)&&(tag->is_end == FALSE)&&!self_closed&&
 		    ((tag->type == P_TITLE)||
 		     (tag->type == P_TEXTAREA)||
 		     (tag->type == P_PLAIN_PIECE)||
@@ -1440,6 +1495,14 @@ PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
 		if (ret < 0)
 		{
 		    return(ret);
+		}
+		if (self_closed)
+		{
+		    ret = pa_close_empty(doc_data, data_object, buf);
+		    if (ret < 0)
+		    {
+			return(ret);
+		    }
 		}
 
 		/*

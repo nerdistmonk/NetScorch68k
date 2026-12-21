@@ -2721,6 +2721,10 @@ static int start_engine(void)
 	parser_data.output_func = process_tag;
 	NET_RegisterContentTypeConverter(TEXT_HTML, FO_PRESENT, NULL,
 					 INTL_ConvCharCode);
+	/* XHTML is parsed as HTML too, as browsers do with text/html; the
+	 * parser only honours its "/>" empty tags (pa_parse.c). */
+	NET_RegisterContentTypeConverter(APPLICATION_XHTML, FO_PRESENT, NULL,
+					 INTL_ConvCharCode);
 	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_PRESENT,
 					 &parser_data, PA_BeginParseMDL);
 	/* Plain text is shown as HTML after a <PLAINTEXT> tag (cvmime.c). */
@@ -2786,6 +2790,8 @@ static int start_engine(void)
 	 * its characters come out right. */
 	NET_RegisterContentTypeConverter(TEXT_HTML, FO_VIEW_SOURCE, NULL,
 					 INTL_ConvCharCode);
+	NET_RegisterContentTypeConverter(APPLICATION_XHTML, FO_VIEW_SOURCE,
+					 NULL, INTL_ConvCharCode);
 	NET_RegisterContentTypeConverter(INTERNAL_PARSER, FO_VIEW_SOURCE,
 					 TEXT_HTML, net_ColorHTMLStream);
 	NET_RegisterContentTypeConverter("*", FO_VIEW_SOURCE, TEXT_PLAIN,
