@@ -5060,8 +5060,23 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 				width_attr = PR_smprintf("%ld",
 					(int32)text_width->value + frame_w);
 			else if(!align_value && !ib_box && state->right_margin != 5000)
-				width_attr = PR_smprintf("%ld",
-					state->right_margin - state->left_margin);
+			{
+				int32 avail = state->right_margin - state->left_margin;
+				int32 full = state->win_width - state->win_left
+							 - state->win_right;
+
+				/* a cell's first pass, when the cell has no width yet
+				 * (allow_percent_width FALSE), measures its contents: a
+				 * pixel width here would force the cell, and an
+				 * inline-block, open to the whole line. A percentage is
+				 * ignored in that pass, so the box shrinks to fit, and
+				 * the relayout at the cell's real width resolves it */
+				if(!state->allow_percent_width && full > 0)
+					width_attr = PR_smprintf("%ld%%",
+						avail >= full ? 100L : (long)(avail * 100 / full));
+				else
+					width_attr = PR_smprintf("%ld", avail);
+			}
 
 			css_height = STYLESTRUCT_GetNumber(style_struct, HEIGHT_STYLE);
 			LO_AdjustSSUnits(css_height, HEIGHT_STYLE, context, state);

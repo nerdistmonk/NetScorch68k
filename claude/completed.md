@@ -2378,6 +2378,30 @@ the plan, and open issues found along the way are listed in `plan.md`.
 - Tests: `html5.html`, `floats.html`; T2 and the pages that crashed
   during the hunt load zoomed without crashing in the emulator.
 
+### Boxes inside cells and inline-blocks (Dec 2026)
+
+- Google's search field didn't show, so there was nowhere to type. Its
+  buttons sit in bordered `display:block` spans inside inline-blocks,
+  in a centred table cell. A box (a block with a border or background,
+  drawn as a one-cell table) with no CSS width was given a fixed width
+  of the whole line, even while its cell or inline-block was still
+  being measured; that forced the cell past the window's right edge,
+  and the centred field was drawn off screen.
+- `laytags.c`: in a cell's measuring pass (the cell has no width yet,
+  `allow_percent_width` FALSE), the box's width is the same share of
+  the cell as a percentage, which that pass ignores, so the box
+  shrinks to fit; the relayout at the cell's real width resolves it,
+  so the box fills the cell as before.
+- `layrelay.c`: the relayout resized nested tables with percentages
+  always allowed (`lo_SetTableDimensions(..., TRUE, TRUE)`); it now
+  uses the state's own flags, as the first layout does, so an
+  inline-block's boxes don't take the whole outer cell.
+- Tests: `boxcell.html` (boxes in 100% and auto cells, in an
+  inline-block, at top level, long text in an auto cell) and
+  `gform.html`; real Google now shows its field and buttons side by
+  side; Wikipedia, RetroGameTalk and the table, fieldset, background
+  and HTML5 test pages are unchanged.
+
 ### Missing intermediate certificates (Dec 2026)
 
 - Bug: https://macintoshgarden.org/ failed with "isn't from an authority

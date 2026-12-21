@@ -396,11 +396,9 @@ Confirm each bug before fixing.
   sites are PNGs.
 - **UTF-8 text shows as Mac Roman pairs** ("×" as "√ó"; Wikipedia's
   language list): milestone 3's UTF-8 plan.
-- **Google's search field doesn't show**, so there is nowhere to type;
-  the buttons stretch to full width. The field is an `<input>` in an
-  inline-block `div` in a table cell; the buttons are blocks inside
-  inline-blocks. Test page `gform.html`. Form fields also ignore CSS
-  `width` and `height` (`layform.c` uses `size` only).
+- **Form fields ignore CSS `width` and `height`** (`layform.c` uses
+  `size` only); Google's field is 496px wide by CSS but drawn at
+  `size=57`. Test page `gform.html`, case 3.
 - Waiting on the user: an alert for a missing (404) image, an arrow-key
   quirk, and how Bing looks.
 

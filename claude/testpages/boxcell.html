@@ -1,0 +1,15 @@
+<html><head><title>boxcell</title><style>
+.b{background:#cde;border:1px solid #000}
+.ib{display:inline-block}
+</style></head><body>
+<p>A. 100% table, block box in cell fills the cell:</p>
+<table width="100%" border=1><tr><td><div class="b">fills the whole cell</div></td></tr></table>
+<p>B. auto table, two boxes in a cell: as wide as the longer one:</p>
+<table border=1><tr><td><div class="b">short</div><div class="b">a longer line of text</div></td></tr></table>
+<p>C. inline-block holding two boxes, then text:</p>
+<span class="ib"><span class="b" style="display:block">one</span><span class="b" style="display:block">two two two</span></span> after
+<p>D. block box at top level fills the line:</p>
+<div class="b">top-level box</div>
+<p>E. long text in a box in an auto cell wraps at the window:</p>
+<table border=1><tr><td><div class="b">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit.</div></td></tr></table>
+</body></html>
