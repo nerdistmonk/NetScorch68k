@@ -589,6 +589,67 @@ no sanitizer report.
 temporary `$HOME`. It prints `randhost: all N checks passed` or each
 failed check.
 
+## Real sites, AppleBridge setup and DNS
+
+- **Real sites:** record the site test list (`plan.md`, Testing) with
+  the netscorch-webtest workflow (`gh workflow run webtest.yml -R
+  nerdistmonk/netscorch-webtest -f url="URL ..."`; it also saves each
+  HTTPS page's certificate chain) and replay to the emulator with its
+  `replay.py REC.jsonl CADIR`, every recorded host in the guest's
+  `:System Folder:Hosts` (read at boot) and the replay CA in Trusted
+  Certificates.
+- **DNS answers** can't be tested directly here: the sandbox intercepts
+  all UDP to port 53, and the guest has no internet. What worked: run
+  the emulator, test servers and AppleBridge in a private namespace
+  (`unshare --net --mount`, loopback up, `/etc/resolv.conf` bind-mounted
+  to `nameserver 127.0.0.1`), with `claude/tools/fakedns.py` on
+  127.0.0.1:5353 and a throwaway emulator build whose libslirp takes
+  its DNS port from `SLIRP_DNS_PORT` (`get_dns_addr_resolv_conf` in `slirp.c`; the change
+  wasn't kept). Run every command that talks to the bridge through
+  `nsenter`. The guest stops asking a DNS server that has failed it, so
+  test a new failure on a fresh boot.
+- **AppleBridge** (`LoetLuemmel/AppleBridge`, MIT; tried with 0.8d70): a
+  daemon in the guest that takes commands from a host server over slirp.
+  It reads files, lists folders and running apps, launches apps, takes
+  guest screenshots and shuts the Mac down cleanly, all without stopping
+  the emulator. It runs on a second system disk, so the plain one stays the
+  baseline; running alongside it is also a test that NetScorch shares the
+  machine. No AppleBridge code was changed. Setup:
+  - Copy the system disk to `system7-ab.img`, and make `prefs-iici-ab`
+    from `prefs-iici` with that disk plus a second line,
+    `disk AppleBridgeKit.dmg` (from the release page).
+  - Skip its `install_bridge.py`, which is written for a macOS host
+    (launchd, a Mac emulator). Clone the repo and start the server by
+    hand: `APPLEBRIDGE_HOST_IP=127.0.0.1 python3 host/host_server.py`
+    (daemon port 9000, control port 9001, both on loopback).
+  - Boot, open the AppleBridge Kit disk, run AppleBridgeInstaller,
+    Install, Restart. The kit's `IP=10.0.2.2` is already slirp's host
+    address; no network setup is needed in the guest.
+  - Send commands with `python3 host/send_command.py <VERB>` (e.g.
+    `MACSTATUS`, `LISTDIR:untitled:`, `READFILE:untitled:<file>`,
+    `PROCLIST`, `LAUNCH:untitled:NetScorch`, `SHUTDOWN`). For a PNG
+    screenshot, call `mcp.tools.mac_screenshot()` from the repo folder.
+  - The test loop (from the AppleBridge folder). For netlib work, run
+    `claude/hosttest/check.sh` first (see `claude/test.md`); it needs
+    no emulator.
+    1. `send_command.py QUIT:NSRC`, then `SHUTDOWN`; wait until the
+       emulator process has exited.
+    2. Install with `claude/tools/install.sh` (it copies the app onto
+       `system7-ab.img` and checks the image with `fsck.hfs`).
+    3. Boot with `DISPLAY=<the Xvfb display> basilisk68k --config
+       prefs-ab-fast` (no CPU limit; `prefs-iici-big`, an uncapped IIci
+       at 1366x768, for wide real pages, since some bugs show only
+       zoomed; `prefs-ab` or `prefs-iici-ab` only for timings). Poll
+       `LISTDIR:untitled:` until it answers (about 2 s after boot), then
+       send `LAUNCH:untitled:NetScorch`.
+    4. Drive it from Python with `claude/tools/ab.py`: `open_url(url)`
+       loads a URL (a Get URL Apple Event) and returns at "Document:
+       Done"; `goto(url)` types it into the address field instead.
+       Also `reload()`, `click(x, y)`, `shot(png)` and
+       `readfile("untitled:<file>")`. Use `runpages.py` for a batch of
+       pages. A page is checked once per session, so an edited test page
+       needs `reload()`. The other tools are listed in `claude/test.md`.
+
 ## Habits that save time
 
 - **Which test first:** anything netlib does (HTTP, the cache, content

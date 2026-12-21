@@ -68,14 +68,12 @@ Each milestone ends with its exit test passing in the emulator.
 
 **Where we are:** milestones 0 (foundation) and 1 (a browser you can
 use on plain HTTP, with full HTML 4.01) are done, and so is native CSS
-from milestone 3, HTML5 markup (read the HTML5 parsing way) and XHTML
-(see `completed.md`). The JavaScript engine is out of the build
-(milestone 4 started). Milestone 2 (HTTPS) is under way: steps 1 to 5, 7 and 8
-and most of 6 are done. The user's site list is recorded and replays to
-the emulator without crashes; what's left from it is in "Open bugs".
-Setting up a fresh machine is in
-`claude/test.md`; the AppleBridge test loop is under Testing below.
-Notes on finished work are in `claude/completed.md`.
+from milestone 3, HTML5 markup (read the HTML5 parsing way) and XHTML.
+Milestone 2 (HTTPS) is done but for its exit test. The JavaScript engine
+is out of the build (milestone 4 started). The user's site list is
+recorded and replays to the emulator without crashes; what's left from
+it is in "Open bugs". Setting up a machine and the test loop are in
+`claude/test.md`; notes on finished work are in `claude/completed.md`.
 
 Still open from milestone 1: the download disk-full alert has never been
 seen, as no test fills the disk. Not planned: ACCESSKEY, HTTP/2 and
@@ -84,34 +82,14 @@ RFC, broken in practice).
 
 ### 2. HTTPS
 
-elinks68k (nerdistmonk/elinks68k) already does this on the same machines,
-so we follow it.
-
-Steps 1 to 5 (BearSSL in the builds, trust anchors, the random pool, the
-netlib glue, the certificate error page) are done, and so is most of
-step 6 (the Mac side: entropy, seed file, emulator tests, times, Trusted
-Certificates folder), and so are steps 7 (session resumption) and 8
-(padlock, mixed content, secure cookies, SSL proxy); see
-`completed.md`. Rerun `network/ssl/mkroots.sh` every few months, as Mozilla adds and removes roots, and refresh
-`network/ssl/intermediates.pem` from CCADB when CAs add issuing CAs
-(Let's Encrypt and Google rotate theirs yearly). Left:
-
-6. Real sites: the user's list loads over HTTPS; Macintosh Garden
-   needed bundled intermediates (done). Open items are in "Open bugs".
-9. TLS 1.3 with picotls (below).
-
-- **Speed:** a full handshake takes about 20 s on the IIci and 5 s on
-  the Quadra 650 (`completed.md`, step 6). Step 7 (session resumption,
-  done) cut slashdot.org's handshakes on the IIci from 56 s to 30 s.
-- **Licence:** elinks68k's glue code is GPL and can't go into this NPL
-  source; write our own.
-- **TLS 1.3, once the above works:** picotls (MIT) for 1.3, with
-  BearSSL's primitives as its crypto (AES-GCM, ChaCha20-Poly1305,
-  SHA-256/384 for HKDF, X25519, P-256, ECDSA, X.509 chain checks). Try
-  1.3 first, fall back to BearSSL's TLS 1.2. Check that our BearSSL has
-  RSA-PSS, which TLS 1.3 requires. Rejected: Mbed TLS 3 (several times
-  larger, unproven on 68k), wolfSSL (GPL) and a home-made TLS 1.3 client
-  (unreviewed security code).
+Done but for the exit test: BearSSL TLS 1.2 under netlib, trust
+anchors and bundled intermediates, the certificate error page, session
+resumption, the padlock, mixed content and secure cookies (steps 1 to 8
+in `completed.md`). TLS 1.3 is left out (`unimplemented.md`). Upkeep:
+rerun `network/ssl/mkroots.sh` every few months, as Mozilla adds and
+removes roots, and refresh `network/ssl/intermediates.pem` from CCADB
+when CAs add issuing CAs (Let's Encrypt and Google rotate theirs
+yearly).
 
 **Exit test:** as elinks68k's: a test CA with servers for a good
 certificate, a wrong name, an expired one and a self-signed one (an OT
@@ -192,7 +170,7 @@ are sent over HTTPS only.
   windows yet (`FE_MakeGridWindow` is a stub), so IFRAME shows its
   fallback content.
 - Bookmarks menu.
-- `gophers://` once HTTPS is in.
+- `gophers://` (Gopher over TLS), now that HTTPS is in.
 - Hotline (1997 Mac chat and file servers, still run today, mostly
   Mobius, MIT): trackers and files only, after milestone 2. A new netlib
   protocol module like FTP's: `hotline://` logs in (guest or a
@@ -213,6 +191,11 @@ CSS1 and the cheap CSS 2.1 parts, including all four combinators, are
 done (see `completed.md`). What's left out on purpose, and why, is in
 `unimplemented.md`. A large sheet is slow on the IIci
 (Bootstrap 3's 146 KB takes 7.3 s to parse); left as is.
+
+Worth doing next (from the Dec 2026 web tech review; check what the CSS
+code already parses first): custom properties (`var()`), `max-width`,
+`rem`, `rgb()`/`rgba()`/`hsl()`, `:not()`. Approximate flexbox (a row
+as inline-blocks, a column as blocks) and grid (stacked blocks).
 
 ### 4. Working without JavaScript
 
@@ -243,90 +226,33 @@ test list.
 
 ## Testing
 
-- `claude/test.md`: emulator setup, build, run and debugging.
+- `claude/test.md`: emulator setup, build, run and debugging, the
+  AppleBridge test loop, recording and replaying real sites, and the
+  DNS test rig.
 - `claude/testpages/`: local pages for each feature, served to the emulator.
 - **The site test list** (the user's, Dec 2026): emaculation.com forum,
   macintoshgarden.org, youtube.com (only to check alien markup doesn't
   break anything), google.com, wikipedia.org, phoronix.com,
   slashdot.org, pcgamer.com, retrogametalk.com, emulation.gametechwiki.com,
-  ebay.com, plus the Wikipedia Terminator 2 article. Record them with
-  the netscorch-webtest workflow (`gh workflow run webtest.yml -R
-  nerdistmonk/netscorch-webtest -f url="URL ..."`; it also saves each
-  HTTPS page's certificate chain) and replay to the emulator with its
-  `replay.py REC.jsonl CADIR`, every recorded host in the guest's
-  `:System Folder:Hosts` (read at boot) and the replay CA in Trusted
-  Certificates. Cloudflare answers the runner with a JavaScript check
-  (403) for emaculation, gametechwiki and phoronix, so those recordings
-  are the check page.
-- Every fix is confirmed in the emulator before and after.
-- **DNS answers** can't be tested directly here: the sandbox intercepts
-  all UDP to port 53, and the guest has no internet. What worked: run
-  the emulator, test servers and AppleBridge in a private namespace
-  (`unshare --net --mount`, loopback up, `/etc/resolv.conf` bind-mounted
-  to `nameserver 127.0.0.1`), with `claude/tools/fakedns.py` on
-  127.0.0.1:5353 and a throwaway emulator build whose libslirp takes
-  its DNS port from `SLIRP_DNS_PORT` (`get_dns_addr_resolv_conf` in `slirp.c`; the change
-  wasn't kept). Run every command that talks to the bridge through
-  `nsenter`. The guest stops asking a DNS server that has failed it, so
-  test a new failure on a fresh boot.
-- **AppleBridge** (`LoetLuemmel/AppleBridge`, MIT; tried with 0.8d70): a
-  daemon in the guest that takes commands from a host server over slirp.
-  It reads files, lists folders and running apps, launches apps, takes
-  guest screenshots and shuts the Mac down cleanly, all without stopping
-  the emulator. It runs on a second system disk, so the plain one stays the
-  baseline; running alongside it is also a test that NetScorch shares the
-  machine. No AppleBridge code was changed. Setup:
-  - Copy the system disk to `system7-ab.img`, and make `prefs-iici-ab`
-    from `prefs-iici` with that disk plus a second line,
-    `disk AppleBridgeKit.dmg` (from the release page).
-  - Skip its `install_bridge.py`, which is written for a macOS host
-    (launchd, a Mac emulator). Clone the repo and start the server by
-    hand: `APPLEBRIDGE_HOST_IP=127.0.0.1 python3 host/host_server.py`
-    (daemon port 9000, control port 9001, both on loopback).
-  - Boot, open the AppleBridge Kit disk, run AppleBridgeInstaller,
-    Install, Restart. The kit's `IP=10.0.2.2` is already slirp's host
-    address; no network setup is needed in the guest.
-  - Send commands with `python3 host/send_command.py <VERB>` (e.g.
-    `MACSTATUS`, `LISTDIR:untitled:`, `READFILE:untitled:<file>`,
-    `PROCLIST`, `LAUNCH:untitled:NetScorch`, `SHUTDOWN`). For a PNG
-    screenshot, call `mcp.tools.mac_screenshot()` from the repo folder.
-  - The test loop (from the AppleBridge folder). For netlib work, run
-    `claude/hosttest/check.sh` first (see `claude/test.md`); it needs
-    no emulator.
-    1. `send_command.py QUIT:NSRC`, then `SHUTDOWN`; wait until the
-       emulator process has exited.
-    2. Install with `claude/tools/install.sh` (it copies the app onto
-       `system7-ab.img` and checks the image with `fsck.hfs`).
-    3. Boot with `DISPLAY=<the Xvfb display> basilisk68k --config
-       prefs-ab-fast` (no CPU limit; `prefs-iici-big`, an uncapped IIci
-       at 1366x768, for wide real pages, since some bugs show only
-       zoomed; `prefs-ab` or `prefs-iici-ab` only for timings). Poll
-       `LISTDIR:untitled:` until it answers (about 2 s after boot), then
-       send `LAUNCH:untitled:NetScorch`.
-    4. Drive it from Python with `claude/tools/ab.py`: `open_url(url)`
-       loads a URL (a Get URL Apple Event) and returns at "Document:
-       Done"; `goto(url)` types it into the address field instead.
-       Also `reload()`, `click(x, y)`, `shot(png)` and
-       `readfile("untitled:<file>")`. Use `runpages.py` for a batch of
-       pages. A page is checked once per session, so an edited test page
-       needs `reload()`. The other tools are listed in `claude/test.md`.
-  - If the daemon drops off, the server blames the network routing and
-    suggests another address. Ignore that here: so far it has meant a
-    guest app (NetScorch) was hogging the CPU.
+  ebay.com, plus the Wikipedia Terminator 2 article. They are recorded
+  and replayed to the emulator (`claude/test.md`, "Real sites").
+  Cloudflare answers the recorder with a JavaScript check (403) for
+  emaculation, gametechwiki and phoronix, so those recordings are the
+  check page.
 
 ## Risks
 
-- **HTTPS speed.** About 30 s per new connection on a IIci (elinks68k's
-  measurement). A page with images on several hosts multiplies that;
-  session resumption and connection reuse are essential (both in, step
-  7; a page's images on one host now pay for one full handshake).
-- **TLS 1.3-only servers** can't be reached until picotls is in
-  (milestone 2's last step). They are few today: in June 2025 Qualys SSL
-  Pulse had 75% of top sites offering 1.3, nearly all still taking 1.2.
+- **HTTPS speed.** A full handshake takes about 20 s on the IIci and
+  5 s on the Quadra 650. A page with images on several hosts multiplies
+  that; connection reuse and session resumption (a page's images on one
+  host pay for one full handshake) cut slashdot.org on the IIci from
+  56 s to 30 s.
+- **TLS 1.3-only servers** can't be reached (`unimplemented.md`). They
+  are few today: in June 2025 Qualys SSL Pulse had 75% of top sites
+  offering 1.3, nearly all still taking 1.2.
 - **Modern pages.** The goal is CSS1 plus a few CSS 2.1 parts (milestone
-  3, "CSS"); flexbox and grid only approximated (see "Web tech review"
-  under Open decisions). Pages built on them will look plain, and heavy
-  sites may be unusable. The site test list defines what must work.
+  3, "CSS"); flexbox and grid only approximated. Pages built on them
+  will look plain, and heavy sites may be unusable. The site test list defines what must work.
 - **Memory.** Large pages and images may not fit; we need a budget and
   graceful failure ("not enough memory" rather than a crash).
 - **The 1998 code.** Untried parts of the engine may need fixing as we
@@ -352,18 +278,10 @@ test list.
   IIci speed first; if slow, read it on the first HTTPS load. Raise or
   remove the Trusted Certificates folder's 64-certificate cap too. Goal:
   the browser shouldn't need a developer to keep HTTPS working.
-- **Web tech review (Dec 2026)**, with the user:
-  - *RSS/Atom (idea, after 1.0):* render feeds as a page of headlines,
-    which makes news sites usable on a 68030.
-  - *HTTP/2 and HTTP/3:* skip (see `unimplemented.md`). Connection
-    reuse and TLS session resumption (step 7) get most of the benefit.
-  - *Markdown:* idea: a small Markdown to HTML converter for READMEs.
-  - *CSS past 1.x:* worth doing: width media queries, custom properties
-    (`var()`), `max-width`, `rem`, `rgb()`/`rgba()`/`hsl()`, `:not()`
-    (unimplemented.md says `>`, `+`, `~` and attribute selectors work).
-    Approximate flexbox (row as inline-blocks, column as blocks) and
-    grid (stacked blocks). The skipped ones are in `unimplemented.md`.
-    Check what the CSS code already parses first.
+- **Ideas from the web tech review (Dec 2026)**, with the user, for
+  after 1.0: render RSS/Atom feeds as a page of headlines (makes news
+  sites usable on a 68030); a small Markdown to HTML converter for
+  READMEs.
 
 ## Open bugs (real sites, December 2026)
 
@@ -378,22 +296,22 @@ Confirm each bug before fixing.
   (Macintosh; I; 68K)` (`browser.c` ~2675); the image Accept header
   also has no `*/*` (`mkhttp.c` ~1491). Check the status the image
   requests get in the emulator.
-- **No PNG or SVG** (milestone 3): most broken-image icons on real
-  sites are PNGs.
-- **UTF-8 text shows as Mac Roman pairs** ("×" as "√ó"; Wikipedia's
-  language list): milestone 3's UTF-8 plan.
+- From milestone 3: no PNG (most broken-image icons on real sites),
+  and UTF-8 text as Mac Roman pairs ("×" as "√ó" in Wikipedia's language
+  list).
 - **Form fields ignore CSS `width` and `height`** (`layform.c` uses
   `size` only); Google's field is 496px wide by CSS but drawn at
   `size=57`. Test page `gform.html`, case 3.
-- Waiting on the user: an alert for a missing (404) image, an arrow-key
-  quirk, and how Bing looks.
+- Waiting on the user: an alert for a missing (404) image. Bing isn't
+  checked yet (it needs a recording).
 
 ## How to work on it
 
 - Our code is in `cmd/macfe68k`. Fix Netscape's code in place where it
   can be fixed; replace a part outright when its 1998 design can't do the
   job (as with CSS).
-- Confirm a bug in the emulator before fixing it (`claude/test.md`).
+- Confirm a bug before fixing it, and the fix after: on the host
+  harness for netlib, in the emulator for the rest (`claude/test.md`).
 - Keep tests short: host harness first, the uncapped Quadra next, the
   speed-limited settings only for timings the user asked for (see "Keep
   tests short" in `claude/test.md`).

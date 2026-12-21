@@ -91,6 +91,22 @@ left out:
   doesn't have. Reusing connections and TLS sessions gets most of the
   gain.
 
+- **TLS 1.3** (RFC 8446): NetScorch speaks TLS 1.2 (BearSSL), which
+  nearly every server still accepts (Qualys SSL Pulse, June 2025: 75%
+  of top sites offer 1.3, nearly all still take 1.2). On a 68k Mac 1.3
+  wouldn't speed up a first connection: the time goes on the same key
+  agreement and certificate checks, and it saves one round trip. It
+  would slow down reconnecting: 1.2 resumes a session with no
+  public-key maths (slashdot.org on the IIci went from 56 s to 30 s),
+  while 1.3 servers mostly want a fresh key exchange even when
+  resuming. It would also add a second TLS library to the app. If
+  1.3-only sites become common, the plan was picotls (MIT) over
+  BearSSL's primitives (AES-GCM, ChaCha20-Poly1305, SHA-256/384,
+  X25519, P-256, ECDSA, X.509 checks; check that BearSSL has RSA-PSS),
+  tried only when a server refuses 1.2. Rejected: Mbed TLS 3 (several
+  times larger, unproven on 68k), wolfSSL (GPL) and a home-made client
+  (unreviewed security code).
+
 - **XML parsing of web pages and XSLT**: XHTML is read by the lenient
   HTML parser, as browsers do for `text/html`, so a page with one XML
   error still shows instead of blanking. XSLT (XML transformed into a
