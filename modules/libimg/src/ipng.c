@@ -7,7 +7,11 @@
  * or a tRNS chunk, and handed to il_emit_row like a JPEG's rows; RGBA
  * rows set the image's interleaved-alpha flag, and il_emit_row makes the
  * mask from the alpha (see scale.c). An interlaced image is assembled in
- * a buffer of the whole image, each pass drawn blocky over the last.
+ * a buffer, each pass drawn blocky over the last. Shown smaller (opened
+ * on its own, or sized by the page), the buffer keeps only the pixels
+ * il_emit_row samples, the last source row of each output row and the
+ * columns il_scale_RGB_row picks, so a 4000x3000 image opened on its own
+ * needs 3 MB, not 46.
  * gAMA, sRGB, iCCP and cHRM are ignored, as are the ancillary chunks
  * libpng isn't built to read (see modules/libpng/VENDOR.txt).
  */
@@ -21,8 +25,10 @@ typedef struct ipng_struct {
     png_structp png;
     png_infop info;
     uint8 *rowbuf;          /* il_emit_row's row, which it changes */
-    uint8 *image;           /* the whole image, if interlaced */
+    uint8 *image;           /* if interlaced, the pixels kept, by row */
     size_t rowbytes;
+    size_t channels;
+    uint32 cols, lines;     /* columns and rows kept in image */
     int status;             /* libimg error to return, if not lossage */
     PRBool rows;            /* any rows drawn */
     PRBool done;            /* finished, or stopped by bad data */
@@ -70,6 +76,7 @@ ipng_info(png_structp png, png_infop info)
     if (channels != 3 && channels != 4)
         png_error(png, "unexpected channels");
     ps->rowbytes = (size_t)width * channels;
+    ps->channels = channels;
 
     ic->src_header->width = width;
     ic->src_header->height = height;
@@ -80,14 +87,41 @@ ipng_info(png_structp png, png_infop info)
     }
     il_setup_color_space_converter(ic);
 
-    if (!(ps->rowbuf = (uint8 *)XP_ALLOC(ps->rowbytes)))
+    /* Plain calloc: host DEBUG builds' XP_CALLOC asserts on anything over
+       Win16's 64 KB. Sizes are at most 8000 (PNG_USER_*_MAX and
+       MAX_IMAGE_*), so these can't overflow. */
+    if (!(ps->rowbuf = (uint8 *)calloc(1, ps->rowbytes)))
         png_error(png, "no memory");
-    /* width and height are at most 8000 (PNG_USER_*_MAX), so this can't
-       overflow. Plain calloc: host DEBUG builds' XP_CALLOC asserts on
-       anything over Win16's 64 KB. */
-    if (interlace != PNG_INTERLACE_NONE &&
-        !(ps->image = (uint8 *)calloc(height, ps->rowbytes)))
-        png_error(png, "no memory");
+    if (interlace != PNG_INTERLACE_NONE) {
+        NI_PixmapHeader *img = &ic->image->header;
+
+        ps->cols = img->width < width ? img->width : width;
+        ps->lines = img->height < height ? img->height : height;
+        if (!(ps->image = (uint8 *)calloc(ps->lines, ps->cols * channels)))
+            png_error(png, "no memory");
+    }
+}
+
+/* Copy the kept columns between a whole row and a row of image: the
+   ones il_scale_RGB_row and il_alpha_mask read, by the same steps. */
+static void
+ipng_kept_columns(ipng_struct *ps, uint8 *whole, uint8 *kept, PRBool out)
+{
+    uint32 width = ps->ic->src_header->width, n = 0, i;
+    size_t c = ps->channels;
+
+    for (i = 0; i < ps->cols; i++) {
+        if (out)
+            XP_MEMCPY(kept, whole, c);
+        else
+            XP_MEMCPY(whole, kept, c);
+        kept += c;
+        n += width;
+        while (n >= ps->cols) {
+            whole += c;
+            n -= ps->cols;
+        }
+    }
 }
 
 static void PNGCBAPI
@@ -96,17 +130,37 @@ ipng_row(png_structp png, png_bytep new_row, png_uint_32 row, int pass)
     ipng_struct *ps = (ipng_struct *)png_get_progressive_ptr(png);
     uint8 *src = new_row;
 
+    uint32 height = ps->ic->src_header->height;
+
     (void)pass;
-    if (!new_row || row >= ps->ic->src_header->height)
+    if (!new_row || row >= height)
         return;
+    ps->rows = PR_TRUE;
     if (ps->image) {
-        src = ps->image + (size_t)row * ps->rowbytes;
-        png_progressive_combine_row(png, src, new_row);
+        uint32 line = row;
+
+        if (ps->lines < height) {
+            /* Only the last source row of an output row is drawn (see
+               il_emit_row), so only that one is kept. */
+            line = (uint32)((uint32)row * ps->lines / height);
+            if (row + 1 < height &&
+                (uint32)((uint32)(row + 1) * ps->lines / height) == line)
+                return;
+        }
+        src = ps->image + (size_t)line * ps->cols * ps->channels;
+        if (ps->cols == ps->ic->src_header->width) {
+            png_progressive_combine_row(png, src, new_row);
+        } else {
+            ipng_kept_columns(ps, ps->rowbuf, src, PR_FALSE);
+            png_progressive_combine_row(png, ps->rowbuf, new_row);
+            ipng_kept_columns(ps, ps->rowbuf, src, PR_TRUE);
+            src = ps->rowbuf;
+        }
     }
-    XP_MEMCPY(ps->rowbuf, src, ps->rowbytes);
+    if (src != ps->rowbuf)
+        XP_MEMCPY(ps->rowbuf, src, ps->rowbytes);
     il_emit_row(ps->ic, NULL, ps->rowbuf, 0,
                 (int)ps->ic->src_header->width, (int)row, 1, ilErase, 0);
-    ps->rows = PR_TRUE;
 }
 
 static void PNGCBAPI
@@ -188,10 +242,8 @@ il_png_abort(il_container *ic)
     if (!ps)
         return;
     png_destroy_read_struct(&ps->png, &ps->info, NULL);
-    if (ps->rowbuf)
-        XP_FREE(ps->rowbuf);
-    if (ps->image)
-        XP_FREE(ps->image);
+    free(ps->rowbuf);
+    free(ps->image);
     XP_FREE(ps);
     ic->ds = NULL;
 }

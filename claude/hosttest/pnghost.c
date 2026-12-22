@@ -5,7 +5,10 @@
  * over; all four must give the same image. Prints, per file, the size,
  * whether it has alpha and a CRC-32 of the image (RGBA, opaque if no
  * alpha), or the error; check.sh compares that with pngexpected.txt.
- *   pnghost file.png ...
+ * With -s, the image is shown at WxH (as when a page sizes it, or it is
+ * opened on its own), each row and column picked as scale.c picks them,
+ * and the CRC is of that.
+ *   pnghost [-s WxH] file.png ...
  */
 #include "if.h"
 #include "merrors.h"
@@ -18,6 +21,7 @@
 int il_debug;                   /* for ILTRACE */
 static uint8 *canvas;           /* RGBA, what il_emit_row was given */
 static uint32 rows;
+static unsigned show_w, show_h; /* -s, else 0 */
 
 void
 XP_Trace(const char *fmt, ...)
@@ -32,6 +36,12 @@ il_size(il_container *ic)
 
     if (w == 0 || h == 0 || w > MAX_IMAGE_WIDTH || h > MAX_IMAGE_HEIGHT)
         return MK_IMAGE_LOSSAGE;
+    if (show_w) {
+        w = show_w;
+        h = show_h;
+    }
+    ic->image->header.width = w;
+    ic->image->header.height = h;
     free(canvas);
     canvas = calloc((size_t)w * h, 4);
     return canvas ? 0 : MK_IMAGE_LOSSAGE;
@@ -49,8 +59,9 @@ il_emit_row(il_container *ic, uint8 *cbuf, uint8 *rgbbuf, int x, int len,
             int row, int dup, il_draw_mode mode, int pass)
 {
     int alpha = ic->image->header.is_interleaved_alpha;
-    uint8 *out = canvas + ((size_t)row * ic->src_header->width + x) * 4;
-    int i;
+    uint32 sw = ic->src_header->width, sh = ic->src_header->height;
+    uint32 dw = ic->image->header.width, dh = ic->image->header.height;
+    uint32 d0, d1, d, j;
 
     (void)mode;
     (void)pass;
@@ -61,14 +72,25 @@ il_emit_row(il_container *ic, uint8 *cbuf, uint8 *rgbbuf, int x, int len,
                row, x, len, dup);
         exit(1);
     }
-    for (i = 0; i < len; i++, out += 4) {
-        out[0] = *rgbbuf++;
-        out[1] = *rgbbuf++;
-        out[2] = *rgbbuf++;
-        out[3] = alpha ? *rgbbuf++ : 0xff;
-    }
+    /* As scale.c: a source row is drawn over output rows d0 to d1 - 1;
+       one sharing its output row with the next isn't drawn, unless it is
+       the last. Output column j is source column j * sw / dw. */
+    d0 = (uint32)row * dh / sh;
+    d1 = (uint32)(row + 1) * dh / sh;
+    if (d0 == d1 && (uint32)row == sh - 1)
+        d1 = d0 + 1;
+    for (d = d0; d < d1 && d < dh; d++)
+        for (j = 0; j < dw; j++) {
+            uint8 *o = canvas + ((size_t)d * dw + j) * 4;
+            uint8 *p = rgbbuf + (size_t)j * sw / dw * (alpha ? 4 : 3);
+
+            o[0] = p[0];
+            o[1] = p[1];
+            o[2] = p[2];
+            o[3] = alpha ? p[3] : 0xff;
+        }
     /* The real il_emit_row rewrites the row in place. */
-    memset(rgbbuf - (alpha ? 4 : 3) * len, 0x5a, (size_t)(alpha ? 4 : 3) * len);
+    memset(rgbbuf, 0x5a, (size_t)(alpha ? 4 : 3) * len);
     rows++;
 }
 
@@ -139,7 +161,8 @@ decode(const uint8 *buf, long len, long step, char *out, size_t outlen)
     snprintf(out, outlen, "%lux%lu %s crc %08lx%s",
              (unsigned long)src.width, (unsigned long)src.height,
              image.header.is_interleaved_alpha ? "rgba" : "rgb",
-             crc32(0, canvas, (uInt)(src.width * src.height * 4)),
+             crc32(0, canvas, (uInt)(image.header.width *
+                                     image.header.height * 4)),
              rows ? "" : " no rows");
 }
 
@@ -147,9 +170,17 @@ int
 main(int argc, char **argv)
 {
     static const long steps[] = { 1, 7, 4096 };
-    int i, fail = 0;
+    int i = 1, fail = 0;
 
-    for (i = 1; i < argc; i++) {
+    if (argc > 2 && !strcmp(argv[1], "-s")) {
+        if (sscanf(argv[2], "%ux%u", &show_w, &show_h) != 2 || !show_w ||
+            !show_h) {
+            printf("bad -s %s\n", argv[2]);
+            return 2;
+        }
+        i = 3;
+    }
+    for (; i < argc; i++) {
         FILE *f = fopen(argv[i], "rb");
         const char *name = strrchr(argv[i], '/');
         char first[200], other[200];

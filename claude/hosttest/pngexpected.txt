@@ -196,3 +196,33 @@ huge_sTER_chunk.png: no image
 huge_tEXt_chunk.png: no image
 huge_tIME_chunk.png: no image
 huge_zTXt_chunk.png: no image
+13x9 bas?0g01.png: 32x32 rgb crc a730489a
+13x9 bas?0g02.png: 32x32 rgb crc 33893381
+13x9 bas?0g04.png: 32x32 rgb crc af9e63b3
+13x9 bas?0g08.png: 32x32 rgb crc f74ab953
+13x9 bas?0g16.png: 32x32 rgb crc d749d415
+13x9 bas?2c08.png: 32x32 rgb crc e83774fa
+13x9 bas?2c16.png: 32x32 rgb crc 4bba99f9
+13x9 bas?3p01.png: 32x32 rgb crc 918f17c3
+13x9 bas?3p02.png: 32x32 rgb crc f50f6591
+13x9 bas?3p04.png: 32x32 rgb crc 7a1b1958
+13x9 bas?3p08.png: 32x32 rgb crc ea783b55
+13x9 bas?4a08.png: 32x32 rgba crc 5b07fd3b
+13x9 bas?4a16.png: 32x32 rgba crc c987989c
+13x9 bas?6a08.png: 32x32 rgba crc e5150f34
+13x9 bas?6a16.png: 32x32 rgba crc 5c8354e8
+50x40 bas?0g01.png: 32x32 rgb crc 28047f3a
+50x40 bas?0g02.png: 32x32 rgb crc 71e07172
+50x40 bas?0g04.png: 32x32 rgb crc 98670300
+50x40 bas?0g08.png: 32x32 rgb crc f45a5606
+50x40 bas?0g16.png: 32x32 rgb crc 321160bb
+50x40 bas?2c08.png: 32x32 rgb crc 78ca3c57
+50x40 bas?2c16.png: 32x32 rgb crc 2784b643
+50x40 bas?3p01.png: 32x32 rgb crc 93805a1a
+50x40 bas?3p02.png: 32x32 rgb crc 5a2464e5
+50x40 bas?3p04.png: 32x32 rgb crc 78384ecf
+50x40 bas?3p08.png: 32x32 rgb crc 2a424219
+50x40 bas?4a08.png: 32x32 rgba crc e72f56a6
+50x40 bas?4a16.png: 32x32 rgba crc a09e8e39
+50x40 bas?6a08.png: 32x32 rgba crc 9e403b49
+50x40 bas?6a16.png: 32x32 rgba crc 47de4304

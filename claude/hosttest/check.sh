@@ -4,8 +4,8 @@
 # csshost over csscases.txt and compares that with cssexpected.txt; and
 # runs randhost, which checks the TLS random pool, and charhost, which
 # checks the conversion of page text to Mac Roman; and runs pnghost over
-# png/ and gifhost over gif/ and compares those with pngexpected.txt and
-# gifexpected.txt.
+# png/ (also scaled) and gifhost over gif/ and compares those with
+# pngexpected.txt and gifexpected.txt.
 #   claude/hosttest/check.sh          check
 #   claude/hosttest/check.sh -u       rewrite the expected files from this run
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
@@ -52,6 +52,17 @@ fi
 
 (cd "$H/png" && "$BUILD/pnghost" pngsuite/*.png crashers/*.png) >"$T/pnggot" 2>&1 ||
 	echo "pnghost exited $?" >>"$T/pnggot"
+# Shown smaller and larger (ipng.c then keeps only the sampled pixels of an
+# interlaced image): each interlaced basi* must come out as its basn* twin.
+for s in 13x9 50x40; do
+	for k in i n; do
+		(cd "$H/png/pngsuite" && "$BUILD/pnghost" -s $s bas$k*.png) 2>&1 |
+			sed "s/^bas$k/$s bas?/" >"$T/png$k"
+	done
+	cat "$T/pngn" >>"$T/pnggot"
+	cmp -s "$T/pngi" "$T/pngn" ||
+		echo "pnghost -s $s: interlaced and plain differ" >>"$T/pnggot"
+done
 if [ "$1" = -u ]; then
 	cp "$T/pnggot" "$H/pngexpected.txt"
 elif diff -u "$H/pngexpected.txt" "$T/pnggot"; then
@@ -114,7 +125,7 @@ tr '\n' '\r' <"$C/ca.crt" >"$C/ca-cr.crt"
 	"$BUILD/nethost" -t 20 -c ta3 -a certs/rsa.pem "https://localhost:$TLS2/long.html"
 	"$BUILD/nethost" -t 20 -c ta4 -a certs/rsa.key "https://localhost:$TLS1/long.html") >>"$T/out" 2>&1
 set -e
-sed -e 's/ secs=[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|{S2}|g" -e "s|localhost:$TLS3|{S3}|g" -e "s|localhost:$TLS4|{S4}|g" -e "s|localhost:$PORT|{H}|g" -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
+sed -e 's/ secs=-\{0,1\}[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|{S2}|g" -e "s|localhost:$TLS3|{S3}|g" -e "s|localhost:$TLS4|{S4}|g" -e "s|localhost:$PORT|{H}|g" -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
 	"$T/out" >"$T/got"
 
 if [ "$1" = -u ]; then

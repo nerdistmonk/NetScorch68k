@@ -2919,3 +2919,23 @@ All in `mkaccess.c`, `net_IntSetCookieString` unless said.
   domain sharing and refusals, host-only public suffix, IP hosts,
   Max-Age and Expires deletion, the 4096-byte limit, 25 cookies on one
   host. Bodies checked by hand with `nethost -o`.
+
+### Interlaced PNGs opened on their own (Dec 2026)
+
+An interlaced PNG is assembled over its seven passes, so `ipng.c` kept a
+buffer of the whole image: 46 MiB for a 4000x3000 one with alpha, which
+failed to a broken-image icon when opened on its own. Now the buffer keeps
+only the pixels `il_emit_row` will use at the size shown: the last source
+row of each output row (the others are dropped by `il_emit_row` anyway)
+and the columns `il_scale_RGB_row` and `il_alpha_mask` pick, by the same
+Bresenham steps. Each row is expanded into the row buffer, combined with
+the pass, and the kept columns saved back. Shown at full size, nothing
+changes. A 4000x3000 image now needs 3 MiB.
+
+Tested: `pnghost -s WxH` scales like `scale.c`, and `check.sh` runs the
+pngsuite `basi*` files and their `basn*` twins at 13x9 and 50x40 and
+fails if they differ (it does with the column copy deliberately broken).
+On the host the interlaced and plain 4000x3000 images give the same CRC
+at full size and at 1024x768, peaking at 11 MB instead of 93. In the
+emulator the interlaced one opened on its own now shows (about 16 s)
+instead of a broken-image icon.

@@ -96,16 +96,20 @@ as Mozilla adds and removes roots, and refresh
   (`INTL_Relayout` is a stub); `<meta charset>` found by the parser
   (rather than the prescan) isn't reported to libi18n.
 - PNG gaps (PNG itself is done):
-  - An interlaced PNG opened on its own is kept whole at full size
-    (`ipng.c`), so a 4000x3000 one with alpha needs about 46 MiB and
-    should fail to a broken-image icon (not yet tried). Keep only the pixels the 1024x768 view
-    samples, as the progressive JPEG fix does.
   - libpng refuses images over 8000 pixels either way
     (`modules/libpng/ns68k.dfa`). A non-interlaced PNG needs only a row,
     so the limit could be raised for opening images on their own.
   - Time the decode of a large PNG on the IIci (`prefs-iici-ab`) against
     a JPEG of the same size; if it is much slower, look at libpng's
     filter code first.
+  - A 4000x3000 PNG decoded after two others of that size (the third
+    decode of the session, network or cache) goes wrong from source row
+    442: 16-bit pairs of libpng's output are off by 0xFF (0x5200 becomes
+    0x53FF), and the Up filter carries the error down as vertical lines,
+    then garbage. Same input bytes and no stray writes to libpng's or
+    zlib's memory (checked between chunks and around il_emit_row), so
+    suspect a lost carry: the emulator's CPU core, or interrupt-time code
+    not restoring flags. Being checked at IIci speed.
 - WebP images, if worth it. HTTP Archive's 2024 Web Almanac
   (Media chapter) puts WebP at 12% of image requests (JPEG 32.4%, PNG
   28.4%, GIF 16.8%, SVG 6.4%, AVIF about 1%), but its crawler is Chrome,
