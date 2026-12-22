@@ -822,8 +822,8 @@ are white here). Run them in the ASan build (`/tmp/nhasan`, under nethost's
 **The source**
 - There is no `lib/libnet`; networking is `network/main`, `network/cache`,
   `network/protocol/*` and `network/cnvts`.
-- The JavaScript engine (`js/src`, `lib/libmocha`, `modules/libhook`)
-  isn't built. `cmd/macfe68k/nojs.c` (the `LM_`, `ET_` and `HK_`
+- The JavaScript engine has been removed (only headers remain in
+  `js/src` and `modules/libhook`). `cmd/macfe68k/nojs.c` (the `LM_`, `ET_` and `HK_`
   entry points) and `network/main/mknojs.c` (PAC and the cookie filter)
   stand in for it; the host harness uses the same.
 - Prefs files and the default prefs scripts are read by a small parser

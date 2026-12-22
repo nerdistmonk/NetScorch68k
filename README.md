@@ -51,6 +51,24 @@ This produces `build/NetScorch.bin`, a MacBinary application. It needs System 7.
 or later with Open Transport and a 12 MB memory partition (16 MB
 preferred), so a Mac with at least 16 MB of RAM.
 
+## Where everything is
+
+The folder layout is Netscape's.
+
+| Folder | What's in it |
+|---|---|
+| `cmd/macfe68k` | The Mac app: windows, menus, drawing, preferences, bookmarks |
+| `cmd/stubfe` | Netscape's blank front end, for features NetScorch lacks |
+| `lib` | Parsing (`libparse`), CSS (`libstyle`), page layout (`layout`), layers, character sets |
+| `network` | HTTP, FTP, Gopher, file, cache, cookies and TLS |
+| `modules` | Image and preference code, and the zlib, libpng and BearSSL libraries |
+| `jpeg`, `dbm` | JPEG decoder and the database behind the cache and cookies |
+| `nsprpub` | Netscape's portability layer |
+| `include` | Shared headers |
+| `js`, `sun-java` | Headers the engine still expects; there is no JavaScript or Java |
+| `prototype` | The latest built app |
+| `claude` | Plan, notes, tests and tools |
+
 ## Licence
 
 Netscape Public License 1.0; see `LICENSE` and `LEGAL`.

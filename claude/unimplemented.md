@@ -56,9 +56,9 @@ left out:
   elinks68k tried QuickJS with libdom and took 233 s for one scripted
   page, asking for 32 MB. Sites that work without scripts (Wikipedia,
   news sites) work better with none than with half-run ones, and
-  scripts would cost memory, crashes and security risk. The engine
-  (`js/src`, `lib/libmocha`, `modules/libhook`) stays in the tree but
-  isn't built; `NOSCRIPT` content shows instead. Two features that ran
+  scripts would cost memory, crashes and security risk. The engine has
+  been removed (some headers remain); `NOSCRIPT` content shows instead.
+  Two features that ran
   on it go with it:
   - **Proxy auto-config (PAC)**: a `.pac` file is a JavaScript
     function. Only manual proxies work (`network.proxy.type` 1).

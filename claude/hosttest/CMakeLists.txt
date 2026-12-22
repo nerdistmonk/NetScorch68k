@@ -38,7 +38,7 @@ set(INC ${H}/include ${S}/cmd/macfe68k ${S}/include
 	${S}/modules/libimg/public ${S}/modules/libfont/src ${S}/modules/libfont/jmcgen/include
 	${S}/modules/rdf/include ${S}/modules/security/freenav ${S}/dbm/include
 	${S}/sun-java/stubs/include ${S}/js/src ${S}/lib/layout ${S}/lib/libparse
-	${S}/lib/libstyle ${S}/lib/libmocha ${S}/lib/liblayer/include
+	${S}/lib/libstyle ${S}/lib/liblayer/include
 	${S}/lib/htmldlgs ${S}/lib/libi18n ${S}/jpeg)
 
 set(NET_SRC)
@@ -56,11 +56,6 @@ list(APPEND NET_SRC ${S}/network/ssl/tlsio.c ${S}/network/ssl/tlspage.c
 # mkinit.c is the Unix front end's converter setup; nethost.c does the Mac
 # one instead.
 list(REMOVE_ITEM NET_SRC ${S}/network/main/mkinit.c)
-# Netscape's 1998 site crawler: nothing calls it.
-list(FILTER NET_SRC EXCLUDE REGEX "/network/main/(crawler|pagescan|robotxt|htmparse)\\.c$")
-# Proxy auto-config and cookie filter scripts need JavaScript, which
-# NetScorch doesn't have; mknojs.c stands in for them.
-list(FILTER NET_SRC EXCLUDE REGEX "/network/main/(jscookie|mkautocf|jsautocf)\\.c$")
 file(GLOB DS_SRC ${S}/nsprpub/lib/ds/*.c ${S}/nsprpub/lib/libc/src/*.c)
 # plevent.c needs NSPR internals (event queues); netlib doesn't use it.
 list(REMOVE_ITEM DS_SRC ${S}/nsprpub/lib/ds/plevent.c)

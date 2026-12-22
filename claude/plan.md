@@ -42,7 +42,7 @@ plugins. JavaScript is never planned (`unimplemented.md`).
   from a Mac front end.
 - **Netscape's engine**, used as is where possible: parser, layout, style,
   netlib (HTTP, cache, cookies), the image library, prefs. Netscape's
-  JavaScript (`js/src`, `lib/libmocha`, `modules/libhook`) isn't built
+  JavaScript engine has been removed
   (561 KB off the app): `cmd/macfe68k/nojs.c` and
   `network/main/mknojs.c` stand in for its entry points, doing what
   Netscape did with JavaScript off, and `prefapi.c` reads the prefs

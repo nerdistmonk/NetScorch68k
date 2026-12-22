@@ -37,12 +37,12 @@ set(OLDC -m68020 -msoft-float -O2 -fno-strict-aliasing ${WARN} -std=gnu89 -DXP_M
 
 set(INC ${FE} ${FE}/compat ${S}/include ${S}/lib/mac/NSStdLib/include
 	${S}/lib/mac/MacMemoryAllocator/include ${S}/lib/mac/MacMemoryAllocator/src
-	${S}/sun-java/stubs/include ${S}/jpeg ${S}/js/src ${S}/js/jsj ${S}/dbm/include
+	${S}/sun-java/stubs/include ${S}/jpeg ${S}/js/src ${S}/dbm/include
 	${S}/nsprpub/pr/include ${S}/nsprpub/pr/include/md ${S}/nsprpub/pr/include/private
 	${S}/nsprpub/pr/include/obsolete ${S}/nsprpub/pr/src ${S}/nsprpub/pr/src/md/mac
 	${S}/nsprpub/lib/ds ${S}/nsprpub/lib/libc/include ${S}/nsprpub/lib/msgc/include
 	${S}/cmd/macfe/include ${S}/cmd/macfe/utility
-	${S}/lib/layout ${S}/lib/libparse ${S}/lib/libstyle ${S}/lib/libmocha
+	${S}/lib/layout ${S}/lib/libparse ${S}/lib/libstyle
 	${S}/lib/htmldlgs ${S}/lib/liblayer/include ${S}/lib/liblayer/src
 	${S}/modules/libimg/public ${S}/modules/libimg/src ${S}/modules/libpref/public
 	${S}/modules/libpref/src ${S}/modules/libutil/public ${S}/modules/libhook/public
@@ -88,8 +88,7 @@ target_compile_options(bearssl PRIVATE -m68020 -msoft-float -O2 -std=gnu99 ${WAR
 target_compile_definitions(bearssl PRIVATE BR_USE_UNIX_TIME=0)
 
 # The browser engine: parser, layout, style, network, images, prefs. There
-# is no JavaScript: js/src, lib/libmocha and modules/libhook aren't built,
-# and nojs.c and mknojs.c stand in for what the rest of the engine called.
+# is no JavaScript: nojs.c and mknojs.c stand in for what the engine calls.
 set(ENGINE_DIRS cmd/stubfe dbm/src jpeg lib/htmldlgs lib/layout lib/libi18n
 	lib/liblayer/src lib/libmisc lib/libparse lib/libstyle
 	lib/mac/Misc lib/xp modules/libimg/src modules/libpref/src
@@ -100,16 +99,6 @@ foreach(d ${ENGINE_DIRS})
 	file(GLOB F ${S}/${d}/*.c)
 	list(APPEND ENGINE_SRC ${F})
 endforeach()
-# Netscape's 1998 site crawler, the LDAP address-book prefs, the 2.0
-# hotlist (superseded by bkmks.c), the about:document page-info
-# writer, the mail-compose word wrapper and the SSL status strings:
-# nothing calls them.
-list(FILTER ENGINE_SRC EXCLUDE REGEX "/network/main/(crawler|pagescan|robotxt|htmparse)\\.c$")
-list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/libmisc/(dirprefs|hotlist|bkmutils)\\.c$")
-list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/layout/layinfo\\.c$")
-list(FILTER ENGINE_SRC EXCLUDE REGEX "/lib/xp/(xp_wrap|xp_sec)\\.c$")
-# Proxy auto-config and cookie filter scripts, which need JavaScript.
-list(FILTER ENGINE_SRC EXCLUDE REGEX "/network/main/(jscookie|mkautocf|jsautocf)\\.c$")
 add_library(engine STATIC ${ENGINE_SRC}
 	${FE}/fe68k.c ${FE}/fedlgs68k.c ${FE}/fetimer68k.c ${FE}/malloc68k.c ${FE}/nojs.c
 	${FE}/posix68k.c ${FE}/prefs68k.c ${FE}/psimgcb68k.c ${FE}/qdfe.c ${FE}/rand68k.c ${FE}/trust68k.c ${FE}/qdimg.c ${FE}/stubfe_extra.c
