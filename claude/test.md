@@ -276,6 +276,11 @@ a new one somewhere else nearby.
 - `autosize.html`: images with CSS `height:auto`, `width:auto` and
   `height:inherit` (keywords, not lengths). Each must be a full 150x150
   square, not squashed to a line.
+- `formsize.html`: CSS `width`/`height` on text fields, a submit, a
+  pop-up and a textarea (pixels and a percentage), each as wide as the
+  red bar above it, text centred in the tall ones; a field in a 300px
+  DIV and one with `width:auto` keep their SIZE; text stays on the line
+  around a sized field. `gform.html` case 2 is 496 wide (Google's).
 - `refresh.html`: DuckDuckGo's no-script META refresh (quoted URL,
   body hidden). It must go straight to `refresh2.html?from=noscript`
   (PASS), and Back must skip `refresh.html`. `refresh3.html`: a META

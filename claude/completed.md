@@ -2862,3 +2862,28 @@ in attribute values.
 - Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
   pass. In the emulator `autosize.html`, `linkimg.html` and the
   Wikipedia Terminator 2 replay show full-size pictures.
+
+### CSS width and height on form controls (Dec 2026)
+
+- Controls took their size only from SIZE, COLS and ROWS: Google's
+  search field (`width:496px`) was drawn at `size=57`.
+- Layout (`lo_form_css_size`, `layform.c`) reads the control's own CSS
+  width and height when its element is made: text and password fields,
+  submit/reset/button inputs, SELECT and TEXTAREA. They are the whole
+  drawn box (no `box-sizing`; controls draw no CSS padding). Pixel sizes
+  are kept, a percentage width is resolved against the line when the
+  control is placed (`lo_form_apply_css_size`; skipped in a table cell's
+  measuring pass), and keywords such as `auto` change nothing
+  (`LO_SSNumberIsKeyword`, now shared with images).
+- A single-line control keeps its text centred in a taller box: its
+  baseline moves down by half the extra height, in layout and in the
+  front end alike (`form_rect`, `field_inner`, `draw_field`), so the
+  text, TextEdit and caret line up.
+- `lo_SetStyleSheetBoxProperties` no longer narrows the line's margins
+  to an INPUT, SELECT or TEXTAREA's width (as for images): a 50% field
+  came out at 25%, and text after a sized field would wrap.
+- Not yet: `<BUTTON>` elements (made at the end tag, style gone).
+- Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
+  pass. In the emulator `formsize.html` (typing in the tall and 50%
+  fields; a click low in the tall Go button submits), `gform.html`,
+  `ddgchallenge.html` and `hiddenctl.html`.

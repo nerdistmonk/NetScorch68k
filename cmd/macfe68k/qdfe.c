@@ -1361,11 +1361,12 @@ static void qdfe_GetFormElementInfo(MWContext *cx, LO_FormElementStruct *fe)
 	fe->baseline = b.base;
 }
 
-/* How draw_field shows its text. A file field holds the chosen file's
+/* How draw_field shows its text, on the baseline base pixels below the
+ * top of r (-1: just inside the frame). A file field holds the chosen file's
  * path and shows only its name. */
 enum { FIELD_PLAIN, FIELD_PASSWORD, FIELD_FILE };
 
-static void draw_field(const Rect *r, PA_Block text, int mode,
+static void draw_field(const Rect *r, short base, PA_Block text, int mode,
 		       int disabled)
 {
 	FontInfo fi;
@@ -1385,7 +1386,8 @@ static void draw_field(const Rect *r, PA_Block text, int mode,
 	if (s && *s) {
 		clip = push_clip(&in);
 		ink(disabled);
-		MoveTo(in.left, (short)(in.top + fi.ascent));
+		MoveTo(in.left, (short)(base < 0 ? in.top + fi.ascent :
+					r->top + base));
 		n = (short)strlen(s);
 		if (mode == FIELD_PASSWORD)
 			for (i = 0; i < n; i++)
@@ -1737,14 +1739,27 @@ static void draw_focus(const Rect *r);
 /* Element box in document coordinates; false if it has nothing to show. */
 static int form_rect(LO_FormElementStruct *fe, ctl_box *b, Rect *r)
 {
-	short x, y;
+	short x, y, w, h;
+	int32 type;
 
 	*b = form_box(fe->element_data);
 	if (b->w <= 0 || b->h <= 0)
 		return 0;
+	/* Layout may have put a CSS size over b (lo_form_apply_css_size); a
+	 * single-line control's text then stays centred, as layout's
+	 * baseline does. */
+	w = fe->width > 0 ? (short)fe->width : b->w;
+	h = fe->height > 0 ? (short)fe->height : b->h;
+	type = fe->element_data->type;
+	if (h != b->h && type != FORM_TYPE_TEXTAREA &&
+	    type != FORM_TYPE_SELECT_MULT && type != FORM_TYPE_FILE &&
+	    type != FORM_TYPE_RADIO && type != FORM_TYPE_CHECKBOX)
+		b->base = (short)(b->base + (h - b->h) / 2);
+	b->w = w;
+	b->h = h;
 	x = (short)(fe->x + fe->x_offset + fe->border_horiz_space);
 	y = (short)(fe->y + fe->y_offset + fe->border_vert_space);
-	SetRect(r, x, y, (short)(x + b->w), (short)(y + b->h));
+	SetRect(r, x, y, (short)(x + w), (short)(y + h));
 	return 1;
 }
 
@@ -1780,13 +1795,13 @@ static void qdfe_DisplayFormElement(MWContext *cx, int loc,
 	switch (d->type) {
 	case FORM_TYPE_TEXT:
 	case FORM_TYPE_PASSWORD:
-		draw_field(&r, d->ele_text.current_text,
+		draw_field(&r, b.base, d->ele_text.current_text,
 			   d->type == FORM_TYPE_PASSWORD ? FIELD_PASSWORD :
 			   FIELD_PLAIN, d->ele_text.disabled);
 		break;
 	case FORM_TYPE_FILE:
 		file_rects(d, &r, &fr, &br, &bt);
-		draw_field(&fr, d->ele_text.current_text, FIELD_FILE,
+		draw_field(&fr, -1, d->ele_text.current_text, FIELD_FILE,
 			   d->ele_text.disabled);
 		draw_button(&br, browse_label, bt.base, d->ele_text.disabled);
 		break;
@@ -1957,10 +1972,25 @@ static void te_store(void)
 	*text = n;
 }
 
-static void field_inner(const Rect *r, Rect *in)
+/* Where fe's text is edited, inside its frame r: a single-line field's
+ * line sits on its baseline, which a CSS height moves (form_rect). */
+static void field_inner(LO_FormElementStruct *fe, const Rect *r, Rect *in)
 {
+	FontInfo fi;
+	ctl_box b;
+	Rect fr;
+
 	*in = *r;
 	InsetRect(in, FIELD_INSET, FIELD_INSET);
+	if (!fe || !fe->element_data ||
+	    fe->element_data->type == FORM_TYPE_TEXTAREA ||
+	    !form_rect(fe, &b, &fr))
+		return;
+	use_font(1);
+	GetFontInfo(&fi);
+	in->top = (short)(r->top + b.base - fi.ascent);
+	if (in->bottom < in->top + fi.ascent + fi.descent)
+		in->bottom = (short)(in->top + fi.ascent + fi.descent);
 }
 
 static void draw_focus(const Rect *r)
@@ -1971,7 +2001,7 @@ static void draw_focus(const Rect *r)
 	char *s;
 	short x;
 
-	field_inner(r, &in);
+	field_inner(V->focus_fe, r, &in);
 	if (V->focus_te) {
 		/* Follow the element if layout moved it. */
 		old = (**V->focus_te).viewRect;
@@ -2042,7 +2072,7 @@ static void focus_field(MWContext *cx, LO_FormElementStruct *fe,
 	V->focus_fe = fe;
 	focus_gen++;
 	if (d->type != FORM_TYPE_PASSWORD) {
-		field_inner(r, &in);
+		field_inner(fe, r, &in);
 		dest = in;
 		use_font(1);
 		V->focus_te = TENew(&dest, &in);

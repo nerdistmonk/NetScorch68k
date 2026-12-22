@@ -26,6 +26,7 @@
 #include "java.h"
 #endif
 #include "laylayer.h"
+#include "laystyle.h"
 #include "libevent.h"
 #include "libimg.h"             /* Image Library public API. */
 #include "libi18n.h"		/* For the character code set conversions */
@@ -779,6 +780,74 @@ lo_recolor_form_element_bg(lo_DocState *state, LO_FormElementStruct *form_ele,
 }
 
 
+/* A control's CSS width and height, from its own style (the top of the
+ * stack while its start tag is laid out). They are the whole drawn box:
+ * the front end draws no CSS padding or border on controls. A
+ * percentage width is kept as one, and resolved against the line when
+ * the control is placed. Keywords such as auto leave the size alone.
+ */
+static void
+lo_form_css_size(MWContext *context, lo_DocState *state,
+	LO_FormElementStruct *form_element, int32 type, PA_Tag *tag)
+{
+	StyleStruct *style;
+	SS_Number *num;
+
+	form_element->css_width = 0;
+	form_element->css_width_pct = 0;
+	form_element->css_height = 0;
+	if (tag == NULL || (tag->type != P_INPUT && tag->type != P_TEXTAREA &&
+	    tag->type != P_SELECT) || state->top_state->style_stack == NULL)
+	{
+		return;
+	}
+	switch (type)
+	{
+		case FORM_TYPE_TEXT:
+		case FORM_TYPE_PASSWORD:
+		case FORM_TYPE_TEXTAREA:
+		case FORM_TYPE_SUBMIT:
+		case FORM_TYPE_RESET:
+		case FORM_TYPE_BUTTON:
+		case FORM_TYPE_SELECT_ONE:
+		case FORM_TYPE_SELECT_MULT:
+			break;
+		default:
+			return;
+	}
+	style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+	if (style == NULL)
+	{
+		return;
+	}
+
+	num = STYLESTRUCT_GetNumber(style, WIDTH_STYLE);
+	if (num != NULL && !LO_SSNumberIsKeyword(num) && num->value > 0)
+	{
+		if (num->units != NULL && !XP_STRCMP(num->units, "%"))
+		{
+			form_element->css_width_pct = (int32)num->value;
+		}
+		else
+		{
+			LO_AdjustSSUnits(num, WIDTH_STYLE, context, state);
+			form_element->css_width = (int32)num->value;
+		}
+	}
+	STYLESTRUCT_FreeSSNumber(style, num);
+
+	/* a percentage height needs a containing block height: ignored */
+	num = STYLESTRUCT_GetNumber(style, HEIGHT_STYLE);
+	if (num != NULL && !LO_SSNumberIsKeyword(num) && num->value > 0 &&
+	    (num->units == NULL || XP_STRCMP(num->units, "%")))
+	{
+		LO_AdjustSSUnits(num, HEIGHT_STYLE, context, state);
+		form_element->css_height = (int32)num->value;
+	}
+	STYLESTRUCT_FreeSSNumber(style, num);
+}
+
+
 static LO_FormElementStruct *
 new_form_element(MWContext *context, lo_DocState *state, int32 type,
 	PA_Tag *tag)
@@ -790,7 +859,6 @@ new_form_element(MWContext *context, lo_DocState *state, int32 type,
 	LO_TextAttr tmp_attr;
 #endif
 
-	(void)type;
 	doc_lists = lo_GetCurrentDocLists(state);
 	
 	form_element = (LO_FormElementStruct *)lo_NewElement(context, state, LO_FORM_ELE, NULL, 0);
@@ -809,6 +877,7 @@ new_form_element(MWContext *context, lo_DocState *state, int32 type,
 	form_element->border_horiz_space = 0;
 	form_element->width = 0;
 	form_element->height = 0;
+	lo_form_css_size(context, state, form_element, type, tag);
 
 	form_element->next = NULL;
 	form_element->prev = NULL;
@@ -1888,6 +1957,52 @@ lo_add_element_to_form_list(MWContext *context, lo_DocState *state,
 }
 
 
+/* Put the CSS size (lo_form_css_size) over the front end's. A single-line
+ * control keeps its text centred, so its baseline moves down by half of
+ * what the height grew; the front end (form_rect) does the same sum.
+ * A percentage width is of the line; it is left out of a table cell's
+ * measuring pass (right margin 5000, or no percentages yet), so the cell
+ * shrinks to fit and the relayout resolves it.
+ */
+static void
+lo_form_apply_css_size(lo_DocState *state, LO_FormElementStruct *form_element)
+{
+	int32 type, w = 0;
+
+	if (form_element->element_data == NULL)
+	{
+		return;
+	}
+	if (form_element->css_width_pct > 0)
+	{
+		if (state->right_margin < 5000 && state->allow_percent_width)
+		{
+			w = (state->right_margin - state->left_margin) *
+				form_element->css_width_pct / 100;
+		}
+	}
+	else
+	{
+		w = form_element->css_width;
+	}
+	if (w > 0)
+	{
+		form_element->width = w;
+	}
+
+	if (form_element->css_height > 0)
+	{
+		type = form_element->element_data->type;
+		if (type != FORM_TYPE_TEXTAREA && type != FORM_TYPE_SELECT_MULT)
+		{
+			form_element->baseline +=
+				(form_element->css_height - form_element->height) / 2;
+		}
+		form_element->height = form_element->css_height;
+	}
+}
+
+
 void
 lo_LayoutInflowFormElement(MWContext *context,
 						   lo_DocState *state,
@@ -1916,6 +2031,7 @@ lo_LayoutInflowFormElement(MWContext *context,
 	}
 	form_element->baseline = 0;
 	FE_GetFormElementInfo(context, form_element);
+	lo_form_apply_css_size(state, form_element);
 
 	if ((state->x + form_element->width) > state->right_margin)
 	{

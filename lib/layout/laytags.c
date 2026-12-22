@@ -4873,12 +4873,16 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		 * TRICKY!: don't set margins for the dummy tag that started
 		 * a table, since a table already has established margins
 		 */
-		/* an image is inline: its width sizes it (layimage.c), and new
-		 * margins would send the line back to the left edge. A float's
-		 * table takes its width, so it doesn't narrow the line here.
+		/* an image or form control is inline: its width sizes it
+		 * (layimage.c, layform.c), and new margins would send the line
+		 * back to the left edge, and make a percentage width one of
+		 * itself. A float's table takes its width, so it doesn't
+		 * narrow the line here.
 		 */
 		if(!is_table_relayout_begin_dummy_tag
-		   && tag->type != P_IMAGE && tag->type != P_NEW_IMAGE)
+		   && tag->type != P_IMAGE && tag->type != P_NEW_IMAGE
+		   && tag->type != P_INPUT && tag->type != P_SELECT
+		   && tag->type != P_TEXTAREA)
 		{
 			STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_MARGINS, "1", 0);
 			lo_SetNewMarginsForStyle(state, 

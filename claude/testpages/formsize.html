@@ -1,0 +1,39 @@
+<html><head><title>CSS sizes on form controls</title>
+<style>
+.ruler { background:#c00; height:4px; margin:2px 0 }
+.w200 { width:200px }
+.tall { height:40px }
+.half { width:50% }
+.box300 { width:300px }
+.btn { width:150px; height:40px }
+.area { width:300px; height:80px }
+</style></head>
+<body>
+<p>Each control must be as wide as the red bar above it.</p>
+<div class="ruler" style="width:200px"></div>
+<form action="formsize.html">
+<p>1. text, width:200px<br><input class="w200" name="a" value="two hundred"></p>
+<div class="ruler" style="width:200px"></div>
+<p>2. text, width:200px; height:40px, text centred<br>
+<input class="w200 tall" name="b" value="tall field"></p>
+<div class="ruler" style="width:50%"></div>
+<p>3. text, width:50% of the line<br><input class="half" name="c"></p>
+<div class="ruler" style="width:150px"></div>
+<p>4. submit, width:150px; height:40px, label centred<br>
+<input class="btn" type="submit" value="Go"></p>
+<div class="ruler" style="width:200px"></div>
+<p>5. pop-up, width:200px<br>
+<select class="w200" name="d"><option>One</option><option>Two</option></select></p>
+<div class="ruler" style="width:300px"></div>
+<p>6. textarea, width:300px; height:80px<br>
+<textarea class="area" name="e">Text area</textarea></p>
+<p>7. in a 300px div, no CSS on the field itself: its usual size (SIZE=10,
+much narrower than the div)</p>
+<div class="box300"><input name="f" size="10"></div>
+<p>8. width:auto: its usual size (SIZE=10), same as 7<br>
+<input style="width:auto" name="g" size="10"></p>
+<p>9. width:100px, with text before and after on the same line<br>
+before <input style="width:100px" name="h"> after</p>
+</form>
+<p>End.</p>
+</body></html>

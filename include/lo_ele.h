@@ -832,6 +832,11 @@ struct LO_FormElementStruct_struct {
     CL_Layer *layer;
     int16 title;		/* TITLE that applies (numbered from 1), or 0 */
     int16 tabindex;		/* TABINDEX; -1 leaves it out of the tab order */
+    /* CSS width and height of the drawn control, 0 for none; layout
+     * puts them over the front end's size from SIZE, COLS and ROWS */
+    int32 css_width;
+    int32 css_width_pct;
+    int32 css_height;
 };
 
 

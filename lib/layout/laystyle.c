@@ -1293,6 +1293,27 @@ LO_PopAllTagsAbove(MWContext *context,
 	return FALSE;
 }
 
+/* A keyword (auto, inherit, fit-content...) parses as 0 with the
+ * keyword as its units, so tell it from a length such as "0px".
+ */
+PUBLIC XP_Bool
+LO_SSNumberIsKeyword(SS_Number *number)
+{
+	const char *u;
+	size_t n = 0;
+
+	if(!number || !number->units || number->value != 0
+	   || !XP_IS_ALPHA(*number->units))
+		return FALSE;
+	u = number->units;
+	while(XP_IS_ALPHA(u[n]))
+		n++;
+	return n != 2 || (strncasecomp(u, "px", 2) && strncasecomp(u, "em", 2)
+		&& strncasecomp(u, "ex", 2) && strncasecomp(u, "pt", 2)
+		&& strncasecomp(u, "pc", 2) && strncasecomp(u, "in", 2)
+		&& strncasecomp(u, "cm", 2) && strncasecomp(u, "mm", 2));
+}
+
 PRIVATE int32
 lo_get_width_or_height_from_style_sheet(MWContext *context, 
 					lo_DocState *state, 
@@ -1325,25 +1346,12 @@ lo_get_width_or_height_from_style_sheet(MWContext *context,
 		return 0;
 	}
 
-	/* a keyword (auto, inherit, fit-content...) parses as 0 with the
-	 * keyword as its units; it sets no fixed size, so the image keeps
-	 * its HTML or natural one rather than being clamped to 1 pixel */
-	if(ss_val && ss_val->units && XP_IS_ALPHA(*ss_val->units)
-	   && ss_val->value == 0)
+	/* a keyword sets no fixed size, so the image keeps its HTML or
+	 * natural one rather than being clamped to 1 pixel */
+	if(ss_val && LO_SSNumberIsKeyword(ss_val))
 	{
-		const char *u = ss_val->units;
-		size_t n = 0;
-
-		while(XP_IS_ALPHA(u[n]))
-			n++;
-		if(n != 2 || (strncasecomp(u, "px", 2) && strncasecomp(u, "em", 2)
-		   && strncasecomp(u, "ex", 2) && strncasecomp(u, "pt", 2)
-		   && strncasecomp(u, "pc", 2) && strncasecomp(u, "in", 2)
-		   && strncasecomp(u, "cm", 2) && strncasecomp(u, "mm", 2)))
-		{
-			STYLESTRUCT_FreeSSNumber(top_style, ss_val);
-			return 0;
-		}
+		STYLESTRUCT_FreeSSNumber(top_style, ss_val);
+		return 0;
 	}
 
 	if(ss_val)

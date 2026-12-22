@@ -272,9 +272,9 @@ test list.
 Real pages are replayed to the emulator from recordings (see Testing).
 Confirm each bug before fixing.
 
-- **Form fields ignore CSS `width` and `height`** (`layform.c` uses
-  `size` only); Google's field is 496px wide by CSS but drawn at
-  `size=57`. Test page `gform.html`, case 3.
+- `<BUTTON>` elements don't take a CSS `width`/`height` yet (INPUT,
+  SELECT and TEXTAREA do): the element is made at `</BUTTON>`, when
+  its style is gone.
 - Waiting on the user: an alert for a missing (404) image. Bing isn't
   checked yet (it needs a recording).
 
