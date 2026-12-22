@@ -348,6 +348,32 @@ a new one somewhere else nearby.
   shut down properly" alert that blocks AppleBridge until it's clicked
   (OK is at about +475+334 in the Mac screen); `fsck.hfs -y` a copy of
   each disk image first.
+- **Memory leaks:** go straight to an object-level diff with
+  `heapsnap.py` (below). Don't watch heap totals, try MacsBug, or chase
+  crashes first; that cost two days on the Terminator 2 leak. Steps:
+  1. Give NetScorch more memory for the test (`cmd/macfe68k/size.r`,
+     e.g. 24 MB), so it survives enough reloads. Put it back after.
+  2. Run `heapsnap.py find` just before LAUNCH. Load the page, reload once
+     to settle, then `snap A.pk`, reload, `snap B.pk`, reload, `snap C.pk`.
+     `heapsnap.py about` after each reload should match the About box.
+     A steady drop means a leak; a 16 MB heap can mislead by going up and
+     down.
+  3. Run `heapsnap.py diff A.pk B.pk C.pk`. The strings in the leaked
+     objects show what they are (page text, URLs, tags).
+  4. Count a marker string from the page in a snap, and compare with how
+     often it's in the HTML. That shows which part of the page leaks.
+  5. Find the struct that owns the leaked buffers: search a snap and the
+     freed blocks for their addresses. Layout elements live in 16 KB
+     arenas (`MEMORY_ARENAS`). Freeing the arena doesn't free an
+     element's malloc'd data; only `lo_ScrapeElement` does. So leaked
+     layout data usually means an element list cut off before scraping.
+  6. Check the suspect pointers in the live document from the host
+     before changing code.
+
+  The T2 leak, about 1 MB per reload, came from `lo_ScrapeElement` cutting
+  a `LO_CELL`'s list at `cell_list_end`. That pointer went stale after
+  `lo_RelayoutCell`, so table-cell text (infobox, navboxes) was never
+  freed. This was fixed in commit 3f4af94.
 
 ## Tools
 
@@ -412,6 +438,10 @@ Testing section) and find its clone through `$AB_DIR` (default
 - `sampler.py SECONDS INTERVAL [OUT]`: with the emulator started with
   `--gdb-port 1234`, sample the guest's PC and frame chain, to see where
   the CPU goes. Not for timings: sampling slows the IIci about 3x.
+- `heapsnap.py find|about|snap OUT|diff A B C`: read NetScorch's heap
+  from the host (as root, no gdb). It walks malloc68k's pages and lists
+  live objects; `diff` lists the objects allocated between A and B that
+  are still alive and unchanged in C. See **Debugging**, Memory leaks.
 - `hostpc.py [SAMPLES]`: sample the guest's PC and a6 frame chain by
   reading the emulator's memory from the host (as root). No gdb or
   `--gdb-port` needed, and the guest keeps running, so it works on a
