@@ -3,7 +3,7 @@
 # Notice: Still under heavy development, not considered ready to ship until Milestone 5.
 # Status: Milestone 3 underway (milestone 5 = release 1.0)
 
-A web browser for 68k Macs running System 7, using a heavily rewritten NetScape
+A web browser for 68k Macs, using a heavily rewritten NetScape
 engine in it's core along with a large amount of in-house custom code. It is 
 cross-compiled on Linux with the Retro68 GCC toolchain.
 
@@ -30,6 +30,13 @@ Not yet:
 
 - bookmarks
 - Markdown Graphics Mode
+
+## System Requirements (Preliminary)
+- Macintosh family computer with Motorola 68030-FPU or 68040 CPU
+- 24MB of System Memory (The Browser itself needs only 16MB)
+- 10MB Hard Disk Space
+- System 7.5.3 Minimum, System 7.6.1 preferred, System 8.1
+- Uses Quickdraw, works on any color depth
 
 ## Building
 
