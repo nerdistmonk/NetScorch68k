@@ -71,8 +71,8 @@ use on plain HTTP, with full HTML 4.01) and 2 (HTTPS) are done, and so
 are native CSS, UTF-8 pages and PNG images from milestone 3, HTML5
 markup (read the HTML5 parsing way) and XHTML. The JavaScript engine
 is out of the build (milestone 4 started). The user's site list is
-recorded and replays to the emulator without crashes; what's left from
-it is in "Open bugs". Setting up a machine and the test loop are in
+recorded and replays to the emulator without crashes; what's left open
+is in "Open bugs". Setting up a machine and the test loop are in
 `claude/test.md`; notes on finished work are in `claude/completed.md`.
 
 Still open from milestone 1: the download disk-full alert has never been
@@ -95,13 +95,6 @@ as Mozilla adds and removes roots, and refresh
   a META charset further than the first 1024 bytes is ignored
   (`INTL_Relayout` is a stub); `<meta charset>` found by the parser
   (rather than the prescan) isn't reported to libi18n.
-- PNG gaps (PNG itself is done):
-  - libpng refuses images over 8000 pixels either way
-    (`modules/libpng/ns68k.dfa`). A non-interlaced PNG needs only a row,
-    so the limit could be raised for opening images on their own.
-  - Time the decode of a large PNG on the IIci (`prefs-iici-ab`) against
-    a JPEG of the same size; if it is much slower, look at libpng's
-    filter code first.
 - WebP images, if worth it. HTTP Archive's 2024 Web Almanac
   (Media chapter) puts WebP at 12% of image requests (JPEG 32.4%, PNG
   28.4%, GIF 16.8%, SVG 6.4%, AVIF about 1%), but its crawler is Chrome,
@@ -120,7 +113,7 @@ as Mozilla adds and removes roots, and refresh
 - Frames (`FRAMESET`) and `IFRAME`: the front end has no child
   windows yet (`FE_MakeGridWindow` is a stub), so IFRAME shows its
   fallback content.
-- Bookmarks menu.
+- Bookmarks menu (required for 1.0; not started).
 - `gophers://` (Gopher over TLS), now that HTTPS is in.
 - Hotline (1997 Mac chat and file servers, still run today, mostly
   Mobius, MIT): trackers and files only. A new netlib
@@ -145,7 +138,7 @@ done (see `completed.md`). What's left out on purpose, and why, is in
 
 Worth doing next (from the Dec 2026 web tech review; check what the CSS
 code already parses first): custom properties (`var()`), `max-width`,
-`rem`, `rgb()`/`rgba()`/`hsl()`, `:not()`. Approximate flexbox (a row
+`rgba()`/`hsl()`, `:not()`. Approximate flexbox (a row
 as inline-blocks, a column as blocks) and grid (stacked blocks).
 
 ### 4. Working without JavaScript
@@ -227,14 +220,13 @@ test list.
 
 - **The memory budget.** Set at a 12 MB partition (16 MB preferred). The
   About box shows free heap now and the lowest since launch; the HTML 3.2
-  spec needed about 5.3 MB. With a 16 MB partition, the T2 article
-  doesn't fit over reloads now that its PNGs decode (see "Open bugs");
-  re-check at 12 MB once that is fixed.
-- **Cookie controls.** There's no way to see, delete or refuse cookies.
-  Netlib has "refuse third-party" and "never accept" settings, but no
-  window to set them. The 1998 per-site allow and block lists and the
-  cookie viewer (`CookieManagement`) aren't built. Decide whether 1.0
-  needs any of these.
+  spec needed about 5.3 MB. The T2 article now survives reloads at
+  16 MB (confirmed by the user, Dec 2026); re-check at 12 MB.
+- **Cookie controls.** Preferences can accept all, accept only the
+  page's own server's, refuse all, or ask. There's still no way to see
+  or delete stored cookies, and no per-site lists (the 1998 cookie
+  viewer, `CookieManagement`, isn't built). Decide whether 1.0 needs
+  them.
 - **Idea: certificates in a swappable file.** Ship the trust store
   (roots plus `intermediates.pem`) as a plain `cacert.pem`-style file
   beside the app, so anyone can update it by dropping in a newer copy
@@ -253,19 +245,8 @@ test list.
 Real pages are replayed to the emulator from recordings (see Testing).
 Confirm each bug before fixing.
 
-- Image-heavy pages can run out of memory in the 16 MB partition since
-  PNGs decode: Wikipedia's Terminator 2 article uses about 10 MB, and a
-  reload or two later "NetScorch is out of memory" comes up (the heap
-  full and fragmented: 365K free, largest block 2K), sometimes with the
-  stylesheet or images missing. Not a leak: the PNG decoder is clean
-  under LeakSanitizer (pnghost); the decoded images themselves fill the
-  heap, and about 3.4 MB stays in use after leaving the page. The image
-  and document caches are already flushed when an allocation fails
-  (`flush_image`, `flush_document` in `browser.c`), but a page's images
-  are in use while it is shown, and on a reload the old page stays until
-  the new one is laid out, so both pages' images are held at once. Ideas:
-  free the old page's images when a load starts, and skip an image
-  quietly instead of alerting when one can't be allocated.
+- Each reload of Wikipedia's Terminator 2 article still loses about 45K
+  of memory. Minor; not yet investigated.
 
 ## How to work on it
 

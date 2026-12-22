@@ -45,6 +45,10 @@ left out:
 
 ## Other standards
 
+- **PNG images over 8000 pixels wide or tall**: libpng refuses them
+  (`modules/libpng/ns68k.dfa`). One would take far more time, and at
+  full size more memory, than a 68k Mac has to give.
+
 - **JavaScript**: NetScorch is a no-JavaScript browser. Sites that need
   scripts send megabytes of modern (ES2015 and later) code that
   Netscape's JavaScript 1.3 engine, or even SpiderMonkey 1.5, can't
