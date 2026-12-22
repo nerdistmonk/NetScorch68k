@@ -681,10 +681,9 @@ lo_ScrapeElement(MWContext *context, LO_Element *element)
 				state = top_state->doc_state;
 				if (element->lo_cell.cell_list != NULL)
 				{
-				    if (element->lo_cell.cell_list_end != NULL)
-				    {
-					element->lo_cell.cell_list_end->lo_any.next = NULL;
-				    }
+				    /* Cell lists end in NULL. cell_list_end can be
+				     * stale after a cell relayout, and cutting the
+				     * list there leaked everything after it. */
 				    lo_RecycleElements(context, state,
 					element->lo_cell.cell_list);
 				    element->lo_cell.cell_list = NULL;

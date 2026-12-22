@@ -3652,6 +3652,8 @@ lo_RelayoutCell(MWContext *context, lo_DocState *state,
 
 		cell_ele = cell_ptr->cell;
 		lo_CreateCellFromSubDoc(context, state, subdoc, cell_ele, &dx, &dy);
+		/* the reflowed subdoc's end_last_line is stale */
+		cell_ele->cell_list_end = lo_GetLastElementInList(cell_ele->cell_list);
 
 		lo_cleanup_old_state(subdoc->state);
 		base_x = cell_ele->x + cell_ele->x_offset + cell_ele->border_width;
