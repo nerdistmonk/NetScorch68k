@@ -9,6 +9,11 @@ project(NetScorch C CXX)
 set(S ${CMAKE_CURRENT_SOURCE_DIR})
 set(FE ${S}/cmd/macfe68k)
 
+# GCC bug (m68k, seen in 16.1): with auto-increment it can emit
+# "move.b (a4)+,0(a0,a4.l)", where the CPU uses the already bumped a4 in the
+# destination. It broke zlib's inflate_fast, corrupting large PNGs.
+add_compile_options(-fno-auto-inc-dec)
+
 # Every file builds warning-free with these. ANALYZE=ON adds GCC's static
 # analyzer; it makes the build about four times slower, so it's opt-in, but
 # it must be clean too.

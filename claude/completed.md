@@ -2920,6 +2920,17 @@ All in `mkaccess.c`, `net_IntSetCookieString` unless said.
   Max-Age and Expires deletion, the 4096-byte limit, 25 cookies on one
   host. Bodies checked by hand with `nethost -o`.
 
+### Corrupted large PNGs: a GCC bug (Dec 2026)
+
+`claude/testimages/big4k.png` showed vertical lines, then garbage, from
+source row 442. zlib's `inflate_fast`, built by GCC 16.1 at `-O2`, had
+`moveb %a4@+,%a0@(0,%a4:l)`: the CPU uses the bumped `a4` in the
+destination, so bytes landed one place late. The same compiled zlib failed
+identically under `qemu-m68k`, so the emulator was not at fault. The whole
+build now uses `-fno-auto-inc-dec` (about 6 KB bigger), which also removes
+the same pattern from NSPR's `lshift`. Toolchain libraries (newlib,
+libgcc) are prebuilt without the flag and weren't audited.
+
 ### Interlaced PNGs opened on their own (Dec 2026)
 
 An interlaced PNG is assembled over its seven passes, so `ipng.c` kept a

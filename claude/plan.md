@@ -102,14 +102,6 @@ as Mozilla adds and removes roots, and refresh
   - Time the decode of a large PNG on the IIci (`prefs-iici-ab`) against
     a JPEG of the same size; if it is much slower, look at libpng's
     filter code first.
-  - A 4000x3000 PNG decoded after two others of that size (the third
-    decode of the session, network or cache) goes wrong from source row
-    442: 16-bit pairs of libpng's output are off by 0xFF (0x5200 becomes
-    0x53FF), and the Up filter carries the error down as vertical lines,
-    then garbage. Same input bytes and no stray writes to libpng's or
-    zlib's memory (checked between chunks and around il_emit_row), so
-    suspect a lost carry: the emulator's CPU core, or interrupt-time code
-    not restoring flags. Being checked at IIci speed.
 - WebP images, if worth it. HTTP Archive's 2024 Web Almanac
   (Media chapter) puts WebP at 12% of image requests (JPEG 32.4%, PNG
   28.4%, GIF 16.8%, SVG 6.4%, AVIF about 1%), but its crawler is Chrome,
