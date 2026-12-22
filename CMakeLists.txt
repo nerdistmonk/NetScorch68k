@@ -139,8 +139,8 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
 # unicode.r includes libi18n's conversion tables and csid.h.
 list(APPEND REZ_INCLUDE_PATH ${S}/lib/libi18n/unicode/ufrmtbl
 	${S}/lib/libi18n/unicode/utotbl ${S}/include)
-add_application(NetScorch ${FE}/browser.c ${FE}/download.c ${FE}/dlname.c
-	${FE}/prefsdlg.c ${FE}/helpersdlg.c ${FE}/browser.r ${FE}/prefsdlg.r
+add_application(NetScorch ${FE}/browser.c ${FE}/bookmarks.c ${FE}/download.c
+	${FE}/dlname.c ${FE}/prefsdlg.c ${FE}/helpersdlg.c ${FE}/browser.r ${FE}/prefsdlg.r
 	${FE}/size.r
 	${FE}/bundle.r ${FE}/imgicons.r ${FE}/toolbar.r ${FE}/unicode.r
 	${CMAKE_CURRENT_BINARY_DIR}/prefjs.r

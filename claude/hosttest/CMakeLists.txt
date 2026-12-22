@@ -148,6 +148,11 @@ target_include_directories(charhost PRIVATE ${S}/lib/libi18n)
 target_compile_options(charhost PRIVATE ${WARN} -std=gnu89)
 set_source_files_properties(${H}/charhost.c PROPERTIES COMPILE_OPTIONS -std=gnu99)
 
+# markshost: the bookmarks file (cmd/macfe68k/bookmarks.c).
+add_executable(markshost ${H}/markshost.c ${S}/cmd/macfe68k/bookmarks.c)
+target_include_directories(markshost PRIVATE ${S}/cmd/macfe68k)
+target_compile_options(markshost PRIVATE ${WARN} -std=gnu99)
+
 # pnghost: PNG decoding (modules/libimg/src/ipng.c over libpng, built as the
 # Mac build builds them), with the rest of libimg stood in for.
 file(GLOB LIBPNG_SRC ${S}/modules/libpng/*.c)

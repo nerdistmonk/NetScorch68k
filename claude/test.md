@@ -679,6 +679,9 @@ text back: UTF-8 errors as WHATWG says, every split of a block, the
 stand-ins, both euro settings, windows-1252 and the UTF-8 sniff. It
 prints `charhost: all N checks passed` or each failed check.
 
+**markshost** (likewise) checks `cmd/macfe68k/bookmarks.c`, the bookmarks
+file.
+
 **pnghost** and **gifhost** (built and run by `check.sh` too) run
 `ipng.c` over the vendored libpng, and `gif.c`, with the rest of libimg
 stood in for. Each file is decoded whole and in 1-, 7- and 4096-byte

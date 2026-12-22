@@ -24,11 +24,12 @@ QuickDraw. It handles:
 - Gopher and FTP protocols supported
 - Supports multiple windows/basic GUI
 - Markdown MD files in text mode currently
+- Bookmarks (add, remove and open from the Bookmarks menu)
 - The only graphical web browser on System 7 with working source code available
 
 Not yet:
 
-- bookmarks
+- editing or foldering bookmarks
 - Markdown Graphics Mode
 
 ## System Requirements (Preliminary)

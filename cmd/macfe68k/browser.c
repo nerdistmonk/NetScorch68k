@@ -56,6 +56,7 @@
 #include "rand68k.h"
 #include "trust68k.h"
 #include "xp_thrmo.h"
+#include "bookmarks.h"
 
 extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 
@@ -72,12 +73,13 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define STAGGER 20 /* a new window is this far down and right of the last */
 #define PSTR(s) ((ConstStr255Param)(s))
 
-enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO, MENU_VIEW };
+enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO, MENU_VIEW, MENU_MARKS };
 enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_QUIT = 5 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
        EDIT_PREFS = 9 };
 enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
 enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_TIDY, VIEW_SOURCE = 7 };
+enum { MARKS_TOGGLE = 1, MARKS_FIRST = 3 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
        DLOG_LOGIN = 131 };
 enum { OPEN_FIELD = 4 };
@@ -1847,6 +1849,28 @@ static void enable(MenuHandle m, short item, int on)
 		DisableItem(m, item);
 }
 
+/* Appends a page to a menu, by its title cut to 40 characters. */
+static void append_page(MenuHandle m, const char *name)
+{
+	char text[64];
+	Str255 p;
+	/* A leading '-' would make the item a dividing line. */
+	size_t skip = *name == '-';
+
+	text[0] = ' ';
+	strncpy(text + skip, name, 41);
+	text[skip + 41] = '\0';
+	if (strlen(text) > 40) {
+		text[40] = '\311'; /* ellipsis */
+		text[41] = '\0';
+	}
+	/* Appended as a plain item, then named, so that characters like ;
+	 * and ( in the title aren't read as menu commands. */
+	AppendMenu(m, PSTR("\p "));
+	c2p(text, p);
+	SetMenuItemText(m, CountMenuItems(m), p);
+}
+
 /* Brings the Go menu up to date with the session history: Back and Forward,
  * then the last GO_MENU_MAX pages, the current one checked. */
 static void update_go_menu(void)
@@ -1854,10 +1878,7 @@ static void update_go_menu(void)
 	MenuHandle m = GetMenuHandle(MENU_GO);
 	History_entry *he;
 	const char *name;
-	char text[64];
-	Str255 p;
 	int i, n = B ? B->cx->hist.num_entries : 0;
-	size_t len;
 
 	while (CountMenuItems(m) >= GO_FIRST_PAGE - 1)
 		DeleteMenuItem(m, GO_FIRST_PAGE - 1);
@@ -1872,19 +1893,7 @@ static void update_go_menu(void)
 		he = SHIST_GetObjectNum(&B->cx->hist, i);
 		name = he && he->title && *he->title ? he->title :
 		       he && he->address ? he->address : "";
-		len = strlen(name);
-		if (len > 40) {
-			memcpy(text, name, 40);
-			text[40] = '\311'; /* ellipsis */
-			text[41] = '\0';
-		} else {
-			memcpy(text, name, len + 1);
-		}
-		/* Appended as a plain item, then named, so that characters
-		 * like ; and ( in the title aren't read as menu commands. */
-		AppendMenu(m, PSTR("\p "));
-		c2p(text, p);
-		SetMenuItemText(m, (short)(GO_FIRST_PAGE + i - go_first), p);
+		append_page(m, name);
 		if (i == B->cx->hist.cur_doc)
 			CheckItem(m, (short)(GO_FIRST_PAGE + i - go_first), true);
 	}
@@ -2285,6 +2294,56 @@ static void update_view_menu(void)
 	enable(m, VIEW_SOURCE, source_page() != NULL);
 }
 
+/* The page Add Bookmark would add, or NULL. */
+static History_entry *markable_page(void)
+{
+	History_entry *h = B ? SHIST_GetCurrent(&B->cx->hist) : NULL;
+
+	return h && h->address && *h->address &&
+	       strncmp(h->address, "about:", 6) ? h : NULL;
+}
+
+/* Add Bookmark, or Remove Bookmark on a bookmarked page, then the list. */
+static void update_marks_menu(void)
+{
+	MenuHandle m = GetMenuHandle(MENU_MARKS);
+	History_entry *h = markable_page();
+	int i, marked = h && Marks_Find(h->address) >= 0;
+
+	SetMenuItemText(m, MARKS_TOGGLE, marked ? PSTR("\pRemove Bookmark")
+						: PSTR("\pAdd Bookmark"));
+	SetItemCmd(m, MARKS_TOGGLE, marked ? 0 : 'D');
+	enable(m, MARKS_TOGGLE, h != NULL);
+	while (CountMenuItems(m) > MARKS_TOGGLE)
+		DeleteMenuItem(m, MARKS_TOGGLE + 1);
+	if (!Marks_Count())
+		return;
+	AppendMenu(m, PSTR("\p(-"));
+	for (i = 0; i < Marks_Count(); i++) {
+		append_page(m, Marks_Title(i));
+		/* Only a menu's first 31 items can be dimmed. */
+		if (MARKS_FIRST + i <= 31)
+			enable(m, (short)(MARKS_FIRST + i), B != NULL);
+	}
+}
+
+static void toggle_mark(void)
+{
+	History_entry *h = markable_page();
+	int i;
+
+	if (!h)
+		return;
+	i = Marks_Find(h->address);
+	if (i >= 0) {
+		if (!Marks_Remove(i))
+			fe_note("The bookmark couldn't be removed.");
+	} else if (!Marks_Add(h->address, h->title ? h->title : "")) {
+		fe_note("The bookmark couldn't be added. The disk or the "
+			"bookmarks file may be full.");
+	}
+}
+
 /* Brings the menus up to date for the front window, which becomes B. */
 static void update_menus(void)
 {
@@ -2294,6 +2353,7 @@ static void update_menus(void)
 	update_edit_menu();
 	update_view_menu();
 	update_go_menu();
+	update_marks_menu();
 }
 
 static void do_menu(long choice)
@@ -2359,6 +2419,13 @@ static void do_menu(long choice)
 			go_home();
 		else if (item >= GO_FIRST_PAGE)
 			go_entry(go_first + item - GO_FIRST_PAGE);
+		break;
+	case MENU_MARKS:
+		if (item == MARKS_TOGGLE)
+			toggle_mark();
+		else if (B && item >= MARKS_FIRST &&
+			 item - MARKS_FIRST < Marks_Count())
+			go(Marks_URL(item - MARKS_FIRST), NULL);
 		break;
 	default:
 		break;
@@ -2614,6 +2681,9 @@ static void make_menus(void)
 	m = NewMenu(MENU_GO, PSTR("\pGo"));
 	AppendMenu(m, PSTR("\pBack/[;Forward/];Home/H"));
 	InsertMenu(m, 0);
+	m = NewMenu(MENU_MARKS, PSTR("\pBookmarks"));
+	AppendMenu(m, PSTR("\pAdd Bookmark/D"));
+	InsertMenu(m, 0);
 	DrawMenuBar();
 }
 
@@ -2837,6 +2907,7 @@ static int start_engine(void)
 	NET_InitFileFormatTypes(NULL, NULL);
 	PREF_Init(":NetScorch Preferences");
 	PrefsDlg_Apply();
+	Marks_Load(":NetScorch Bookmarks");
 	funcs.mem_allocate = pa_alloc;
 	funcs.mem_free = pa_free;
 	funcs.PA_ParsedTag = process_tag;

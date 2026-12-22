@@ -113,7 +113,8 @@ as Mozilla adds and removes roots, and refresh
 - Frames (`FRAMESET`) and `IFRAME`: the front end has no child
   windows yet (`FE_MakeGridWindow` is a stub), so IFRAME shows its
   fallback content.
-- Bookmarks menu (required for 1.0; not started).
+- Bookmarks (the menu is done, see `completed.md`): an editor window to
+  rename, reorder and delete, then folders (after 1.0).
 - `gophers://` (Gopher over TLS), now that HTTPS is in.
 - Hotline (1997 Mac chat and file servers, still run today, mostly
   Mobius, MIT): trackers and files only. A new netlib

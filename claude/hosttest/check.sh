@@ -49,6 +49,7 @@ fi
 # randhost and charhost check themselves; each prints one line, or each failure.
 "$BUILD/randhost" || CSSFAIL=1
 "$BUILD/charhost" || CSSFAIL=1
+(cd "$T" && "$BUILD/markshost") || CSSFAIL=1
 
 (cd "$H/png" && "$BUILD/pnghost" pngsuite/*.png crashers/*.png) >"$T/pnggot" 2>&1 ||
 	echo "pnghost exited $?" >>"$T/pnggot"

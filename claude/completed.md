@@ -2957,3 +2957,16 @@ On the host the interlaced and plain 4000x3000 images give the same CRC
 at full size and at 1024x768, peaking at 11 MB instead of 93. In the
 emulator the interlaced one opened on its own now shows (about 16 s)
 instead of a broken-image icon.
+
+### Bookmarks menu (Dec 2026)
+
+Add Bookmark (⌘D), which becomes Remove Bookmark on a bookmarked page,
+then the bookmarks by title. `cmd/macfe68k/bookmarks.c` keeps them in
+":NetScorch Bookmarks" beside the prefs, in the bookmarks.html format
+with Mac Roman titles; it edits only the one line, so folders and other
+content in the file stay, and saves through a temporary file. Netscape's
+`bkmks.c` isn't used: it expects its own bookmarks window. Limit 200.
+
+Tested: `markshost` (also under ASan/UBSan); in the emulator, add, open,
+remove and restart, and no memory growth over 20 add/remove rounds.
+
