@@ -271,8 +271,8 @@ a new one somewhere else nearby.
   `image-check_386b...=on&image-check_6627...=on`.
 - `linkimg.html`: pictures sized by CSS (`width:100%` in a 100x100 DIV)
   after a linked sheet (`linkimg.css`, `big300.jpg`, `big480.jpg`).
-  Each must be 100x100. The first line must be green; on Reload it
-  isn't yet (see `plan.md`, Milestone 4).
+  Each must be 100x100, and the first line green, on a fresh load and
+  on Reload (the sheet then comes back 304 Not Modified).
 - `refresh.html`: DuckDuckGo's no-script META refresh (quoted URL,
   body hidden). It must go straight to `refresh2.html?from=noscript`
   (PASS), and Back must skip `refresh.html`. `refresh3.html`: a META

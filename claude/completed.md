@@ -2837,3 +2837,13 @@ in attribute values.
 - Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
   pass. In the emulator, `linkimg.html` and a copy of DuckDuckGo's
   challenge with its two linked sheets show 100x100 pictures.
+
+### Linked style sheets on Reload (Dec 2026)
+
+- A linked sheet was dropped when the server answered 304 Not Modified
+  (Reload, or a page revisited), so the page showed unstyled: seen in
+  the emulator with `linkimg.html` and a copy of DuckDuckGo's challenge.
+  netlib sends the revalidated cache copy with `server_status` 304, and
+  `lo_css_exit` (`laycss.c`) took only 0 and 2xx. It takes 304 too.
+- Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
+  pass. In the emulator `linkimg.html` stays styled on Reload.

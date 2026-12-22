@@ -188,9 +188,6 @@ NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
   highlight on a picked picture (`:checked` isn't supported, so the
   whole rule is dropped). Hidden SELECT and TEXTAREA are still left
   out of their forms.
-- A linked style sheet is lost on Reload (when the server answers 304
-  Not Modified): `linkimg.html`'s first line turns black, and
-  DuckDuckGo's challenge shows unstyled. A fresh load is fine.
 - `javascript:` links and buttons do nothing quietly: no error alert,
   no blank page. Not yet: a `javascript:` link shows "This Location
   (URL) is not recognized" (the same before the engine was removed).

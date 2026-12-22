@@ -262,10 +262,11 @@ lo_css_exit(URL_Struct *url_struct, int status, MWContext *context)
 	(void)context;
 
 	lo_css_unlist(load);
-	/* a redirect moves the URL that the sheet's own URLs resolve against */
+	/* a redirect moves the URL that the sheet's own URLs resolve against;
+	 * 304 is a revalidated cache copy, whose body netlib has sent */
 	if (status >= 0 && !load->too_big && load->buf && load->top_state &&
 	    !lo_IsInsecureContent(load->top_state, url_struct->address) &&
-	    (url_struct->server_status == 0 ||
+	    (url_struct->server_status == 0 || url_struct->server_status == 304 ||
 	     (url_struct->server_status >= 200 && url_struct->server_status < 300)))
 	{
 		CSS1_Media media = lo_css_media(load->top_state);
