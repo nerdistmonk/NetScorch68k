@@ -3,35 +3,26 @@
 # Notice: Still under heavy development, not considered ready to ship until Milestone 5.
 # Status: Milestone 3 underway
 
-A web browser for 68k Macs, using a heavily rewritten NetScape
-engine in it's core along with a large amount of in-house custom code. It is 
-cross-compiled on Linux with the Retro68 GCC toolchain.
+NetScorch68k is a web browser for 68k based Macintosh computers that uses Open Transport
+and renders with QuickDraw. It is cross-compiled on Linux with the Retro68 GCC toolchain.
+
+The only graphical web browser on System 7 with working source code available
 
 ![Alt text describing the image](css.png)
 
-## What it does
+## Supported Technologies
 
-NetScorch is a web browser that uses Open Transport and renders with
-QuickDraw. It handles:
-
-- GIF, PNG and JPEG images
-- HTML 3.2 and HTML 4.01 Fully supported as per W3C Specifications
-- Lightweight Basic HTML5 Interpreter
-- xHTML 1.0 supported per W3C Appendix C specifications (the XML variant is not supported as xml is not supported)
-- HTTP 1.0 and HTTP 1.1 supported
-- CSS 1.X fully supported as per W3C Specifications (Some lightweight CSS 2.X support is included too)
-- HTTPS with TLS 1.1 and 1.2 supported via BearSSL
-- Gopher and GopherS Protocol supported
-- FTP protocol supported
-- Supports multiple windows/basic GUI
-- Markdown MD files in text mode currently
+- GIF, PNG and JPEG image format
+- HTML 3.2 and HTML 4.01 per W3C Specifications
+- Basic HTML5 Interpreter
+- xHTML 1.0 per W3C Appendix C specifications (the XML variant is not supported as xml is not supported)
+- HTTP 1.0, HTTP 1.1, HTTPS
+- CSS 1.X per W3C Specifications (Some lightweight CSS 2.X support is included too)
+- TLS 1.1 and 1.2 via BearSSL
+- Gopher and GopherS
+- FTP
+- Markdown MD (text mode only atm)
 - Bookmarks (add, remove and open from the Bookmarks menu)
-- The only graphical web browser on System 7 with working source code available
-
-Not yet:
-
-- editing or foldering bookmarks
-- Markdown Graphics Mode
 
 ## System Requirements (Preliminary)
 - Macintosh family computer with Motorola 68030-FPU or 68040 CPU
