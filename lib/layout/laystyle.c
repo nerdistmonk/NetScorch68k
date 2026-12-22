@@ -1325,6 +1325,27 @@ lo_get_width_or_height_from_style_sheet(MWContext *context,
 		return 0;
 	}
 
+	/* a keyword (auto, inherit, fit-content...) parses as 0 with the
+	 * keyword as its units; it sets no fixed size, so the image keeps
+	 * its HTML or natural one rather than being clamped to 1 pixel */
+	if(ss_val && ss_val->units && XP_IS_ALPHA(*ss_val->units)
+	   && ss_val->value == 0)
+	{
+		const char *u = ss_val->units;
+		size_t n = 0;
+
+		while(XP_IS_ALPHA(u[n]))
+			n++;
+		if(n != 2 || (strncasecomp(u, "px", 2) && strncasecomp(u, "em", 2)
+		   && strncasecomp(u, "ex", 2) && strncasecomp(u, "pt", 2)
+		   && strncasecomp(u, "pc", 2) && strncasecomp(u, "in", 2)
+		   && strncasecomp(u, "cm", 2) && strncasecomp(u, "mm", 2)))
+		{
+			STYLESTRUCT_FreeSSNumber(top_style, ss_val);
+			return 0;
+		}
+	}
+
 	if(ss_val)
 	{
 		/* do unit conversions here */

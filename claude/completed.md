@@ -2847,3 +2847,18 @@ in attribute values.
   `lo_css_exit` (`laycss.c`) took only 0 and 2xx. It takes 304 too.
 - Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
   pass. In the emulator `linkimg.html` stays styled on Reload.
+
+### CSS keyword sizes on images (Dec 2026)
+
+- Wikipedia's poster drew as a thin line: its rule gives the IMG
+  `height:auto`. A keyword (`auto`, `inherit`...) parses as 0 with the
+  keyword as its units, and `lo_get_width_or_height_from_style_sheet`
+  (`laystyle.c`) then clamped 0 to 1 pixel. A keyword now sets no CSS
+  size, so the HTML or natural size stands (`inherit` is no longer
+  read as inches).
+- The old "Wikipedia JPEGs don't load" bug no longer reproduces: in a
+  new recording every request got 200, and the pictures (now from
+  `thumb.wikimedia.org`, added to the guest Hosts file) show.
+- Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
+  pass. In the emulator `autosize.html`, `linkimg.html` and the
+  Wikipedia Terminator 2 replay show full-size pictures.

@@ -273,6 +273,9 @@ a new one somewhere else nearby.
   after a linked sheet (`linkimg.css`, `big300.jpg`, `big480.jpg`).
   Each must be 100x100, and the first line green, on a fresh load and
   on Reload (the sheet then comes back 304 Not Modified).
+- `autosize.html`: images with CSS `height:auto`, `width:auto` and
+  `height:inherit` (keywords, not lengths). Each must be a full 150x150
+  square, not squashed to a line.
 - `refresh.html`: DuckDuckGo's no-script META refresh (quoted URL,
   body hidden). It must go straight to `refresh2.html?from=noscript`
   (PASS), and Back must skip `refresh.html`. `refresh3.html`: a META

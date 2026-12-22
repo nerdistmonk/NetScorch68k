@@ -272,14 +272,6 @@ test list.
 Real pages are replayed to the emulator from recordings (see Testing).
 Confirm each bug before fixing.
 
-- **In-page Wikipedia JPEGs don't load** (broken-image icon), though
-  opening the same thumbnail URL directly works. Ruled out: redirects
-  and scaling. The recording runs got a few 429s (rate limited) for
-  Wikimedia images, which fits the suspicion that Wikimedia throttles
-  clients it can't identify, given our User-Agent `Mozilla/5.0 [en]
-  (Macintosh; I; 68K)` (`browser.c` ~2733); the image Accept header
-  also has no `*/*` (`mkhttp.c` ~1499). Check the status the image
-  requests get in the emulator.
 - **Form fields ignore CSS `width` and `height`** (`layform.c` uses
   `size` only); Google's field is 496px wide by CSS but drawn at
   `size=57`. Test page `gform.html`, case 3.
