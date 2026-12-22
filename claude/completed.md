@@ -2994,3 +2994,14 @@ No gopher proxy is used, and pages are disk-cached only if HTTPS ones
 are. Tested in the host harness and the emulator; no leak across
 reloads.
 
+### Legacy charsets (Dec 2026)
+
+windows-1250/1251/1253/1254/1257, ISO 8859-2/4/5/7/9, KOI8 and CP866
+pages were converted to Mac charsets whose fonts an English System 7
+lacks. They now go to Mac Roman like UTF-8 (`macroman.c`, tables in
+`sbtables.h` from `claude/tools/sbtables.py`), and Greek and Cyrillic are
+spelt in Latin letters, in UTF-8 pages too. Forms are sent back in the
+page's charset, but Greek or Cyrillic text that came with the page
+(hidden fields, default values) is sent as the Latin spelling. Tested in
+`charhost` and the emulator.
+

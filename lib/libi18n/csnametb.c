@@ -247,12 +247,27 @@ MODULE_PRIVATE csname2id_t csname2id_tbl[] = {
 
 	/* aliases for windows-1250:	*/
 			{"x-cp1250", "", CS_CP_1250, {0}},
+			{"cp1250", "", CS_CP_1250, {0}},
 
 	/* aliases for windows-1253:	*/
 			{"x-cp1253", "", CS_CP_1253, {0}}, 
+			{"cp1253", "", CS_CP_1253, {0}},
 
 	/* aliases for windows-1254:	*/
 			{"windows-1254", "", CS_8859_9, {0}},  /* turkish */
+			{"cp1254", "", CS_8859_9, {0}},
+			{"x-cp1254", "", CS_8859_9, {0}},
+
+	/* more WHATWG labels; iso-8859-13 is windows-1257 but for a few
+	 * punctuation marks */
+			{"cp1251", "", CS_CP_1251, {0}},
+			{"cp1257", "", CS_CP_1257, {0}},
+			{"x-cp1257", "", CS_CP_1257, {0}},
+			{"iso-8859-13", "", CS_CP_1257, {0}},
+			{"koi8", "", CS_KOI8_R, {0}},
+			{"koi", "", CS_KOI8_R, {0}},
+			{"koi8_r", "", CS_KOI8_R, {0}},
+			{"cp866", "", CS_CP_866, {0}},
 
 	/* aliases for UNICODE-1-1:	*/
 			{"csUnicode", "", CS_UCS2, {0}},

@@ -89,12 +89,10 @@ as Mozilla adds and removes roots, and refresh
 
 ### 3. The modern web, readably
 
-- Character sets left (UTF-8 and Latin-1 are done): other legacy
-  charsets (windows-1251, Central European, Greek and the like) still
-  map to their Mac charsets, whose fonts a Roman System 7 doesn't have;
-  a META charset further than the first 1024 bytes is ignored
-  (`INTL_Relayout` is a stub); `<meta charset>` found by the parser
-  (rather than the prescan) isn't reported to libi18n.
+- Character sets left (see `completed.md`): a Russian, Greek or Central
+  European System 7 gets Latin spellings too, not its own letters; a
+  META charset further than the first 1024 bytes is ignored
+  (`INTL_Relayout` is a stub).
 - WebP images, if worth it. HTTP Archive's 2024 Web Almanac
   (Media chapter) puts WebP at 12% of image requests (JPEG 32.4%, PNG
   28.4%, GIF 16.8%, SVG 6.4%, AVIF about 1%), but its crawler is Chrome,

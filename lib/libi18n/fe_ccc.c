@@ -65,11 +65,11 @@ mz_AnyToAnyThroughUCS2(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
 PRIVATE unsigned char *
 mz_utf82macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
 PRIVATE unsigned char *
-mz_cp12522macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
+mz_sb2macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
 PRIVATE unsigned char *
 mz_macroman2utf8(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
 PRIVATE unsigned char *
-mz_macroman2cp1252(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
+mz_macroman2sb(CCCDataObject obj, const unsigned char *buf, int32 bufsz);
 #endif
 
 /*	intl_CharLenFunc is designed to used with mz_mbNullConv */
@@ -141,49 +141,38 @@ PRIVATE int16 *availableFontCharSets = NULL;
 MODULE_PRIVATE cscvt_t		cscvt_tbl[] = {
 		/*	SINGLE BYTE */
 		/*	LATIN1 */
-		/*	Pages labelled iso-8859-1 or us-ascii are read as windows-1252,
-			as WHATWG says; what Mac Roman lacks gets a stand-in (macroman.c). */
-		{CS_LATIN1,		CS_MAC_ROMAN,	0, (CCCFunc)mz_cp12522macroman,	0},
-		{CS_ASCII,		CS_MAC_ROMAN,	0, (CCCFunc)mz_cp12522macroman,	0},
+		/*	Every single-byte charset is shown in Mac Roman, the only one
+			System 7's Roman fonts draw (macroman.c); the flag says which.
+			Pages labelled iso-8859-1 or us-ascii are read as windows-1252,
+			as WHATWG says. */
+		{CS_LATIN1,		CS_MAC_ROMAN,	0, (CCCFunc)mz_sb2macroman,	INTL_SB_CP1252},
+		{CS_ASCII,		CS_MAC_ROMAN,	0, (CCCFunc)mz_sb2macroman,	INTL_SB_CP1252},
 		{CS_MAC_ROMAN,	CS_MAC_ROMAN,	0, (CCCFunc)0,			0},
-		{CS_MAC_ROMAN,	CS_LATIN1,		0, (CCCFunc)mz_macroman2cp1252,	0},
-		{CS_MAC_ROMAN,	CS_ASCII,		0, (CCCFunc)mz_macroman2cp1252,	0},
+		{CS_MAC_ROMAN,	CS_LATIN1,		0, (CCCFunc)mz_macroman2sb,	INTL_SB_CP1252},
+		{CS_MAC_ROMAN,	CS_ASCII,		0, (CCCFunc)mz_macroman2sb,	INTL_SB_CP1252},
 
-		/*	LATIN2 */
-		{CS_LATIN2,		CS_MAC_CE,		0, (CCCFunc)One2OneCCC, xlat_LATIN2_TO_MAC_CE},
+#define SB(csid, set) \
+		{csid,			CS_MAC_ROMAN,	0, (CCCFunc)mz_sb2macroman,	set}, \
+		{CS_MAC_ROMAN,	csid,			0, (CCCFunc)mz_macroman2sb,	set}
+		SB(CS_CP_1250,	INTL_SB_CP1250),
+		SB(CS_LATIN2,	INTL_SB_LATIN2),
+		SB(CS_CP_1251,	INTL_SB_CP1251),
+		SB(CS_KOI8_R,	INTL_SB_KOI8_R),
+		SB(CS_KOI8_U,	INTL_SB_KOI8_U),
+		SB(CS_8859_5,	INTL_SB_8859_5),
+		SB(CS_CP_866,	INTL_SB_CP866),
+		SB(CS_CP_1253,	INTL_SB_CP1253),
+		SB(CS_8859_7,	INTL_SB_8859_7),
+		SB(CS_8859_9,	INTL_SB_CP1254),
+		SB(CS_CP_1257,	INTL_SB_CP1257),
+		SB(CS_8859_4,	INTL_SB_8859_4),
+#undef SB
+
+		/*	Pages in the Mac's own other charsets */
 		{CS_MAC_CE,		CS_MAC_CE,		0, (CCCFunc)0,			0},
-		{CS_MAC_CE,		CS_LATIN2,		0, (CCCFunc)One2OneCCC, xlat_MAC_CE_TO_LATIN2},
-		{CS_MAC_CE,		CS_ASCII,		0, (CCCFunc)One2OneCCC, xlat_MAC_CE_TO_LATIN2},
-
-		{CS_CP_1250,	CS_MAC_CE,		0, (CCCFunc)One2OneCCC, xlat_CP_1250_TO_MAC_CE},
-		{CS_MAC_CE,		CS_CP_1250,		0, (CCCFunc)One2OneCCC, xlat_MAC_CE_TO_CP_1250},
-
-		/*	CYRILLIC */
-		{CS_8859_5,		CS_MAC_CYRILLIC,0, (CCCFunc)One2OneCCC, xlat_8859_5_TO_MAC_CYRILLIC},
-		{CS_MAC_CYRILLIC,CS_MAC_CYRILLIC,		0, (CCCFunc)0,			0},
-		{CS_MAC_CYRILLIC,CS_8859_5,		0, (CCCFunc)One2OneCCC, xlat_MAC_CYRILLIC_TO_8859_5},
-		{CS_MAC_CYRILLIC,CS_ASCII,		0, (CCCFunc)One2OneCCC, xlat_MAC_CYRILLIC_TO_8859_5},
-
-		{CS_CP_1251,	CS_MAC_CYRILLIC,0, (CCCFunc)One2OneCCC, xlat_CP_1251_TO_MAC_CYRILLIC},
-		{CS_MAC_CYRILLIC,CS_CP_1251,	0, (CCCFunc)One2OneCCC, xlat_MAC_CYRILLIC_TO_CP_1251},
-
-		{CS_KOI8_R,		CS_MAC_CYRILLIC,0, (CCCFunc)One2OneCCC, xlat_KOI8_R_TO_MAC_CYRILLIC},
-		{CS_MAC_CYRILLIC,CS_KOI8_R,		0, (CCCFunc)One2OneCCC, xlat_MAC_CYRILLIC_TO_KOI8_R},
-
-		/*	GREEK */
-		{CS_8859_7,		CS_MAC_GREEK,	0, (CCCFunc)One2OneCCC, xlat_8859_7_TO_MAC_GREEK},
+		{CS_MAC_CYRILLIC,CS_MAC_CYRILLIC,	0, (CCCFunc)0,			0},
 		{CS_MAC_GREEK,	CS_MAC_GREEK,	0, (CCCFunc)0,			0},
-		{CS_MAC_GREEK,	CS_8859_7,		0, (CCCFunc)One2OneCCC, xlat_MAC_GREEK_TO_8859_7},
-		{CS_MAC_GREEK,	CS_ASCII,		0, (CCCFunc)One2OneCCC, xlat_MAC_GREEK_TO_8859_7},
-		
-		{CS_CP_1253,	CS_MAC_GREEK,	0, (CCCFunc)One2OneCCC, xlat_CP_1253_TO_MAC_GREEK},
-		{CS_MAC_GREEK,	CS_CP_1253,		0, (CCCFunc)One2OneCCC, xlat_MAC_GREEK_TO_CP_1253},
-
-		/*	TURKISH */
-		{CS_8859_9,		CS_MAC_TURKISH,	0, (CCCFunc)One2OneCCC, xlat_8859_9_TO_MAC_TURKISH},
 		{CS_MAC_TURKISH,CS_MAC_TURKISH,	0, (CCCFunc)0,			0},
-		{CS_MAC_TURKISH,CS_8859_9,		0, (CCCFunc)One2OneCCC, xlat_MAC_TURKISH_TO_8859_9},
-		{CS_MAC_TURKISH,CS_ASCII,		0, (CCCFunc)One2OneCCC, xlat_MAC_TURKISH_TO_8859_9},
 
 		/*  MULTIBYTE */
 		/*	JAPANESE */
@@ -840,16 +829,19 @@ mz_utf82macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
 	return ret;
 }
 
+/* A single-byte charset, INTL_SB_ number in cvtflag, to Mac Roman. */
 PRIVATE unsigned char *
-mz_cp12522macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
+mz_sb2macroman(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
 {
 	unsigned char *ret;
+	int set;
 
 	if (!obj || !buf || bufsz < 0)
 		return NULL;
-	ret = mz_macroman_out(obj, intl_cp1252_to_macroman(buf, bufsz, NULL));
+	set = (int)INTL_GetCCCCvtflag(obj);
+	ret = mz_macroman_out(obj, intl_sb_to_macroman(set, buf, bufsz, NULL));
 	if (ret)
-		intl_cp1252_to_macroman(buf, bufsz, ret);
+		intl_sb_to_macroman(set, buf, bufsz, ret);
 	return ret;
 }
 
@@ -867,15 +859,17 @@ mz_macroman2utf8(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
 }
 
 PRIVATE unsigned char *
-mz_macroman2cp1252(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
+mz_macroman2sb(CCCDataObject obj, const unsigned char *buf, int32 bufsz)
 {
 	unsigned char *ret;
+	int set;
 
 	if (!obj || !buf || bufsz < 0)
 		return NULL;
-	ret = mz_macroman_out(obj, intl_macroman_to_cp1252(buf, bufsz, NULL));
+	set = (int)INTL_GetCCCCvtflag(obj);
+	ret = mz_macroman_out(obj, intl_macroman_to_sb(set, buf, bufsz, NULL));
 	if (ret)
-		intl_macroman_to_cp1252(buf, bufsz, ret);
+		intl_macroman_to_sb(set, buf, bufsz, ret);
 	return ret;
 }
 #endif	/* XP_MAC */

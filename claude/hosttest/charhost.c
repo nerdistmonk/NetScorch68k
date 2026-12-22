@@ -95,6 +95,30 @@ cp1252(const char *in, const char *want)
 }
 
 static void
+sb(int set, const char *in, const char *want)
+{
+	unsigned char out[256];
+	long len = (long)strlen(in), n;
+
+	n = intl_sb_to_macroman(set, (const unsigned char *)in, len, out);
+	check(n == intl_sb_to_macroman(set, (const unsigned char *)in, len,
+		NULL), in);
+	same(in, out, n, want);
+}
+
+static void
+to_sb(int set, const char *in, const char *want)
+{
+	unsigned char out[256];
+	long len = (long)strlen(in), n;
+
+	n = intl_macroman_to_sb(set, (const unsigned char *)in, len, out);
+	check(n == intl_macroman_to_sb(set, (const unsigned char *)in, len,
+		NULL), in);
+	same(in, out, n, want);
+}
+
+static void
 to_utf8(const char *in, const char *want)
 {
 	unsigned char out[256];
@@ -146,8 +170,27 @@ main(void)
 	utf8("e\xCC\x81 a\xE2\x80\x8B" "b c\xC2\xAD" "d", "e ab cd");
 	utf8("\xE2\x9D\xA4\xEF\xB8\x8F \xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9",
 		"? ??");
-	/* no stand-in: Cyrillic, CJK, emoji */
-	utf8("\xD0\x96 \xE4\xB8\xAD \xF0\x9F\x98\x80", "? ? ?");
+	/* no stand-in: CJK, emoji */
+	utf8("\xD6\xB0\xD7\x90 \xE4\xB8\xAD \xF0\x9F\x98\x80", "?? ? ?");
+	/* Greek and Cyrillic in Latin letters: "Москва, щука, объект" */
+	utf8("\xD0\x9C\xD0\xBE\xD1\x81\xD0\xBA\xD0\xB2\xD0\xB0, \xD1\x89\xD1\x83\xD0\xBA\xD0\xB0, \xD0\xBE\xD0\xB1\xD1\x8A\xD0\xB5\xD0\xBA\xD1\x82",
+		"Moskva, schuka, obekt");
+	/* "Ωμέγα πι": Mac Roman's symbols are spelt inside Greek words */
+	utf8("\xCE\xA9\xCE\xBC\xCE\xAD\xCE\xB3\xCE\xB1 \xCF\x80\xCE\xB9",
+		"Omega pi");
+
+	/* legacy single-byte charsets */
+	sb(INTL_SB_CP1251, "\xCF\xF0\xE8\xE2\xE5\xF2 \xB9" "1", "Privet No1");
+	sb(INTL_SB_KOI8_R, "\xF0\xD2\xC9\xD7\xC5\xD4", "Privet");
+	sb(INTL_SB_CP1253, "\xD9\xEC\xDD\xE3\xE1 \xB5", "Omega \xB5");
+	sb(INTL_SB_CP1250, "Za\xBF\xF3\xB3\xE6 g\xEA\x9Cl\xB9", "Za\x7A\x97lc gesla");
+	sb(INTL_SB_LATIN2, "\xA9\xEDp", "S\x92p");
+	sb(INTL_SB_CP1254, "\xDD\xF0\xFD", "Ig\xF5");
+	to_sb(INTL_SB_CP1251, "\x8E? EUR", "&#233;? EUR");
+	to_sb(INTL_SB_CP1250, "\x8E\xD2", "\xE9\x93");
+	/* capitals after a capital: "ЩИ Щи" */
+	utf8("\xD0\xA9\xD0\x98 \xD0\xA9\xD0\xB8", "SchI Schi");
+	utf8("\xD0\x98\xD0\xA9\xD0\xA3", "ISCHU");
 	/* errors as WHATWG: one '?' per bad byte or cut-short sequence */
 	utf8("a\xC0\x80" "b", "a??b");
 	utf8("\xED\xA0\x80", "???");			/* surrogate */

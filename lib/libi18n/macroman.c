@@ -9,6 +9,7 @@
  */
 #include <stddef.h>
 
+#define INTL_SB_TABLES
 #include "macroman.h"
 
 /* U+0100-U+024F */
@@ -120,14 +121,53 @@ static const unsigned char enc_b[] = {
 	0xDF,
 };
 
-/* windows-1252's 0x80-0x9F; the five bytes it leaves undefined map to
- * the C1 controls, as WHATWG says. */
-static const unsigned short cp1252_c1[32] = {
-	0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-	0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
-	0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-	0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+/* Latin spellings for Greek, U+0386-U+03CE ("" for none) */
+static const char greek[][MR_MAX_OUT + 1] = {
+	"A", "\xE1", "E", "I", "I", "", "O", "", "Y", "O",
+	"i", "A", "V", "G", "D", "E", "Z", "I", "Th", "I",
+	"K", "L", "M", "N", "X", "O", "P", "R", "", "S",
+	"T", "Y", "F", "Ch", "Ps", "O", "I", "Y", "a", "e",
+	"i", "i", "y", "a", "v", "g", "d", "e", "z", "i",
+	"th", "i", "k", "l", "m", "n", "x", "o", "p", "r",
+	"s", "s", "t", "y", "f", "ch", "ps", "o", "i", "y",
+	"o", "y", "o",
 };
+
+/* and for Cyrillic, U+0401-U+045F. "sch" stands for "shch", and the hard
+ * sign is dropped. */
+static const char cyrillic[][MR_MAX_OUT + 1] = {
+	"Yo", "Dj", "Gj", "Ye", "Dz", "I", "Yi", "J", "Lj", "Nj",
+	"C", "Kj", "I", "U", "Dz",
+	"A", "B", "V", "G", "D", "E", "Zh", "Z", "I", "Y",
+	"K", "L", "M", "N", "O", "P", "R", "S", "T", "U",
+	"F", "Kh", "Ts", "Ch", "Sh", "Sch", "", "Y", "'", "E",
+	"Yu", "Ya",
+	"a", "b", "v", "g", "d", "e", "zh", "z", "i", "y",
+	"k", "l", "m", "n", "o", "p", "r", "s", "t", "u",
+	"f", "kh", "ts", "ch", "sh", "sch", "", "y", "'", "e",
+	"yu", "ya",
+	"e", "yo", "dj", "gj", "ye", "dz", "i", "yi", "j", "lj",
+	"nj", "c", "kj", "i", "u", "dz",
+};
+
+/* The Latin spelling of a Greek or Cyrillic letter, or NULL. */
+static const char *
+translit(unsigned long u)
+{
+	if (u >= 0x0386 && u <= 0x03CE) {
+		/* U+0387 is the Greek semicolon, U+038B-U+03A2 have gaps */
+		if (u == 0x038B || u == 0x038D || u == 0x03A2)
+			return NULL;
+		return greek[u - 0x0386];
+	}
+	if (u >= 0x0401 && u <= 0x045F)
+		return cyrillic[u - 0x0401];
+	if (u == 0x0490)
+		return "G";
+	if (u == 0x0491)
+		return "g";
+	return NULL;
+}
 
 struct fallback {
 	unsigned short u;
@@ -425,19 +465,51 @@ intl_ucs_to_macroman(unsigned long u, unsigned char *out)
 		out[0] = latin_x[u - 0x1E00];
 		return 1;
 	}
+	s = translit(u);
+	if (s) {
+		for (n = 0; *s; s++)
+			out[n++] = (unsigned char)*s;
+		return n;
+	}
 unknown:
 	out[0] = '?';
 	return 1;
 }
 
-/* Appends code point u's Mac Roman at out + n (if out isn't NULL). */
+static int
+is_greek(unsigned long u)
+{
+	return u >= 0x0386 && u <= 0x03CE;
+}
+
+static int
+is_capital(unsigned long u)
+{
+	return (u >= 0x0386 && u <= 0x038F) || (u >= 0x0391 && u <= 0x03AB) ||
+	    (u >= 0x0401 && u <= 0x042F) || u == 0x0490;
+}
+
+/* Appends code point u's Mac Roman at out + n (if out isn't NULL).
+ * In a Greek word, the Greek letters Mac Roman has as symbols (pi,
+ * omega...) are spelt like their neighbours. After a capital, a capital
+ * is spelt in capitals ("SCH", not "Sch"). */
 static long
-put(unsigned long u, unsigned char *out, long n)
+put(unsigned long u, unsigned long prev, int greek_word, unsigned char *out,
+	long n)
 {
 	unsigned char b[MR_MAX_OUT];
+	const char *s;
 	int k, i;
 
-	k = intl_ucs_to_macroman(u, b);
+	if (greek_word && is_greek(u) && (s = translit(u)) != NULL) {
+		for (k = 0; s[k]; k++)
+			b[k] = (unsigned char)s[k];
+	} else
+		k = intl_ucs_to_macroman(u, b);
+	if (is_capital(u) && is_capital(prev))
+		for (i = 0; i < k; i++)
+			if (b[i] >= 'a' && b[i] <= 'z')
+				b[i] -= 'a' - 'A';
 	if (out)
 		for (i = 0; i < k; i++)
 			out[n + i] = b[i];
@@ -449,8 +521,8 @@ intl_utf8_to_macroman(const unsigned char *in, long len,
 	unsigned char *out, long *used)
 {
 	long i = 0, n = 0, start = 0;
-	unsigned long cp = 0;
-	int need = 0;
+	unsigned long cp = 0, prev = 0;
+	int need = 0, next_greek;
 	unsigned char lower = 0x80, upper = 0xBF, b;
 
 	while (i < len) {
@@ -462,6 +534,7 @@ intl_utf8_to_macroman(const unsigned char *in, long len,
 				if (out)
 					out[n] = b;
 				n++;
+				prev = b;
 			} else if (b >= 0xC2 && b <= 0xDF) {
 				need = 1;
 				cp = b & 0x1F;
@@ -480,7 +553,7 @@ intl_utf8_to_macroman(const unsigned char *in, long len,
 				need = 3;
 				cp = b & 0x07;
 			} else
-				n = put(0xFFFD, out, n);
+				n = put(0xFFFD, 0, 0, out, n);
 			continue;
 		}
 		if (b < lower || b > upper) {
@@ -488,17 +561,45 @@ intl_utf8_to_macroman(const unsigned char *in, long len,
 			need = 0;
 			lower = 0x80;
 			upper = 0xBF;
-			n = put(0xFFFD, out, n);
+			n = put(0xFFFD, 0, 0, out, n);
 			continue;
 		}
 		lower = 0x80;
 		upper = 0xBF;
 		cp = (cp << 6) | (b & 0x3F);
 		i++;
-		if (--need == 0)
-			n = put(cp, out, n);
+		if (--need == 0) {
+			/* U+0380-U+03FF start with 0xCE or 0xCF */
+			next_greek = i < len && (in[i] == 0xCE || in[i] == 0xCF);
+			n = put(cp, prev, next_greek || is_greek(prev), out, n);
+			prev = cp;
+		}
 	}
 	*used = need ? start : len;
+	return n;
+}
+
+static unsigned long
+sb_to_ucs(int set, unsigned char c)
+{
+	return c < 0x80 ? c : sb_high[set][c - 0x80];
+}
+
+long
+intl_sb_to_macroman(int set, const unsigned char *in, long len,
+	unsigned char *out)
+{
+	long i, n = 0;
+	unsigned long u, prev = 0;
+	int greek_word;
+
+	for (i = 0; i < len; i++) {
+		u = sb_to_ucs(set, in[i]);
+		greek_word = is_greek(prev) ||
+		    (i + 1 < len && is_greek(sb_to_ucs(set, in[i + 1])));
+		n = put(u, prev, greek_word, out, n);
+		prev = u;
+	}
 	return n;
 }
 
@@ -506,16 +607,7 @@ long
 intl_cp1252_to_macroman(const unsigned char *in, long len,
 	unsigned char *out)
 {
-	long i, n = 0;
-	unsigned long u;
-
-	for (i = 0; i < len; i++) {
-		u = in[i];
-		if (u >= 0x80 && u < 0xA0)
-			u = cp1252_c1[u - 0x80];
-		n = put(u, out, n);
-	}
-	return n;
+	return intl_sb_to_macroman(INTL_SB_CP1252, in, len, out);
 }
 
 long
@@ -550,7 +642,7 @@ intl_macroman_to_utf8(const unsigned char *in, long len,
 }
 
 long
-intl_macroman_to_cp1252(const unsigned char *in, long len,
+intl_macroman_to_sb(int set, const unsigned char *in, long len,
 	unsigned char *out)
 {
 	long i, n = 0;
@@ -561,11 +653,11 @@ intl_macroman_to_cp1252(const unsigned char *in, long len,
 	for (i = 0; i < len; i++) {
 		u = intl_macroman_to_ucs(in[i]);
 		b = -1;
-		if (u < 0x80 || (u >= 0xA0 && u <= 0xFF))
+		if (u < 0x80)
 			b = (int)u;
 		else
-			for (k = 0; k < 32; k++)
-				if (cp1252_c1[k] == u && u > 0xFF) {
+			for (k = 0; k < 128; k++)
+				if (sb_high[set][k] == u) {
 					b = 0x80 + k;
 					break;
 				}
@@ -575,7 +667,7 @@ intl_macroman_to_cp1252(const unsigned char *in, long len,
 			n++;
 			continue;
 		}
-		/* &#N; for what windows-1252 lacks */
+		/* &#N; for what the charset lacks */
 		k = 0;
 		ref[k++] = ';';
 		for (d = u; d; d /= 10)
@@ -590,6 +682,13 @@ intl_macroman_to_cp1252(const unsigned char *in, long len,
 		}
 	}
 	return n;
+}
+
+long
+intl_macroman_to_cp1252(const unsigned char *in, long len,
+	unsigned char *out)
+{
+	return intl_macroman_to_sb(INTL_SB_CP1252, in, len, out);
 }
 
 int
