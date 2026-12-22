@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><title>display:none controls</title>
+<style>
+.gone { display: none }
+</style></head>
+<body>
+<h3>Form controls with display:none</h3>
+<p>As in current browsers, a control with <code>display:none</code> (its
+own or an ancestor's) is not shown but is still in its form: it is
+submitted, and a LABEL for it still acts on it. Nothing may be drawn at
+the top left of the page, and Tab must skip the hidden controls.</p>
+<form action="hiddenctl.html" method="get">
+<p><label for="c1"><input type="checkbox" class="gone" name="c1" id="c1">
+<img src="test.jpg" width="60" height="60" alt="1"></label>
+<label for="c2"><input type="checkbox" class="gone" name="c2" id="c2">
+<img src="test.jpg" width="60" height="60" alt="2"></label>
+Click picture 1 only (DuckDuckGo's challenge).</p>
+<p><input class="gone" name="t" value="kept">
+<span class="gone"><input type="checkbox" name="inner" checked></span>
+<label><input type="radio" name="r" value="hidden" class="gone" checked>
+Hidden radio (checked)</label>
+<label><input type="radio" name="r" value="shown"> Shown radio: click this
+text</label></p>
+<p><input type="submit" value="Submit"> <input type="reset" value="Reset"></p>
+</form>
+<p>After clicking picture 1 and the shown radio's text, Submit must
+give <code>?c1=on&amp;t=kept&amp;inner=on&amp;r=shown</code>.
+Reset, then Submit gives <code>?t=kept&amp;inner=on&amp;r=hidden</code>.</p>
+</body></html>

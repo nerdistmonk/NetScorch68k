@@ -8481,7 +8481,9 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 * input elements.
 		 */
 		case P_INPUT:
-			if ((tag->is_end == FALSE)&&(!state->hide_content))
+			/* Under display:none too: the field isn't shown, but it
+			 * is still in its form, as in current browsers. */
+			if (tag->is_end == FALSE)
 			{
 				lo_BeginImplicitForm(state);
 				if (state->top_state->in_form != FALSE)

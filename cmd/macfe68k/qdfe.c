@@ -1771,7 +1771,7 @@ static void qdfe_DisplayFormElement(MWContext *cx, int loc,
 	Rect r, fr, br;
 
 	USE_VIEW(cx);
-	if (!V->port || !d)
+	if (!V->port || !d || (fe->ele_attrmask & LO_ELE_HIDDEN))
 		return;
 	SetPort(V->port);
 	PenNormal();
@@ -2300,24 +2300,29 @@ static int ele_rect(LO_Element *ele, Rect *r)
 static LO_FormSubmitData *label_click(MWContext *cx, LO_FormElementStruct *fe)
 {
 	LO_FormElementData *d = fe->element_data;
+	int hidden = (fe->ele_attrmask & LO_ELE_HIDDEN) != 0;
 	ctl_box b;
 	Rect r;
 
-	if (!d || !form_rect(fe, &b, &r)) {
+	/* A display:none control has no box: it can still be toggled or
+	 * pressed, but not focused. */
+	if (!d || (!hidden && !form_rect(fe, &b, &r))) {
 		qdfe_blur(cx);
 		return NULL;
 	}
-	V->tab_from = (LO_Element *)fe;
+	if (!hidden)
+		V->tab_from = (LO_Element *)fe;
 	V->tab_from_anchor = NULL;
 	switch (d->type) {
 	case FORM_TYPE_TEXT:
 	case FORM_TYPE_PASSWORD:
-		if (d->ele_text.disabled || d->ele_text.read_only)
+		if (hidden || d->ele_text.disabled || d->ele_text.read_only)
 			break;
 		focus_field(cx, fe, &r, NULL, 0);
 		return NULL;
 	case FORM_TYPE_TEXTAREA:
-		if (d->ele_textarea.disabled || d->ele_textarea.read_only)
+		if (hidden || d->ele_textarea.disabled ||
+		    d->ele_textarea.read_only)
 			break;
 		focus_field(cx, fe, &r, NULL, 0);
 		return NULL;
@@ -2802,6 +2807,7 @@ static void radio_step(MWContext *cx, LO_FormElementStruct *fe, int dir)
 		if (o && o->element_data &&
 		    o->element_data->type == FORM_TYPE_RADIO &&
 		    !o->element_data->ele_toggle.disabled &&
+		    !(o->ele_attrmask & LO_ELE_HIDDEN) &&
 		    same_radio_group(fe, o))
 			to = o;
 	}

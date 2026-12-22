@@ -263,6 +263,12 @@ a new one somewhere else nearby.
 - `jsevent.html`: for JavaScript, which isn't built
   (`unimplemented.md`); kept as a page with handlers to load: clicking
   Test must do nothing.
+- `hiddenctl.html`: form controls with `display:none` are submitted and
+  their labels act on them; Tab skips them, and nothing is drawn at the
+  top left. The page says which query Submit must give.
+  `ddgchallenge.html`: DuckDuckGo's no-JS bot challenge (its markup and
+  CSS, local pictures). Clicking pictures 1 and 3, then Submit, must give
+  `image-check_386b...=on&image-check_6627...=on`.
 - `refresh.html`: DuckDuckGo's no-script META refresh (quoted URL,
   body hidden). It must go straight to `refresh2.html?from=noscript`
   (PASS), and Back must skip `refresh.html`. `refresh3.html`: a META

@@ -2457,6 +2457,11 @@ lo_ProcessInputTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	switch (type)
 	{
 		case FORM_TYPE_IMAGE:
+			/* Only a click on it submits, which can't happen. */
+			if (state->hide_content)
+			{
+				return;
+			}
 			lo_FormatImage(context, state, tag);
 			/*
 			 * Now check to see if this INPUT image was
@@ -2541,6 +2546,18 @@ lo_ProcessInputTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	{
 		lo_add_element_to_form_list(context, state,
 			form_element);
+	}
+	else if (state->hide_content)
+	{
+		/*
+		 * display:none: in the form, so it is submitted and a
+		 * LABEL can act on it, but not laid out, drawn or tabbed to.
+		 */
+		form_element->ele_attrmask |= LO_ELE_HIDDEN;
+		if (lo_add_element_to_form_list(context, state, form_element))
+		{
+			lo_LabelNoteControl(context, state, tag, form_element);
+		}
 	}
 	else
 	{

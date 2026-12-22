@@ -2799,3 +2799,24 @@ in attribute values.
   of reading its level through a NULL pointer. `_MK_TraceMsg` gained its
   missing `va_end`. The Mac's log level is off, so it never printed
   these.
+
+### Form controls with display:none (Dec 2026)
+
+- DuckDuckGo's no-JS bot challenge could not be answered. Each picture
+  is a LABEL for a checkbox with `display:none`, and layout skipped an
+  INPUT under hidden content, so the label had no control and nothing
+  was submitted. Seen in the emulator with a copy of the page.
+- As in current browsers, an INPUT with `display:none` (its own or an
+  ancestor's) is now made and kept in its form, not laid out, and
+  marked `LO_ELE_HIDDEN` (`lo_ProcessInputTag`, `layform.c`). It is
+  submitted and reset, and a LABEL acts on it (checkbox and radio
+  toggle, submit and reset act; text fields can't take the focus). The
+  Mac front end never draws one (`qdfe_DisplayFormElement`), radio
+  arrow keys skip it, and Tab never reaches it (tab stops come from the
+  laid-out lines). A hidden image input is still left out: only a click
+  on it submits. SELECT and TEXTAREA under `display:none` are still
+  dropped.
+- Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
+  pass. In the emulator, `hiddenctl.html` gives the expected queries
+  after label clicks and after Reset, Tab skips the hidden controls, and
+  `ddgchallenge.html` submits the picked pictures.
