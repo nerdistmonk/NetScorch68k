@@ -834,6 +834,9 @@ struct lo_TopState_struct {
     PRPackedBool optgroup_disabled; /* that OPTGROUP is DISABLED */
     PA_Block optgroup_label;	/* its LABEL, until its first OPTION */
     PA_Tag *button_tag;		/* open BUTTON, whose text is its label */
+    int32 button_css_width;	/* its CSS size (lo_form_read_css_size) */
+    int32 button_css_width_pct;
+    int32 button_css_height;
     lo_LabelRec *label_list;	/* every LABEL in the document */
     lo_LabelRec *open_label;	/* the LABEL being laid out */
     char **titles;		/* TITLE texts, numbered from 1 */

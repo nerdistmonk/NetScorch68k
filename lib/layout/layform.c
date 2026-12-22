@@ -787,17 +787,62 @@ lo_recolor_form_element_bg(lo_DocState *state, LO_FormElementStruct *form_ele,
  * the control is placed. Keywords such as auto leave the size alone.
  */
 static void
-lo_form_css_size(MWContext *context, lo_DocState *state,
-	LO_FormElementStruct *form_element, int32 type, PA_Tag *tag)
+lo_form_read_css_size(MWContext *context, lo_DocState *state,
+	int32 *width, int32 *width_pct, int32 *height)
 {
 	StyleStruct *style;
 	SS_Number *num;
 
+	*width = 0;
+	*width_pct = 0;
+	*height = 0;
+	if (state->top_state->style_stack == NULL)
+	{
+		return;
+	}
+	style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+	if (style == NULL)
+	{
+		return;
+	}
+
+	num = STYLESTRUCT_GetNumber(style, WIDTH_STYLE);
+	if (num != NULL && !LO_SSNumberIsKeyword(num) && num->value > 0)
+	{
+		if (num->units != NULL && !XP_STRCMP(num->units, "%"))
+		{
+			*width_pct = (int32)num->value;
+		}
+		else
+		{
+			LO_AdjustSSUnits(num, WIDTH_STYLE, context, state);
+			*width = (int32)num->value;
+		}
+	}
+	STYLESTRUCT_FreeSSNumber(style, num);
+
+	/* a percentage height needs a containing block height: ignored */
+	num = STYLESTRUCT_GetNumber(style, HEIGHT_STYLE);
+	if (num != NULL && !LO_SSNumberIsKeyword(num) && num->value > 0 &&
+	    (num->units == NULL || XP_STRCMP(num->units, "%")))
+	{
+		LO_AdjustSSUnits(num, HEIGHT_STYLE, context, state);
+		*height = (int32)num->value;
+	}
+	STYLESTRUCT_FreeSSNumber(style, num);
+}
+
+/* A BUTTON element is made at its end tag, when its style is gone: its
+ * start tag reads the size into the top state (lo_BeginButtonTag). */
+static void
+lo_form_css_size(MWContext *context, lo_DocState *state,
+	LO_FormElementStruct *form_element, int32 type, PA_Tag *tag)
+{
 	form_element->css_width = 0;
 	form_element->css_width_pct = 0;
 	form_element->css_height = 0;
 	if (tag == NULL || (tag->type != P_INPUT && tag->type != P_TEXTAREA &&
-	    tag->type != P_SELECT) || state->top_state->style_stack == NULL)
+	    tag->type != P_SELECT))
 	{
 		return;
 	}
@@ -815,36 +860,8 @@ lo_form_css_size(MWContext *context, lo_DocState *state,
 		default:
 			return;
 	}
-	style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
-	if (style == NULL)
-	{
-		return;
-	}
-
-	num = STYLESTRUCT_GetNumber(style, WIDTH_STYLE);
-	if (num != NULL && !LO_SSNumberIsKeyword(num) && num->value > 0)
-	{
-		if (num->units != NULL && !XP_STRCMP(num->units, "%"))
-		{
-			form_element->css_width_pct = (int32)num->value;
-		}
-		else
-		{
-			LO_AdjustSSUnits(num, WIDTH_STYLE, context, state);
-			form_element->css_width = (int32)num->value;
-		}
-	}
-	STYLESTRUCT_FreeSSNumber(style, num);
-
-	/* a percentage height needs a containing block height: ignored */
-	num = STYLESTRUCT_GetNumber(style, HEIGHT_STYLE);
-	if (num != NULL && !LO_SSNumberIsKeyword(num) && num->value > 0 &&
-	    (num->units == NULL || XP_STRCMP(num->units, "%")))
-	{
-		LO_AdjustSSUnits(num, HEIGHT_STYLE, context, state);
-		form_element->css_height = (int32)num->value;
-	}
-	STYLESTRUCT_FreeSSNumber(style, num);
+	lo_form_read_css_size(context, state, &form_element->css_width,
+		&form_element->css_width_pct, &form_element->css_height);
 }
 
 
@@ -2696,8 +2713,6 @@ lo_ProcessInputTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 void
 lo_BeginButtonTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
-	(void)context;
-
 	if (state->top_state->button_tag != NULL)
 	{
 		PA_FreeTag(state->top_state->button_tag);
@@ -2707,6 +2722,10 @@ lo_BeginButtonTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	{
 		state->top_state->out_of_memory = TRUE;
 	}
+	lo_form_read_css_size(context, state,
+		&state->top_state->button_css_width,
+		&state->top_state->button_css_width_pct,
+		&state->top_state->button_css_height);
 }
 
 /* Copy text into a new block with whitespace runs collapsed and trimmed. */
@@ -2814,6 +2833,9 @@ lo_EndButtonTag(MWContext *context, lo_DocState *state)
 		return;
 	}
 	form_data = (lo_FormElementMinimalData *)form_element->element_data;
+	form_element->css_width = state->top_state->button_css_width;
+	form_element->css_width_pct = state->top_state->button_css_width_pct;
+	form_element->css_height = state->top_state->button_css_height;
 
 	/*
 	 * lo_form_input_minimal put VALUE (or a default) in value;

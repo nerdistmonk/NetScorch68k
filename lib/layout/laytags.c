@@ -4882,7 +4882,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		if(!is_table_relayout_begin_dummy_tag
 		   && tag->type != P_IMAGE && tag->type != P_NEW_IMAGE
 		   && tag->type != P_INPUT && tag->type != P_SELECT
-		   && tag->type != P_TEXTAREA)
+		   && tag->type != P_TEXTAREA && tag->type != P_BUTTON)
 		{
 			STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_MARGINS, "1", 0);
 			lo_SetNewMarginsForStyle(state, 

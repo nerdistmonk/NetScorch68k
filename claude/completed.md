@@ -2882,8 +2882,12 @@ in attribute values.
 - `lo_SetStyleSheetBoxProperties` no longer narrows the line's margins
   to an INPUT, SELECT or TEXTAREA's width (as for images): a 50% field
   came out at 25%, and text after a sized field would wrap.
-- Not yet: `<BUTTON>` elements (made at the end tag, style gone).
+- `<BUTTON>` elements too: the element is made at `</BUTTON>`, when its
+  style is gone, so `lo_BeginButtonTag` reads the size into the top
+  state (`lo_form_read_css_size`) and `lo_EndButtonTag` gives it to the
+  element; BUTTON is also kept out of the margin narrowing.
 - Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
   pass. In the emulator `formsize.html` (typing in the tall and 50%
-  fields; a click low in the tall Go button submits), `gform.html`,
+  fields; a click low in the tall Go button submits; the 150x40 BUTTON
+  submits `i=b`), `gform.html`,
   `ddgchallenge.html` and `hiddenctl.html`.
