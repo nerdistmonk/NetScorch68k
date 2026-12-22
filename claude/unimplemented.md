@@ -70,6 +70,10 @@ left out:
   - **JavaScript cookie filters** (`network.cookie.filterName`, a
     Netscape extension): cookies follow the normal cookie prefs.
 
+- **Cookie viewer and per-site cookie lists** (the 1998
+  `CookieManagement`): overkill for a 68k browser. Preferences >
+  Cookies sets what is accepted and can delete all stored cookies.
+
 - **KEYGEN** (Netscape, then HTML5): a form control that generated a
   key pair and submitted the public key, for client certificates. The
   HTML Living Standard removed it and no current browser supports it;

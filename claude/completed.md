@@ -3009,3 +3009,10 @@ Left as is: a Russian, Greek or Central European System 7 gets the same
 spellings, not its own letters, and a META charset past the first 1024
 bytes is ignored (the standard puts it within them).
 
+### Delete All Cookies (Dec 2026)
+
+A button on Preferences > Cookies. It acts at once, like the Clear Cache
+buttons. `NET_DeleteAllCookies` also removes `MagicCookie`, since
+`NET_SaveCookies` doesn't write an empty list and the cookies would come
+back. Tested in the emulator: the file stays gone after a relaunch.
+
