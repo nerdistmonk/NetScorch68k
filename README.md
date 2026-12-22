@@ -1,7 +1,7 @@
 # NetScorch
 
 # Notice: Still under heavy development, not considered ready to ship until Milestone 5.
-# Status: Milestone 3 underway (milestone 5 = release 1.0)
+# Status: Milestone 3 underway
 
 A web browser for 68k Macs, using a heavily rewritten NetScape
 engine in it's core along with a large amount of in-house custom code. It is 
@@ -21,7 +21,8 @@ QuickDraw. It handles:
 - HTTP 1.0 and HTTP 1.1 supported
 - CSS 1.X fully supported as per W3C Specifications (Some lightweight CSS 2.X support is included too)
 - HTTPS with TLS 1.1 and 1.2 supported via BearSSL
-- Gopher and FTP protocols supported
+- Gopher and GopherS Protocol supported
+- FTP protocol supported
 - Supports multiple windows/basic GUI
 - Markdown MD files in text mode currently
 - Bookmarks (add, remove and open from the Bookmarks menu)
