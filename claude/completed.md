@@ -3005,3 +3005,7 @@ page's charset, but Greek or Cyrillic text that came with the page
 (hidden fields, default values) is sent as the Latin spelling. Tested in
 `charhost` and the emulator.
 
+Left as is: a Russian, Greek or Central European System 7 gets the same
+spellings, not its own letters, and a META charset past the first 1024
+bytes is ignored (the standard puts it within them).
+

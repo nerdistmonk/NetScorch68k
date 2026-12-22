@@ -22,7 +22,7 @@ plugins. JavaScript is never planned (`unimplemented.md`).
 
 ## Target machines
 
-- System 7.6 or later, with Open Transport; tested here on 7.6.1. The
+- System 7.5.3 or later, with Open Transport; tested here on 7.6.1. The
   user has also run it on 7.5.3 and 8.1 (lightly: DuckDuckGo loads).
   It needs Open Transport, so older systems without it are out.
 - Minimum: a Mac IIci (68030, 25 MHz). Tested only in Basilisk68k's IIci
@@ -89,10 +89,6 @@ as Mozilla adds and removes roots, and refresh
 
 ### 3. The modern web, readably
 
-- Character sets left (see `completed.md`): a Russian, Greek or Central
-  European System 7 gets Latin spellings too, not its own letters; a
-  META charset further than the first 1024 bytes is ignored
-  (`INTL_Relayout` is a stub).
 - WebP images, if worth it. HTTP Archive's 2024 Web Almanac
   (Media chapter) puts WebP at 12% of image requests (JPEG 32.4%, PNG
   28.4%, GIF 16.8%, SVG 6.4%, AVIF about 1%), but its crawler is Chrome,
@@ -143,7 +139,8 @@ NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
 - Hidden SELECT and TEXTAREA are left out of their forms.
 - Test Return in search.yahoo.com's search field (its only button is
   `type=button`).
-- Decide on a Referer header (none is sent).
+- Decide on the Referer header: links and forms send none, but the 1998
+  image code sets one (not checked at run time).
 
 **Exit test:** pages on the test list that offer a no-script version
 (Wikipedia, news sites) read properly, and `javascript:` links do
@@ -152,7 +149,8 @@ nothing.
 ### 5. Release 1.0
 
 - Memory and speed tuning on the IIci setting.
-- About box, credits and licence notices (NPL, BearSSL's MIT licence).
+- Credits and licence notices (NPL, BearSSL's MIT licence) in the About
+  box, which shows only the source and memory use.
 - A Read Me: requirements, installing, known limits.
 - Packaging as a downloadable app; version numbering.
 

@@ -22,6 +22,7 @@ The only graphical web browser on System 7 with working source code available
 - Gopher and GopherS
 - FTP
 - Markdown MD (text mode only atm)
+- UTF-8 and older Windows, ISO 8859 and KOI8 character sets (Greek and Cyrillic are shown in Latin letters)
 - Bookmarks (add, remove and open from the Bookmarks menu)
 
 ## System Requirements (Preliminary)
@@ -39,9 +40,9 @@ You need the Retro68 m68k toolchain and CMake.
     cmake -DCMAKE_TOOLCHAIN_FILE=<retro68>/m68k-apple-macos/cmake/retro68.toolchain.cmake -B build .
     make -C build
 
-This produces `build/NetScorch.bin`, a MacBinary application. It needs System 7.6
+This produces `build/NetScorch.bin`, a MacBinary application. It needs System 7.5.3
 or later with Open Transport and a 12 MB memory partition (16 MB
-preferred), so a Mac with at least 16 MB of RAM.
+preferred); see System Requirements above.
 
 ## Where everything is
 
