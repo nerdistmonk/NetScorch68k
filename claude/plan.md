@@ -136,6 +136,11 @@ done (see `completed.md`). What's left out on purpose, and why, is in
 `unimplemented.md`. A large sheet is slow on the IIci
 (Bootstrap 3's 146 KB takes 7.3 s to parse); left as is.
 
+Worth doing next (from the Dec 2026 web tech review; check what the CSS
+code already parses first): custom properties (`var()`), `max-width`,
+`rgba()`/`hsl()`, `:not()`. Approximate flexbox (a row
+as inline-blocks, a column as blocks) and grid (stacked blocks).
+
 ### 4. Working without JavaScript
 
 NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
@@ -233,8 +238,7 @@ test list.
 - **Ideas from the web tech review (Dec 2026)**, with the user, for
   after 1.0: render RSS/Atom feeds as a page of headlines (makes news
   sites usable on a 68030); a small Markdown to HTML converter for
-  READMEs; more CSS (`var()`, `max-width`, `rgba()`/`hsl()`, `:not()`;
-  check what the CSS code already parses first).
+  READMEs.
 
 ## Open bugs (real sites, December 2026)
 

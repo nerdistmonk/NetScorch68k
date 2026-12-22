@@ -283,27 +283,8 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 	return; /* conversion complete */
 
 }
-XP_Bool LO_TidyPage = FALSE;
-
-/* An invisible box out of the flow, usually a closed menu. We have no
- * absolute positioning, so it would otherwise sit in the middle of the
- * page. */
-static XP_Bool
-lo_is_tidied_away(StyleStruct *style_struct)
-{
-	char *position = STYLESTRUCT_GetString(style_struct, POSITION_STYLE);
-	char *visibility = STYLESTRUCT_GetString(style_struct, VISIBILITY_STYLE);
-	XP_Bool rv = position && visibility &&
-		(!strcasecomp(position, "absolute") || !strcasecomp(position, "fixed")) &&
-		!strcasecomp(visibility, "hidden");
-
-	XP_FREEIF(position);
-	XP_FREEIF(visibility);
-	return rv;
-}
-
 /* returns TRUE if the display: none property
- * is set, or Tidy Page hides the element
+ * is set
  */
 XP_Bool
 LO_CheckForContentHiding(lo_DocState *state)
@@ -329,8 +310,6 @@ LO_CheckForContentHiding(lo_DocState *state)
 	
 			XP_FREE(prop);
 		}
-		if(LO_TidyPage && lo_is_tidied_away(style_struct))
-			hide_content = TRUE;
 	}
 	
 	return hide_content;
