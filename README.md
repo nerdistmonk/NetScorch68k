@@ -60,6 +60,7 @@ The folder layout is Netscape's.
 | `include` | Shared headers |
 | `js`, `sun-java` | Headers the engine still expects; there is no JavaScript or Java |
 | `prototype` | The latest built app |
+| `docs` | The user guide shipped with the app |
 | `claude` | Plan, notes, tests and tools |
 
 ## Licence
