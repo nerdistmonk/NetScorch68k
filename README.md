@@ -1,9 +1,9 @@
 # NetScorch
 
 # Notice: Still under heavy development, not considered ready to ship until Milestone 5.
-# Status: Milestone 3 underway (out of 5 total milestones, milestone 5 = release 1.0)
+# Status: Milestone 3 underway (milestone 5 = release 1.0)
 
-A web browser for 68k Macs running System 7, using a heavily modified NetScape
+A web browser for 68k Macs running System 7, using a heavily rewritten NetScape
 engine in it's core along with a large amount of in-house custom code. It is 
 cross-compiled on Linux with the Retro68 GCC toolchain.
 
@@ -14,7 +14,7 @@ cross-compiled on Linux with the Retro68 GCC toolchain.
 NetScorch is a web browser that uses Open Transport and renders with
 QuickDraw. It handles:
 
-- GIF and JPEG images
+- GIF, PNG and JPEG images
 - HTML 3.2 and HTML 4.01 Fully supported as per W3C Specifications
 - Lightweight Basic HTML5 Interpreter
 - xHTML 1.0 supported per W3C Appendix C specifications (the XML variant is not supported as xml is not supported)
@@ -23,19 +23,13 @@ QuickDraw. It handles:
 - HTTPS with TLS 1.1 and 1.2 supported via BearSSL
 - Gopher and FTP protocols supported
 - Supports multiple windows/basic GUI
+- Markdown MD files in text mode currently
+- The only graphical web browser on System 7 with working source code available
 
 Not yet:
 
 - bookmarks
-- PNG format
-- Markdown Support
-
-## Layout
-
-- `cmd/macfe68k/`: the Mac front end and the NetScorch application, written for
-  this port.
-- Everything else is Netscape's code, trimmed to the files NetScorch compiles,
-  with the fixes needed for GCC and the 68k made in place.
+- Markdown Graphics Mode
 
 ## Building
 
