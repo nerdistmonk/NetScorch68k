@@ -68,8 +68,8 @@ Each milestone ends with its exit test passing in the emulator.
 
 **Where we are:** milestones 0 (foundation), 1 (a browser you can
 use on plain HTTP, with full HTML 4.01) and 2 (HTTPS) are done, and so
-is native CSS from milestone 3, HTML5 markup (read the HTML5 parsing
-way) and XHTML. The JavaScript engine
+are native CSS, UTF-8 pages and PNG images from milestone 3, HTML5
+markup (read the HTML5 parsing way) and XHTML. The JavaScript engine
 is out of the build (milestone 4 started). The user's site list is
 recorded and replays to the emulator without crashes; what's left from
 it is in "Open bugs". Setting up a machine and the test loop are in
@@ -80,27 +80,16 @@ seen, as no test fills the disk. Not planned: ACCESSKEY, HTTP/2 and
 HTTP/3 (see `unimplemented.md`), and HTTP pipelining (optional in the
 RFC, broken in practice).
 
-### 2. HTTPS
+### 2. HTTPS: upkeep
 
-Done, exit test passed (Dec 2026): BearSSL TLS 1.2 under netlib, trust
-anchors and bundled intermediates, the certificate error page, session
-resumption, the padlock, mixed content and secure cookies (steps 1 to 8
-and the exit test in `completed.md`). TLS 1.3 is left out (`unimplemented.md`). Upkeep:
-rerun `network/ssl/mkroots.sh` every few months, as Mozilla adds and
-removes roots, and refresh `network/ssl/intermediates.pem` from CCADB
-when CAs add issuing CAs (Let's Encrypt and Google rotate theirs
-yearly).
-
-**Exit test:** as elinks68k's: a test CA with servers for a good
-certificate, a wrong name, an expired one and a self-signed one (an OT
-`Hosts` file maps the name to the host). The good one loads; the others are
-refused; real HTTPS sites on the test list load. Cookies marked `secure`
-are sent over HTTPS only.
+Done (`completed.md`). Rerun `network/ssl/mkroots.sh` every few months,
+as Mozilla adds and removes roots, and refresh
+`network/ssl/intermediates.pem` from CCADB when CAs add issuing CAs
+(Let's Encrypt and Google rotate theirs yearly).
 
 ### 3. The modern web, readably
 
-- Done: UTF-8 and Latin-1 pages convert to Mac Roman, with stand-ins for
-  characters Mac Roman lacks (see completed.md). Left: other legacy
+- Character sets left (UTF-8 and Latin-1 are done): other legacy
   charsets (windows-1251, Central European, Greek and the like) still
   map to their Mac charsets, whose fonts a Roman System 7 doesn't have;
   a META charset further than the first 1024 bytes is ignored
@@ -121,11 +110,18 @@ are sent over HTTPS only.
     cookie can be pushed out. Raise the limits after measuring memory use
     (Firefox allows 180 per host).
   - A cookie over 4 KB is cut short and stored broken; refuse it instead.
-- PNG images are done (`completed.md`, "PNG images"). Left: time the
-  decode of a large PNG on the IIci (`prefs-iici-ab`) against a JPEG of
-  the same size; if it is much slower, look at libpng's filter code
-  first.
-- WebP images, after PNG, if worth it. HTTP Archive's 2024 Web Almanac
+- PNG gaps (PNG itself is done):
+  - An interlaced PNG opened on its own is kept whole at full size
+    (`ipng.c`), so a 4000x3000 one with alpha needs about 46 MiB and
+    should fail to a broken-image icon (not yet tried). Keep only the pixels the 1024x768 view
+    samples, as the progressive JPEG fix does.
+  - libpng refuses images over 8000 pixels either way
+    (`modules/libpng/ns68k.dfa`). A non-interlaced PNG needs only a row,
+    so the limit could be raised for opening images on their own.
+  - Time the decode of a large PNG on the IIci (`prefs-iici-ab`) against
+    a JPEG of the same size; if it is much slower, look at libpng's
+    filter code first.
+- WebP images, if worth it. HTTP Archive's 2024 Web Almanac
   (Media chapter) puts WebP at 12% of image requests (JPEG 32.4%, PNG
   28.4%, GIF 16.8%, SVG 6.4%, AVIF about 1%), but its crawler is Chrome,
   which asks for WebP; many sites send it only when asked, so a browser
@@ -146,7 +142,7 @@ are sent over HTTPS only.
 - Bookmarks menu.
 - `gophers://` (Gopher over TLS), now that HTTPS is in.
 - Hotline (1997 Mac chat and file servers, still run today, mostly
-  Mobius, MIT): trackers and files only, after milestone 2. A new netlib
+  Mobius, MIT): trackers and files only. A new netlib
   protocol module like FTP's: `hotline://` logs in (guest or a
   user/password), shows folders as a generated listing, and downloads
   over the transfer connection (port 5501); a tracker's server list is a
@@ -267,8 +263,8 @@ Confirm each bug before fixing.
   and scaling. The recording runs got a few 429s (rate limited) for
   Wikimedia images, which fits the suspicion that Wikimedia throttles
   clients it can't identify, given our User-Agent `Mozilla/5.0 [en]
-  (Macintosh; I; 68K)` (`browser.c` ~2675); the image Accept header
-  also has no `*/*` (`mkhttp.c` ~1491). Check the status the image
+  (Macintosh; I; 68K)` (`browser.c` ~2733); the image Accept header
+  also has no `*/*` (`mkhttp.c` ~1499). Check the status the image
   requests get in the emulator.
 - **Form fields ignore CSS `width` and `height`** (`layform.c` uses
   `size` only); Google's field is 496px wide by CSS but drawn at
