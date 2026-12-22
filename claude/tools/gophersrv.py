@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """gophersrv: a Gopher (RFC 1436) server for testing NetScorch's gopher: code.
 
-    gophersrv.py [PORT] [TESTPAGES] [NAME]
+    gophersrv.py [PORT] [TESTPAGES] [NAME] [PEM]
 
 Serves a fixed set of items on 127.0.0.1:PORT (default 7070); TESTPAGES
 (default claude/testpages) supplies the image. Menus name the server as NAME
-(default 127.0.0.1): give 10.0.2.2 for a browser in the emulator. Selectors:
+(default 127.0.0.1): give 10.0.2.2 for a browser in the emulator. With PEM (certificate chain and key) it
+speaks TLS (gophers://). Selectors:
 
     ""            the main menu: every kind of item, info lines, hostile names
     /text         a text item, dot-terminated, with a "." line inside it
@@ -20,6 +21,7 @@ Serves a fixed set of items on 127.0.0.1:PORT (default 7070); TESTPAGES
 """
 import os
 import socketserver
+import ssl
 import sys
 import time
 
@@ -112,7 +114,18 @@ class Handler(socketserver.StreamRequestHandler):
 class Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
+    tls = None
+
+    def get_request(self):
+        sock, addr = super().get_request()
+        if self.tls:
+            sock = self.tls.wrap_socket(sock, server_side=True,
+                                        do_handshake_on_connect=False)
+        return sock, addr
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 4:
+        Server.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        Server.tls.load_cert_chain(sys.argv[4])
     Server((HOST, PORT), Handler).serve_forever()

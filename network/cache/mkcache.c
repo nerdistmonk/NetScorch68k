@@ -1618,7 +1618,8 @@ net_CacheConverter (FO_Present_Types format_out,
 
 	if(want_to_cache 
 	   && (!net_dont_disk_cache_ssl 
-			|| PL_strncasecmp(URL_s->address, "https:", 6))
+			|| (PL_strncasecmp(URL_s->address, "https:", 6)
+				&& PL_strncasecmp(URL_s->address, "gophers:", 8)))
 	   && !URL_s->dont_cache
 	   && (net_MaxDiskCacheSize > 0 || URL_s->must_cache)
 	   && net_OpenCacheFatDB() /* make sure database is open */
@@ -1631,6 +1632,7 @@ net_CacheConverter (FO_Present_Types format_out,
 	if (URL_s->must_cache   /* this only set by plugin code ? */
 		&& ((PL_strncasecmp(URL_s->address, "news:", 5)==0)      /* is news */
 		||  (PL_strncasecmp(URL_s->address, "https:", 6)==0)     /* is secure */
+		||  (PL_strncasecmp(URL_s->address, "gophers:", 8)==0)
 		|| !PL_strncasecmp(URL_s->address, "mailbox://", 10))) /* is imap */
 		do_disk_cache = TRUE;
 

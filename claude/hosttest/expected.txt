@@ -201,6 +201,14 @@ alert: This Location (URL) is not recognized:   gopher://{G}/0/text%0D%0Ax  Chec
 url=gopher://{G}/0/text%0D%0Ax status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: Sorry, access to the port number given has been disabled for security reasons
 url=gopher://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=gophers://{T1}/ status=1 http=0 type=text/html enc=- len=0 bytes=1599 sum=ec562fe0 secure
+url=gophers://{T1}/0/text status=1 http=0 type=text/plain enc=- len=0 bytes=35 sum=d76bb072 secure
+url=gophers://{T1}/7/search?two+words status=1 http=0 type=text/html enc=- len=0 bytes=90 sum=2ef36eba secure
+save: name="pic.gif" fit="pic.gif" type=GIFf creator=JVWR
+url=gophers://{T1}/I/pic.gif status=1 http=0 type=image/gif enc=- len=0 bytes=508 sum=c95c0375 secure
+save: name="blob.bin" fit="blob.bin" type=TEXT creator=SITx
+url=gophers://{T1}/9/blob.bin status=1 http=0 type=application/octet-stream enc=- len=0 bytes=4000 sum=2d665e45 secure
+url=gophers://{T2}/0/text status=-479 http=0 type=text/html enc=- len=0 bytes=843 sum=cd51ebcb
 url=ftp://{F}/ status=1 http=0 type=text/html enc=- len=0 bytes=1651 sum=7f6a0e17
 url=ftp://{F}/pub/ status=1 http=0 type=text/html enc=- len=0 bytes=587 sum=c6c2efe4
 url=ftp://{F}/pub;type=d status=1 http=0 type=text/html enc=- len=0 bytes=587 sum=c6c2efe4

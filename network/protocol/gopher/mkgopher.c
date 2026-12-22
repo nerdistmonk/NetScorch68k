@@ -6,6 +6,10 @@
  * images (g, I) are shown, and anything else goes to the browser as its
  * extension's type, so binaries are downloaded. A search item without a query
  * asks for one with <ISINDEX>, which comes back as ...?words.
+ *
+ * gophers:// is the same over TLS, on the same default port. There's no
+ * standard for it: a menu's links to its own host and port stay gophers://,
+ * and links to other servers are plain gopher://.
  */
 #include "xp.h"
 #include "plstr.h"
@@ -20,6 +24,8 @@
 #include "mkparse.h"
 #include "merrors.h"
 #include "mkgopher.h"
+#include "ssl.h"
+#include "tlsio.h"
 
 #include "xpgetstr.h"
 extern int XP_HTML_GOPHER_INDEX;
@@ -29,6 +35,10 @@ extern int MK_MALFORMED_URL_ERROR;
 extern int MK_TCP_READ_ERROR;
 extern int MK_TCP_WRITE_ERROR;
 extern int MK_ZERO_LENGTH_FILE;
+extern int MK_TLS_CERT_UNTRUSTED;
+extern int MK_TLS_CERT_WRONG_NAME;
+extern int MK_TLS_CERT_EXPIRED;
+extern int MK_TLS_CERT_BAD;
 
 #define GOPHER_PORT 70
 /* Longest line kept from a menu or text item; the rest of a longer line is
@@ -38,6 +48,8 @@ extern int MK_ZERO_LENGTH_FILE;
 typedef enum {
 	GOPHER_START_CONNECT,
 	GOPHER_FINISH_CONNECT,
+	GOPHER_START_TLS,
+	GOPHER_TLS_HANDSHAKE,
 	GOPHER_SEND_REQUEST,
 	GOPHER_SETUP_STREAM,
 	GOPHER_SEARCH_PROMPT,
@@ -58,6 +70,8 @@ typedef struct {
 	GopherState next_state;
 	GopherMode mode;
 	char type;
+	Bool secure;		/* gophers: */
+	char *hostport;		/* the URL's host[:port] */
 	char *selector;		/* unescaped */
 	char *query;		/* unescaped search words, or NULL */
 	PRFileDesc *sock;
@@ -192,6 +206,10 @@ static int gopher_parse_url(GopherConData *cd, const char *address)
 
 	if (!p)
 		return MK_MALFORMED_URL_ERROR;
+	cd->secure = !PL_strncasecmp(address, "gophers:", 8);
+	cd->hostport = NET_ParseURL(address, GET_HOST_PART);
+	if (!cd->hostport)
+		return MK_OUT_OF_MEMORY;
 	p = PL_strchr(p + 3, '/');
 	cd->type = '1';
 	if (!p || !p[1]) {
@@ -287,7 +305,8 @@ static int gopher_start_connect(ActiveEntry *ce, GopherConData *cd)
 		return status;
 	}
 	if (status == MK_CONNECTED) {
-		cd->next_state = GOPHER_SEND_REQUEST;
+		cd->next_state = cd->secure ? GOPHER_START_TLS
+					    : GOPHER_SEND_REQUEST;
 		NET_SetReadSelect(CE_WINDOW_ID, cd->sock);
 	} else {
 		cd->next_state = GOPHER_FINISH_CONNECT;
@@ -315,7 +334,8 @@ static int gopher_finish_connect(ActiveEntry *ce, GopherConData *cd)
 		NET_ClearConnectSelect(CE_WINDOW_ID, ce->con_sock);
 		ce->con_sock = NULL;
 		ce->socket = cd->sock;
-		cd->next_state = GOPHER_SEND_REQUEST;
+		cd->next_state = cd->secure ? GOPHER_START_TLS
+					    : GOPHER_SEND_REQUEST;
 		NET_SetReadSelect(CE_WINDOW_ID, cd->sock);
 	} else {
 		if (ce->con_sock != cd->sock) {
@@ -325,6 +345,74 @@ static int gopher_finish_connect(ActiveEntry *ce, GopherConData *cd)
 		}
 		cd->pause_for_read = TRUE;
 	}
+	return status;
+}
+
+static int gopher_start_tls(ActiveEntry *ce, GopherConData *cd)
+{
+	int status = NET_TLSStart(cd->sock, cd->hostport);
+
+	if (status < 0)
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(status,
+							      cd->hostport, 0);
+	else
+		cd->next_state = GOPHER_TLS_HANDSHAKE;
+	return status;
+}
+
+/* As for https:, a document whose server's certificate failed its check is
+ * replaced by a page saying so. FALSE if that page wasn't shown. */
+static Bool gopher_tls_error_page(ActiveEntry *ce, GopherConData *cd,
+				  int status)
+{
+	NET_StreamClass *stream;
+	char *page;
+	int rv;
+
+	if ((status != MK_TLS_CERT_UNTRUSTED &&
+	     status != MK_TLS_CERT_WRONG_NAME &&
+	     status != MK_TLS_CERT_EXPIRED && status != MK_TLS_CERT_BAD) ||
+	    CLEAR_CACHE_BIT(ce->format_out) != FO_PRESENT)
+		return FALSE;
+	page = NET_TLSErrorPage(cd->sock, status, cd->hostport,
+				CE_URL_S->address);
+	if (!page)
+		return FALSE;
+	StrAllocCopy(CE_URL_S->content_type, TEXT_HTML);
+	ce->format_out = CLEAR_CACHE_BIT(ce->format_out);
+	stream = NET_StreamBuilder(ce->format_out, CE_URL_S, CE_WINDOW_ID);
+	if (!stream) {
+		PR_Free(page);
+		return FALSE;
+	}
+	rv = (*stream->put_block)(stream, page, (int32)PL_strlen(page));
+	if (rv < 0)
+		(*stream->abort)(stream, rv);
+	else
+		(*stream->complete)(stream);
+	PR_Free(stream);
+	PR_Free(page);
+	return TRUE;
+}
+
+static int gopher_tls_handshake(ActiveEntry *ce, GopherConData *cd)
+{
+	int status = NET_TLSHandshake(cd->sock);
+
+	if (status == 0) {
+		cd->pause_for_read = TRUE;
+		return 0;
+	}
+	if (status > 0) {
+		CE_URL_S->security_on = NET_TLSSecure(cd->sock)
+						? SSL_SECURITY_STATUS_ON_HIGH
+						: SSL_SECURITY_STATUS_OFF;
+		cd->next_state = GOPHER_SEND_REQUEST;
+		return 0;
+	}
+	if (!gopher_tls_error_page(ce, cd, status))
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(
+			status, cd->hostport, NET_TLSError(cd->sock));
 	return status;
 }
 
@@ -492,10 +580,26 @@ static Bool gopher_url_ok(const char *url)
 	}
 }
 
-/* The link for a menu item, or NULL to show it without one. */
-static char *gopher_item_url(char type, const char *sel, const char *host,
-			     const char *port)
+/* True if a menu item's host and port are the menu's own. */
+static Bool gopher_same_server(const char *hostport, const char *host,
+			       const char *port)
 {
+	int32 len = PL_strlen(host);
+	const char *p = hostport + len;
+	int mine = GOPHER_PORT;
+
+	if (PL_strncasecmp(hostport, host, len) || (*p && *p != ':'))
+		return FALSE;
+	if (*p && p[1])
+		mine = XP_ATOI(p + 1);
+	return mine == (*port ? XP_ATOI(port) : GOPHER_PORT);
+}
+
+/* The link for a menu item, or NULL to show it without one. */
+static char *gopher_item_url(GopherConData *cd, char type, const char *sel,
+			     const char *host, const char *port)
+{
+	const char *scheme;
 	char *esc, *url;
 
 	if (type == 'h' && !PL_strncmp(sel, "URL:", 4))
@@ -509,10 +613,13 @@ static char *gopher_item_url(char type, const char *sel, const char *host,
 	esc = NET_Escape(sel, URL_PATH);
 	if (!esc)
 		return NULL;
+	scheme = cd->secure && gopher_same_server(cd->hostport, host, port)
+			 ? "gophers" : "gopher";
 	if (!*port || !PL_strcmp(port, "70"))
-		url = PR_smprintf("gopher://%s/%c%s", host, type, esc);
+		url = PR_smprintf("%s://%s/%c%s", scheme, host, type, esc);
 	else
-		url = PR_smprintf("gopher://%s:%s/%c%s", host, port, type, esc);
+		url = PR_smprintf("%s://%s:%s/%c%s", scheme, host, port, type,
+				  esc);
 	PR_Free(esc);
 	return url;
 }
@@ -543,7 +650,7 @@ static int gopher_menu_line(GopherConData *cd, char *line)
 	if (type == 'i' || type == '3' || type == '+')
 		url = NULL;
 	else
-		url = gopher_item_url(type, field[1], field[2], field[3]);
+		url = gopher_item_url(cd, type, field[1], field[2], field[3]);
 	if (!url) {
 		/* Info lines and items there's no way to open are text. */
 		status = gopher_puts_html(cd, field[0]);
@@ -705,6 +812,12 @@ static int32 net_ProcessGopher(ActiveEntry *ce)
 		case GOPHER_FINISH_CONNECT:
 			CE_STATUS = gopher_finish_connect(ce, cd);
 			break;
+		case GOPHER_START_TLS:
+			CE_STATUS = gopher_start_tls(ce, cd);
+			break;
+		case GOPHER_TLS_HANDSHAKE:
+			CE_STATUS = gopher_tls_handshake(ce, cd);
+			break;
 		case GOPHER_SEND_REQUEST:
 			CE_STATUS = gopher_send_request(ce, cd);
 			break;
@@ -735,6 +848,7 @@ static int32 net_ProcessGopher(ActiveEntry *ce)
 				FE_GraphProgressDestroy(CE_WINDOW_ID, CE_URL_S,
 							0, ce->bytes_received);
 			PR_FREEIF(cd->stream);
+			PR_FREEIF(cd->hostport);
 			PR_FREEIF(cd->selector);
 			PR_FREEIF(cd->query);
 			PR_FREEIF(cd->out);

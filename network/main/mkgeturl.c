@@ -4568,6 +4568,7 @@ PRIVATE Bool override_proxy (CONST char * url)
 	if (access) {
 	    if      (!PL_strcmp(access,"http"))    port = 80;
 	    else if (!PL_strcmp(access,"gopher"))  port = 70;
+	    else if (!PL_strcmp(access,"gophers")) port = 70;
 	    else if (!PL_strcmp(access,"ftp"))     port = 21;
 		PR_Free(access);
 	}
@@ -4724,6 +4725,9 @@ NET_FindProxyHostForUrl(int url_type, char *url_address)
 			break;
 
 		case GOPHER_TYPE_URL:
+			/* gophers: can't go through a plain gopher proxy */
+			if(url_address && !PL_strncasecmp(url_address, "gophers:", 8))
+				return NULL;
 			return(MKgopher_proxy);
 			break;
 

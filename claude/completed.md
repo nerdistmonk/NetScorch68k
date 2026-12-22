@@ -2984,3 +2984,13 @@ ignored, so `NOFRAMES` content shows. Frames 1 pixel or smaller, empty,
 `about:` and `javascript:` ones get no link. Tested in the emulator on a
 saved copy of spacejam.com/1996; no leak across reloads (`heapsnap.py`).
 
+### gophers:// (Dec 2026)
+
+Gopher over TLS, port 70 by default, in `mkgopher.c`, using the same TLS
+layer and certificate warnings as HTTPS. There is no formal standard.
+Menu links to the same host and port stay `gophers://`; links elsewhere
+are plain `gopher://`, since a menu can't say whether a server does TLS.
+No gopher proxy is used, and pages are disk-cached only if HTTPS ones
+are. Tested in the host harness and the emulator; no leak across
+reloads.
+

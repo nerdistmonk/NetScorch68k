@@ -114,7 +114,6 @@ as Mozilla adds and removes roots, and refresh
   the front end has no child windows (`FE_MakeGridWindow` is a stub).
 - Bookmarks (the menu is done, see `completed.md`): an editor window to
   rename, reorder and delete, then folders (after 1.0).
-- `gophers://` (Gopher over TLS), now that HTTPS is in.
 - Hotline (1997 Mac chat and file servers, still run today, mostly
   Mobius, MIT): trackers and files only. A new netlib
   protocol module like FTP's: `hotline://` logs in (guest or a

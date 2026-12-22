@@ -3300,7 +3300,8 @@ NET_URL_Type (CONST char *url_str)
 		break;
 	case 'g':
 	case 'G':
-        if(!PL_strncasecmp(url_str,"gopher:",7)) 
+        if(!PL_strncasecmp(url_str,"gopher:",7) ||
+		   !PL_strncasecmp(url_str,"gophers:",8))
             return(GOPHER_TYPE_URL);
         break;
 	case 'h':

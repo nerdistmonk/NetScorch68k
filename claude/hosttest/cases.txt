@@ -272,6 +272,15 @@ gopher://{G}/0/a%20b%3Fc%23d
 gopher://{G}/0/text%0D%0Ax
 gopher://127.0.0.1:9/
 
+# gophers: the menu (its own links stay gophers:, others are gopher:), text,
+# a search, an image, a download, and a self-signed certificate
+gophers://{T1}/
+gophers://{T1}/0/text
+gophers://{T1}/7/search?two+words
+gophers://{T1}/I/pic.gif
+gophers://{T1}/9/blob.bin
+gophers://{T2}/0/text
+
 # FTP (claude/tools/ftpsrv.py): MLSD listings, a directory named without
 # its slash (reloaded with one), ;type=d; files by extension, by a look at
 # the start, empty, ;type=a, an absolute path, a name that needs escaping;

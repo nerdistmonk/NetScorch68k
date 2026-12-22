@@ -466,8 +466,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   extra ones. Run after `make -C build`.
 - `rmap.py build/NetScorch.bin`: list the app's resources, flagging any at
   an odd offset (the cause of the -192 launch failure).
-- `gophersrv.py [PORT] [TESTPAGES] [NAME]`: a Gopher server (port 7070 by
-  default) with every kind of item, info lines, hostile names, text with
+- `gophersrv.py [PORT] [TESTPAGES] [NAME] [PEM]`: a Gopher server (port
+  7070 by default; with a certificate and key in PEM, over TLS) with every kind of item, info lines, hostile names, text with
   and without the `.` end, a search, an image, a download, an empty
   item, over-long lines and a menu sent slowly; the docstring lists the
   selectors. Menus name the server as NAME: give `10.0.2.2` for the
@@ -549,7 +549,9 @@ A netlib change can be checked in a second, before any Mac build.
 N loads as expected` or a diff. modsrv also serves over TLS on
 8015-8018, with certificates `mkcerts.sh` makes for each run (no key is
 committed): a test CA's for localhost, RSA (8015) and ECDSA P-256
-(8016); the CA's for another name (8017); self-signed (8018). Add a case
+(8016); the CA's for another name (8017); self-signed (8018). Two more
+`gophersrv.py` serve over TLS, with the RSA (8019) and self-signed
+(8020) certificates, as `{T1}` and `{T2}`. Add a case
 to `cases.txt`, run `-u`, and read the new line in `expected.txt` before
 committing it. In `cases.txt`, `//@` (or a line of just `@`) is modsrv's
 host:port, `%%` http.server's, `{G}` gophersrv's, `{F}` ftpsrv's and
