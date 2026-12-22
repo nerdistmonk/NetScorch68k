@@ -36,6 +36,7 @@ Not yet:
 - 24MB of System Memory (The Browser itself needs only 16MB)
 - 10MB Hard Disk Space
 - System 7.5.3 Minimum, System 7.6.1 preferred, System 8.1
+- Open Transport 1.1.2
 - Uses Quickdraw, works on any color depth
 
 ## Building
