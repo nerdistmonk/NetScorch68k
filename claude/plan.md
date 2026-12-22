@@ -186,9 +186,11 @@ NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
   duck"; copy in `testpages/ddgchallenge.html`) can be answered now
   that `display:none` checkboxes stay in the form. Still to do: no
   highlight on a picked picture (`:checked` isn't supported, so the
-  whole rule is dropped), and the pictures show full size instead of
-  in 100x100 boxes (`width:100%` on IMG). Hidden SELECT and TEXTAREA
-  are still left out of their forms.
+  whole rule is dropped). Hidden SELECT and TEXTAREA are still left
+  out of their forms.
+- A linked style sheet is lost on Reload (when the server answers 304
+  Not Modified): `linkimg.html`'s first line turns black, and
+  DuckDuckGo's challenge shows unstyled. A fresh load is fine.
 - `javascript:` links and buttons do nothing quietly: no error alert,
   no blank page. Not yet: a `javascript:` link shows "This Location
   (URL) is not recognized" (the same before the engine was removed).

@@ -2820,3 +2820,20 @@ in attribute values.
   pass. In the emulator, `hiddenctl.html` gives the expected queries
   after label clicks and after Reset, Tab skips the hidden controls, and
   `ddgchallenge.html` submits the picked pictures.
+
+### Pictures sized by CSS after a linked sheet (Dec 2026)
+
+- On DuckDuckGo's bot challenge each picture showed full size instead of
+  in its 100x100 box. Any `<link rel=stylesheet>`, even an empty one,
+  did it: while layout waits for the sheet, `lo_BlockedImageLayout`
+  starts each IMG early and sized it then, when its containing DIV
+  wasn't laid out yet, so `width:100%` resolved against the whole
+  window. The replay (`lo_PartialFormatImage`) kept that size, and the
+  image was also requested from the decoder at it.
+- The size code (attributes, then CSS) is now one function,
+  `lo_ImageSizeParams` (`layimage.c`), used by both paths. The replay
+  sizes the image again in its real box; if the size changed it drops
+  the early image and lays the tag out normally (the data is cached).
+- Tests: Mac, analyzer and ASan/UBSan builds warning-free; host tests
+  pass. In the emulator, `linkimg.html` and a copy of DuckDuckGo's
+  challenge with its two linked sheets show 100x100 pictures.

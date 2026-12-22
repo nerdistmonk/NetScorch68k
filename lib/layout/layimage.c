@@ -964,6 +964,69 @@ static void lo_edt_AvoidImageBlock(LO_ImageStruct *image)
     }
 }
 
+/* Reads an IMG's size from its WIDTH/HEIGHT attributes and CSS (which
+ * wins). CSS lengths resolve against the current box, so this must run
+ * with the image's real containing state. */
+static void
+lo_ImageSizeParams(MWContext *context, lo_DocState *state, PA_Tag *tag,
+				   LO_ImageStruct *image)
+{
+	PA_Block buff;
+	char *str;
+	int32 val;
+	Bool is_percent;
+
+	buff = lo_FetchParamValue(context, tag, PARAM_WIDTH);
+	if (buff != NULL)
+	{
+		PA_LOCK(str, char *, buff);
+		val = lo_ValueOrPercent(str, &is_percent);
+		if (is_percent != FALSE)
+		{
+			image->percent_width = val;
+		}
+		else
+		{
+			image->percent_width = 0;
+			val = FEUNITS_X(val, context);
+		}
+		image->width = val;
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
+	}
+	val = LO_GetWidthFromStyleSheet(context, state);
+	if (val > 0)
+	{
+		image->percent_width = 0;
+		image->width = val;
+	}
+
+	buff = lo_FetchParamValue(context, tag, PARAM_HEIGHT);
+	if (buff != NULL)
+	{
+		PA_LOCK(str, char *, buff);
+		val = lo_ValueOrPercent(str, &is_percent);
+		if (is_percent != FALSE)
+		{
+			image->percent_height = val;
+		}
+		else
+		{
+			image->percent_height = 0;
+			val = FEUNITS_Y(val, context);
+		}
+		image->height = val;
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
+	}
+	val = LO_GetHeightFromStyleSheet(context, state);
+	if (val > 0)
+	{
+		image->percent_height = 0;
+		image->height = val;
+	}
+}
+
 extern Bool
 lo_FindMochaExpr(char *str, char **expr_start, char **expr_end);
 
@@ -1277,98 +1340,7 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	}
 	*/
 
-	buff = lo_FetchParamValue(context, tag, PARAM_WIDTH);
-	if (buff != NULL)
-	{
-		Bool is_percent;
-
-		PA_LOCK(str, char *, buff);
-		val = lo_ValueOrPercent(str, &is_percent);
-		if (is_percent != FALSE)
-		{
-			image->percent_width = val;
-		}
-		else
-		{
-			image->percent_width = 0;
-			val = FEUNITS_X(val, context);
-		}
-		image->width = val;
-		PA_UNLOCK(buff);
-		PA_FREE(buff);
-	}
-	
-
-	/* CSS width/height beat the HTML attributes */
-	val = LO_GetWidthFromStyleSheet(context, state);
-	if(val > 0)
-	{
-		image->percent_width = 0;
-		image->width = val;
-	}
-
-	/*
-	 * Get the height parameter, in absolute or percentage.
-	 * If percentage, make it absolute.
-	 */
-
-	/*
-	buff = lo_FetchParamValue(context, tag, PARAM_HEIGHT);
-	if (buff != NULL)
-	{
-		Bool is_percent;
-
-		PA_LOCK(str, char *, buff);
-		val = lo_ValueOrPercent(str, &is_percent);
-		if (is_percent != FALSE)
-		{
-			if (state->allow_percent_height == FALSE)
-			{
-				val = 0;
-			}
-			else
-			{
-				val = state->win_height * val / 100;
-			}
-		}
-		else
-		{
-			val = FEUNITS_Y(val, context);
-		}
-		image->height = val;
-		PA_UNLOCK(buff);
-		PA_FREE(buff);
-	}
-	*/
-
-	buff = lo_FetchParamValue(context, tag, PARAM_HEIGHT);
-	if (buff != NULL)
-	{
-		Bool is_percent;
-
-		PA_LOCK(str, char *, buff);
-		val = lo_ValueOrPercent(str, &is_percent);
-		if (is_percent != FALSE)
-		{
-			image->percent_height = val;
-		}
-		else
-		{
-			image->percent_height = 0;
-			val = FEUNITS_Y(val, context);
-		}
-		image->height = val;
-		PA_UNLOCK(buff);
-		PA_FREE(buff);
-	}
-
-	/* CSS width/height beat the HTML attributes */
-	val = LO_GetHeightFromStyleSheet(context, state);
-	if(val > 0)
-	{
-		image->percent_height = 0;
-		image->height = val;
-	}
+	lo_ImageSizeParams(context, state, tag, image);
 
 	/*
 	 * Get the border parameter.
@@ -1467,6 +1439,26 @@ lo_PartialFormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	if (image == NULL)
 	{
 		return;
+	}
+
+	/*
+	 * The prefetch sized the image before its containing boxes were
+	 * laid out, so CSS lengths may have resolved against the wrong
+	 * width. If the size differs now, start over; the data is cached.
+	 */
+	{
+		int32 w = image->width, pw = image->percent_width;
+		int32 h = image->height, ph = image->percent_height;
+
+		lo_ImageSizeParams(context, state, tag, image);
+		if (image->width != w || image->percent_width != pw ||
+			image->height != h || image->percent_height != ph)
+		{
+			tag->lo_data = NULL;
+			lo_FreeElement(context, (LO_Element *)image, TRUE);
+			lo_FormatImage(context, state, tag);
+			return;
+		}
 	}
 
 #ifdef MOCHA
@@ -2037,97 +2029,7 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	*/
 
 
-	buff = lo_FetchParamValue(context, tag, PARAM_WIDTH);
-	if (buff != NULL)
-	{
-		Bool is_percent;
-
-		PA_LOCK(str, char *, buff);
-		val = lo_ValueOrPercent(str, &is_percent);
-		if (is_percent != FALSE)
-		{
-			image->percent_width = val;
-		}
-		else
-		{
-			image->percent_width = 0;
-			val = FEUNITS_X(val, context);
-		}
-		image->width = val;
-		PA_UNLOCK(buff);
-		PA_FREE(buff);
-	}
-
-
-	/* CSS width/height beat the HTML attributes */
-	val = LO_GetWidthFromStyleSheet(context, state);
-	if(val > 0)
-	{
-		image->percent_width = 0;
-		image->width = val;
-	}
-
-	/*
-	 * Get the height parameter, in absolute or percentage.
-	 * If percentage, make it absolute.
-	 */
-	/*
-	buff = lo_FetchParamValue(context, tag, PARAM_HEIGHT);
-	if (buff != NULL)
-	{
-		Bool is_percent;
-
-		PA_LOCK(str, char *, buff);
-		val = lo_ValueOrPercent(str, &is_percent);
-		if (is_percent != FALSE)
-		{
-			if (state->allow_percent_height == FALSE)
-			{
-				val = 0;
-			}
-			else
-			{
-				val = state->win_height * val / 100;
-			}
-		}
-		else
-		{
-			val = FEUNITS_Y(val, context);
-		}
-		image->height = val;
-		PA_UNLOCK(buff);
-		PA_FREE(buff);
-	}
-	*/
-
-	buff = lo_FetchParamValue(context, tag, PARAM_HEIGHT);
-	if (buff != NULL)
-	{
-		Bool is_percent;
-
-		PA_LOCK(str, char *, buff);
-		val = lo_ValueOrPercent(str, &is_percent);
-		if (is_percent != FALSE)
-		{
-			image->percent_height = val;
-		}
-		else
-		{
-			image->percent_height = 0;
-			val = FEUNITS_Y(val, context);
-		}
-		image->height = val;
-		PA_UNLOCK(buff);
-		PA_FREE(buff);
-	}
-
-	/* CSS width/height beat the HTML attributes */
-	val = LO_GetHeightFromStyleSheet(context, state);
-	if(val > 0)
-	{
-		image->percent_height = 0;
-		image->height = val;
-	}
+	lo_ImageSizeParams(context, state, tag, image);
 
 	/*
 	 * Get the border parameter.

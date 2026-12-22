@@ -269,6 +269,10 @@ a new one somewhere else nearby.
   `ddgchallenge.html`: DuckDuckGo's no-JS bot challenge (its markup and
   CSS, local pictures). Clicking pictures 1 and 3, then Submit, must give
   `image-check_386b...=on&image-check_6627...=on`.
+- `linkimg.html`: pictures sized by CSS (`width:100%` in a 100x100 DIV)
+  after a linked sheet (`linkimg.css`, `big300.jpg`, `big480.jpg`).
+  Each must be 100x100. The first line must be green; on Reload it
+  isn't yet (see `plan.md`, Milestone 4).
 - `refresh.html`: DuckDuckGo's no-script META refresh (quoted URL,
   body hidden). It must go straight to `refresh2.html?from=noscript`
   (PASS), and Back must skip `refresh.html`. `refresh3.html`: a META
@@ -577,7 +581,7 @@ certificates name hosts) and `{H}` modsrv's plain port under the name
   `BUILD=/tmp/nhasan PORT=8051 claude/hosttest/check.sh`. The harness
   frees its own context at exit, so any leak report is netlib's. The
   diff also shows the View Source sums changed, as the port is in the
-  page title. Optimised builds (`-O1`, `-O2`, with or without ASan and
+  page title; leave `PORT` unset (8011) for an exact match. Optimised builds (`-O1`, `-O2`, with or without ASan and
   UBSan) are warning-free too.
 - **Build flags:** everything, the 1998 code included, builds with the
   Mac build's warning flags, warning-free; `check.sh` prints any warning.
