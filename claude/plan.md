@@ -29,6 +29,11 @@ plugins. JavaScript is never planned (`unimplemented.md`).
   setting (there is no real machine).
 - Reference: a Quadra 650 (68040, 33 MHz).
 - Basilisk68k's speed limit matches both, so emulator timings count.
+- HTTPS speed: a full handshake takes about 20 s on the IIci and 5 s on
+  the Quadra 650, and a page with images on several hosts multiplies
+  that. Connection reuse and session resumption (one full handshake for
+  a page's images on one host) cut slashdot.org on the IIci from 56 s
+  to 30 s.
 - Memory: a 12 MB partition (16 MB preferred). System 7.6 with Open
   Transport takes about 5.5 MB, so that means 20 MB of RAM (24 MB for
   the preferred size); on 16 MB only 10.7 MB is free and NetScorch
@@ -173,34 +178,8 @@ test list.
   emaculation, gametechwiki and phoronix, so those recordings are the
   check page.
 
-## Risks
-
-- **HTTPS speed.** A full handshake takes about 20 s on the IIci and
-  5 s on the Quadra 650. A page with images on several hosts multiplies
-  that; connection reuse and session resumption (a page's images on one
-  host pay for one full handshake) cut slashdot.org on the IIci from
-  56 s to 30 s.
-- **TLS 1.3-only servers** can't be reached (`unimplemented.md`). They
-  are few today: in June 2025 Qualys SSL Pulse had 75% of top sites
-  offering 1.3, nearly all still taking 1.2.
-- **Modern pages.** The goal is CSS1 plus a few CSS 2.1 parts (milestone
-  3, "CSS"); flexbox and grid only approximated. Pages built on them
-  will look plain, and heavy sites may be unusable. The site test list defines what must work.
-- **Memory.** Large pages and images may not fit; we need a budget and
-  graceful failure ("not enough memory" rather than a crash).
-- **The 1998 code.** Untried parts of the engine may need fixing as we
-  switch them on.
-
 ## Open decisions
 
-- **Idea: certificates in a swappable file.** Ship the trust store
-  (roots plus `intermediates.pem`) as a plain `cacert.pem`-style file
-  beside the app, so anyone can update it by dropping in a newer copy
-  of curl's bundle, with no rebuild; fall back to the built-in
-  `tlsroots.c` if the file is missing or broken. Measure parse time at
-  IIci speed first; if slow, read it on the first HTTPS load. Raise or
-  remove the Trusted Certificates folder's 64-certificate cap too. Goal:
-  the browser shouldn't need a developer to keep HTTPS working.
 - **Ideas from the web tech review (Dec 2026)**, with the user, for
   after 1.0: render RSS/Atom feeds as a page of headlines (makes news
   sites usable on a 68030); a small Markdown to HTML converter for

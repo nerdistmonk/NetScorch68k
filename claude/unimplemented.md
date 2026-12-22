@@ -74,6 +74,10 @@ left out:
   `CookieManagement`): overkill for a 68k browser. Preferences >
   Cookies sets what is accepted and can delete all stored cookies.
 
+- **Certificates in a swappable file** (a `cacert.pem`-style trust store
+  beside the app): parsing it would slow the browser further. The roots
+  stay built in (`tlsroots.c`).
+
 - **KEYGEN** (Netscape, then HTML5): a form control that generated a
   key pair and submitted the public key, for client certificates. The
   HTML Living Standard removed it and no current browser supports it;
