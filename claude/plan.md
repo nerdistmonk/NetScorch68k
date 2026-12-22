@@ -95,21 +95,6 @@ as Mozilla adds and removes roots, and refresh
   a META charset further than the first 1024 bytes is ignored
   (`INTL_Relayout` is a stub); `<meta charset>` found by the parser
   (rather than the prescan) isn't reported to libi18n.
-- Cookies, so logins work. Netlib already stores, saves and sends them,
-  accepting all with no prompt (the 1998 default), but it follows the 1997
-  rules, and today's sites send cookies it gets wrong (all in
-  `mkaccess.c`, `net_IntSetCookieString`):
-  - `domain=example.com`, today's usual form, is refused: the domain must
-    contain two dots, so only `.example.com` passes. Follow RFC 6265
-    instead (a leading dot is optional), but still refuse a bare
-    top-level domain like `com` or `co.uk`.
-  - `Max-Age` is ignored, so a cookie that has only `Max-Age` ends with
-    the session, and `Max-Age=0` doesn't delete one.
-  - Limits: 20 cookies per server and 300 in all; when full, the oldest
-    is dropped. Sites today set more than 20 per domain, so a login
-    cookie can be pushed out. Raise the limits after measuring memory use
-    (Firefox allows 180 per host).
-  - A cookie over 4 KB is cut short and stored broken; refuse it instead.
 - PNG gaps (PNG itself is done):
   - An interlaced PNG opened on its own is kept whole at full size
     (`ipng.c`), so a 4000x3000 one with alpha needs about 46 MiB and

@@ -2891,3 +2891,31 @@ in attribute values.
   fields; a click low in the tall Go button submits; the 150x40 BUTTON
   submits `i=b`), `gform.html`,
   `ddgchallenge.html` and `hiddenctl.html`.
+
+### Cookies by today's rules (Dec 2026)
+
+All in `mkaccess.c`, `net_IntSetCookieString` unless said.
+- Domain (RFC 6265 5.3): a leading dot is optional, so
+  `domain=example.com` is kept (the 1997 two-dot test refused it). The
+  page's host must be the domain or below it on a label boundary, and not
+  an IP address. A public suffix is refused (`net_CookieIsPublicSuffix`:
+  no dot, or a common second level under a two-letter country, like
+  `co.uk`; there's no Public Suffix List), unless it is the host itself,
+  when the cookie is for that host alone. Domain cookies are stored with
+  a leading dot, and `NET_GetCookie` matches with
+  `net_CookieDomainWithin`, so `example.com` gets its own domain cookies.
+- `Max-Age` is read and beats `Expires`, capped at 400 days. An expiry
+  already past (`Max-Age=0` or less, or an old `Expires`) deletes the
+  stored cookie, as sites log out; `NET_SetCookieStringFromHttp` had
+  dropped such a cookie before it got there.
+- Limits: 180 per host and 1000 in all (were 20 and 300). Each costs
+  about 250 bytes and every change rewrites the whole cookie file, so
+  the total is below Firefox's 3000. Updating a cookie no longer pushes
+  out another.
+- A cookie whose name and value pass 4096 bytes is refused, not cut
+  short; a path or domain over 1024 bytes is ignored.
+- Tests: Mac build warning-free; host tests pass, with new cases at the
+  end of `cases.txt` (through the test proxy, so any host name works):
+  domain sharing and refusals, host-only public suffix, IP hosts,
+  Max-Age and Expires deletion, the 4096-byte limit, 25 cookies on one
+  host. Bodies checked by hand with `nethost -o`.

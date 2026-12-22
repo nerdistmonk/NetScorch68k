@@ -99,9 +99,14 @@ extern int MK_ACCESS_SECURE;
 extern int MK_ACCESS_EXPIRES;
 extern int MK_ACCESS_END_OF_SESSION;
 
-#define MAX_NUMBER_OF_COOKIES  300
-#define MAX_COOKIES_PER_SERVER 20
-#define MAX_BYTES_PER_COOKIE   4096  /* must be at least 1 */
+/* Firefox and Chrome keep 180 a host and 3000 in all. Each cookie costs
+ * about 250 bytes on the Mac and every change rewrites the whole cookie
+ * file, so the total is lower here. */
+#define MAX_NUMBER_OF_COOKIES  1000
+#define MAX_COOKIES_PER_SERVER 180
+#define MAX_BYTES_PER_COOKIE   4096  /* name and value (RFC 6265bis 5.6) */
+#define MAX_COOKIE_ATTR_BYTES  1024  /* a longer attribute is ignored */
+#define MAX_COOKIE_AGE  (400L * 24 * 60 * 60)  /* RFC 6265bis 5.5 */
 
 /*
  * Authentication information for servers and proxies is kept
@@ -1702,6 +1707,44 @@ net_CookieDomainWithin(const char *host, const char *domain)
 	return (PRBool)(h == d || host[h - d - 1] == '.');
 }
 
+/* Whether host is an IP address, which a domain cookie can't cover. */
+PRIVATE PRBool
+net_CookieHostIsIP(const char *host)
+{
+	if(PL_strchr(host, ':') || *host == '[')
+		return PR_TRUE;
+	for(; *host; host++)
+		if(!((*host >= '0' && *host <= '9') || *host == '.'))
+			return PR_FALSE;
+	return PR_TRUE;
+}
+
+/* Whether domain is a public suffix, which no site may set a cookie for.
+ * There's no Public Suffix List here: a name with no dot ("com"), or a
+ * common second level under a two-letter country ("co.uk", "com.au",
+ * "ne.jp"), is taken as one.
+ */
+PRIVATE PRBool
+net_CookieIsPublicSuffix(const char *domain)
+{
+	static const char *second[] = {
+		"ac", "co", "com", "edu", "go", "gob", "gov", "ltd", "mil", "ne",
+		"net", "nhs", "or", "org", "plc", "sch", NULL
+	};
+	const char *dot = PL_strchr(domain, '.');
+	int i;
+
+	if(!dot)
+		return PR_TRUE;
+	if(PL_strchr(dot + 1, '.') || PL_strlen(dot + 1) != 2)
+		return PR_FALSE;
+	for(i = 0; second[i]; i++)
+		if((size_t)(dot - domain) == PL_strlen(second[i])
+			&& !PL_strncasecmp(domain, second[i], dot - domain))
+			return PR_TRUE;
+	return PR_FALSE;
+}
+
 /* Whether a cookie from an http page would shadow a secure one: the same
  * name, either's domain within the other's, and its path within the
  * secure one's (RFC 6265bis 5.7, "Leave Secure Cookies Alone").
@@ -1876,8 +1919,6 @@ NET_GetCookie(MWContext * context, char * address)
 	Bool first=TRUE;
 	Bool secure_path=FALSE;
 	time_t cur_time = time(NULL);
-	int host_length;
-	int domain_length;
 
 	/* return string to build */
 	char * rv=0;
@@ -1906,27 +1947,8 @@ NET_GetCookie(MWContext * context, char * address)
 		 */
 		if(cookie_s->is_domain)
 		  {
-			char *cp;
-			domain_length = PL_strlen(cookie_s->host);
-
-			/* calculate the host length by looking at all characters up to
-			 * a colon or '\0'.  That way we won't include port numbers
-			 * in domains
-			 */
-			for(cp=host; *cp != '\0' && *cp != ':'; cp++)
-				; /* null body */ 
-
-			host_length = cp - host;
-			if(domain_length > host_length 
-				|| PL_strncasecmp(cookie_s->host, 
-								&host[host_length - domain_length], 
-								domain_length))
-			  {
-				/* no match. FAIL 
-				 */
+			if(!net_CookieDomainWithin(host, cookie_s->host))
 				continue;
-			  }
-			
 		  }
 		else if(PL_strcasecmp(host, cookie_s->host))
 		  {
@@ -2089,7 +2111,7 @@ net_IntSetCookieString(MWContext * context,
 	net_CookieStruct * prev_cookie;
 	char *path_from_header=NULL, *host_from_header=NULL;
 	char *name_from_header=NULL, *cookie_from_header=NULL;
-	time_t expires=0;
+	time_t expires=0, max_age=0;
 	char *cur_path = NET_ParseURL(cur_url, GET_PATH_PART);
 	char *cur_host = NET_ParseURL(cur_url, GET_HOST_PART);
 	char *semi_colon, *ptr, *equal;
@@ -2155,6 +2177,8 @@ net_IntSetCookieString(MWContext * context,
 			  }
 			attr = XP_StripLine(attr);
 
+			if(value && PL_strlen(value) > MAX_COOKIE_ATTR_BYTES)
+				continue;
 			if(!PL_strcasecmp(attr, "secure")) {
 				set_secure = TRUE;
 			  } else if(!value) {
@@ -2165,7 +2189,32 @@ net_IntSetCookieString(MWContext * context,
 				if(*value == '/')
 					StrAllocCopy(path_from_header, value);
 			  } else if(!PL_strcasecmp(attr, "domain")) {
-				StrAllocCopy(domain_from_header, value);
+				/* a leading dot is ignored; an empty one is skipped */
+				while(*value == '.')
+					value++;
+				PR_FREEIF(domain_from_header);
+				if(*value)
+					StrAllocCopy(domain_from_header, value);
+			  } else if(!PL_strcasecmp(attr, "max-age")) {
+				/* seconds, wins over expires; 0 or less deletes */
+				char *p = value + (*value == '-');
+				long age;
+
+				if(*p < '0' || *p > '9')
+					continue;
+				while(*p >= '0' && *p <= '9')
+					p++;
+				if(*p)
+					continue;
+				if(*value == '-')
+					age = 0;
+				else if(PL_strlen(value) > 9)
+					age = MAX_COOKIE_AGE;
+				else
+					age = atol(value);
+				if(age > MAX_COOKIE_AGE)
+					age = MAX_COOKIE_AGE;
+				max_age = age <= 0 ? 1 : time(NULL) + age;
 			  } else if(!PL_strcasecmp(attr, "expires")) {
 				if(timeToExpire)
 					expires = timeToExpire;
@@ -2176,45 +2225,19 @@ net_IntSetCookieString(MWContext * context,
 		  }
 
         if(domain_from_header) {
-			char *dot;
-			int domain_length, cur_host_length;
-
-            /* verify that this host has the authority to set for
-             * this domain.   We do this by making sure that the
-             * host is in the domain
-             * We also require that a domain have at least two
-             * periods to prevent domains of the form ".com"
-             * and ".edu"
-			 *
-			 * Also make sure that there is more stuff after
-			 * the second dot to prevent ".com."
-             */
-            dot = PL_strchr(domain_from_header, '.');
-			if(dot)
-                dot = PL_strchr(dot+1, '.');
-
-			if(!dot || *(dot+1) == '\0') {
-				/* did not pass two dot test. FAIL
-				 */
-				PR_Free(domain_from_header);
-				PR_FREEIF(path_from_header);
-				PR_Free(cur_path);
-				PR_Free(cur_host);
-				TRACEMSG(("DOMAIN failed two dot test"));
-				return;
-			  }
-
-			domain_length   = PL_strlen(domain_from_header);
-			cur_host_length = PL_strlen(cur_host);
-
-			/* check to see if the host is in the domain
+			/* RFC 6265 5.3: the page's host must be the domain or within
+			 * it, and not an IP address; and a public suffix ("com",
+			 * "co.uk") is refused, unless it is the host itself, when the
+			 * cookie is for that host alone.
 			 */
-			if(domain_length > cur_host_length
-				|| PL_strcasecmp(domain_from_header, 
-							   &cur_host[cur_host_length-domain_length]))
+			PRBool same = !PL_strcasecmp(domain_from_header, cur_host);
+
+			if(!same && (net_CookieHostIsIP(cur_host)
+					|| net_CookieIsPublicSuffix(domain_from_header)
+					|| !net_CookieDomainWithin(cur_host, domain_from_header)))
 			  {
-				TRACEMSG(("DOMAIN failed host within domain test."
-					  " Domain: %s, Host: %s", domain_from_header, cur_host));
+				TRACEMSG(("DOMAIN refused. Domain: %s, Host: %s",
+						  domain_from_header, cur_host));
 				PR_Free(domain_from_header);
 				PR_FREEIF(path_from_header);
 				PR_Free(cur_path);
@@ -2222,12 +2245,22 @@ net_IntSetCookieString(MWContext * context,
 				return;
               }
 
-			/* all tests passed, copy in domain to hostname field
-			 */
-			host_from_header = domain_from_header;
-			is_domain = TRUE;
-
-			TRACEMSG(("Accepted domain: %s", host_from_header));
+			if(same && (net_CookieHostIsIP(cur_host)
+					|| net_CookieIsPublicSuffix(domain_from_header))) {
+				PR_Free(domain_from_header);
+			} else {
+				/* stored with the leading dot, as in the cookie file */
+				host_from_header = PR_smprintf(".%s", domain_from_header);
+				PR_Free(domain_from_header);
+				if(!host_from_header) {
+					PR_FREEIF(path_from_header);
+					PR_Free(cur_path);
+					PR_Free(cur_host);
+					return;
+				}
+				is_domain = TRUE;
+				TRACEMSG(("Accepted domain: %s", host_from_header));
+			}
           }
 	  }
 
@@ -2249,9 +2282,8 @@ net_IntSetCookieString(MWContext * context,
 	else
 		PR_Free(cur_host);
 
-	/* keep cookies under the max bytes limit */
-	if(PL_strlen(set_cookie_header) > MAX_BYTES_PER_COOKIE)
-		set_cookie_header[MAX_BYTES_PER_COOKIE-1] = '\0';
+	if(max_age)
+		expires = max_age;
 
 	/* separate the name from the cookie */
 	equal = PL_strchr(set_cookie_header, '=');
@@ -2265,6 +2297,18 @@ net_IntSetCookieString(MWContext * context,
 		StrAllocCopy(cookie_from_header, XP_StripLine(set_cookie_header));
 		StrAllocCopy(name_from_header, "");
 	  }
+
+	/* a cookie too big to keep whole is refused, not cut short */
+	if(name_from_header && cookie_from_header
+		&& PL_strlen(name_from_header) + PL_strlen(cookie_from_header)
+			> MAX_BYTES_PER_COOKIE) {
+		TRACEMSG(("Cookie %s too big", name_from_header));
+		PR_FREEIF(path_from_header);
+		PR_FREEIF(host_from_header);
+		PR_FREEIF(name_from_header);
+		PR_FREEIF(cookie_from_header);
+		return;
+	}
 
 	/* Secure cookies (RFC 6265bis 4.1.3 and 5.7): only an https page may
 	 * set one, or overwrite one; a name starting "__Secure-" must be
@@ -2399,6 +2443,27 @@ net_IntSetCookieString(MWContext * context,
     }
  
 
+	/* An expiry already past (Max-Age=0, or an Expires date gone by)
+	 * deletes the cookie; it's how sites log out (RFC 6265 5.3).
+	 */
+	if(expires && expires <= time(NULL)) {
+		net_CookieStruct *old;
+
+		net_lock_cookie_list();
+		old = net_CheckForPrevCookie(path_from_header, host_from_header,
+									 name_from_header);
+		if(old) {
+			net_FreeCookie(old);
+			NET_SaveCookies(NULL);
+		}
+		net_unlock_cookie_list();
+		PR_FREEIF(path_from_header);
+		PR_FREEIF(host_from_header);
+		PR_FREEIF(name_from_header);
+		PR_FREEIF(cookie_from_header);
+		return;
+	}
+
 	if( (NET_GetCookieWarningPref() || ask) && !accept ) {
 		/* the user wants to know about cookies so let them
 		 * know about every one that is set and give them
@@ -2515,16 +2580,16 @@ net_IntSetCookieString(MWContext * context,
 	 */
 	net_lock_cookie_list();
 
-	/* limit the number of cookies from a specific host or domain */
-	net_CheckForMaxCookiesFromHost(host_from_header);
-
-	if(XP_ListCount(net_cookie_list) > MAX_NUMBER_OF_COOKIES-1)
-		net_remove_oldest_cookie();
-
-
     prev_cookie = net_CheckForPrevCookie(path_from_header, 
 								   		 host_from_header, 
 								   		 name_from_header);
+
+	/* a new cookie may push out the oldest, from this host or any */
+	if(!prev_cookie) {
+		net_CheckForMaxCookiesFromHost(host_from_header);
+		if(XP_ListCount(net_cookie_list) > MAX_NUMBER_OF_COOKIES-1)
+			net_remove_oldest_cookie();
+	}
 
     if(prev_cookie) {
         prev_cookie->expires = expires;
@@ -2745,10 +2810,10 @@ NET_SetCookieStringFromHttp(FO_Present_Types outputFormat,
 	}
 	if( URL_s->server_date && expires )
 	{
-		/* If the cookie has expired, don't waste any more time. */
+		/* An expiry already past deletes the cookie. */
 		if( expires < URL_s->server_date )
 		{
-			return;
+			gmtCookieExpires = 1;
 		}
 		else
 		{
