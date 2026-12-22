@@ -140,29 +140,14 @@ done (see `completed.md`). What's left out on purpose, and why, is in
 ### 4. Working without JavaScript
 
 NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
-"JavaScript"). The work here is making pages read well with scripts off:
+"JavaScript"). Left to do so pages work well with scripts off:
 
-- `NOSCRIPT` content shows (seen in the emulator), and inline scripts,
-  `onload` and `onclick` don't run. Meta refresh works, which is how
-  duckduckgo.com sends no-script browsers to html.duckduckgo.com
-  (`completed.md`, "Refresh").
-- Search: DuckDuckGo (html and lite) and search.yahoo.com give results
-  with NetScorch's headers (checked from GitHub's servers).
-  www.yahoo.com's search box and Google need JavaScript. Untested in
-  the emulator: Return in search.yahoo.com's field (it has only a
-  `type=button` button). Not done: a Referer header (NetScorch never
-  sends one).
-- DuckDuckGo's no-JS bot challenge ("Select all squares containing a
-  duck"; copy in `testpages/ddgchallenge.html`) can be answered now
-  that `display:none` checkboxes stay in the form. Still to do: no
-  highlight on a picked picture (`:checked` isn't supported, so the
-  whole rule is dropped). Hidden SELECT and TEXTAREA are still left
-  out of their forms.
-- `javascript:` links and buttons do nothing quietly: no error alert,
-  no blank page. Not yet: a `javascript:` link shows "This Location
-  (URL) is not recognized" (the same before the engine was removed).
-- Scripts and handlers in a page are skipped without cost. Already so
-  for `<script src>`: nothing is fetched (seen in the emulator).
+- No highlight on a picked picture in DuckDuckGo's bot challenge
+  (`testpages/ddgchallenge.html`): `:checked` isn't supported.
+- Hidden SELECT and TEXTAREA are left out of their forms.
+- Test Return in search.yahoo.com's search field (its only button is
+  `type=button`).
+- Decide on a Referer header (none is sent).
 
 **Exit test:** pages on the test list that offer a no-script version
 (Wikipedia, news sites) read properly, and `javascript:` links do

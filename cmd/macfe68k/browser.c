@@ -1294,8 +1294,12 @@ static void load_url(URL_Struct *url)
 static void load(const char *addr, LO_FormSubmitData *sub,
 		 NET_ReloadMethod how)
 {
-	URL_Struct *url = NET_CreateURLStruct(addr, how);
+	URL_Struct *url;
 
+	/* There is no JavaScript: such a link or form does nothing. */
+	if (NET_URL_Type(addr) == MOCHA_TYPE_URL)
+		return;
+	url = NET_CreateURLStruct(addr, how);
 	if (!url)
 		return;
 	if (sub)

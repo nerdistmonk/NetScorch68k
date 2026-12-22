@@ -2970,3 +2970,9 @@ content in the file stay, and saves through a temporary file. Netscape's
 Tested: `markshost` (also under ASan/UBSan); in the emulator, add, open,
 remove and restart, and no memory growth over 20 add/remove rounds.
 
+### `javascript:` links do nothing (Dec 2026)
+
+They showed "This Location (URL) is not recognized". `load()` in
+`browser.c` now drops such addresses (links, forms, typed). Checked in
+the emulator.
+
