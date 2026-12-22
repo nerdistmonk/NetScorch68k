@@ -154,8 +154,8 @@ nothing.
 ### 5. Release 1.0
 
 - Memory and speed tuning on the IIci setting.
-- Credits and licence notices (NPL, BearSSL's MIT licence) in the About
-  box, which shows only the source and memory use.
+- The shipped Read Me needs the licence notices in full; copy them from
+  README.md's Licence section.
 - A Read Me: requirements, installing, known limits.
 - Packaging as a downloadable app; version numbering.
 

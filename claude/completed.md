@@ -3016,3 +3016,9 @@ buttons. `NET_DeleteAllCookies` also removes `MagicCookie`, since
 `NET_SaveCookies` doesn't write an empty list and the cookies would come
 back. Tested in the emulator: the file stays gone after a relaunch.
 
+### About box credits (Dec 2026)
+
+The About box has its own alert (132) with the name, credits, short licence
+notices and the memory line. The fixed text is in browser.r, one item per
+notice, since `^0` holds at most 255 characters. Checked in the emulator.
+

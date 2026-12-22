@@ -30,6 +30,39 @@ resource 'DITL' (129) {
 	}
 };
 
+/* About: the name, credits and licence notices, then ^0 (memory). */
+resource 'ALRT' (132) {
+	{40, 60, 370, 500}, 132,
+	{ OK, visible, sound1; OK, visible, sound1;
+	  OK, visible, sound1; OK, visible, sound1 },
+	alertPositionMainScreen
+};
+
+resource 'DITL' (132) {
+	{
+		{298, 350, 318, 420}, Button { enabled, "OK" };
+		{10, 70, 28, 420}, StaticText { disabled,
+			"NetScorch68k - Web Browser for Macintosh" };
+		{34, 70, 66, 420}, StaticText { disabled,
+			"Designed by R.Shaklfrd, programmed by Claude Opus." };
+		{74, 70, 122, 420}, StaticText { disabled,
+			"Based on Netscape\325s June 1998 source, under the Netscape "
+			"Public License 1.0. Not associated with Netscape or AOL." };
+		{130, 70, 146, 420}, StaticText { disabled,
+			"BearSSL \251 2016 Thomas Pornin (MIT License)." };
+		{154, 70, 186, 420}, StaticText { disabled,
+			"This software is based in part on the work of the "
+			"Independent JPEG Group." };
+		{194, 70, 226, 420}, StaticText { disabled,
+			"zlib \251 Jean-loup Gailly and Mark Adler. libpng \251 the "
+			"PNG Reference Library Authors." };
+		{234, 70, 266, 420}, StaticText { disabled,
+			"dbm \251 1990-1994 The Regents of the University of "
+			"California." };
+		{274, 70, 290, 420}, StaticText { disabled, "^0" }
+	}
+};
+
 /* Open Location: item 4 is the address field. */
 resource 'DLOG' (130) {
 	{0, 0, 100, 440}, dBoxProc, visible, noGoAway, 0x0, 130, "",

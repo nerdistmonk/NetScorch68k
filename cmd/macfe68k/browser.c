@@ -81,7 +81,7 @@ enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
 enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_TIDY, VIEW_SOURCE = 7 };
 enum { MARKS_TOGGLE = 1, MARKS_FIRST = 3 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
-       DLOG_LOGIN = 131 };
+       DLOG_LOGIN = 131, ALERT_ABOUT = 132 };
 enum { OPEN_FIELD = 4 };
 enum { LOGIN_NAME = 5, LOGIN_PASS = 7 };
 
@@ -849,7 +849,9 @@ static void show_alert(short id, const char *msg, short *item)
 		if (p[i] == '\n')
 			p[i] = '\r';
 	ParamText(p, PSTR("\p"), PSTR("\p"), PSTR("\p"));
-	fit_alert(id, p);
+	/* The About alert's size is fixed. */
+	if (id != ALERT_ABOUT)
+		fit_alert(id, p);
 	InitCursor();
 	i = id == ALERT_CONFIRM ?
 		CautionAlert(id, (ModalFilterUPP)fe_modal_filter) :
@@ -1063,15 +1065,13 @@ static void track_memory(void)
 
 static void show_about(void)
 {
-	char msg[256];
+	char msg[128];
 	long total = (long)(GetApplLimit() - (Ptr)ApplicationZone());
 
 	track_memory();
-	snprintf(msg, sizeof msg,
-		 "NetScorch: Netscape's June 1998 source for 68k Macs.\n\n"
-		 "Memory: %ld K free of %ld K; lowest %ld K.",
+	snprintf(msg, sizeof msg, "Memory: %ld K free of %ld K; lowest %ld K.",
 		 heap_free() / 1024, total / 1024, low_free / 1024);
-	show_alert(ALERT_NOTE, msg, NULL);
+	show_alert(ALERT_ABOUT, msg, NULL);
 }
 
 static void fe_set_title(MWContext *c, char *title)
