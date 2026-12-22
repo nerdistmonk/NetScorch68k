@@ -2976,3 +2976,11 @@ They showed "This Location (URL) is not recognized". `load()` in
 `browser.c` now drops such addresses (links, forms, typed). Checked in
 the emulator.
 
+### Frame links (Dec 2026)
+
+Frameset pages were blank. `lo_frame_link` in `laytags.c` now puts a
+link in place of each `FRAME` and `IFRAME`, and `FRAMESET` is otherwise
+ignored, so `NOFRAMES` content shows. Frames 1 pixel or smaller, empty,
+`about:` and `javascript:` ones get no link. Tested in the emulator on a
+saved copy of spacejam.com/1996; no leak across reloads (`heapsnap.py`).
+

@@ -6296,6 +6296,98 @@ lo_SetIdAnchor(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 }
 
+/* Lays out a tag that isn't in the document; data is copied */
+static void
+lo_fake_tag(MWContext *context, lo_DocState *state, int type, Bool is_end,
+			const char *data)
+{
+	PA_Tag *tag = XP_NEW_ZAP(PA_Tag);
+
+	if (tag == NULL)
+		return;
+	tag->type = type;
+	tag->is_end = is_end;
+	tag->data = (PA_Block)XP_STRDUP(data);
+	if (tag->data != NULL)
+	{
+		tag->data_len = (int32)XP_STRLEN(data);
+		tag->true_len = tag->data_len;
+		lo_LayoutTag(context, lo_CurrentSubState(state), tag);
+	}
+	PA_FreeTag(tag);
+}
+
+/* An attribute value, decoded; NULL if missing or empty */
+static char *
+lo_frame_param(MWContext *context, PA_Tag *tag, char *name)
+{
+	char *value = (char *)lo_FetchParamValue(context, tag, name);
+
+	if (value != NULL && *value == '\0')
+	{
+		XP_FREE(value);
+		value = NULL;
+	}
+	return(value);
+}
+
+/* A link on its own line in place of a FRAME or IFRAME */
+static void
+lo_frame_link(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	char *src = lo_frame_param(context, tag, PARAM_SRC);
+	char *name = lo_frame_param(context, tag, PARAM_NAME);
+	char *width = lo_frame_param(context, tag, PARAM_WIDTH);
+	char *height = lo_frame_param(context, tag, PARAM_HEIGHT);
+	Bool hidden = (width != NULL && XP_ATOI(width) <= 1) ||
+				  (height != NULL && XP_ATOI(height) <= 1);
+	char *data = NULL, *label = NULL;
+	const char *in;
+	char *out;
+
+	/* one-pixel and empty frames are for scripts and trackers */
+	if (src != NULL && !hidden &&
+		XP_STRNCASECMP(src, "about:", 6) != 0 &&
+		XP_STRNCASECMP(src, "javascript:", 11) != 0 &&
+		(data = (char *)XP_ALLOC(XP_STRLEN(src) * 6 + 10)) != NULL)
+	{
+		/* the value is decoded again when the anchor reads it */
+		XP_STRCPY(data, " href=\"");
+		out = data + XP_STRLEN(data);
+		for (in = src; *in != '\0'; in++)
+		{
+			if (*in == '&' || *in == '"')
+			{
+				XP_STRCPY(out, *in == '&' ? "&amp;" : "&quot;");
+				out += XP_STRLEN(out);
+			}
+			else
+			{
+				*out++ = *in;
+			}
+		}
+		XP_STRCPY(out, "\">");
+		label = PR_smprintf("%s: %s",
+				tag->type == P_IFRAME ? "Embedded page" : "Frame",
+				name != NULL ? name : src);
+		if (label != NULL)
+		{
+			lo_SetSoftLineBreakState(context, state, FALSE, 1);
+			lo_fake_tag(context, state, P_ANCHOR, FALSE, data);
+			lo_fake_tag(context, state, P_TEXT, FALSE, label);
+			lo_fake_tag(context, state, P_ANCHOR, TRUE, ">");
+			lo_SetSoftLineBreakState(context, lo_CurrentSubState(state),
+					FALSE, 1);
+			PR_smprintf_free(label);
+		}
+		XP_FREE(data);
+	}
+	XP_FREEIF(src);
+	XP_FREEIF(name);
+	XP_FREEIF(width);
+	XP_FREEIF(height);
+}
+
 void
 lo_LayoutTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -8221,131 +8313,15 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			break;
 
 		/*
-		 * Begin a grid.  MUST be the very first thing inside
-		 * this HTML document.  After a grid is started, all non-grid
-		 * tags will be ignored!
-		 * Also, right now the text and postscript FEs can't
-		 * handle grids, so we block them.
-		 */
-		case P_GRID:
-			if ((context->type != MWContextText)&&
-			    (context->type != MWContextPostScript)&&
-				(EDT_IS_EDITOR(context) == FALSE)&&
-			    (state->top_state->nothing_displayed != FALSE)&&
-                !lo_InsideLayer(state) &&
-			    (state->top_state->in_body == FALSE)&&
-			    (state->end_last_line == NULL)&&
-			    /* (state->line_list == NULL)&& */    /* Can be non-null because we are putting TEXTBLOCK
-													     elements on there each time we get text tags*/
-			    (state->float_list == NULL)&&
-			    (state->top_state->the_grid == NULL))
-			{
-			    if (tag->is_end == FALSE)
-			    {
-				if (state->current_grid == NULL)
-				{
-					state->top_state->is_grid = TRUE;
-					/*
-					 * We may be restoring a grid from
-					 * history.  If so we recreate it
-					 * from saved data, and ignore all
-					 * the rest of the tags in this
-					 * document.  This happens because
-					 * we will set the_grid and not
-					 * set current_grid, so all
-					 * grid tags are ignored, and since
-					 * we have set is_grid, all non-grid
-					 * tags will be ignored.
-					 *
-					 * Only recreate if main window
-					 * size has not changed.
-					 */
-					if (state->top_state->savedData.Grid->the_grid != NULL)
-					{
-					    lo_SavedGridData *savedGridData;
-					    int32 width, height;
-
-					    width = state->win_width;
-					    height = state->win_height;
-					    FE_GetFullWindowSize(context,
-						&width, &height);
-
-					    savedGridData =
-					      state->top_state->savedData.Grid;
-					    if ((savedGridData->main_width ==
-							width)&&
-					        (savedGridData->main_height ==
-							height))
-					    {
-						lo_RecreateGrid(context, state,
-						    savedGridData->the_grid);
-						savedGridData->the_grid =NULL;
-					    }
-					    else
-					    {
-						/*
-						 * If window size has changed
-						 * on the grid we are restoring
-						 * we process normally, but
-						 * hang on to the old data so
-						 * we can restore the grid cell
-						 * contents once new sizes are
-						 * calculated.
-						 */
-						state->top_state->old_grid =
-						    savedGridData->the_grid;
-						savedGridData->the_grid =NULL;
-
-						lo_BeginGrid(context, state,
-								tag);
-					    }
-					}
-					else
-					{
-					    lo_BeginGrid(context, state, tag);
-					}
-				}
-				else
-				{
-					lo_BeginSubgrid(context, state, tag);
-				}
-			    }
-			    else if ((tag->is_end != FALSE)&&
-					(state->current_grid != NULL))
-			    {
-				lo_GridRec *grid;
-
-				grid = state->current_grid;
-				if (grid->subgrid == NULL)
-				{
-					state->current_grid = NULL;
-					lo_EndGrid(context, state, grid);
-				}
-				else
-				{
-					lo_EndSubgrid(context, state, grid);
-				}
-			    }
-			}
-			break;
-
-		/*
-		 * A grid cell can only happen inside a grid
+		 * The front end has no child windows, so FRAMESET is
+		 * ignored (its NOFRAMES content shows) and each FRAME or
+		 * IFRAME becomes a link to its page.
 		 */
 		case P_GRID_CELL:
-			if ((state->top_state->nothing_displayed != FALSE)&&
-                !lo_InsideLayer(state) &&
-			    (state->top_state->in_body == FALSE)&&
-			    (state->end_last_line == NULL)&&
-			    /* state->line_list == NULL)&& */	/* Can be non-null because we are putting TEXTBLOCK
-													   elements on there each time we get text tags*/	
-			    (state->float_list == NULL)&&
-			    (state->current_grid != NULL))
+		case P_IFRAME:
+			if (tag->is_end == FALSE)
 			{
-				if (tag->is_end == FALSE)
-				{
-					lo_BeginGridCell(context, state, tag);
-				}
+				lo_frame_link(context, state, tag);
 			}
 			break;
 

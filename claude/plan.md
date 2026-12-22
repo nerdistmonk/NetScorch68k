@@ -110,9 +110,8 @@ as Mozilla adds and removes roots, and refresh
   much bigger job and isn't planned.
 - Form gaps: sideways scrolling in text fields, full editing in password
   fields (today they only append and backspace), list drag-select.
-- Frames (`FRAMESET`) and `IFRAME`: the front end has no child
-  windows yet (`FE_MakeGridWindow` is a stub), so IFRAME shows its
-  fallback content.
+- Real frames (after 1.0; frame links are done, see `completed.md`):
+  the front end has no child windows (`FE_MakeGridWindow` is a stub).
 - Bookmarks (the menu is done, see `completed.md`): an editor window to
   rename, reorder and delete, then folders (after 1.0).
 - `gophers://` (Gopher over TLS), now that HTTPS is in.

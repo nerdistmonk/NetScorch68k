@@ -10,6 +10,11 @@ Spec features NetScorch68k leaves out on purpose, and why.
   on Mac, nothing in many Linux setups), and few pages use it. The
   attribute is parsed and ignored.
 
+- **Frames** (HTML 4.01 16, `FRAMESET` and `IFRAME`): there are no
+  child windows. A `FRAMESET` page shows its `NOFRAMES` content and a
+  link to each `FRAME`; an `IFRAME` shows as a link followed by its
+  fallback content. `target=` links open in the same window.
+
 ## CSS
 
 NetScorch does CSS1, plus the CSS 2.1 combinators (`>`, `+`, `~`),
