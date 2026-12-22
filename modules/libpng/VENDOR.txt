@@ -1,0 +1,31 @@
+libpng, vendored for NetScorch (read side only).
+
+Upstream:  https://github.com/pnggroup/libpng
+Commit:    cd952f49f95bb27154ae77dbb103032d95f6e580 (tag v1.6.59,
+           2026-09-28).
+
+Copied: png.c, pngerror.c, pngget.c, pngmem.c, pngpread.c, pngread.c,
+pngrio.c, pngrtran.c, pngrutil.c, pngset.c, pngtrans.c, png.h, pngconf.h,
+pngdebug.h, pnginfo.h, pngpriv.h, pngstruct.h, LICENSE, README.
+Not copied: the write side (pngwio.c, pngwrite.c, pngwtran.c, pngwutil.c),
+arm/, intel/, mips/, powerpc/, loongarch/, riscv/, contrib/, tests/,
+scripts/, the build files, pngtest.c and pngtest.png.
+
+pnglibconf.h is generated from ns68k.dfa, which turns everything off and
+then enables only what the progressive reader in
+modules/libimg/src/ipng.c needs. In an upstream checkout:
+
+  make -f scripts/pnglibconf.mak DFA_XTRA=<this dir>/ns68k.dfa \
+       CPP="gcc -E" AWK=awk CPPFLAGS=-I<repo>/modules/zlib
+
+The -I makes PNG_ZLIB_VERNUM match the vendored zlib, not the host's.
+
+Local changes (to build warning-free with NetScorch's warning flags;
+none changes behaviour):
+- pngrutil.c, end of png_handle_PLTE (~line 1083): the
+  "return errmsg != NULL ? handled_error : handled_error;" line became
+  PNG_UNUSED(errmsg) and "return handled_error;" (-Wduplicated-branches).
+
+Checked with PngSuite and libpng's contrib/testpngs/crashers, decoded
+whole and in 1-, 7- and 4096-byte pieces, under ASan/UBSan, and
+compared with the system libpng (see claude/test.md, "PNG").

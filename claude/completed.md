@@ -2666,3 +2666,91 @@ in attribute values.
   phoronix.com answer GitHub's runners with Cloudflare's "Just a
   moment..." JavaScript check (403), so they can't be recorded from
   there; not a NetScorch bug.
+
+### PNG images (Dec 2026)
+
+- libpng 1.6.59 is in `modules/libpng` (read side only; `VENDOR.txt`
+  says where it came from and how `pnglibconf.h` was made from
+  `ns68k.dfa`). One local change in `pngrutil.c`, for a warning-free
+  build. It uses the zlib already in `modules/zlib`. About 28 KiB of
+  68k code.
+- `modules/libimg/src/ipng.c` feeds libpng's progressive reader
+  (`png_process_data`) and hands rows to `il_emit_row` as `gif.c` and
+  `jpeg.c` do. Everything comes out as 8-bit RGB or RGBA; interlaced
+  images are kept whole and drawn pass by pass. As Chrome and Firefox
+  do, it ignores bad zlib checksums, and an image that goes bad after
+  some rows keeps those rows. The `il_png_*` stubs left `fe68k.c`;
+  `browser.c` registers `image/png`, and `bundle.r` has a `PNGf` FREF so
+  PNG files can be dropped on the app.
+- Alpha: `if.c` makes a mask for an image with alpha as it does for a
+  transparent GIF. `scale.c` had three bugs, all on paths no 1998 decoder
+  used: the alpha strip ran over the display width rather than the
+  source width, so a scaled-up PNG overran its row buffer (found as a
+  heap corruption hang in the emulator), the mask test read the wrong
+  bytes, and an image with alpha and no mask (a backdrop) wasn't blended.
+  The strip is now `il_strip_alpha`, which blends onto the background
+  colour when there is no mask.
+- Tests: `pnghost` (see `test.md`) over the 175 PngSuite images and
+  libpng's 23 crashers, in 1-, 7- and 4096-byte pieces and whole;
+  `claude/tools/pngref.c` (the system libpng) agrees on every image but
+  the damaged ones, where we keep the rows decoded. In the emulator:
+  `png.html` (natural, scaled, interlaced, in a table, every PngSuite
+  copy) and `pngbg.html` (a PNG backdrop), and Wikipedia's logo.
+
+### Opening an image on its own (Dec 2026)
+
+- Bug: opening any image URL (GIF, JPEG or PNG) showed "Assertion
+  failure: dobj == ic->stream->data_object" and then a blank page.
+  `IL_ViewStream` writes a small page with an `<IMG>` and connects the
+  stream to that image's container, assuming the old page is thrown away
+  as soon as "<HTML>" is written. Since the charset converter holds text
+  until the end, it was thrown away later, freeing the container the
+  stream was writing to.
+- Fix: `IL_ViewStream` (`external.c`) now writes and completes the page
+  first and only then connects the image (one buffer, without the stray
+  NUL byte it used to send, and the view stream is freed). A container
+  marked `is_view` is kept while its stream is live and released by
+  `il_release_view_container` when the stream ends (`ilclient.c`,
+  `if.c`).
+- Tests: `test.gif`, `test.jpg`, `png/alpha.png`, `png/interlace.png`
+  and a 2000x1500 PNG opened directly, each twice (the second from the
+  cache), with the right window title.
+
+### Broken and large GIFs (Dec 2026)
+
+- Bug: replaying retrogametalk.com gave "Assertion failure: ic->clients
+  == NULL" (`ilclient.c`), and with OK a second one in the image cache.
+  An animated GIF there (600x608, 57 frames) failed to decode: its
+  encoder uses a "deferred clear", going on with 12-bit codes after the
+  4096-entry table is full, which `do_lzw` treated as an error. On an
+  error `il_gif_write` then set `IC_ABORT_PENDING`, which means "the
+  page has let go of this image"; but the page still held it, so
+  `il_netgeturldone` freed the container while the page and the image
+  cache still pointed at it.
+- Fixes in `gif.c`:
+  - `do_lzw` stops adding to the table when it is full instead of
+    failing.
+  - Errors leave `ic->state` alone; netlib calls `il_abort`, which
+    marks the image bad and tells the page.
+  - A second frame with a bigger local colormap freed the old one while
+    the colour space still pointed at it, so a file ending there freed
+    it twice. Found with the new harness and ASan.
+  - A comment block was copied one byte past what had been read; it
+    also wrote through the buffer when memory ran out. Running out of
+    memory while gathering data went on with a NULL buffer.
+  - An unknown decoder state looped for ever; it is now an error.
+  - `q` is never NULL now; a separate flag says whether data has been
+    gathered, which the analyzer can follow.
+- Tests: `gifhost` (see `test.md`) over the GIFs made by
+  `hosttest/gif/mkgifs.py`; every frame of the retrogametalk GIF and of
+  `anim.gif` matches ImageMagick's. In the emulator: retrogametalk and
+  its GIF on their own, and `testpages/badgif.html`.
+
+### Analyzer warnings (Dec 2026)
+
+- The host analyzer build found warnings in code it hadn't built
+  before: `NOT_NULL` in a DEBUG build is now an inline function the
+  analyzer can see (`xp_mcom.h`; `xp_str.c` keeps the extern one), an
+  unset result in `XP_HashListAddObject`, `get_url` in `css1prop.c`
+  rewritten without its strdup, and an unchecked allocation in
+  `layjava.c` that the Mac analyzer then found.

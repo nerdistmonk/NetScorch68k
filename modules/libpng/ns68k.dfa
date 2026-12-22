@@ -1,0 +1,17 @@
+everything = off
+option PROGRESSIVE_READ on
+option FIXED_POINT on
+option FLOATING_ARITHMETIC off
+option SETJMP on
+option ERROR_TEXT on
+option BENIGN_ERRORS on
+option BENIGN_READ_ERRORS on
+option READ_tRNS on
+option READ_16BIT on
+option READ_EXPAND on
+option READ_SCALE_16_TO_8 on
+option READ_GRAY_TO_RGB on
+option USER_LIMITS on
+setting USER_WIDTH_MAX default 8000
+setting USER_HEIGHT_MAX default 8000
+option DISABLE_ADLER32_CHECK on

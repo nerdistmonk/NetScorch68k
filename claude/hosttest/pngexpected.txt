@@ -1,0 +1,198 @@
+basi0g01.png: 32x32 rgb crc 0da28714
+basi0g02.png: 32x32 rgb crc 2e3fe285
+basi0g04.png: 32x32 rgb crc 8d0f641b
+basi0g08.png: 32x32 rgb crc c395683c
+basi0g16.png: 32x32 rgb crc 463d7e4c
+basi2c08.png: 32x32 rgb crc 2fb54036
+basi2c16.png: 32x32 rgb crc 67290c15
+basi3p01.png: 32x32 rgb crc 4d8431a4
+basi3p02.png: 32x32 rgb crc e4dbb6bc
+basi3p04.png: 32x32 rgb crc 671f880f
+basi3p08.png: 32x32 rgb crc 39528682
+basi4a08.png: 32x32 rgba crc 905d5b60
+basi4a16.png: 32x32 rgba crc 4b56ba72
+basi6a08.png: 32x32 rgba crc a74df32c
+basi6a16.png: 32x32 rgba crc 2cd44ab6
+basn0g01.png: 32x32 rgb crc 0da28714
+basn0g02.png: 32x32 rgb crc 2e3fe285
+basn0g04.png: 32x32 rgb crc 8d0f641b
+basn0g08.png: 32x32 rgb crc c395683c
+basn0g16.png: 32x32 rgb crc 463d7e4c
+basn2c08.png: 32x32 rgb crc 2fb54036
+basn2c16.png: 32x32 rgb crc 67290c15
+basn3p01.png: 32x32 rgb crc 4d8431a4
+basn3p02.png: 32x32 rgb crc e4dbb6bc
+basn3p04.png: 32x32 rgb crc 671f880f
+basn3p08.png: 32x32 rgb crc 39528682
+basn4a08.png: 32x32 rgba crc 905d5b60
+basn4a16.png: 32x32 rgba crc 4b56ba72
+basn6a08.png: 32x32 rgba crc a74df32c
+basn6a16.png: 32x32 rgba crc 2cd44ab6
+bgai4a08.png: 32x32 rgba crc 905d5b60
+bgai4a16.png: 32x32 rgba crc 4b56ba72
+bgan6a08.png: 32x32 rgba crc a74df32c
+bgan6a16.png: 32x32 rgba crc 2cd44ab6
+bgbn4a08.png: 32x32 rgba crc 905d5b60
+bggn4a16.png: 32x32 rgba crc 4b56ba72
+bgwn6a08.png: 32x32 rgba crc a74df32c
+bgyn6a16.png: 32x32 rgba crc 2cd44ab6
+ccwn2c08.png: 32x32 rgb crc 40a6a67c
+ccwn3p08.png: 32x32 rgb crc 9192bfaa
+cdfn2c08.png: 8x32 rgb crc 2af2ddf8
+cdhn2c08.png: 32x8 rgb crc 23cb0319
+cdsn2c08.png: 8x8 rgb crc d81f3e6b
+cdun2c08.png: 32x32 rgb crc 878a46a3
+ch1n3p04.png: 32x32 rgb crc 671f880f
+ch2n3p08.png: 32x32 rgb crc 39528682
+cm0n0g04.png: 32x32 rgb crc b743ec84
+cm7n0g04.png: 32x32 rgb crc b743ec84
+cm9n0g04.png: 32x32 rgb crc b743ec84
+cs3n2c16.png: 32x32 rgb crc b3a5c271
+cs3n3p08.png: 32x32 rgb crc e1ccec94
+cs5n2c08.png: 32x32 rgb crc 8423bc98
+cs5n3p08.png: 32x32 rgb crc 8423bc98
+cs8n2c08.png: 32x32 rgb crc 0a0758b6
+cs8n3p08.png: 32x32 rgb crc 0a0758b6
+ct0n0g04.png: 32x32 rgb crc b743ec84
+ct1n0g04.png: 32x32 rgb crc b743ec84
+cten0g04.png: 32x32 rgb crc 77c3d4de
+ctfn0g04.png: 32x32 rgb crc fb03c836
+ctgn0g04.png: 32x32 rgb crc 1495e441
+cthn0g04.png: 32x32 rgb crc 6b22f4da
+ctjn0g04.png: 32x32 rgb crc 7ac255fd
+ctzn0g04.png: 32x32 rgb crc b743ec84
+exif2c08.png: 32x32 rgb crc 80d91236
+f00n0g08.png: 32x32 rgb crc 0b907dec
+f00n2c08.png: 32x32 rgb crc 9ad4b08b
+f01n0g08.png: 32x32 rgb crc 2119c97f
+f01n2c08.png: 32x32 rgb crc e31d06f2
+f02n0g08.png: 32x32 rgb crc c03634d7
+f02n2c08.png: 32x32 rgb crc ba0d4b27
+f03n0g08.png: 32x32 rgb crc 3a9c7b91
+f03n2c08.png: 32x32 rgb crc 6d296175
+f04n0g08.png: 32x32 rgb crc 28fca0b1
+f04n2c08.png: 32x32 rgb crc c5c4baad
+f99n0g04.png: 32x32 rgb crc f8617313
+g03n0g16.png: 32x32 rgb crc 7c364c58
+g03n2c08.png: 32x32 rgb crc f6882c1f
+g03n3p04.png: 32x32 rgb crc 13427f49
+g04n0g16.png: 32x32 rgb crc 71d8adfd
+g04n2c08.png: 32x32 rgb crc 92bcece3
+g04n3p04.png: 32x32 rgb crc 8441c56f
+g05n0g16.png: 32x32 rgb crc f968c4a8
+g05n2c08.png: 32x32 rgb crc 754dcc75
+g05n3p04.png: 32x32 rgb crc 2788ce48
+g07n0g16.png: 32x32 rgb crc 3bd60fba
+g07n2c08.png: 32x32 rgb crc 304cc4f1
+g07n3p04.png: 32x32 rgb crc 3977f102
+g10n0g16.png: 32x32 rgb crc a360b8f0
+g10n2c08.png: 32x32 rgb crc 6df63c8c
+g10n3p04.png: 32x32 rgb crc 810df60d
+g25n0g16.png: 32x32 rgb crc 1197ce63
+g25n2c08.png: 32x32 rgb crc f3f12041
+g25n3p04.png: 32x32 rgb crc fb71efa9
+oi1n0g16.png: 32x32 rgb crc 463d7e4c
+oi1n2c16.png: 32x32 rgb crc 67290c15
+oi2n0g16.png: 32x32 rgb crc 463d7e4c
+oi2n2c16.png: 32x32 rgb crc 67290c15
+oi4n0g16.png: 32x32 rgb crc 463d7e4c
+oi4n2c16.png: 32x32 rgb crc 67290c15
+oi9n0g16.png: 32x32 rgb crc 463d7e4c
+oi9n2c16.png: 32x32 rgb crc 67290c15
+pp0n2c16.png: 32x32 rgb crc 67290c15
+pp0n6a08.png: 32x32 rgba crc 0ee05c61
+ps1n0g08.png: 32x32 rgb crc c395683c
+ps1n2c16.png: 32x32 rgb crc 67290c15
+ps2n0g08.png: 32x32 rgb crc c395683c
+ps2n2c16.png: 32x32 rgb crc 67290c15
+s01i3p01.png: 1x1 rgb crc 9f62cde3
+s01n3p01.png: 1x1 rgb crc 9f62cde3
+s02i3p01.png: 2x2 rgb crc fc958ebf
+s02n3p01.png: 2x2 rgb crc fc958ebf
+s03i3p01.png: 3x3 rgb crc f53615d1
+s03n3p01.png: 3x3 rgb crc f53615d1
+s04i3p01.png: 4x4 rgb crc ce2b2aa8
+s04n3p01.png: 4x4 rgb crc ce2b2aa8
+s05i3p02.png: 5x5 rgb crc 71f99a5f
+s05n3p02.png: 5x5 rgb crc 71f99a5f
+s06i3p02.png: 6x6 rgb crc 1707ae6e
+s06n3p02.png: 6x6 rgb crc 1707ae6e
+s07i3p02.png: 7x7 rgb crc f3a27b20
+s07n3p02.png: 7x7 rgb crc f3a27b20
+s08i3p02.png: 8x8 rgb crc 2eb65a34
+s08n3p02.png: 8x8 rgb crc 2eb65a34
+s09i3p02.png: 9x9 rgb crc 44d29bb4
+s09n3p02.png: 9x9 rgb crc 44d29bb4
+s32i3p04.png: 32x32 rgb crc 9410d2a5
+s32n3p04.png: 32x32 rgb crc 9410d2a5
+s33i3p04.png: 33x33 rgb crc d001d86b
+s33n3p04.png: 33x33 rgb crc d001d86b
+s34i3p04.png: 34x34 rgb crc 17cfe1ad
+s34n3p04.png: 34x34 rgb crc 17cfe1ad
+s35i3p04.png: 35x35 rgb crc b8c8407d
+s35n3p04.png: 35x35 rgb crc b8c8407d
+s36i3p04.png: 36x36 rgb crc d5aec69b
+s36n3p04.png: 36x36 rgb crc d5aec69b
+s37i3p04.png: 37x37 rgb crc a1563224
+s37n3p04.png: 37x37 rgb crc a1563224
+s38i3p04.png: 38x38 rgb crc bdaf2e8a
+s38n3p04.png: 38x38 rgb crc bdaf2e8a
+s39i3p04.png: 39x39 rgb crc 5cb9f129
+s39n3p04.png: 39x39 rgb crc 5cb9f129
+s40i3p04.png: 40x40 rgb crc bf29afa5
+s40n3p04.png: 40x40 rgb crc bf29afa5
+tbbn0g04.png: 32x32 rgba crc 5c8eaf83
+tbbn2c16.png: 32x32 rgba crc 0370ef89
+tbbn3p08.png: 32x32 rgba crc 9d56cd67
+tbgn2c16.png: 32x32 rgba crc 0370ef89
+tbgn3p08.png: 32x32 rgba crc 9d56cd67
+tbrn2c08.png: 32x32 rgba crc 0370ef89
+tbwn0g16.png: 32x32 rgba crc c5e473b4
+tbwn3p08.png: 32x32 rgba crc 9d56cd67
+tbyn3p08.png: 32x32 rgba crc 9d56cd67
+tm3n3p02.png: 32x32 rgba crc e7daa7f5
+tp0n0g08.png: 32x32 rgb crc 57965874
+tp0n2c08.png: 32x32 rgb crc 679d24b4
+tp0n3p08.png: 32x32 rgb crc 130aa165
+tp1n3p08.png: 32x32 rgba crc 9d56cd67
+xc1n0g08.png: error -277
+xc9n2c08.png: error -277
+xcrn0g04.png: error -277
+xcsn0g01.png: 32x32 rgb crc 0da28714
+xd0n2c08.png: error -277
+xd3n2c08.png: error -277
+xd9n2c08.png: error -277
+xdtn0g01.png: error -277
+xhdn0g08.png: error -277
+xlfn0g04.png: error -277
+xs1n0g01.png: error -277
+xs2n0g01.png: error -277
+xs4n0g01.png: error -277
+xs7n0g01.png: error -277
+z00n2c08.png: 32x32 rgb crc 67290c15
+z03n2c08.png: 32x32 rgb crc 67290c15
+z06n2c08.png: 32x32 rgb crc 67290c15
+z09n2c08.png: 32x32 rgb crc 67290c15
+bad_iCCP.png: error -277
+badadler.png: 1x1 rgb crc 0c463091
+badcrc.png: 1x1 rgb crc 0c463091
+empty_ancillary_chunks.png: 1x1 rgb crc da9c1ee1
+huge_IDAT.png: 2x2 rgb crc 9ab1333b
+huge_bKGD_chunk.png: no image
+huge_cHRM_chunk.png: no image
+huge_eXIf_chunk.png: no image
+huge_gAMA_chunk.png: no image
+huge_hIST_chunk.png: no image
+huge_iCCP_chunk.png: no image
+huge_iTXt_chunk.png: no image
+huge_juNK_unsafe_to_copy.png: no image
+huge_juNk_safe_to_copy.png: no image
+huge_pCAL_chunk.png: no image
+huge_pHYs_chunk.png: no image
+huge_sCAL_chunk.png: no image
+huge_sPLT_chunk.png: no image
+huge_sRGB_chunk.png: no image
+huge_sTER_chunk.png: no image
+huge_tEXt_chunk.png: no image
+huge_tIME_chunk.png: no image
+huge_zTXt_chunk.png: no image

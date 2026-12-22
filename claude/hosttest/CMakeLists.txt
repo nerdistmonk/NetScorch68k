@@ -147,3 +147,20 @@ add_executable(charhost ${H}/charhost.c ${S}/lib/libi18n/macroman.c)
 target_include_directories(charhost PRIVATE ${S}/lib/libi18n)
 target_compile_options(charhost PRIVATE ${WARN} -std=gnu89)
 set_source_files_properties(${H}/charhost.c PROPERTIES COMPILE_OPTIONS -std=gnu99)
+
+# pnghost: PNG decoding (modules/libimg/src/ipng.c over libpng, built as the
+# Mac build builds them), with the rest of libimg stood in for.
+file(GLOB LIBPNG_SRC ${S}/modules/libpng/*.c)
+add_library(hostpng STATIC ${LIBPNG_SRC})
+target_include_directories(hostpng PUBLIC ${S}/modules/libpng PRIVATE ${S}/modules/zlib)
+target_compile_options(hostpng PRIVATE -O2 ${WARN})
+add_executable(pnghost ${H}/pnghost.c ${S}/modules/libimg/src/ipng.c)
+target_include_directories(pnghost PRIVATE ${INC} ${S}/modules/libimg/src)
+target_compile_options(pnghost PRIVATE ${OLDC})
+target_link_libraries(pnghost hostpng hostzlib)
+
+# gifhost: GIF decoding (modules/libimg/src/gif.c), likewise.
+add_executable(gifhost ${H}/gifhost.c ${S}/modules/libimg/src/gif.c)
+target_include_directories(gifhost PRIVATE ${INC} ${S}/modules/libimg/src ${S}/modules/zlib)
+target_compile_options(gifhost PRIVATE ${OLDC})
+target_link_libraries(gifhost hostzlib)

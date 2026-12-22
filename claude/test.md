@@ -235,10 +235,21 @@ a new one somewhere else nearby.
 - An image bigger than 1024x768 opened on its own must show scaled down
   to fit 1024x768, titled with its real size; the same image inside a
   page must stay full size.
+- `png.html`: PNGs at natural size, scaled up and down (alpha over a
+  table cell's colour), interlaced (drawn pass by pass), and the PngSuite
+  copies in `png/`. `pngbg.html`: a PNG with alpha as the page backdrop,
+  blended onto yellow. Each PNG in `png/` opened on its own must show,
+  titled "PNG image WxH pixels".
+- `badgif.html`: the GIFs from `hosttest/gif/` (copied into `gif/`;
+  copy them again after running `mkgifs.py`), broken ones included and
+  each broken one twice so the second comes from the image cache. No
+  assert or crash: `anim` animates, the truncated ones show what was
+  decoded, `badcode2` is an empty box (the broken-image icon on its
+  own).
 - Dropping in the Finder (FREFs in `bundle.r`): with the emulator
   stopped, delete `Desktop DB` and `Desktop DF` (hfsutils; `hls` may hide
   them) so the Finder relearns the bundle, then `hrename` NetScorch and a
-  GIF (type `GIFf`) and a JPEG (`JPEG`) into `:Desktop Folder:` so they
+  GIF (type `GIFf`), a JPEG (`JPEG`) and a PNG (`PNGf`) into `:Desktop Folder:` so they
   sit on the desktop to drag. The first boot's Finder may hang while it
   rebuilds; `SHUTDOWN` and boot again. Drag slowly (stepwise `xdotool`
   moves) after a priming click. Afterwards move everything back (or
@@ -279,6 +290,15 @@ a new one somewhere else nearby.
      (`CurrentA5`, `ApplZone`) belong to whichever process was running
      when gdb stopped the Mac, not necessarily NetScorch.
      `fnhits.py` (below) does this search.
+- **Breakpoints in a running app:** to break in a function, find the
+  app's code base by searching guest RAM (as above) for the first bytes
+  of a function from `NetScorch.code.bin.gdb`, then add its offset.
+  Feed `gdb-multiarch` from a FIFO (`mkfifo`, `tail -f fifo | gdb ...`)
+  so commands can be sent while it runs. In `commands` blocks, keep to
+  `silent`, `printf` of registers and `continue`; a `printf` of guest
+  memory that fails stops the script, so read memory only at addresses
+  known to be good. Delete the breakpoints and `continue` before shutting
+  the Mac down.
 - **"Assertion failure" alerts** come from a failed `XP_ASSERT` or
   `PR_ASSERT`. The app's `debugstr` (in `browser.c`) shows each message once
   and carries on. It no longer calls `DebugStr`, which with no debugger
@@ -601,6 +621,22 @@ failed check.
 text back: UTF-8 errors as WHATWG says, every split of a block, the
 stand-ins, both euro settings, windows-1252 and the UTF-8 sniff. It
 prints `charhost: all N checks passed` or each failed check.
+
+**pnghost** and **gifhost** (built and run by `check.sh` too) run
+`ipng.c` over the vendored libpng, and `gif.c`, with the rest of libimg
+stood in for. Each file is decoded whole and in 1-, 7- and 4096-byte
+pieces, which must agree, and one line per file (size, frames, a CRC-32
+of the RGB last drawn, or the error) is compared with
+`pngexpected.txt` or `gifexpected.txt`. pnghost runs over `png/pngsuite`
+(PngSuite) and `png/crashers` (libpng's); `claude/tools/pngref.c`
+decodes PNGs with the system libpng to check against. gifhost runs over
+`gif/`, made by `gif/mkgifs.py` (deferred-clear LZW, an animation with
+transparency, disposal and an interlaced frame, and broken files); its
+`il_emit_row` draws as `scale.c` does, transparent pixels reset to
+white in erase mode, so its frames can be compared with
+`convert x.gif -coalesce -depth 8 f_%d.rgba` (pixels transparent there
+are white here). Run them in the ASan build (`/tmp/nhasan`, under nethost's
+**Debugging** above) to catch memory errors in the decoders.
 
 ## Real sites, AppleBridge setup and DNS
 

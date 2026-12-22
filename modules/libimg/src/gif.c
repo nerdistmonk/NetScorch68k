@@ -458,22 +458,26 @@ do_lzw(gif_struct *gs, const uint8 *q)
 				
 			}
 
-            /* Define a new codeword in the dictionary. */
+            /* Define a new codeword in the dictionary.  Once all 4096 are
+               defined, encoders may go on with 12-bit codes and no clear
+               code (a "deferred clear"); the dictionary just stops growing. */
 			*stackp++ = firstchar = suffix[code];
-			prefix[avail] = oldcode;
-			suffix[avail] = firstchar;
-			avail++;
-			if(avail >= MAX_BITS)
-				return -1;
-
-            /* If we've used up all the codewords of a given length
-             * increase the length of codewords by one bit, but don't
-             * exceed the specified maximum codeword size of 12 bits.
-             */
-			if (((avail & codemask) == 0) && (avail < 4096)) 
+			if (avail < (1 << MAX_LZW_BITS))
 			{
-				codesize++;
-				codemask += avail;
+				prefix[avail] = oldcode;
+				suffix[avail] = firstchar;
+				avail++;
+
+				/* If we've used up all the codewords of a given length
+				 * increase the length of codewords by one bit, but don't
+				 * exceed the specified maximum codeword size of 12 bits.
+				 */
+				if (((avail & codemask) == 0) &&
+				    (avail < (1 << MAX_LZW_BITS)))
+				{
+					codesize++;
+					codemask += avail;
+				}
 			}
 			oldcode = incode;
             
@@ -778,6 +782,7 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
     NI_PixmapHeader *src_header = ic->src_header;
     NI_ColorMap *cmap = &src_header->color_space->cmap;
 	const uint8 *q, *p=buf,*ep=buf+len;
+    XP_Bool have_q;
 
     /* If this assert fires, chances are the netlib flubbed and
        continued to send data after the image stream was closed. */
@@ -796,16 +801,19 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
     if (!((len == 0) || (gs->gathered < MAX_READ_AHEAD)))
         return MK_INTERRUPTED;
     
-    q = NULL;                   /* Initialize to shut up gcc warnings */
+    /* q points at the bytes the last gather collected; have_q says whether
+       there has been one in this call.  q is never NULL so that it is
+       plainly safe to read wherever have_q is set. */
+    q = buf;
+    have_q = FALSE;
 	
 	while (p <= ep)
 	{
 		ILTRACE(9,("il:gif: state %d len %d buf %u p %u q %u ep %u",
                    gs->state,len,buf,p,q,ep));
 
-        /* Every data state is entered straight from a gather, which
-           points q at the gathered bytes. */
-        if (!q && gif_state_reads_data(gs->state))
+        /* Every data state is entered straight from a gather. */
+        if (!have_q && gif_state_reads_data(gs->state))
             gs->state = gif_error;
 
 		switch(gs->state)
@@ -1106,9 +1114,18 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
 
         case gif_consume_comment:
         {
-            BlockAllocCat(ic->comment, ic->comment_length, (char*)q, gs->count + 1);
+            /* Append the gathered bytes and keep the text NUL-terminated
+               (the NUL is overwritten by the next block's bytes). */
+            BlockAllocCat(ic->comment, ic->comment_length, (char*)q, gs->count);
+            if (ic->comment)
+                BlockAllocCat(ic->comment, ic->comment_length + gs->count,
+                              "", 1);
+            if (!ic->comment) {
+                ic->comment_length = 0;
+                gs->state = gif_oom;
+                break;
+            }
             ic->comment_length += gs->count;
-            ic->comment[ic->comment_length] = 0;
             GETN(1, gif_comment_extension);
         }
         break;
@@ -1325,6 +1342,11 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
                 if ((num_colors > gs->local_colormap_size) &&
                     gs->local_colormap)
                 {
+                    /* The container frees cmap->map; don't leave it
+                       pointing at freed memory if we stop before the
+                       next gif_lzw_start. */
+                    if (cmap->map == gs->local_colormap)
+                        cmap->map = NULL;
                     XP_FREE(gs->local_colormap);
                     gs->local_colormap = NULL;
                 }
@@ -1458,6 +1480,7 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
                 {
                     gs->gathered -= request_size;
                     q = gs->gather_head;
+                    have_q = TRUE;
                     gs->gather_head += request_size;
                     gs->state = gs->post_gather_state;
                     break;
@@ -1479,47 +1502,62 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
                         char *hold = (char*)gs->hold;
                         BlockAllocCat(hold, gs->gathered, (char*)p, gather_remaining);
                         gs->hold = (uint8*)hold;
+                        if (!hold)
+                            goto gather_oom;
                         q = gs->gather_head = gs->hold;
+                        have_q = TRUE;
                         gs->gathered = 0;
                     }
                     else
                     {
                         q = p;
+                        have_q = TRUE;
                     }
                     p += gather_remaining;
                     gs->state = gs->post_gather_state;
                 }
-                else
+                else if (ep > p)
                 { 
                     char *hold = (char*)gs->hold;
                     BlockAllocCat(hold, gs->gathered, (char*)p, ep - p);
                     gs->hold = (uint8*)hold;
+                    if (!hold)
+                        goto gather_oom;
                     gs->gather_head = gs->hold;
                     gs->gathered += ep-p;
                     return 0;
                 }
+                else
+                    return 0;
             }
         }
         break;
+
+        gather_oom:
+            /* NET_BACat has freed the buffer. */
+            ILTRACE(0,("il:gif: MEM gather"));
+            gs->gather_head = NULL;
+            gs->gathered = 0;
+            gs->state = gif_oom;
+            return MK_OUT_OF_MEMORY;
 
         case gif_oom: 
             ILTRACE(1,("il:gif: reached oom state"));
             return MK_OUT_OF_MEMORY;
             break;
 
+        /* Leave ic->state alone: IC_ABORT_PENDING means the clients are gone,
+           which isn't so here.  The error makes netlib call il_abort, which
+           marks the image bad and tells its clients. */
         case gif_error: 
             ILTRACE(2,("il:gif: reached error state"));
-            ic->state=IC_ABORT_PENDING;
-
             return MK_IMAGE_LOSSAGE;
-            break;
 
         default: 
             ILTRACE(0,("il:gif: unknown state"));
-            ic->state=IC_ABORT_PENDING;
-
             XP_ASSERT(0);
-            break;
+            gs->state = gif_error;
+            return MK_IMAGE_LOSSAGE;
 		}
 	}
 
@@ -1578,21 +1616,17 @@ il_gif_abort(il_container *ic)
         if (gs->hold)
             XP_FREE(gs->hold);
 
-        /* Free the colormap that is not in use.  The other one, if
-         * present, will be freed when the image container is
-         * destroyed.
+        /* Free the colormaps that are not in use.  The one in use, if any,
+         * will be freed with the container's colour space.
          */
-        if (gs->is_local_colormap_defined) {
-            if (gs->global_colormap) {
-                XP_FREE(gs->global_colormap);
-                gs->global_colormap = NULL;
-            }
-        } else {
-            if (gs->local_colormap) {
-                XP_FREE(gs->local_colormap);
-                gs->local_colormap = NULL;
-            }
-        }
+        if (gs->global_colormap &&
+            gs->global_colormap != ic->src_header->color_space->cmap.map)
+            XP_FREE(gs->global_colormap);
+        gs->global_colormap = NULL;
+        if (gs->local_colormap &&
+            gs->local_colormap != ic->src_header->color_space->cmap.map)
+            XP_FREE(gs->local_colormap);
+        gs->local_colormap = NULL;
 
 		XP_FREE(gs);
 

@@ -2791,6 +2791,8 @@ static int start_engine(void)
 					 (void *)IL_JPEG, IL_NewStream);
 	NET_RegisterContentTypeConverter(IMAGE_PJPG, FO_INTERNAL_IMAGE,
 					 (void *)IL_JPEG, IL_NewStream);
+	NET_RegisterContentTypeConverter(IMAGE_PNG, FO_INTERNAL_IMAGE,
+					 (void *)IL_PNG, IL_NewStream);
 	NET_RegisterContentTypeConverter(IMAGE_XBM, FO_INTERNAL_IMAGE,
 					 (void *)IL_XBM, IL_NewStream);
 	NET_RegisterContentTypeConverter("*", FO_INTERNAL_IMAGE,
@@ -2803,6 +2805,8 @@ static int start_engine(void)
 	NET_RegisterContentTypeConverter(IMAGE_JPG, FO_PRESENT, NULL,
 					 IL_ViewStream);
 	NET_RegisterContentTypeConverter(IMAGE_PJPG, FO_PRESENT, NULL,
+					 IL_ViewStream);
+	NET_RegisterContentTypeConverter(IMAGE_PNG, FO_PRESENT, NULL,
 					 IL_ViewStream);
 	NET_RegisterContentTypeConverter(IMAGE_XBM, FO_PRESENT, NULL,
 					 IL_ViewStream);

@@ -420,7 +420,7 @@ PUBLIC int
 XP_HashListAddObject (XP_HashList * hash_struct, void * new_ele)
 {
     uint32   bucket_num;
-    int      result;
+    int      result = -1;
     XP_List * list_ptr;
     void   * obj_ptr;
 

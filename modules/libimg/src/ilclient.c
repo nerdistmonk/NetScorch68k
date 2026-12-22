@@ -283,7 +283,10 @@ il_image_match(il_container *ic,          /* Candidate for match. */
         (ic_sized && (req_height == ic->dest_height) && !req_width &&
          !ic->aspect_distorted) ||
         /* Request dimensions zero, cache entry has natural dimensions. */
-        (!req_width && !req_height && ic->natural_size)
+        (!req_width && !req_height && ic->natural_size) ||
+        /* An image opened on its own is always asked for at its own size,
+           which may have been capped. */
+        (!req_width && !req_height && ic->is_view)
         ))
         return FALSE;
 
@@ -1316,12 +1319,15 @@ IL_Shutdown()
    if the last client is removed, the container can be reclaimed,
    either by storing it in the cache or throwing it away.
 */
+static void
+il_release_container(il_container *ic);
+
 void
 IL_DestroyImage(IL_ImageReq *image_req)
 {
     IL_GroupContext *img_cx;
     PRBool client_deleted;
-    il_container *ic, *ic2, *ic2_next;
+    il_container *ic;
     il_container_list *ic_list;
 
     /* Check for a NULL request. */
@@ -1364,6 +1370,41 @@ IL_DestroyImage(IL_ImageReq *image_req)
     if (ic->clients)
         return;
 
+    XP_ASSERT(img_cx->num_containers >= 0);
+    if (!img_cx->num_containers) {
+        XP_ASSERT(!img_cx->container_list);
+        img_cx->container_list = 0;
+        img_cx->num_loading = 0;
+        img_cx->num_aborted = 0;
+    }
+
+    /* An image opened on its own is fed by the stream IL_ViewStream
+       reconnected to it, and that stream holds on to the container.  The
+       viewer's prefetch request can be destroyed before the viewer's page
+       asks for the image (the old document is discarded only once the new
+       one is parsed), so keep the container for that page.
+       il_release_view_container() lets it go if the stream ends first. */
+    if (ic->is_view && ic->stream)
+        return;
+
+    il_release_container(ic);
+}
+
+/* An image opened on its own whose stream has ended: release its
+   container if no request took it over. */
+void
+il_release_view_container(il_container *ic)
+{
+    if (ic->is_view && !ic->clients)
+        il_release_container(ic);
+}
+
+/* Return a container with no clients to the cache, or delete it. */
+static void
+il_release_container(il_container *ic)
+{
+    il_container *ic2, *ic2_next;
+
     /* Don't allow any new streams to be created in
        il_image_complete() as a result of a looping animation.  (It's
        possible that this image is being freed before the stream
@@ -1372,14 +1413,6 @@ IL_DestroyImage(IL_ImageReq *image_req)
     ic->loop_count = 0;
 
     il_image_abort(ic);
-    
-    XP_ASSERT(img_cx->num_containers >= 0);
-    if (!img_cx->num_containers) {
-        XP_ASSERT(!img_cx->container_list);
-        img_cx->container_list = 0;
-        img_cx->num_loading = 0;
-        img_cx->num_aborted = 0;
-    }
 
     if ((ic->state != IC_COMPLETE) || ic->multi ||
         ic->rendered_with_custom_palette ||

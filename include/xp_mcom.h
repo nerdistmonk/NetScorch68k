@@ -51,9 +51,15 @@ XP_END_PROTOS
 */
 
 #ifdef DEBUG
-	XP_BEGIN_PROTOS
-		extern char * NOT_NULL (const char *x);
-	XP_END_PROTOS
+/* Inline rather than xp_str.c's NOT_NULL, so that GCC's analyzer can see
+   it returns its argument. */
+static __inline__ char *
+xp_not_null(const char *x)
+{
+	XP_ASSERT(x);
+	return (char *)x;
+}
+#	define NOT_NULL(X)	xp_not_null(X)
 #else
 #	define NOT_NULL(X)	X
 #endif

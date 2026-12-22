@@ -357,6 +357,7 @@ get_url(pctx *c, char *out, char **big)
 {
 	css1_tok *t = CUR(c);
 	char *rel, *abs;
+	size_t len;
 	int32 save = c->i;
 
 	if (!t)
@@ -382,25 +383,28 @@ get_url(pctx *c, char *out, char **big)
 	} else {
 		return FALSE;
 	}
-	abs = c->resolve && c->base ? (*c->resolve)(c->base, rel) : XP_STRDUP(rel);
+	abs = c->resolve && c->base ? (*c->resolve)(c->base, rel) : rel;
 	if (!abs) {
 		c->i = save;
 		return FALSE;
 	}
 	/* URLs can be long: those go in *big, which the caller frees */
-	if (XP_STRLEN(abs) + 6 > VBUF) {
-		*big = (char *)XP_ALLOC(XP_STRLEN(abs) + 6);
+	len = XP_STRLEN(abs);
+	if (len + 6 > VBUF) {
+		*big = (char *)XP_ALLOC(len + 6);
 		if (!*big) {
-			XP_FREE(abs);
+			if (abs != rel)
+				XP_FREE(abs);
 			c->i = save;
 			return FALSE;
 		}
 		out = *big;
 	}
-	XP_STRCPY(out, "url(");
-	XP_STRCAT(out, abs);
-	XP_STRCAT(out, ")");
-	XP_FREE(abs);
+	XP_MEMCPY(out, "url(", 4);
+	XP_MEMCPY(out + 4, abs, len);
+	XP_MEMCPY(out + 4 + len, ")", 2);
+	if (abs != rel)
+		XP_FREE(abs);
 	return TRUE;
 }
 

@@ -121,16 +121,10 @@ are sent over HTTPS only.
     cookie can be pushed out. Raise the limits after measuring memory use
     (Firefox allows 180 per host).
   - A cookie over 4 KB is cut short and stored broken; refuse it instead.
-- PNG images (then add a `PNGf` FREF to `bundle.r` so they can be
-  dropped, like GIF and JPEG). Today they are stubbed: `if.c` recognises PNGs and hands
-  them to `il_png_*` stubs in `fe68k.c`, so each shows the broken-image
-  icon. Build a current libpng and write new glue (`ipng.c`) that
-  feeds it through libpng's progressive reader (`png_process_data`) and
-  hands rows to libimg as `gif.c` and `jpeg.c` do. Use the current zlib
-  already in `modules/zlib` (vendored for gzip pages; only the inflate
-  side is there). Check the code
-  size and decode speed on the IIci, and that alpha is drawn the way
-  transparent GIFs are (`if.c` and `scale.c` have code for PNG alpha).
+- PNG images are done (`completed.md`, "PNG images"). Left: time the
+  decode of a large PNG on the IIci (`prefs-iici-ab`) against a JPEG of
+  the same size; if it is much slower, look at libpng's filter code
+  first.
 - WebP images, after PNG, if worth it. HTTP Archive's 2024 Web Almanac
   (Media chapter) puts WebP at 12% of image requests (JPEG 32.4%, PNG
   28.4%, GIF 16.8%, SVG 6.4%, AVIF about 1%), but its crawler is Chrome,
@@ -276,7 +270,6 @@ Confirm each bug before fixing.
   (Macintosh; I; 68K)` (`browser.c` ~2675); the image Accept header
   also has no `*/*` (`mkhttp.c` ~1491). Check the status the image
   requests get in the emulator.
-- From milestone 3: no PNG (most broken-image icons on real sites).
 - **Form fields ignore CSS `width` and `height`** (`layform.c` uses
   `size` only); Google's field is 496px wide by CSS but drawn at
   `size=57`. Test page `gform.html`, case 3.

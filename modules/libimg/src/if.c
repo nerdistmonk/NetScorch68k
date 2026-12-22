@@ -558,9 +558,11 @@ il_size(il_container *ic)
     img_header->widthBytes = ROUNDUP(img_header->widthBytes, 4);
 
     /* Create and initialize the mask pixmap structure, if required.  A mask
-       is allocated only if the image is transparent and no background color
-       was specified for this image request. */
-    if (src_header->transparent_pixel && !ic->background_color) {
+       is allocated only if the image is transparent (a transparent pixel,
+       or a PNG's alpha) and no background color was specified for this
+       image request. */
+    if ((src_header->transparent_pixel || img_header->is_interleaved_alpha) &&
+        !ic->background_color) {
         if (!ic->mask) {
             NI_PixmapHeader *mask_header;
     
@@ -1091,6 +1093,8 @@ il_stream_complete(NET_StreamClass *stream)
         (*ic->complete)(ic);
     else
         il_image_complete(ic);
+
+    il_release_view_container(ic);
 }
 
 
@@ -1397,6 +1401,8 @@ il_abort(NET_StreamClass *stream, int status)
 
     if (old_state < IC_SIZED)
         il_bad_container(ic);
+
+    il_release_view_container(ic);
 }
 
 NET_StreamClass *

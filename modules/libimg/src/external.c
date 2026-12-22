@@ -120,13 +120,14 @@ static char fakehtml[] = "<IMG SRC=\"internal-external-reconnect:%s\">";
    if the image library has not already reconnected it. */
 static void
 il_view_stream_fail(IL_Stream *stream, IL_Stream *viewstream,
-                    URL_Struct *urls, void *newshack, char *org_content_type)
+                    URL_Struct *urls, PRBool restore_type,
+                    char *org_content_type)
 {
     if (viewstream) {
         (*viewstream->abort)(viewstream, MK_INTERRUPTED);
         XP_FREE(viewstream);
     }
-    if (!newshack) {
+    if (restore_type) {
         XP_FREEIF(urls->content_type);
         urls->content_type = org_content_type;
     }
@@ -141,9 +142,8 @@ NET_StreamClass *
 IL_ViewStream(FO_Present_Types format_out, void *newshack, URL_Struct *urls,
               OPAQUE_CONTEXT *cx)
 {
-    IL_Stream *stream = nil, *viewstream = NULL;
+    IL_Stream *stream = nil;
 	il_container *ic = nil;
-	char *org_content_type = NULL;
     char *image_url;
 
 	/* multi-part reconnect hack */
@@ -176,74 +176,62 @@ IL_ViewStream(FO_Present_Types format_out, void *newshack, URL_Struct *urls,
 
 	if(!newshack)
 	{
-        char *buffer;
+        IL_Stream *viewstream;
+        char *org_content_type = urls->content_type;
+        char *page;
 
-		org_content_type = urls->content_type; 
 		urls->content_type = 0;
 		StrAllocCopy(urls->content_type, TEXT_HTML);
 		urls->is_binary = 1;	/* secret flag for mail-to save as */
 
-		/* Force layout to discard the old document and start a new one.
-		   We do this so that the pre-fetched image request won't be
-		   destroyed by a layout call to IL_DestroyImageGroup. */
-
 		viewstream = NET_StreamBuilder(format_out, urls, cx);
 		if (!viewstream) {
-			il_view_stream_fail(stream, NULL, urls, newshack,
+			il_view_stream_fail(stream, NULL, urls, PR_TRUE,
 			                    org_content_type);
 			return NULL;
 		}
-        buffer = XP_STRDUP("<HTML>");
-        if (!buffer) {
-            il_view_stream_fail(stream, viewstream, urls, newshack,
+        page = (char *)XP_ALLOC(sizeof("<HTML>") + XP_STRLEN(fakehtml) +
+                                XP_STRLEN(urls->address));
+        if (!page) {
+            il_view_stream_fail(stream, viewstream, urls, PR_TRUE,
                                 org_content_type);
             return NULL;
         }
-		(*viewstream->put_block)(viewstream, buffer,
-                                 XP_STRLEN(buffer)+1);
-        XP_FREE(buffer);
+        XP_STRCPY(page, "<HTML>");
+        XP_SPRINTF(page + XP_STRLEN(page), fakehtml, urls->address);
 
-	} /* !newshack */
-
-	/* Prefetch the image.  We do this so that the image library can
-	   process image data even if the parser is blocked on the fake IMG
-	   tag that we send.  Note that this image request will persist until
-	   the document is destroyed (when IL_DestroyImageGroup will be called.) */
-    image_url = (char*) XP_ALLOC(XP_STRLEN(urls->address) + 29);
-    if (!image_url) {
-        il_view_stream_fail(stream, viewstream, urls, newshack,
-                            org_content_type);
-        return NULL;
-    }
-    XP_SPRINTF(image_url, "internal-external-reconnect:%s", urls->address);
-    if (!il_load_image(cx, image_url, urls->force_reload) &&
-        unconnected_stream == stream) {
-        XP_FREE(image_url);
-        il_view_stream_fail(stream, viewstream, urls, newshack,
-                            org_content_type);
-        return NULL;
-    }
-    XP_FREE(image_url);
-
-	if (!newshack) {
-	    if (viewstream) {
-            	char *buffer = (char*)
-                XP_ALLOC(XP_STRLEN(fakehtml) + XP_STRLEN(urls->address) + 1);
-
-            if (buffer)
-            {
-                XP_SPRINTF(buffer, fakehtml, urls->address);
-                (*viewstream->put_block)(viewstream,
-                                         buffer, XP_STRLEN(buffer));
-                XP_FREE(buffer);
-            }
-			(*viewstream->complete)(viewstream);
-		}
+        /* The page is written in full before the image is asked for below.
+           Parsing it discards the old document, and with it every request
+           in the window's image group; a request made earlier would be
+           destroyed along with it.  The page's IMG reconnects this stream
+           to its container. */
+        (*viewstream->put_block)(viewstream, page, XP_STRLEN(page));
+        XP_FREE(page);
+        (*viewstream->complete)(viewstream);
+        XP_FREE(viewstream);
 
 		/* this has to be set back for abort to work correctly */
 		XP_FREE(urls->content_type);
 		urls->content_type = org_content_type;
 	} /* !newshack */
+
+	/* Ask for the image as well: this request's observer titles the window
+	   with the image's type and size.  If the IMG has not been laid out yet,
+	   it also reconnects the stream, so the image library takes the data
+	   meanwhile.  It persists until the document is destroyed (when
+	   IL_DestroyImageGroup will be called). */
+    image_url = (char*) XP_ALLOC(XP_STRLEN(urls->address) + 29);
+    if (image_url) {
+        XP_SPRINTF(image_url, "internal-external-reconnect:%s",
+                   urls->address);
+        il_load_image(cx, image_url, urls->force_reload);
+        XP_FREE(image_url);
+    }
+    if (unconnected_stream == stream) {
+        /* Nothing took the data. */
+        il_view_stream_fail(stream, NULL, urls, PR_FALSE, NULL);
+        return NULL;
+    }
 
     return stream;
 }

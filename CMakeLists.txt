@@ -65,6 +65,12 @@ file(GLOB ZLIB_SRC ${S}/modules/zlib/*.c)
 add_library(zlib STATIC ${ZLIB_SRC})
 target_compile_options(zlib PRIVATE -m68020 -msoft-float -O2 ${WARN})
 
+# libpng, read side only (see modules/libpng/VENDOR.txt), for PNG images.
+file(GLOB LIBPNG_SRC ${S}/modules/libpng/*.c)
+add_library(png STATIC ${LIBPNG_SRC})
+target_include_directories(png PUBLIC ${S}/modules/libpng PRIVATE ${S}/modules/zlib)
+target_compile_options(png PRIVATE -m68020 -msoft-float -O2 ${WARN})
+
 # BearSSL (TLS 1.2), see modules/bearssl/VENDOR.txt. Not position-independent:
 # 68k PIC calls are PC-relative and break between code segments. No clock:
 # Retro68's time() is the Mac's local time, not UTC, so the glue sets each
@@ -107,7 +113,7 @@ add_library(engine STATIC ${ENGINE_SRC}
 	${S}/network/ssl/tlsrand.c ${S}/network/ssl/tlsroots.c
 	${S}/network/ssl/tlstrust.c)
 target_include_directories(engine PRIVATE ${INC})
-target_link_libraries(engine PRIVATE bearssl)
+target_link_libraries(engine PRIVATE bearssl png)
 target_compile_options(engine PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")
 set_source_files_properties(${S}/cmd/stubfe/stubctxt.c
 	PROPERTIES COMPILE_FLAGS "-include ${FE}/stubfe_extra.h")
@@ -163,7 +169,7 @@ target_include_directories(NetScorch PRIVATE ${INC})
 target_compile_options(NetScorch PRIVATE ${OLDC} "SHELL:-include ${FE}/compat/prefix68k.h")
 target_compile_definitions(NetScorch PRIVATE REAL_OT OT_NO_ERRNO)
 target_link_libraries(NetScorch -Wl,--whole-archive engine nspr -Wl,--no-whole-archive
-	zlib OpenTptInet OpenTransport OpenTransportApp m)
+	png zlib OpenTptInet OpenTransport OpenTransportApp m)
 # posix68k.c's _open_r replaces Retro68's, which shares an object with the
 # other file calls and so can't be overridden by defining it.
 target_link_options(NetScorch PRIVATE -Wl,--wrap=_open_r)

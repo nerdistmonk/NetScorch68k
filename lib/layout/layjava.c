@@ -296,9 +296,16 @@ lo_FormatJavaAppInternal(MWContext *context, lo_DocState *state, PA_Tag *tag, LO
 			 */
 			PA_LOCK(str1, char *, buff);
 			new_buff = PA_ALLOC(XP_STRLEN(str1) + 1);
-			PA_LOCK(str2, char *, new_buff);
-			XP_STRCPY(str2, str1 + selectorLength);
-			PA_UNLOCK(new_buff);
+			if (new_buff != NULL)
+			{
+				PA_LOCK(str2, char *, new_buff);
+				XP_STRCPY(str2, str1 + selectorLength);
+				PA_UNLOCK(new_buff);
+			}
+			else
+			{
+				state->top_state->out_of_memory = TRUE;
+			}
 			PA_UNLOCK(buff);
 			PA_FREE(buff);
 			buff = new_buff;

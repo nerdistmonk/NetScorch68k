@@ -454,6 +454,7 @@ extern void il_reset_palette(il_container *ic);
 extern void il_reverse_bits(uint8 *buf, int n);
 extern void il_reconnect(il_container *cx);
 extern void il_abort_reconnect(void);
+extern void il_release_view_container(il_container *ic);
 
 /* Get an image container from the image cache.  If no cache entry exists,
    then create and return a new container. */

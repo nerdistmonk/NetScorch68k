@@ -3,7 +3,9 @@
 # compares what it prints (less the timings) with expected.txt; runs
 # csshost over csscases.txt and compares that with cssexpected.txt; and
 # runs randhost, which checks the TLS random pool, and charhost, which
-# checks the conversion of page text to Mac Roman.
+# checks the conversion of page text to Mac Roman; and runs pnghost over
+# png/ and gifhost over gif/ and compares those with pngexpected.txt and
+# gifexpected.txt.
 #   claude/hosttest/check.sh          check
 #   claude/hosttest/check.sh -u       rewrite the expected files from this run
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
@@ -47,6 +49,26 @@ fi
 # randhost and charhost check themselves; each prints one line, or each failure.
 "$BUILD/randhost" || CSSFAIL=1
 "$BUILD/charhost" || CSSFAIL=1
+
+(cd "$H/png" && "$BUILD/pnghost" pngsuite/*.png crashers/*.png) >"$T/pnggot" 2>&1 ||
+	echo "pnghost exited $?" >>"$T/pnggot"
+if [ "$1" = -u ]; then
+	cp "$T/pnggot" "$H/pngexpected.txt"
+elif diff -u "$H/pngexpected.txt" "$T/pnggot"; then
+	echo "pnghost: all $(grep -c ':' "$H/pngexpected.txt") images as expected"
+else
+	CSSFAIL=1
+fi
+
+(cd "$H/gif" && "$BUILD/gifhost" *.gif) >"$T/gifgot" 2>&1 ||
+	echo "gifhost exited $?" >>"$T/gifgot"
+if [ "$1" = -u ]; then
+	cp "$T/gifgot" "$H/gifexpected.txt"
+elif diff -u "$H/gifexpected.txt" "$T/gifgot"; then
+	echo "gifhost: all $(grep -c ':' "$H/gifexpected.txt") images as expected"
+else
+	CSSFAIL=1
+fi
 
 sh "$H/mkcerts.sh" "$T/certs"
 C=$T/certs
@@ -97,7 +119,7 @@ sed -e 's/ secs=[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|
 
 if [ "$1" = -u ]; then
 	cp "$T/got" "$H/expected.txt"
-	echo "expected.txt and cssexpected.txt rewritten"
+	echo "expected.txt, cssexpected.txt, pngexpected.txt and gifexpected.txt rewritten"
 elif diff -u "$H/expected.txt" "$T/got"; then
 	echo "nethost: all $(grep -c '^url=' "$T/got") loads as expected"
 else

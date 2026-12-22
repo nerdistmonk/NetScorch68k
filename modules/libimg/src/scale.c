@@ -343,7 +343,7 @@ il_alpha_mask(
     if (src_len >= mask_len)
     {      
         while (output_bits_remaining ) {
-            not_transparent = (*(src+3) > 0x60 );
+            not_transparent = (src[3] >= 0x80);
             SHIFT_IMAGE_MASK(not_transparent);
             n += src_len;
 
@@ -358,13 +358,13 @@ il_alpha_mask(
     {
         while (output_bits_remaining) {
             n += mask_len;
-            not_transparent = (*src != 0);
+            not_transparent = (src[3] >= 0x80);
 
             while (n >= src_len) {
                 SHIFT_IMAGE_MASK(not_transparent);
                 n -= src_len;
             }
-            src++;
+            src += 4;
         }
 
     }
@@ -378,6 +378,32 @@ il_alpha_mask(
         *m = mtmp; 
     }
   
+}
+
+
+/* Pack <len> RGBa pixels to RGB in place. With <bg>, blend each pixel
+   onto it; without, drop the alpha. */
+static void
+il_strip_alpha(uint8 *buf, int len, IL_IRGB *bg)
+{
+    uint8 *in = buf, *out = buf;
+    int i;
+
+    if (!buf)
+        return;
+    for (i = 0; i < len; i++, in += 4, out += 3) {
+        unsigned a = in[3];
+
+        if (bg && a != 255) {
+            out[0] = (uint8)((in[0] * a + bg->red * (255 - a) + 127) / 255);
+            out[1] = (uint8)((in[1] * a + bg->green * (255 - a) + 127) / 255);
+            out[2] = (uint8)((in[2] * a + bg->blue * (255 - a) + 127) / 255);
+        } else {
+            out[0] = in[0];
+            out[1] = in[1];
+            out[2] = in[2];
+        }
+    }
 }
 
 
@@ -732,24 +758,18 @@ il_emit_row(
                                              maskp, column_count,
                                              draw_mode);                
         }else{ /* is alpha */
-
-            uint8 *tmpbuf;
-            int i;
-
             il_alpha_mask(1,rgbbuf, (int)len, dcolumn_start, 
                 maskp, column_count,draw_mode);                
-
-            tmpbuf = rgbbuf;
-            for(i=0; i<column_count; i++){
-                *rgbbuf++ = *tmpbuf++;
-                *rgbbuf++ = *tmpbuf++;
-                *rgbbuf++ = *tmpbuf++;
-                tmpbuf++;  /* strip off alpha channel */
-            }
-        
         }
         IMGCBIF_ControlPixmapBits(img_cx->img_cb, img_cx->dpy_cx, mask,
                                 IL_UNLOCK_BITS);
+    }
+
+    /* RGBa to RGB, in place, over the source pixels. Under a mask, the
+       mask has the transparency; otherwise (il_size made no mask because
+       a background colour was given) blend onto that colour. */
+    if (img_header->is_interleaved_alpha) {
+        il_strip_alpha(rgbbuf, len, mask ? NULL : ic->background_color);
     }
 
 	if (!ic->converter) {

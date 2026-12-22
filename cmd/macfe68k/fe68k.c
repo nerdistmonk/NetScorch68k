@@ -1,6 +1,6 @@
 /* Front-end and optional-subsystem entry points the client layers call that
  * this port does not provide yet: plugins, the password cache, the history
- * and bookmark (RDF) panes, address-book directories, PNG decoding, print
+ * and bookmark (RDF) panes, address-book directories, print
  * translation and the like. Each one is a harmless no-op that reports "not
  * available". Declared only by name, so the types are loose on purpose. */
 
@@ -39,12 +39,6 @@ void HT_AddRelatedLinksFor(P /*pane*/, char * /*url*/) { }
 void HT_ExitPage(P /*pane*/, char * /*url*/) { }
 void RDF_AddCookieResource(char * /*name*/, char * /*path*/, char * /*host*/, char * /*expires*/) { }
 void updateNewHistItem(P /*key*/, P /*data*/) { }
-
-/* PNG decoding needs libpng */
-int il_png_init(P /*ic*/) { return 0; }
-int il_png_write(P /*ic*/, const unsigned char * /*buf*/, long /*len*/) { return 0; }
-void il_png_complete(P /*ic*/) { }
-void il_png_abort(P /*ic*/) { }
 
 /* Print and text-mode image translation */
 void XL_GetTextImage(P /*image*/) { }

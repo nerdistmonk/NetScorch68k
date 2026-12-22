@@ -29,6 +29,8 @@
 #if !defined(XP_WIN) && !defined(XP_OS2) /* keep this out of the winfe */
 #if defined(DEBUG)
 
+/* For files that include only xp_str.h; xp_mcom.h's NOT_NULL is inline. */
+#undef NOT_NULL
 char *
 NOT_NULL (const char * p)
 {

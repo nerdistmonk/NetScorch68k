@@ -3,10 +3,10 @@
 #include "Icons.r"
 
 /* The Finder's link between NetScorch and its files: 'NSRC' is the
-   creator code, and text files (HTML pages), GIFs and JPEGs can be
-   dropped on the app (Netscape's Open dialog took the same three). The
+   creator code, and text files (HTML pages), GIFs, JPEGs and PNGs can be
+   dropped on the app (Netscape's Open dialog took the first three). The
    Finder only records an FREF that has an icon, so each needs one; the
-   images share the document icon. Add 'PNGf' once PNG is decoded. */
+   images share the document icon. */
 type 'NSRC' as 'STR ';
 
 resource 'NSRC' (0) {
@@ -18,7 +18,7 @@ resource 'BNDL' (128) {
 	0,
 	{
 		'ICN#', { 0, 128; 1, 129 },
-		'FREF', { 0, 128; 1, 129; 2, 130; 3, 131 }
+		'FREF', { 0, 128; 1, 129; 2, 130; 3, 131; 4, 132 }
 	}
 };
 
@@ -36,6 +36,10 @@ resource 'FREF' (130) {
 
 resource 'FREF' (131) {
 	'JPEG', 1, ""
+};
+
+resource 'FREF' (132) {
+	'PNGf', 1, ""
 };
 
 /* The app icon, a telephone pole on fire, in all six sizes and depths.

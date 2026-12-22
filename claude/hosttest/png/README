@@ -1,0 +1,10 @@
+Test images for pnghost (see claude/test.md, "pnghost").
+
+pngsuite/   PngSuite by Willem van Schaik (2017-07-19 release, from
+            https://github.com/lunapaint/pngsuite), all 175 images: every
+            PNG colour type, bit depth and interlacing, odd sizes, and the
+            x* files, which are broken on purpose. "Permission to use, copy,
+            modify and distribute these images for any purpose and without
+            fee is hereby granted. (c) Willem van Schaik, 1996, 2011"
+crashers/   libpng 1.6.59's contrib/testpngs/crashers (libpng license, see
+            modules/libpng/LICENSE): files that crashed or hung decoders.
