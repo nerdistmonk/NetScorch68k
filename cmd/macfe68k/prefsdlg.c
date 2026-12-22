@@ -43,7 +43,7 @@ enum { LOOK_PROP_FONT = 2, LOOK_PROP_SIZE, LOOK_FIXED_FONT = 5,
        LOOK_FIXED_SIZE, LOOK_COLOR /* 4 pairs: button, swatch */,
        LOOK_MINE = LOOK_COLOR + 8, LOOK_UNDERLINE };
 enum { IMG_AUTO = 1 };
-enum { CK_ALL = 1, CK_WARN = 4 };
+enum { CK_ALL = 1, CK_WARN = 4, CK_DELETE };
 enum { CA_MEM = 2, CA_MEM_CLEAR = 4, CA_DISK = 6, CA_DISK_CLEAR = 8,
        CA_SESSION = 10 };
 enum { PX_DIRECT = 1, PX_MANUAL, PX_HTTP = 4, PX_PORT = 6, PX_SSL = 8,
@@ -710,6 +710,8 @@ static void panel_hit(DialogPtr d, int p, short i)
 			set_radio(d, CK_ALL, 3, (short)(i - CK_ALL));
 		else if (i == CK_WARN)
 			set_ctl(d, i, !get_ctl(d, i));
+		else if (i == CK_DELETE)
+			NET_DeleteAllCookies();
 		break;
 	case P_CACHE:
 		if (i == CA_MEM_CLEAR || i == CA_DISK_CLEAR) {

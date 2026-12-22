@@ -141,7 +141,8 @@ resource 'DITL' (144) {
 			"Accept only cookies from the page\325s own server" };
 		{96, 20, 114, 420}, RadioButton { enabled, "Do not accept cookies" };
 		{126, 20, 144, 420}, CheckBox { enabled,
-			"Ask me before accepting a cookie" }
+			"Ask me before accepting a cookie" };
+		{158, 20, 178, 180}, Button { enabled, "Delete All Cookies" }
 	}
 };
 

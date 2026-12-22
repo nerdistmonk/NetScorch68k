@@ -1551,6 +1551,15 @@ NET_RemoveAllCookies()
 	net_unlock_cookie_list();
 }
 
+/* The file goes too: NET_SaveCookies doesn't write an empty list. */
+PUBLIC void
+NET_DeleteAllCookies(void)
+{
+	NET_RemoveAllCookies();
+	XP_FileRemove("", xpHTTPCookie);
+	cookies_changed = FALSE;
+}
+
 PRIVATE void
 net_remove_oldest_cookie(void)
 {

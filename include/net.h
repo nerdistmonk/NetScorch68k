@@ -996,6 +996,9 @@ extern void NET_RegisterCookiePrefCallbacks(void);
  */
 extern int NET_SaveCookies(char *filename);
 
+/* Forgets every cookie, in memory and on disk. */
+extern void NET_DeleteAllCookies(void);
+
 /* returns a malloc'd string containing a unique id 
  * generated from the sec random stuff.
  */

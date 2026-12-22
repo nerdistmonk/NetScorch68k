@@ -198,10 +198,9 @@ test list.
   spec needed about 5.3 MB. The T2 article now survives reloads at
   16 MB (confirmed by the user, Dec 2026); re-check at 12 MB.
 - **Cookie controls.** Preferences can accept all, accept only the
-  page's own server's, refuse all, or ask. There's still no way to see
-  or delete stored cookies, and no per-site lists (the 1998 cookie
-  viewer, `CookieManagement`, isn't built). Decide whether 1.0 needs
-  them.
+  page's own server's, refuse all, or ask, and can delete all stored
+  cookies. A viewer and per-site lists (the 1998 `CookieManagement`)
+  aren't built: overkill for a 68k browser (decided Dec 2026).
 - **Idea: certificates in a swappable file.** Ship the trust store
   (roots plus `intermediates.pem`) as a plain `cacert.pem`-style file
   beside the app, so anyone can update it by dropping in a newer copy
