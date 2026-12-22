@@ -969,6 +969,7 @@ static const css1_prop props[] = {
 	{ "top", p_simple, "top", V_LEN | V_PCT, "auto" },
 	{ "vertical-align", p_simple, "verticalAlign", V_LEN | V_PCT,
 		"baseline|sub|super|top|text-top|middle|bottom|text-bottom" },
+	{ "visibility", p_simple, "visibility", 0, "visible|hidden|collapse" },
 	{ "white-space", p_simple, "whiteSpace", 0, "normal|pre|nowrap" },
 	{ "width", p_simple, "width", V_LEN | V_PCT | V_NONNEG, "auto" },
 	{ "word-spacing", p_simple, "wordSpacing", V_LEN, "normal" }
@@ -992,7 +993,7 @@ static const char *const all_keys[] = {
 	"paddingBottom", "paddingLeft", "paddingRight", "paddingTop",
 	"position", "right",
 	"textAlign", "textDecoration", "textIndent", "textTransform", "top",
-	"verticalAlign", "whiteSpace", "width", "wordSpacing", NULL
+	"verticalAlign", "visibility", "whiteSpace", "width", "wordSpacing", NULL
 };
 
 const char *

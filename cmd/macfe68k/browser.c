@@ -77,7 +77,7 @@ enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_QUIT = 5 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
        EDIT_PREFS = 9 };
 enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
-enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_SOURCE = 6 };
+enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_TIDY, VIEW_SOURCE = 7 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
        DLOG_LOGIN = 131 };
 enum { OPEN_FIELD = 4 };
@@ -2280,6 +2280,8 @@ static void update_view_menu(void)
 	enable(m, VIEW_STOP, B && btn_enabled(BTN_STOP));
 	enable(m, VIEW_IMAGES, B && SHIST_GetCurrent(&B->cx->hist) &&
 	       !B->cx->loadImages && !autoload_images());
+	enable(m, VIEW_TIDY, B != NULL);
+	CheckItem(m, VIEW_TIDY, LO_TidyPage);
 	enable(m, VIEW_SOURCE, source_page() != NULL);
 }
 
@@ -2338,6 +2340,11 @@ static void do_menu(long choice)
 			stop_load();
 		else if (item == VIEW_IMAGES)
 			load_images();
+		else if (item == VIEW_TIDY) {
+			LO_TidyPage = !LO_TidyPage;
+			if (btn_enabled(BTN_RELOAD))
+				reload();
+		}
 		else if (item == VIEW_SOURCE)
 			view_source();
 		break;
@@ -2602,7 +2609,7 @@ static void make_menus(void)
 			   "Select All/A;(-;Preferences\311"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_VIEW, PSTR("\pView"));
-	AppendMenu(m, PSTR("\pReload/R;Stop Loading/.;(-;Load Images;(-;Page Source/U"));
+	AppendMenu(m, PSTR("\pReload/R;Stop Loading/.;(-;Load Images;Tidy Page;(-;Page Source/U"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_GO, PSTR("\pGo"));
 	AppendMenu(m, PSTR("\pBack/[;Forward/];Home/H"));
