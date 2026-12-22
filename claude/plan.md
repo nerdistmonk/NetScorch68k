@@ -22,9 +22,9 @@ plugins. JavaScript is never planned (`unimplemented.md`).
 
 ## Target machines
 
-- System 7.6 or later, with Open Transport. Earlier systems are out: 7.6.1
-  is the only system we have, and getting Open Transport onto an older one
-  isn't worth the work.
+- System 7.6 or later, with Open Transport; tested here on 7.6.1. The
+  user has also run it on 7.5.3 and 8.1 (lightly: DuckDuckGo loads).
+  It needs Open Transport, so older systems without it are out.
 - Minimum: a Mac IIci (68030, 25 MHz). Tested only in Basilisk68k's IIci
   setting (there is no real machine).
 - Reference: a Quadra 650 (68040, 33 MHz).
@@ -246,9 +246,9 @@ test list.
 
 - **The memory budget.** Set at a 12 MB partition (16 MB preferred). The
   About box shows free heap now and the lowest since launch; the HTML 3.2
-  spec needed about 5.3 MB. With a 16 MB partition, T2 leaves about
-  11.5 MB free and the test-list sites 13 to 14 MB, steady over
-  reloads; re-check at 12 MB.
+  spec needed about 5.3 MB. With a 16 MB partition, the T2 article
+  doesn't fit over reloads now that its PNGs decode (see "Open bugs");
+  re-check at 12 MB once that is fixed.
 - **Cookie controls.** There's no way to see, delete or refuse cookies.
   Netlib has "refuse third-party" and "never accept" settings, but no
   window to set them. The 1998 per-site allow and block lists and the
@@ -272,8 +272,19 @@ test list.
 Real pages are replayed to the emulator from recordings (see Testing).
 Confirm each bug before fixing.
 
-- Waiting on the user: an alert for a missing (404) image. Bing isn't
-  checked yet (it needs a recording).
+- Image-heavy pages can run out of memory in the 16 MB partition since
+  PNGs decode: Wikipedia's Terminator 2 article uses about 10 MB, and a
+  reload or two later "NetScorch is out of memory" comes up (the heap
+  full and fragmented: 365K free, largest block 2K), sometimes with the
+  stylesheet or images missing. Not a leak: the PNG decoder is clean
+  under LeakSanitizer (pnghost); the decoded images themselves fill the
+  heap, and about 3.4 MB stays in use after leaving the page. The image
+  and document caches are already flushed when an allocation fails
+  (`flush_image`, `flush_document` in `browser.c`), but a page's images
+  are in use while it is shown, and on a reload the old page stays until
+  the new one is laid out, so both pages' images are held at once. Ideas:
+  free the old page's images when a load starts, and skip an image
+  quietly instead of alerting when one can't be allocated.
 
 ## How to work on it
 
