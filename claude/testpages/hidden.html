@@ -1,0 +1,18 @@
+<html><head><title>Hidden elements</title>
+<style>
+.menu { position: absolute; visibility: hidden; height: 0; opacity: 0; overflow: hidden }
+.gone { display: none }
+.ghost { visibility: hidden }
+</style></head><body>
+<p>With View &gt; Tidy Page ticked, no BAD line should show. Unticked,
+all but "display none" do.</p>
+<p>1. Before the menu.</p>
+<div class="menu"><ul><li><a href="#a">BAD menu entry A</a></li><li><a href="#b">BAD menu entry B</a></li></ul></div>
+<p>2. After the menu: no BAD lines should be above this.</p>
+<div class="gone"><p>BAD display none</p><ul><li>BAD hidden item</li></ul></div>
+<p>After a display-none list: not indented.</p>
+<p class="ghost">OK to show: hidden but not absolute.</p>
+<div style="position: absolute"><p>3. Absolute but visible: should show.</p></div>
+<p>4. Nested: <span class="menu">BAD inline <b>bold</b></span> end.</p>
+<p>5. The end.</p>
+</body></html>
