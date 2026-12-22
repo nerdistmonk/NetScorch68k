@@ -2788,3 +2788,14 @@ in attribute values.
   page before it; `refresh3.html` (META after a style sheet, 3 s) and
   `refresh5.html` (15 s, Stop cancels it) also work.
 
+
+### Netlib traces with `%` in them (Dec 2026)
+
+- `net_Trace` (`mktrace.c`) passed each formatted trace to `PR_LOG` as
+  the format, so a URL holding `%n` or `%s` was formatted again: with
+  `NETHOST_LOG` set, nethost aborted on
+  `http://.../refresh?0;url=x%25n...`. It's now logged with `"%s"`, and
+  skipped while `NETLIB` is still NULL (before `NET_InitNetLib`) instead
+  of reading its level through a NULL pointer. `_MK_TraceMsg` gained its
+  missing `va_end`. The Mac's log level is off, so it never printed
+  these.

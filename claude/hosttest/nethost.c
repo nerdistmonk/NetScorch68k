@@ -426,7 +426,7 @@ int main(int argc, char **argv)
 	XP_AppPlatform = "Mac68k";
 	PR_Init(PR_USER_THREAD, PR_PRIORITY_NORMAL, 0);
 	/* NET_InitNetLib makes netlib's log module, but NET_InitFileFormatTypes
-	 * traces first; the Mac reads its level from address 0, harmlessly. */
+	 * traces first, and net_Trace drops traces until the module exists. */
 	NETLIB = PR_NewLogModule("NETLIB");
 	NET_InitFileFormatTypes(NULL, NULL);
 	nethost_prefs_init();

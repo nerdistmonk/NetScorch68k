@@ -39,7 +39,10 @@ PRLogModuleInfo* NETLIB=NULL;
 
 /* Used by NET_NTrace() */
 PRIVATE void net_Trace(char *msg) {
-	PR_LOG(NETLIB, out, (msg));
+	/* msg is text, often holding URLs, never a format. NETLIB is NULL
+	 * until NET_InitNetLib, and netlib can trace before that. */
+	if (NETLIB)
+		PR_LOG(NETLIB, out, ("%s", msg));
 }
 
 
@@ -63,6 +66,7 @@ void _MK_TraceMsg(char *fmt, ...) {
 
 	va_start(ap, fmt);
 	PR_vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
 
     net_Trace(buf);
 }
