@@ -1784,6 +1784,15 @@ IL_GetImage(const char* image_url,
         }
 	}
 
+    /* With images off, show the "not loaded" icon even if the image is in a
+       cache, so turning images off really saves the memory. */
+    if (cache_reload_policy == NET_IMAGES_OFF_RELOAD &&
+        !is_internal_external_reconnect)
+    {
+        il_icon_notify(image_req, IL_IMAGE_DELAYED, IL_NOT_IN_CACHE);
+        return image_req;
+    }
+
     ic = il_get_container(img_cx, cache_reload_policy, image_url,
                           background_color, img_cx->dither_mode, req_depth,
                           req_width, req_height,

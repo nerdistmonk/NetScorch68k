@@ -214,7 +214,7 @@ a new one somewhere else nearby.
   "Always use my colours" on, none may show and the server log must show
   no fetch of `test.gif` after the page.
 - `prefsimg.html`: images, for the Images panel (autoload off shows
-  placeholders).
+  placeholders, even for images already in a cache).
 - `helper.nst`: plain text served as `application/octet-stream`. Add a
   helper in Preferences > Helpers (type `application/x-nst`, extension
   `nst`, Open with SimpleText); downloading it must save it and open it
@@ -226,7 +226,7 @@ a new one somewhere else nearby.
     Save dialog appears only once NetScorch is brought forward. A
     `QUIT:NSRC` instead must quit without showing it.
 - `loadimages.html` and `loadimages2.html`: View > Load Images. Turn
-  "Load images automatically" off and clear the disk cache first. Page 1's
+  "Load images automatically" off (no need to clear the caches). Page 1's
   image is a placeholder until Load Images, which is then greyed; page 2's
   image stays a placeholder, and the server log shows no fetch of
   `test.gif?loadimg2`.

@@ -43,8 +43,10 @@ typedef enum NET_ReloadMethod
     NET_RESIZE_RELOAD,          /* use the cache -- special for resizing */
     NET_NORMAL_RELOAD,          /* use IMS gets for reload */
     NET_SUPER_RELOAD,           /* retransfer everything */
-    NET_CACHE_ONLY_RELOAD       /* Don't do anything if we miss in the cache.
+    NET_CACHE_ONLY_RELOAD,      /* Don't do anything if we miss in the cache.
                                    (For the image library) */
+    NET_IMAGES_OFF_RELOAD       /* Images are turned off: don't load, not
+                                   even from a cache (image library only) */
 } NET_ReloadMethod;
 
 /*

@@ -3210,7 +3210,7 @@ void lo_GetImage(MWContext *context, IL_GroupContext *img_cx,
        Network Library is modularized. */
 
     if(context->type != MWContextPrint){
-        reload_method = net_request_allowed ? requested_reload_method : NET_CACHE_ONLY_RELOAD;
+        reload_method = net_request_allowed ? requested_reload_method : NET_IMAGES_OFF_RELOAD;
 	}else{
 		reload_method =  NET_NORMAL_RELOAD;
 	}
