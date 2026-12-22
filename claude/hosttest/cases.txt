@@ -23,6 +23,24 @@ http://@/long.html?enc=corrupt
 http://@/big.html?enc=trunc&cl
 http://@/long.html?enc=trunc
 
+# Refresh headers (/refresh?VALUE sends VALUE, percent-decoded), parsed as
+# HTML's declarative refresh: the page itself; ';' or ',' or a space before
+# the URL; url= optional, any case, spaced, quoted (the URL ends at the
+# quote) and keeping its ';'; fractions dropped; huge waits capped. Not a
+# time, junk after it, and javascript: give none. A redirect's refresh is
+# the final response's.
+http://@/refresh?5
+http://@/refresh?0;%20url=long.html
+http://@/refresh?0,%20%27a;b.html%27%20x
+http://@/refresh?1.5%20URL%20=%20%22/x.html%22%20trailing
+http://@/refresh?0;url=http://example.com/q?a=1;b=2
+http://@/refresh?.5;urlfoo.html
+http://@/refresh?abc
+http://@/refresh?5x;url=no.html
+http://@/refresh?0;%20javascript:alert(1)
+http://@/refresh?99999999999;url=long.html
+http://@/redir?http://@/refresh?3
+
 # Redirects
 http://@/redir?http://@/long.html?cl
 http://@/redir307?http://@/long.html?enc=gzip&cl

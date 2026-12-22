@@ -849,6 +849,9 @@ struct lo_TopState_struct {
     char *main_stream_blocked_base_url; /* Base url for prefetched images */
     char *url;			/* Real url of this document */
     char *name_target;		/* The #name part of the url */
+    char *refresh_url;		/* The first Refresh (header or META) */
+    uint32 refresh;		/* and its wait in seconds */
+    Bool refresh_seen;		/* later ones are ignored */
     int32 element_id;
     LO_Element *layout_blocking_element;
     LO_Element *current_script;

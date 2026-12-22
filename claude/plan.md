@@ -173,7 +173,15 @@ NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
 "JavaScript"). The work here is making pages read well with scripts off:
 
 - `NOSCRIPT` content shows (seen in the emulator), and inline scripts,
-  `onload` and `onclick` don't run.
+  `onload` and `onclick` don't run. Meta refresh works, which is how
+  duckduckgo.com sends no-script browsers to html.duckduckgo.com
+  (`completed.md`, "Refresh").
+- Search: DuckDuckGo (html and lite) and search.yahoo.com give results
+  with NetScorch's headers (checked from GitHub's servers).
+  www.yahoo.com's search box and Google need JavaScript. Untested in
+  the emulator: Return in search.yahoo.com's field (it has only a
+  `type=button` button). Not done: a Referer header (NetScorch never
+  sends one).
 - `javascript:` links and buttons do nothing quietly: no error alert,
   no blank page. Not yet: a `javascript:` link shows "This Location
   (URL) is not recognized" (the same before the engine was removed).

@@ -673,14 +673,6 @@ FE_GetURL (MWContext *context,
 	return -1;
 }
 
-void
-FE_SetRefreshURLTimer(MWContext *context, 
-		      uint32     seconds, 
-		      char      *refresh_url)
-{
-	(void)context; (void)seconds; (void)refresh_url;
-}
-
 int
 FE_EnableBackButton(MWContext* context)
 {

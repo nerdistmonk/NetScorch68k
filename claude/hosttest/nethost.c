@@ -306,6 +306,9 @@ static void url_exit(URL_Struct *url, int status, MWContext *cx)
 		printf(" name=\"%s\"", url->content_name);
 	if (url->security_on > 0)
 		printf(" secure");
+	if (url->refresh_url)
+		printf(" refresh=%lu,%s", (unsigned long)url->refresh,
+		       url->refresh_url);
 	if (status != MK_CHANGING_CONTEXT)
 		NET_FreeURLStruct(url);
 	done = status < 0 ? -1 : 1;

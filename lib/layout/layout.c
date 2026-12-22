@@ -3771,6 +3771,16 @@ lo_FinishLayout(MWContext *context, lo_DocState *state, int32 mocha_event)
 	 * Check for dangling sub-states, and clean them up if they exist.
 	 */
 	top_state = state->top_state;
+
+	/* The page has loaded: start its refresh, once. */
+	if (mocha_event == EVENT_LOAD && top_state->refresh_url != NULL &&
+	    !EDT_IS_EDITOR(context))
+	{
+		FE_SetRefreshURLTimer(context, top_state->refresh,
+				      top_state->refresh_url);
+	}
+	XP_FREEIF(top_state->refresh_url);
+
 	main_state = top_state->doc_state;
 	sub_state = lo_TopSubState(top_state);
 	while ((sub_state != NULL)&&(sub_state != main_state))
@@ -4557,6 +4567,15 @@ XP_TRACE(("Initializing new doc %d\n", doc_id));
         top_state->body_layer = body_layer;
 		top_state->force_reload = doc_data->url_struct->force_reload;
 		top_state->nurl = doc_data->url_struct;
+		/* A Refresh header comes first; a META's would be ignored. */
+		if (doc_data->url_struct->refresh_url != NULL &&
+		    !top_state->refresh_seen)
+		{
+			top_state->refresh_url =
+				XP_STRDUP(doc_data->url_struct->refresh_url);
+			top_state->refresh = doc_data->url_struct->refresh;
+			top_state->refresh_seen = TRUE;
+		}
 		top_state->total_bytes = doc_data->url_struct->content_length;
 		top_state->doc_data = doc_data;
 		top_state->resize_reload = doc_data->url_struct->resize_reload;
@@ -6148,6 +6167,7 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 		XP_FREEIF(state->top_state->inline_stream_blocked_base_url);
         XP_FREEIF(state->top_state->main_stream_blocked_base_url);
         XP_FREEIF(state->top_state->base_url);
+        XP_FREEIF(state->top_state->refresh_url);
 	}
 
 	if ( bWholeDoc && state->top_state->base_target != NULL)

@@ -82,6 +82,46 @@
 /* Added to encapsulate code that was previously in six different places in LO_LayoutTag()! */
 static void lo_ProcessFontTag( lo_DocState *state, PA_Tag *tag, int32 fontSpecifier, int32 attrSpecifier );
 static XP_Bool lo_in_rtl_override(lo_DocState *state);
+
+/* Takes the first refresh of <meta http-equiv="refresh" content="...">, as
+ * HTML's shared declarative refresh steps do (content parsed by
+ * NET_ParseRefresh, relative to the document's base URL); lo_FinishLayout
+ * starts it once the page has loaded. Returns FALSE if it isn't a refresh. */
+static Bool
+lo_MetaRefresh(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	lo_TopState *top_state = state->top_state;
+	PA_Block buff;
+	char *s, *url = NULL;
+	uint32 seconds;
+	Bool is_refresh;
+
+	buff = lo_FetchParamValue(context, tag, PARAM_HTTP_EQUIV);
+	if (buff == NULL)
+		return FALSE;
+	PA_LOCK(s, char *, buff);
+	is_refresh = !strcasecomp(XP_StripLine(s), "refresh");
+	PA_UNLOCK(buff);
+	PA_FREE(buff);
+	if (!is_refresh)
+		return FALSE;
+	if (top_state->refresh_seen || EDT_IS_EDITOR(context))
+		return TRUE;
+	buff = lo_FetchParamValue(context, tag, PARAM_CONTENT);
+	if (buff == NULL)
+		return TRUE;
+	PA_LOCK(s, char *, buff);
+	if (NET_ParseRefresh(s, top_state->base_url ? top_state->base_url :
+			     top_state->url, &seconds, &url))
+	{
+		top_state->refresh_url = url;
+		top_state->refresh = seconds;
+		top_state->refresh_seen = TRUE;
+	}
+	PA_UNLOCK(buff);
+	PA_FREE(buff);
+	return TRUE;
+}
 PRIVATE void lo_SetStyleSheetFontProperties(MWContext *context,
 	lo_DocState *state, StyleStruct *style_struct, PA_Tag *tag,
 	XP_Bool use_background_color);
@@ -7902,6 +7942,14 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 		 * be ignored.
 		 */
 		case P_META:
+			/* A refresh is the document's, not netlib's: it counts
+			 * even after netlib has finished (layout held up by a
+			 * style sheet), when nurl is gone. */
+			if ((tag->is_end == FALSE)&&
+				lo_MetaRefresh(context, state, tag))
+			{
+				break;
+			}
 			if ((tag->is_end == FALSE)&&
 				/* (state->end_last_line == NULL)&& allow in head */
 				(state->top_state->nurl != NULL))

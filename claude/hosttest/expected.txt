@@ -16,6 +16,17 @@ alert: Corruption was detected in the compressed GZip file that was requested
 url=http://@/long.html?enc=corrupt status=-336 http=200 type=text/html enc=- len=0 bytes=267 sum=845e474e
 url=http://@/big.html?enc=trunc&cl status=1 http=200 type=text/html enc=- len=6684 bytes=32940 sum=87bcb289
 url=http://@/long.html?enc=trunc status=1 http=200 type=text/html enc=- len=0 bytes=121 sum=90c142de
+url=http://@/refresh?5 status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80 refresh=5,http://@/refresh?5
+url=http://@/refresh?0;%20url=long.html status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80 refresh=0,http://@/long.html
+url=http://@/refresh?0,%20%27a;b.html%27%20x status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80 refresh=0,http://@/a;b.html
+url=http://@/refresh?1.5%20URL%20=%20%22/x.html%22%20trailing status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80 refresh=1,http://@/x.html
+url=http://@/refresh?0;url=http://example.com/q?a=1;b=2 status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80 refresh=0,http://example.com/q?a=1;b=2
+url=http://@/refresh?.5;urlfoo.html status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80 refresh=0,http://@/urlfoo.html
+url=http://@/refresh?abc status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80
+url=http://@/refresh?5x;url=no.html status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80
+url=http://@/refresh?0;%20javascript:alert(1) status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80
+url=http://@/refresh?99999999999;url=long.html status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80 refresh=64800,http://@/long.html
+url=http://@/refresh?3 status=1 http=200 type=text/html enc=- len=33 bytes=33 sum=47269e80 refresh=3,http://@/refresh?3
 url=http://@/long.html?cl status=1 http=200 type=text/html enc=- len=2898 bytes=2898 sum=1bacba89
 url=http://@/long.html?enc=gzip&cl status=1 http=200 type=text/html enc=- len=260 bytes=2898 sum=1bacba89
 save: name="mixed.css" fit="mixed.css" type=TEXT creator=ttxt

@@ -2754,3 +2754,37 @@ in attribute values.
   unset result in `XP_HashListAddObject`, `get_url` in `css1prop.c`
   rewritten without its strdup, and an unchecked allocation in
   `layjava.c` that the Mac analyzer then found.
+
+### Refresh: meta refresh and the Refresh header (Dec 2026)
+
+- Bug: duckduckgo.com showed a blank page. Its no-script fallback is
+  `<noscript><meta http-equiv="refresh" content="0; url=&quot;...html&quot;">`
+  with `body { display: none }`, and NetScorch never refreshed:
+  `FE_SetRefreshURLTimer` was the `stubctxt.c` no-op. Seen in the
+  emulator with `refresh.html`.
+- Parsing (`NET_ParseRefresh`, `mkutils.c`) follows HTML's shared
+  declarative refresh steps: a time (fraction dropped, capped at 18
+  hours), then `;`, `,` or a space, an optional `url=` in any case, and
+  the URL whole, so `;` and `,` stay in it, up to a closing quote.
+  Something other than a time, or a `javascript:` URL, gives nothing.
+  The old parser split on `;`, which broke URLs like Yahoo's.
+- The first refresh a document gives wins. HTTP parsing keeps the
+  header's in the URL struct (cleared before each request, so a
+  redirect's doesn't stick). Layout copies it into the top state, and
+  a META's goes there directly (`lo_MetaRefresh`, `laytags.c`). That
+  also works after netlib has finished, which is when a META comes
+  after a style sheet: before, it was dropped with `nurl`.
+- `lo_FinishLayout` hands the refresh to the front end once the page
+  has loaded (the load event). netlib's own call in `mkgeturl.c` is
+  gone; it also came for images and style sheets.
+- `browser.c`: `FE_SetRefreshURLTimer` sets a timer per window. Any
+  new load, Stop or closing the window cancels it, and the Stop button
+  is lit while it waits. A refresh to the page itself reloads it.
+  Once the new page shows, the refreshing page's history entry is
+  removed (as navigating with "replace" does), so Back skips it.
+- Tests: Mac, analyzer and ASan/UBSan builds warning-free. nethost has
+  11 Refresh-header cases (`/refresh?VALUE` in modsrv). In the
+  emulator: `refresh.html` reaches `refresh2.html` and Back goes to the
+  page before it; `refresh3.html` (META after a style sheet, 3 s) and
+  `refresh5.html` (15 s, Stop cancels it) also work.
+

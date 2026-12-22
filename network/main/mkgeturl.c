@@ -1020,10 +1020,9 @@ net_CallExitRoutine(Net_GetUrlExitFunc *exit_routine,
 	if (!URL_s->load_background)
 	  FE_EnableClicking(window_id);
 
-#ifdef MOZILLA_CLIENT
-	if(URL_s->refresh_url && status != MK_INTERRUPTED)
-		FE_SetRefreshURLTimer(window_id, URL_s->refresh, URL_s->refresh_url);
-#endif /* MOZILLA_CLIENT */
+	/* Layout passes a document's refresh to FE_SetRefreshURLTimer once it
+	 * has loaded (lo_FinishLayout), with any a META gave after netlib was
+	 * done; here it would also come for images and style sheets. */
 
     if (URL_s->pre_exit_fn)
 	  {

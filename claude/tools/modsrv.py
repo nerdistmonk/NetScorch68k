@@ -417,6 +417,15 @@ def handle(conn, addr):
                     conn.sendall(first + final)
                 log("  -> %d then 200%s" % (code, " split" if path.endswith("-split") else ""))
                 continue
+            if path == "/refresh":
+                # ?<value>: a page with that (percent-decoded) Refresh header
+                val = urllib.parse.unquote(parts[1].partition("?")[2])
+                body = b"<html><body>refresh</body></html>"
+                conn.sendall(("HTTP/1.1 200 OK\r\nRefresh: %s\r\nContent-Type: text/html\r\n"
+                              "Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n"
+                              % (val, len(body))).encode("latin-1") + body)
+                log("  -> 200 Refresh: %s" % val)
+                continue
             if path.startswith("/redir"):
                 q = parts[1].split("?", 1)[1] if "?" in parts[1] else "https://10.0.2.2:8001/"
                 code = int(path[6:9]) if path[6:9].isdigit() else 301

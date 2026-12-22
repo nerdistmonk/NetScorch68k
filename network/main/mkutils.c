@@ -1303,6 +1303,83 @@ net_ParseContentDisposition(URL_Struct *URL_s, const char *value)
 	PR_FREEIF(plain);
 }
 
+/* The longest wait a Refresh may ask for: about 18 hours, which keeps the
+ * front end's timer arithmetic (ticks, milliseconds) inside 32 bits. */
+#define MAX_REFRESH_SECONDS 64800
+
+#define REFRESH_SPACE(c) ((c) == ' ' || (c) == '\t' || (c) == '\n' || \
+						  (c) == '\f' || (c) == '\r')
+
+/* Parses a Refresh header or <meta http-equiv="refresh"> content as HTML's
+ * shared declarative refresh steps do: "5", "0; url=page.html",
+ * "0, 'page.html'", "1.5 url=\"page.html\"". The URL is taken whole, so it
+ * may hold ';' or ','; without one the page (base) refreshes itself. Gives
+ * the wait and the absolute URL (to free), or FALSE for a value that doesn't
+ * start with a time, or for a refresh to a script, which can't run here.
+ * Writes into value. */
+PUBLIC Bool
+NET_ParseRefresh(char *value, char *base, uint32 *seconds, char **url)
+{
+	char *p = value, *s, *end, quote = '\0';
+	uint32 t = 0;
+	Bool digits = FALSE;
+
+	while (REFRESH_SPACE(*p))
+		p++;
+	for (; *p >= '0' && *p <= '9'; p++) {
+		digits = TRUE;
+		if (t < MAX_REFRESH_SECONDS)
+			t = t * 10 + (uint32)(*p - '0');
+	}
+	if (!digits && *p != '.')
+		return FALSE;
+	if (t > MAX_REFRESH_SECONDS)
+		t = MAX_REFRESH_SECONDS;
+	while ((*p >= '0' && *p <= '9') || *p == '.')
+		p++;
+	*seconds = t;
+	*url = NULL;
+	if (*p && *p != ';' && *p != ',' && !REFRESH_SPACE(*p))
+		return FALSE;
+	while (REFRESH_SPACE(*p))
+		p++;
+	if (*p == ';' || *p == ',')
+		p++;
+	while (REFRESH_SPACE(*p))
+		p++;
+	if (!*p) {
+		StrAllocCopy(*url, base);
+		return *url != NULL;
+	}
+
+	s = p;
+	if ((p[0] == 'U' || p[0] == 'u') && (p[1] == 'R' || p[1] == 'r') &&
+		(p[2] == 'L' || p[2] == 'l')) {
+		p += 3;
+		while (REFRESH_SPACE(*p))
+			p++;
+		if (*p == '=') {
+			p++;
+			while (REFRESH_SPACE(*p))
+				p++;
+			s = p;
+		}
+	}
+	/* "url" without "=" is the start of a relative URL. */
+	if (s == p && (*s == '\'' || *s == '"'))
+		quote = *s++;
+	end = quote ? PL_strchr(s, quote) : NULL;
+	if (!end)
+		end = s + XP_STRLEN(s);
+	while (end > s && REFRESH_SPACE(end[-1]))
+		end--;
+	*end = '\0';
+	*url = NET_MakeAbsoluteURL(base, s);
+	if (*url && MOCHA_TYPE_URL == NET_URL_Type(*url))
+		FREE_AND_CLEAR(*url);
+	return *url != NULL;
+}
+
 PUBLIC Bool
 NET_ParseMimeHeader(FO_Present_Types outputFormat,
 					MWContext  *context, 
@@ -1748,48 +1825,22 @@ NET_ParseMimeHeader(FO_Present_Types outputFormat,
 			  }
             else if(!PL_strncasecmp(name,"REFRESH:",8) && !EDT_IS_EDITOR(context))
               {
-                char *next_arg;
+                uint32 seconds;
+                char *url = NULL;
 
 				found_one = TRUE;
 
-                /* clear any previous refresh URL */
-                if(URL_s->refresh_url)
+                /* The first refresh a response gives is the one used; one
+                 * that doesn't parse is ignored. Layout takes it from here
+                 * and adds a META's (laytags.c). */
+                if (!URL_s->refresh_url &&
+                    NET_ParseRefresh(value, URL_s->address, &seconds, &url))
                   {
-                    FREE(URL_s->refresh_url);
-                    URL_s->refresh_url=0;
+                    URL_s->refresh = seconds;
+                    URL_s->refresh_url = url;
+                    TRACEMSG(("Found refresh: %lu %s",
+                              (unsigned long)seconds, url));
                   }
-
-                strtok(value, ";");
-
-                URL_s->refresh = atol(value);
-                TRACEMSG(("Found refresh header: %d",URL_s->refresh));
-
-                /* assign and compare
-                 */
-                while((next_arg = strtok(NULL, ";")) != NULL)
-                  {
-                    next_arg = XP_StripLine(next_arg);
-
-
-                    if(!PL_strncasecmp(next_arg,"URL=", 4))
-                      {
-						URL_s->refresh_url = NET_MakeAbsoluteURL(
-												URL_s->address,
-												NET_RemoveQuotes(next_arg+4));
-                        TRACEMSG(("Found refresh url: %s",
-                                                URL_s->refresh_url));
-
-						if(MOCHA_TYPE_URL == NET_URL_Type(URL_s->refresh_url))
-						  {
-							/* don't allow mocha URL's as refresh
-							 */
-							FREE_AND_CLEAR(URL_s->refresh_url);
-						  }
-                      }
-                  }
-
-                if(!URL_s->refresh_url)
-                    StrAllocCopy(URL_s->refresh_url, URL_s->address);
               }
             break;
 

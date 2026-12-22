@@ -109,6 +109,14 @@ typedef struct bwin {
 	int prog_unknown; /* connections of unknown length */
 	RgnHandle damage; /* updates held back by a modal dialog */
 	URL_Struct *nav_url; /* the page load in progress, if any */
+	/* A Refresh (header or META) waiting to load refresh_to; then the
+	 * load it started, which replaces the refreshing page's history entry
+	 * (refresh_from, matched by its unique_id too) once it shows. */
+	void *refresh_timer;
+	char *refresh_to;
+	URL_Struct *refresh_load;
+	History_entry *refresh_from;
+	int32 refresh_from_id;
 } bwin;
 
 /* The window being worked on. Event handling sets it to the window the
@@ -374,7 +382,8 @@ static int btn_enabled(int i)
 	case BTN_HOME:
 		return have_home;
 	default:
-		return B->cx && NET_AreThereActiveConnectionsForWindow(B->cx);
+		return B->cx && (B->refresh_timer ||
+				 NET_AreThereActiveConnectionsForWindow(B->cx));
 	}
 }
 
@@ -1121,6 +1130,75 @@ static void fe_layout_new_doc(MWContext *c, URL_Struct *url, int32 *w,
 	layout_new_doc(c, url, w, h, mw, mh);
 }
 
+static void cancel_refresh(bwin *b)
+{
+	if (b->refresh_timer)
+		FE_ClearTimeout(b->refresh_timer);
+	b->refresh_timer = NULL;
+	XP_FREEIF(b->refresh_to);
+}
+
+static void load_url(URL_Struct *url);
+
+static void refresh_due(void *closure)
+{
+	bwin *b = closure, *was = B;
+	History_entry *h = SHIST_GetCurrent(&b->cx->hist);
+	char *to = b->refresh_to;
+	URL_Struct *url;
+
+	b->refresh_timer = NULL;
+	b->refresh_to = NULL;
+	/* A refresh to the page itself fetches it again, as Reload does. */
+	url = NET_CreateURLStruct(to, h && h->address && !strcmp(h->address, to)
+				  ? NET_NORMAL_RELOAD : NET_DONT_RELOAD);
+	XP_FREE(to);
+	if (!url)
+		return;
+	B = b;
+	load_url(url);
+	b->refresh_load = url;
+	b->refresh_from = h;
+	b->refresh_from_id = h ? h->unique_id : 0;
+	B = was;
+}
+
+/* Once a refresh has shown its page, the page that asked for it leaves the
+ * session history, as HTML's navigation with "replace" does, so Back skips
+ * it rather than refreshing again. */
+static void refresh_replace(bwin *b)
+{
+	History *hist = &b->cx->hist;
+	History_entry *h = b->refresh_from;
+
+	b->refresh_load = NULL;
+	b->refresh_from = NULL;
+	if (!h || hist->cur_doc < 2 || SHIST_GetCurrent(hist) == h ||
+	    SHIST_GetObjectNum(hist, hist->cur_doc - 1) != h ||
+	    h->unique_id != b->refresh_from_id)
+		return;
+	XP_ListRemoveObject(hist->list_ptr, h);
+	hist->cur_doc--;
+	SHIST_FreeHistoryEntry(b->cx, h);
+}
+
+/* Layout's call once a page that gave a Refresh (header or META) has
+ * loaded: load refresh_url after the wait, unless the page was stopped. */
+void FE_SetRefreshURLTimer(MWContext *c, uint32 seconds, char *refresh_url)
+{
+	bwin *b = window_of(c);
+
+	if (!b || b->cx != c || b->stopped || b->refresh_timer)
+		return;
+	b->refresh_to = XP_STRDUP(refresh_url);
+	if (!b->refresh_to)
+		return;
+	/* NET_ParseRefresh keeps the wait under a day, so this fits. */
+	b->refresh_timer = FE_SetTimeout(refresh_due, b, seconds * 1000);
+	if (!b->refresh_timer)
+		cancel_refresh(b);
+}
+
 static void url_exit(URL_Struct *url, int result, MWContext *c)
 {
 	bwin *b = window_of(c), *was = B;
@@ -1128,6 +1206,12 @@ static void url_exit(URL_Struct *url, int result, MWContext *c)
 
 	if (b->nav_url == url)
 		b->nav_url = NULL;
+	if (b->refresh_load == url) {
+		if (result >= 0 && result != MK_CHANGING_CONTEXT && b->doc_started)
+			refresh_replace(b);
+		b->refresh_load = NULL;
+		b->refresh_from = NULL;
+	}
 	b->loading = 0;
 	if (!any_loading())
 		arrow_cursor();
@@ -1186,6 +1270,9 @@ static void load_url(URL_Struct *url)
 		B->cx->loadImages = FALSE;
 	if (B->loading)
 		NET_InterruptWindow(B->cx);
+	cancel_refresh(B);
+	B->refresh_load = NULL;
+	B->refresh_from = NULL;
 	B->stopped = 0;
 	qdfe_blur(B->cx);
 	save_position();
@@ -1388,6 +1475,7 @@ static void go_typed(const char *text)
 
 static void stop_load(void)
 {
+	cancel_refresh(B);
 	if (NET_AreThereActiveConnectionsForWindow(B->cx)) {
 		B->stopped = 1;
 		NET_InterruptWindow(B->cx);
@@ -2603,6 +2691,7 @@ static void close_window(bwin *b)
 	GrafPtr wm;
 
 	B = b;
+	cancel_refresh(b);
 	if (b->cx) {
 		/* The order of CNSContext::NoMoreUsers. */
 		XP_InterruptContext(b->cx);

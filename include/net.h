@@ -1240,6 +1240,11 @@ PUBLIC void NET_ToggleTrace(void);
 PUBLIC char *
 NET_MakeAbsoluteURL(char * absolute_url, char * relative_url);
 
+/* Parses a Refresh header or META content (see mkutils.c), relative to
+ * base: the wait in seconds and a malloc'd absolute URL, or FALSE. */
+PUBLIC Bool
+NET_ParseRefresh(char *value, char *base, uint32 *seconds, char **url);
+
 /* FE_SetupAsyncSelect
  *
  * This function will setup the messages needed for windows Async functionality

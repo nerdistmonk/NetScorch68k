@@ -263,6 +263,14 @@ a new one somewhere else nearby.
 - `jsevent.html`: for JavaScript, which isn't built
   (`unimplemented.md`); kept as a page with handlers to load: clicking
   Test must do nothing.
+- `refresh.html`: DuckDuckGo's no-script META refresh (quoted URL,
+  body hidden). It must go straight to `refresh2.html?from=noscript`
+  (PASS), and Back must skip `refresh.html`. `refresh3.html`: a META
+  after a style sheet, so layout meets it after netlib is done. It must
+  go to `refresh2.html?from=delay;x=1` after 3 s (open_url takes about
+  that long itself). `refresh5.html`: the same with 15 s. The Stop
+  button must be lit, and pressing it must cancel the refresh (no
+  `from=stop-failed` in the server log).
 - `http://10.0.2.2:1/`: port 1 is blocked by netlib, so it should show the
   "access to the port number given has been disabled" alert.
 
@@ -435,7 +443,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   (`/posts`), logins as `user`/`pass` under `/auth/KIND/` (`basic`,
   `md5`, `sha256`, `sess`, `old` for RFC 2069, `both` for several
   challenges, `stale`), any status from `/status/NNN` (`?retry=` for
-  `Retry-After`, `&empty`, `&close`), a page to resume from
+  `Retry-After`, `&empty`, `&close`), a `Refresh` header from
+  `/refresh?VALUE` (VALUE percent-decoded), a page to resume from
   `/ranged/X` (the first GET stalls after 200 of 467 bytes; then 304,
   and a 206, or with `?416` a 416, with `?200` the whole page; `&gif`
   sends it as an image), a file to save from `/download/X` (`type=`

@@ -1690,6 +1690,11 @@ net_send_http_request (ActiveEntry *ce)
     CE_URL_S->protection_template = 0;
     PR_FREEIF(CE_URL_S->redirecting_url);
     CE_URL_S->redirecting_url = NULL;
+    /* A refresh belongs to the response that gave it, not one redirected
+     * or retried from. */
+    PR_FREEIF(CE_URL_S->refresh_url);
+    CE_URL_S->refresh_url = NULL;
+    CE_URL_S->refresh = 0;
     PR_FREEIF(CE_URL_S->authenticate);
     CE_URL_S->authenticate = NULL;
     PR_FREEIF(CE_URL_S->proxy_authenticate);
