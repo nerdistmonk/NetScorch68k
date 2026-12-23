@@ -3227,6 +3227,27 @@ char *qdfe_link_at(MWContext *cx, Point pt)
 	return copy;
 }
 
+char *qdfe_image_at(MWContext *cx, Point pt)
+{
+	LO_Element *ele = LO_XYToElement(cx, pt.h, pt.v, NULL);
+	LO_ImageStruct *im;
+	char *s, *copy = NULL;
+	int32 ix, iy;
+
+	if (!ele || ele->type != LO_IMAGE || !ele->lo_image.image_url)
+		return NULL;
+	im = &ele->lo_image;
+	ix = pt.h - (im->x + im->x_offset + im->border_width);
+	iy = pt.v - (im->y + im->y_offset + im->border_width);
+	if (ix < 0 || iy < 0 || ix >= im->width || iy >= im->height)
+		return NULL;
+	PA_LOCK(s, char *, im->image_url);
+	if (s)
+		copy = XP_STRDUP(s);
+	PA_UNLOCK(im->image_url);
+	return copy;
+}
+
 /* The TITLE of what is under pt, or NULL.  The text belongs to layout
  * and lasts only until the next call into it. */
 const char *qdfe_title_at(MWContext *cx, Point pt)

@@ -67,6 +67,8 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define STATUS_H 15
 #define TOOL_H 26 /* toolbar: 22-pixel buttons, then a dividing line */
 #define BTN_W 22
+#define HOLD_TICKS 30	/* press on a picture for its menu */
+#define HOLD_MENU_ID 231
 #define GO_MENU_MAX 15 /* pages listed in the Go menu */
 #define MIN_W 220 /* the smallest a window can be sized */
 #define MIN_H 120
@@ -2582,6 +2584,61 @@ static void submit(LO_FormSubmitData *sub)
 	LO_FreeSubmitData(sub);
 }
 
+/* Save Image: fetches the picture, from the cache when it is there, into
+ * a file. */
+static void save_image(const char *addr)
+{
+	History_entry *h = SHIST_GetCurrent(&B->cx->hist);
+	URL_Struct *url;
+
+	if (B->save_url)
+		return;
+	url = NET_CreateURLStruct(addr, NET_DONT_RELOAD);
+	if (!url)
+		return;
+	/* Some sites refuse pictures asked for without one. */
+	if (h && h->address)
+		url->referer = XP_STRDUP(h->address);
+	B->save_url = url;
+	NET_GetURL(url, FO_CACHE_AND_SAVE_AS, B->cx, save_exit);
+}
+
+/* Holding the button on a picture offers to save it. Returns whether the
+ * click was used up that way; pt is in page coordinates. */
+static int image_hold(Point pt)
+{
+	char *img = qdfe_image_at(B->cx, pt);
+	int type = img ? NET_URL_Type(img) : 0, held = 0;
+	unsigned long start = TickCount();
+	MenuHandle m;
+	Point now, g;
+
+	if (type != HTTP_TYPE_URL && type != SECURE_HTTP_TYPE_URL &&
+	    type != FILE_TYPE_URL) {
+		XP_FREEIF(img);
+		return 0;
+	}
+	while (!held && StillDown()) {
+		GetMouse(&now);
+		if (abs(now.h - pt.h) > 4 || abs(now.v - pt.v) > 4)
+			break;
+		held = TickCount() - start >= HOLD_TICKS;
+	}
+	if (held && (m = NewMenu(HOLD_MENU_ID, (ConstStr255Param)"\p"))) {
+		AppendMenu(m, PSTR("\pSave Image\311"));
+		InsertMenu(m, hierMenu);
+		/* Beside the pointer, so just letting go chooses nothing. */
+		g = now;
+		LocalToGlobal(&g);
+		if (LoWord(PopUpMenuSelect(m, g.v, (short)(g.h + 6), 0)) == 1)
+			save_image(img);
+		DeleteMenu(HOLD_MENU_ID);
+		DisposeMenu(m);
+	}
+	XP_FREE(img);
+	return held;
+}
+
 static void content_click(EventRecord *ev)
 {
 	Point pt = ev->where;
@@ -2606,6 +2663,8 @@ static void content_click(EventRecord *ev)
 	page_state();
 	pt = ev->where;
 	GlobalToLocal(&pt);
+	if (image_hold(pt))
+		return;
 	sub = qdfe_click(B->cx, pt, ev->modifiers);
 	if (sub) {
 		submit(sub);

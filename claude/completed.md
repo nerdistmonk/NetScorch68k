@@ -3040,3 +3040,15 @@ emulator: a plain page, a gzip page (saved decompressed and reopened), a
 POST answer (not re-sent) and Cancel. The "no longer in the cache" alert
 was not exercised.
 
+### Save Image (Dec 2026)
+
+Holding the mouse on an http(s) or file picture for half a second pops up
+"Save Image...", which saves it through download.c like Save Page
+(`image_hold` in browser.c, `qdfe_image_at` in qdfe.c). Releasing without
+moving chooses nothing, and a quick click on a linked picture still follows
+the link. Background pictures are not covered. Checked in the emulator:
+saved JPEG, GIF and PNG files matched the originals, plus release without
+choosing and a linked picture (hold and click). Saved PNGs are PNGf with
+QuickTime PictureViewer's creator ('ogle'; JPEGView cannot read PNG), set by
+the image/png entry in macprefsNav.js.
+
