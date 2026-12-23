@@ -72,8 +72,7 @@ as Mozilla adds and removes roots, and refresh
 
 ### 3. The modern web, readably
 
-- Form gaps: full editing in password fields (today they only append and
-  backspace), list drag-select.
+- Form gaps: list drag-select.
 - Real frames (after 1.0; frame links are done, see `completed.md`):
   the front end has no child windows (`FE_MakeGridWindow` is a stub).
 

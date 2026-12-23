@@ -2253,10 +2253,11 @@ static void update_go_menu(void)
  * active, otherwise the page's focused form field. */
 typedef struct {
 	long id; /* 0: no field; changes whenever the focus moves */
-	TEHandle te; /* NULL for a password field */
+	TEHandle te;
 	int multiline;
 	long max; /* MAXLENGTH; 0 for none */
 	int chrome; /* the Location field */
+	int secret; /* a password: te holds bullets, qdfe has the text */
 } edit_field;
 
 enum { UNDO_NONE, UNDO_TYPING, UNDO_CUT, UNDO_PASTE, UNDO_CLEAR };
@@ -2281,6 +2282,7 @@ static void get_field(edit_field *f)
 	f->multiline = 0;
 	f->max = 0;
 	f->chrome = 0;
+	f->secret = 0;
 	if (!B) {
 		f->id = 0;
 		return;
@@ -2292,7 +2294,8 @@ static void get_field(edit_field *f)
 		return;
 	}
 	page_state();
-	f->id = qdfe_edit_field(B->cx, &f->te, &f->multiline, &f->max);
+	f->id = qdfe_edit_field(B->cx, &f->te, &f->multiline, &f->max,
+				&f->secret);
 }
 
 static void field_state(const edit_field *f)
@@ -2308,16 +2311,13 @@ static Handle field_save(const edit_field *f, short *ss, short *se)
 {
 	Handle h;
 
-	if (!f->te) {
-		h = qdfe_secret_get(B->cx);
-		*ss = *se = h ? (short)GetHandleSize(h) : 0;
-		return h;
-	}
+	*ss = (**f->te).selStart;
+	*se = (**f->te).selEnd;
+	if (f->secret)
+		return qdfe_secret_get(B->cx);
 	h = (**f->te).hText;
 	if (HandToHand(&h) != noErr)
 		return NULL;
-	*ss = (**f->te).selStart;
-	*se = (**f->te).selEnd;
 	return h;
 }
 
@@ -2328,7 +2328,7 @@ static int field_same(const edit_field *f, Handle h)
 	long n = GetHandleSize(h);
 	int same;
 
-	if (f->te)
+	if (!f->secret)
 		return (**f->te).teLength == n &&
 		       !memcmp(*(**f->te).hText, *h, (size_t)n);
 	now = qdfe_secret_get(B->cx);
@@ -2344,10 +2344,14 @@ static void field_restore(const edit_field *f, Handle h, short ss, short se)
 	Rect r;
 
 	HLock(h);
-	if (!f->te) {
+	if (f->secret) {
 		page_state();
-		qdfe_secret_set(B->cx, *h, n);
+		TESetSelect(0, TE_MAX, f->te);
+		qdfe_secret_replace(B->cx, *h, n);
 		HUnlock(h);
+		TESetSelect(ss, se, f->te);
+		TESelView(f->te);
+		qdfe_edit_redraw(B->cx);
 		return;
 	}
 	field_state(f);
@@ -2504,7 +2508,7 @@ static Handle scrap_text(const edit_field *f, long room)
 
 static void edit_paste(const edit_field *f, Handle h, short ss, short se)
 {
-	Handle p, n;
+	Handle p;
 	long used = GetHandleSize(h) - (se - ss), room = TE_MAX - used;
 
 	if (f->max > 0 && f->max - used < room)
@@ -2514,29 +2518,16 @@ static void edit_paste(const edit_field *f, Handle h, short ss, short se)
 		DisposeHandle(h);
 		return;
 	}
-	if (f->te) {
-		field_state(f);
-		TEDelete(f->te);
-		HLock(p);
-		TEInsert(*p, GetHandleSize(p), f->te);
-		HUnlock(p);
-		TESelView(f->te);
-		page_state();
+	field_state(f);
+	HLock(p);
+	if (f->secret) {
+		qdfe_secret_replace(B->cx, *p, GetHandleSize(p));
 	} else {
-		/* A password field has no selection: append. */
-		n = h;
-		if (HandToHand(&n) != noErr || HandAndHand(p, n) != noErr) {
-			if (n != h)
-				DisposeHandle(n);
-			DisposeHandle(p);
-			DisposeHandle(h);
-			return;
-		}
-		HLock(n);
-		page_state();
-		qdfe_secret_set(B->cx, *n, GetHandleSize(n));
-		DisposeHandle(n);
+		TEDelete(f->te);
+		TEInsert(*p, GetHandleSize(p), f->te);
+		TESelView(f->te);
 	}
+	page_state();
 	DisposeHandle(p);
 	undo_set(f, UNDO_PASTE, h, ss, se);
 }
@@ -2561,9 +2552,6 @@ static void edit_command(short item)
 			edit_paste(&f, h, ss, se);
 		return;
 	}
-	/* The rest need a selection, which a password field doesn't have. */
-	if (!f.te)
-		return;
 	if (item == EDIT_ALL) {
 		field_state(&f);
 		TESetSelect(0, TE_MAX, f.te);
@@ -2573,10 +2561,13 @@ static void edit_command(short item)
 	if ((**f.te).selStart == (**f.te).selEnd)
 		return;
 	if (item == EDIT_COPY) {
-		scrap_put(&f);
+		if (!f.secret)
+			scrap_put(&f);
 		return;
 	}
 	if (item != EDIT_CUT && item != EDIT_CLEAR)
+		return;
+	if (item == EDIT_CUT && f.secret)
 		return;
 	h = field_save(&f, &ss, &se);
 	if (!h)
@@ -2584,8 +2575,12 @@ static void edit_command(short item)
 	if (item == EDIT_CUT)
 		scrap_put(&f);
 	field_state(&f);
-	TEDelete(f.te);
-	TESelView(f.te);
+	if (f.secret) {
+		qdfe_secret_replace(B->cx, "", 0);
+	} else {
+		TEDelete(f.te);
+		TESelView(f.te);
+	}
 	page_state();
 	undo_set(&f, item == EDIT_CUT ? UNDO_CUT : UNDO_CLEAR, h, ss, se);
 }
@@ -2625,12 +2620,12 @@ static void update_edit_menu(void)
 	c2p(text, p);
 	SetMenuItemText(m, EDIT_UNDO, p);
 	enable(m, EDIT_UNDO, undo.kind != UNDO_NONE);
-	sel = f.te && (**f.te).selStart < (**f.te).selEnd;
-	enable(m, EDIT_CUT, sel);
-	enable(m, EDIT_COPY, sel);
+	sel = f.id && f.te && (**f.te).selStart < (**f.te).selEnd;
+	enable(m, EDIT_CUT, sel && !f.secret);
+	enable(m, EDIT_COPY, sel && !f.secret);
 	enable(m, EDIT_PASTE, f.id && GetScrap(NULL, 'TEXT', &off) > 0);
 	enable(m, EDIT_CLEAR, sel);
-	enable(m, EDIT_ALL, f.te && (**f.te).teLength > 0);
+	enable(m, EDIT_ALL, f.id && f.te && (**f.te).teLength > 0);
 	enable(m, EDIT_FIND, findable());
 	enable(m, EDIT_AGAIN, findable() && find_text[0]);
 }

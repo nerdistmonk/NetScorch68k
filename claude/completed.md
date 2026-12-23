@@ -436,7 +436,7 @@ the plan, and open issues found along the way are listed in `plan.md`.
   Edit menu (MENU 301 in `Menus.cnst.rsrc`), without its Copy Link
   Location, Find, Search and Preferences items. As `mforms.cp`, Cut, Copy
   and Clear need a selection, Select All needs text, and a password field
-  can't be cut or copied; Paste appends to it, since it has no selection.
+  can't be cut or copied; Paste replaces its selection.
   The clipboard is the Scrap Manager's, so text moves to and from other
   applications (tested with SimpleText). Pasting into a one-line field drops
   line breaks and stops at MAXLENGTH. A desk accessory gets the commands
@@ -3135,6 +3135,14 @@ Text fields and the Location field now scroll to keep the caret in view.
 TextEdit only scrolls within `destRect`, so `qdfe_te_home` makes a one-line
 field's much wider than its view. Emulator-verified: typing past the edge,
 arrowing back, Undo and the Location field. Textareas are unchanged.
+
+## Editing in password fields
+
+Password fields now edit like text fields: caret, clicks, arrows, selection
+and scrolling. Their TextEdit record holds only bullets, so the password is
+never in it; `secret_edit` makes each change to both. Copy and Cut stay off.
+Emulator-verified by submitting: mid-string typing and Backspace, paste over
+a selection, Undo/Redo and MAXLENGTH. Mouse drag-select is untested.
 
 ## Preferences: always use my fonts
 

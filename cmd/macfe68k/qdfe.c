@@ -43,8 +43,8 @@ typedef struct {
 	GrafPtr port;
 	int32 doc_w, doc_h; /* document size last reported by layout */
 	LO_Color bg;
-	/* The text field with the focus; focus_te is NULL for a password
-	 * field, which is edited without TextEdit. */
+	/* The text field with the focus. A password field's focus_te holds
+	 * only bullets; its text is in focus_data (secret_edit). */
 	LO_FormElementData *focus_data;
 	LO_FormElementStruct *focus_fe;
 	TEHandle focus_te;
@@ -1733,10 +1733,9 @@ static void draw_list(const Rect *r, lo_FormElementSelectData *sel)
 	ForeColor(blackColor);
 }
 
-/* The text field with keyboard focus (in the view). Text and textarea
- * fields edit through a TextEdit record; password fields are edited here
- * so they can show bullets. focus_gen is shared by all views, so a
- * field's number is unique to it. */
+/* The text field with keyboard focus (in the view). It edits through a
+ * TextEdit record. focus_gen is shared by all views, so a field's number is
+ * unique to it. */
 static long focus_gen; /* bumped each time a field takes the focus */
 
 static void draw_focus(const Rect *r);
@@ -1918,6 +1917,11 @@ static int focus_multiline(void)
 	return V->focus_data && V->focus_data->type == FORM_TYPE_TEXTAREA;
 }
 
+static int focus_secret(void)
+{
+	return V->focus_data && V->focus_data->type == FORM_TYPE_PASSWORD;
+}
+
 static PA_Block *focus_text(void)
 {
 	if (!V->focus_data)
@@ -1949,7 +1953,8 @@ static void te_load(void)
 	buf = n ? (char *)NewPtr(n) : NULL;
 	if (buf) {
 		for (i = 0; i < n; i++)
-			buf[i] = s[i] == '\n' ? '\r' : s[i];
+			buf[i] = focus_secret() ? '\245' :
+				 s[i] == '\n' ? '\r' : s[i];
 		TESetText(buf, n, V->focus_te);
 		DisposePtr(buf);
 	} else {
@@ -1965,7 +1970,7 @@ static void te_store(void)
 	char *d, *src;
 	long i, len;
 
-	if (!V->focus_te || !text)
+	if (!V->focus_te || !text || focus_secret())
 		return;
 	len = (**V->focus_te).teLength;
 	n = PA_ALLOC(len + 1);
@@ -1982,6 +1987,53 @@ static void te_store(void)
 	if (*text)
 		PA_FREE(*text);
 	*text = n;
+}
+
+/* Replaces the focused password field's characters a to b with the n at s,
+ * in its text and, as bullets, in focus_te; the caret ends after them. */
+static void secret_edit(long a, long b, const char *s, long n)
+{
+	PA_Block *text = focus_text(), block;
+	char *old, *d, *dots = NULL;
+	long len = (**V->focus_te).teLength, i;
+
+	if (!text)
+		return;
+	if (n) {
+		dots = (char *)NewPtr(n);
+		if (!dots)
+			return;
+		for (i = 0; i < n; i++)
+			dots[i] = '\245';
+	}
+	block = PA_ALLOC(len - (b - a) + n + 1);
+	if (!block) {
+		if (dots)
+			DisposePtr(dots);
+		return;
+	}
+	old = lock_str(*text);
+	PA_LOCK(d, char *, block);
+	if (a)
+		memcpy(d, old, (size_t)a);
+	if (n)
+		memcpy(d + a, s, (size_t)n);
+	if (len > b)
+		memcpy(d + a + n, old + b, (size_t)(len - b));
+	d[len - (b - a) + n] = '\0';
+	PA_UNLOCK(block);
+	unlock_str(*text);
+	if (*text)
+		PA_FREE(*text);
+	*text = block;
+	TESetSelect(a, b, V->focus_te);
+	if (b > a)
+		TEDelete(V->focus_te);
+	if (n) {
+		TEInsert(dots, n, V->focus_te);
+		DisposePtr(dots);
+	}
+	TESelView(V->focus_te);
 }
 
 /* Where fe's text is edited, inside its frame r: a single-line field's
@@ -2008,35 +2060,20 @@ static void field_inner(LO_FormElementStruct *fe, const Rect *r, Rect *in)
 static void draw_focus(const Rect *r)
 {
 	Rect in, old;
-	RgnHandle clip;
-	FontInfo fi;
-	char *s;
-	short x;
 
 	field_inner(V->focus_fe, r, &in);
-	if (V->focus_te) {
-		/* Follow the element if layout moved it. */
-		old = (**V->focus_te).viewRect;
-		if (old.left != in.left || old.top != in.top) {
-			OffsetRect(&(**V->focus_te).destRect,
-				   (short)(in.left - old.left),
-				   (short)(in.top - old.top));
-			(**V->focus_te).viewRect = in;
-		}
-		fill_white(&in);
-		TEUpdate(&in, V->focus_te);
+	if (!V->focus_te)
 		return;
+	/* Follow the element if layout moved it. */
+	old = (**V->focus_te).viewRect;
+	if (old.left != in.left || old.top != in.top) {
+		OffsetRect(&(**V->focus_te).destRect,
+			   (short)(in.left - old.left),
+			   (short)(in.top - old.top));
+		(**V->focus_te).viewRect = in;
 	}
-	/* Password: caret after the bullets. */
-	use_font(1);
-	GetFontInfo(&fi);
-	s = lock_str(V->focus_data->ele_text.current_text);
-	x = (short)(in.left + (s ? (short)strlen(s) : 0) * CharWidth('\245'));
-	unlock_str(V->focus_data->ele_text.current_text);
-	clip = push_clip(&in);
-	MoveTo(x, in.top);
-	LineTo(x, (short)(in.top + fi.ascent + fi.descent - 1));
-	pop_clip(clip);
+	fill_white(&in);
+	TEUpdate(&in, V->focus_te);
 }
 
 static void redraw_focus(MWContext *cx)
@@ -2083,23 +2120,21 @@ static void focus_field(MWContext *cx, LO_FormElementStruct *fe,
 	V->focus_data = d;
 	V->focus_fe = fe;
 	focus_gen++;
-	if (d->type != FORM_TYPE_PASSWORD) {
-		field_inner(fe, r, &in);
-		dest = in;
-		use_font(1);
-		V->focus_te = TENew(&dest, &in);
-		if (!V->focus_te) {
-			V->focus_data = NULL;
-			V->focus_fe = NULL;
-			return;
-		}
-		if (d->type != FORM_TYPE_TEXTAREA ||
-		    d->ele_textarea.auto_wrap == TEXTAREA_WRAP_OFF)
-			(**V->focus_te).crOnly = -1;
-		TEAutoView(true, V->focus_te);
-		te_load();
-		TEActivate(V->focus_te);
+	field_inner(fe, r, &in);
+	dest = in;
+	use_font(1);
+	V->focus_te = TENew(&dest, &in);
+	if (!V->focus_te) {
+		V->focus_data = NULL;
+		V->focus_fe = NULL;
+		return;
 	}
+	if (d->type != FORM_TYPE_TEXTAREA ||
+	    d->ele_textarea.auto_wrap == TEXTAREA_WRAP_OFF)
+		(**V->focus_te).crOnly = -1;
+	TEAutoView(true, V->focus_te);
+	te_load();
+	TEActivate(V->focus_te);
 	qdfe_DisplayFormElement(cx, FE_VIEW, fe);
 	if (V->focus_te && pt)
 		TEClick(*pt, false, V->focus_te);
@@ -3036,10 +3071,7 @@ int qdfe_ring_key(MWContext *cx, char c, LO_FormSubmitData **sub,
 
 LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 {
-	PA_Block *text, n;
-	char *s, *d;
-	size_t len;
-	long used;
+	long used, a, b;
 	int printable = (unsigned char)c >= 0x20 && c != 0x7F;
 
 	USE_VIEW(cx);
@@ -3050,52 +3082,23 @@ LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 		return implicit_submit(cx, V->focus_fe);
 	if (!focus_multiline() && c == '\t')
 		return NULL;
-	if (V->focus_te) {
-		used = (**V->focus_te).teLength -
-		       ((**V->focus_te).selEnd - (**V->focus_te).selStart);
-		if (printable && V->focus_data->type != FORM_TYPE_TEXTAREA &&
-		    V->focus_data->ele_text.max_size > 0 &&
-		    used >= V->focus_data->ele_text.max_size)
-			return NULL;
+	if (!V->focus_te)
+		return NULL;
+	a = (**V->focus_te).selStart;
+	b = (**V->focus_te).selEnd;
+	used = (**V->focus_te).teLength - (b - a);
+	if (printable && V->focus_data->type != FORM_TYPE_TEXTAREA &&
+	    V->focus_data->ele_text.max_size > 0 &&
+	    used >= V->focus_data->ele_text.max_size)
+		return NULL;
+	if (!focus_secret())
 		TEKey(c, V->focus_te);
-		return NULL;
-	}
-	/* Password: append and backspace only. */
-	text = focus_text();
-	if (!text)
-		return NULL;
-	s = lock_str(*text);
-	len = s ? strlen(s) : 0;
-	if (c == 0x08) {
-		if (len)
-			s[len - 1] = '\0';
-		unlock_str(*text);
-	} else if (printable) {
-		if (V->focus_data->ele_text.max_size > 0 &&
-		    (long)len >= V->focus_data->ele_text.max_size) {
-			unlock_str(*text);
-			return NULL;
-		}
-		n = PA_ALLOC(len + 2);
-		if (n) {
-			PA_LOCK(d, char *, n);
-			if (len)
-				memcpy(d, s, len);
-			d[len] = c;
-			d[len + 1] = '\0';
-			PA_UNLOCK(n);
-		}
-		unlock_str(*text);
-		if (!n)
-			return NULL;
-		if (*text)
-			PA_FREE(*text);
-		*text = n;
-	} else {
-		unlock_str(*text);
-		return NULL;
-	}
-	redraw_focus(cx);
+	else if (c == 0x08)
+		secret_edit(a == b && a ? a - 1 : a, b, NULL, 0);
+	else if (printable)
+		secret_edit(a, b, &c, 1);
+	else if (c >= 0x1C && c <= 0x1F) /* arrows */
+		TEKey(c, V->focus_te);
 	return NULL;
 }
 
@@ -3108,7 +3111,8 @@ void qdfe_idle(MWContext *cx)
 	}
 }
 
-long qdfe_edit_field(MWContext *cx, TEHandle *te, int *multiline, long *max)
+long qdfe_edit_field(MWContext *cx, TEHandle *te, int *multiline, long *max,
+		     int *secret)
 {
 	USE_VIEW(cx);
 	if (!V->focus_data)
@@ -3116,6 +3120,7 @@ long qdfe_edit_field(MWContext *cx, TEHandle *te, int *multiline, long *max)
 	*te = V->focus_te;
 	*multiline = focus_multiline();
 	*max = focus_multiline() ? 0 : V->focus_data->ele_text.max_size;
+	*secret = focus_secret();
 	return focus_gen;
 }
 
@@ -3134,7 +3139,7 @@ Handle qdfe_secret_get(MWContext *cx)
 
 	USE_VIEW(cx);
 	text = focus_text();
-	if (!text || V->focus_te)
+	if (!text || !focus_secret())
 		return NULL;
 	s = lock_str(*text);
 	n = s ? (long)strlen(s) : 0;
@@ -3145,27 +3150,13 @@ Handle qdfe_secret_get(MWContext *cx)
 	return h;
 }
 
-void qdfe_secret_set(MWContext *cx, const char *s, long n)
+void qdfe_secret_replace(MWContext *cx, const char *s, long n)
 {
-	PA_Block *text, b;
-	char *d;
-
 	USE_VIEW(cx);
-	text = focus_text();
-	if (!text || V->focus_te)
+	if (!focus_secret() || !V->focus_te)
 		return;
-	b = PA_ALLOC(n + 1);
-	if (!b)
-		return;
-	PA_LOCK(d, char *, b);
-	if (n)
-		memcpy(d, s, (size_t)n);
-	d[n] = '\0';
-	PA_UNLOCK(b);
-	if (*text)
-		PA_FREE(*text);
-	*text = b;
 	SetPort(V->port);
+	secret_edit((**V->focus_te).selStart, (**V->focus_te).selEnd, s, n);
 	redraw_focus(cx);
 }
 

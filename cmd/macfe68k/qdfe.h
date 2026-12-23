@@ -57,11 +57,12 @@ void qdfe_tab_reset(MWContext *cx);
 int qdfe_ring_key(MWContext *cx, char c, LO_FormSubmitData **sub,
 		  char **link);
 /* Edit menu support. qdfe_edit_field describes the focused text field: its
- * TextEdit record (NULL for a password field, which has no selection), whether
- * it takes line breaks, and its MAXLENGTH (0 for none). It returns 0 when no
- * field has the focus, otherwise a number that changes whenever the focus
- * moves. Call with the page's port state. */
-long qdfe_edit_field(MWContext *cx, TEHandle *te, int *multiline, long *max);
+ * TextEdit record, whether it takes line breaks, its MAXLENGTH (0 for none)
+ * and whether it's a password field, whose record holds only bullets. It
+ * returns 0 when no field has the focus, otherwise a number that changes
+ * whenever the focus moves. Call with the page's port state. */
+long qdfe_edit_field(MWContext *cx, TEHandle *te, int *multiline, long *max,
+		     int *secret);
 /* Scroll te back to its start. A one-line field's destRect is made much
  * wider than the view: TextEdit only scrolls sideways within it. */
 void qdfe_te_home(TEHandle te, int one_line);
@@ -69,8 +70,8 @@ void qdfe_te_home(TEHandle te, int one_line);
 void qdfe_edit_redraw(MWContext *cx);
 /* A copy of the focused password field's text, or NULL. */
 Handle qdfe_secret_get(MWContext *cx);
-/* Replace the focused password field's text with n bytes of s. */
-void qdfe_secret_set(MWContext *cx, const char *s, long n);
+/* Replace the focused password field's selection with n bytes of s. */
+void qdfe_secret_replace(MWContext *cx, const char *s, long n);
 /* The absolute URL of the link at pt, or NULL; free it with XP_FREE. */
 char *qdfe_link_at(MWContext *cx, Point pt);
 /* The URL of the picture at pt, or NULL; free it with XP_FREE. */
