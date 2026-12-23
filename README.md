@@ -1,4 +1,4 @@
-![Alt text describing the image](pics/scorchbw.png)
+![NetScorch](pics/scorchbw.png)
 # Status: 94% Completed, 1.0 launched expected either Christmas Eve or Christmas Day.
 
 NetScorch68k is a web browser for 68k based Macintosh computers that uses Open Transport
