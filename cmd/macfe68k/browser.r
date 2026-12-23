@@ -93,6 +93,19 @@ resource 'DITL' (133) {
 	}
 };
 
+/* Control Guide: the program draws the list in item 2. */
+resource 'DLOG' (134) {
+	{0, 0, 380, 580}, dBoxProc, visible, noGoAway, 0x0, 134, "",
+	alertPositionMainScreen
+};
+
+resource 'DITL' (134) {
+	{
+		{348, 490, 368, 560}, Button { enabled, "OK" };
+		{14, 20, 336, 564}, UserItem { disabled }
+	}
+};
+
 /* HTTP login: ^0 is the message, item 5 the name, item 7 the password. */
 resource 'DLOG' (131) {
 	{0, 0, 164, 440}, dBoxProc, visible, noGoAway, 0x0, 131, "",

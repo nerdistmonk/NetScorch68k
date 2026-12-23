@@ -3068,3 +3068,9 @@ fills the background of selected text. There is no compositor here, so
 (they asserted in cl_comp.c). Checked in the emulator: off-screen and table
 matches, Find Again with wrap, not found, click to clear.
 
+### Control Guide (Dec 2026)
+
+Help > Control Guide lists keyboard and mouse controls in two columns, drawn
+by `draw_guide` in browser.c (DLOG 134). Add new controls to `guide_keys` or
+`guide_mouse` there, and to the Read Me. Checked in the emulator.
+

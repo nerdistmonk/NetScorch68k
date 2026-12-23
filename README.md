@@ -29,6 +29,7 @@ The only graphical web browser on System 7 with working source code available
 - Save Image (hold the mouse on a picture)
 - Open File (from disk)
 - Find on page (Edit menu)
+- Control Guide (Help menu): keyboard and mouse controls
 
 ## System Requirements (Preliminary)
 - Macintosh family computer with Motorola 68030-FPU or 68040 CPU

@@ -76,7 +76,7 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define PSTR(s) ((ConstStr255Param)(s))
 
 enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO, MENU_VIEW, MENU_MARKS,
-       MENU_SEARCH };
+       MENU_SEARCH, MENU_HELP };
 
 /* The Search menu: results pages that work without JavaScript. */
 static const struct {
@@ -95,8 +95,10 @@ enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
 enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_TIDY, VIEW_SOURCE = 7 };
 enum { MARKS_TOGGLE = 1, MARKS_FIRST = 3 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
-       DLOG_LOGIN = 131, ALERT_ABOUT = 132, DLOG_FIND = 133 };
+       DLOG_LOGIN = 131, ALERT_ABOUT = 132, DLOG_FIND = 133,
+       DLOG_GUIDE = 134 };
 enum { OPEN_FIELD = 4 };
+enum { GUIDE_LIST = 2 };
 enum { LOGIN_NAME = 5, LOGIN_PASS = 7 };
 
 /* Toolbar buttons; each has a 16x16 icon family, ID 130 + its index. */
@@ -2032,6 +2034,114 @@ static void find_clear(void)
 	qdfe_invalidate(B->cx);
 }
 
+/* The Control Guide's two columns: a control and what it does. A NULL
+ * action makes a heading. */
+struct control {
+	const char *how, *what;
+};
+
+static const struct control guide_keys[] = {
+	{ "Keyboard", NULL },
+	{ "Command-N", "New window" },
+	{ "Command-L", "Open location" },
+	{ "Command-O", "Open file" },
+	{ "Command-W", "Close window" },
+	{ "Command-S", "Save page" },
+	{ "Command-Q", "Quit" },
+	{ "Command-Z", "Undo" },
+	{ "Command-X, C, V", "Cut, copy, paste" },
+	{ "Command-A", "Select all" },
+	{ "Command-F", "Find on this page" },
+	{ "Command-G", "Find again" },
+	{ "Command-R or F5", "Reload" },
+	{ "Command-period", "Stop loading" },
+	{ "Command-U", "Page source" },
+	{ "Command-[", "Back" },
+	{ "Command-]", "Forward" },
+	{ "Command-H", "Home" },
+	{ "Command-D", "Add or remove bookmark" },
+	{ "Up, Down arrows", "Scroll" },
+	{ "Tab, Shift-Tab", "Next, previous link or field" },
+	{ "Return", "Follow link or open address" },
+	{ "Space", "Tick box or press button" },
+	{ "Esc", "Cancel a search" },
+};
+
+static const struct control guide_mouse[] = {
+	{ "Mouse", NULL },
+	{ "Click a link", "Follow it" },
+	{ "Hold on a picture", "Save Image" },
+	{ "Click the address", "Select all of it" },
+	{ "Shift-click in text", "Extend the selection" },
+	{ "Shift-click a list", "Pick several items" },
+	{ "Scroll bar", "Scroll the page" },
+	{ "Click the page", "Remove Find highlight" },
+	{ "Drop file on icon", "Open the file" },
+};
+
+static void draw_column(const struct control *c, int n, short x, short y,
+			short gap)
+{
+	int i;
+
+	for (i = 0; i < n; i++, y += 13) {
+		TextFace(c[i].what ? normal : bold);
+		MoveTo(x, y);
+		DrawText(c[i].how, 0, (short)strlen(c[i].how));
+		if (c[i].what) {
+			MoveTo((short)(x + gap), y);
+			DrawText(c[i].what, 0, (short)strlen(c[i].what));
+		}
+	}
+}
+
+static pascal void draw_guide(DialogPtr d, short i)
+{
+	short type, font = d->txFont, size = d->txSize;
+	Handle h;
+	Rect r;
+
+	GetDialogItem(d, i, &type, &h, &r);
+	TextFont(kFontIDGeneva);
+	TextSize(10);
+	draw_column(guide_keys,
+		    (int)(sizeof guide_keys / sizeof guide_keys[0]), r.left,
+		    (short)(r.top + 11), 100);
+	draw_column(guide_mouse,
+		    (int)(sizeof guide_mouse / sizeof guide_mouse[0]),
+		    (short)(r.left + 280), (short)(r.top + 11), 115);
+	TextFace(normal);
+	TextFont(font);
+	TextSize(size);
+}
+
+/* Help > Control Guide. */
+static void control_guide(void)
+{
+	static UserItemUPP upp;
+	DialogPtr d;
+	short item, type;
+	Handle h;
+	Rect r;
+
+	InitCursor();
+	d = GetNewDialog(DLOG_GUIDE, NULL, (WindowPtr)-1);
+	if (d) {
+		if (!upp)
+			upp = NewUserItemUPP(draw_guide);
+		GetDialogItem(d, GUIDE_LIST, &type, &h, &r);
+		SetDialogItem(d, GUIDE_LIST, type, (Handle)upp, &r);
+		SetDialogDefaultItem(d, ok);
+		SetDialogCancelItem(d, ok);
+		do
+			ModalDialog((ModalFilterUPP)fe_modal_filter, &item);
+		while (item != ok);
+		DisposeDialog(d);
+		fe_modal_done();
+	}
+	page_state();
+}
+
 /* Edit > Preferences; open pages are laid out again for new fonts or
  * colours. */
 static void preferences(void)
@@ -2686,6 +2796,9 @@ static void do_menu(long choice)
 		if (B)
 			start_search(item);
 		break;
+	case MENU_HELP:
+		control_guide();
+		break;
 	default:
 		break;
 	}
@@ -3005,6 +3118,9 @@ static void make_menus(void)
 	m = NewMenu(MENU_SEARCH, PSTR("\pSearch"));
 	for (i = 0; i < ENGINE_N; i++)
 		append_page(m, engines[i].name);
+	InsertMenu(m, 0);
+	m = NewMenu(MENU_HELP, PSTR("\pHelp"));
+	AppendMenu(m, PSTR("\pControl Guide\311"));
 	InsertMenu(m, 0);
 	DrawMenuBar();
 }
