@@ -3029,8 +3029,9 @@ the words (UTF-8, form-escaped) to that engine, once. Esc, leaving the
 field or an empty Return cancels. The table is `engines[]` in browser.c.
 Checked in the emulator up to the host lookup (the URLs, including `&`,
 `+` and é); the real sites were not reached from there.
-Kagi (needs an account), Lycos and FrogFind were added later, also not
-tried against the real sites.
+Kagi (a few free searches without an account; the user found the plain
+page works with JavaScript off), Lycos and FrogFind were added later, not
+tried from the emulator.
 
 ### Save Page (Dec 2026)
 
