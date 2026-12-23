@@ -1,5 +1,5 @@
 # NetScorch
-# Status: 92% Completed, 1.0 launched expected either Christmas Eve or Christmas Day.
+# Status: 94% Completed, 1.0 launched expected either Christmas Eve or Christmas Day.
 
 NetScorch68k is a web browser for 68k based Macintosh computers that uses Open Transport
 and renders with QuickDraw. It is cross-compiled on Linux with the Retro68 GCC toolchain.
@@ -28,7 +28,7 @@ The only graphical web browser on System 7 with working source code available
 - Save Image (hold the mouse on a picture)
 - Control Guide (Help menu): keyboard and mouse controls
 
-## System Requirements (Preliminary)
+## System Requirements
 - Macintosh family computer with Motorola 68030-FPU or 68040 CPU
 - 24MB of System Memory (The Browser itself needs only 16MB)
 - 10MB Hard Disk Space
