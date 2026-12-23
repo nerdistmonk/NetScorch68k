@@ -2,23 +2,8 @@
 
 ## What NetScorch is
 
-A web browser for 68k Macs running System 7, built from Netscape's June 1998
-client source with Retro68 GCC. It reaches today's web on its own, including
-HTTPS, with no proxy or helper computer.
-
-## Version 1.0 is done when
-
-- It runs on the target machines below and browses for an hour without
-  crashing or running out of memory.
-- It loads every site on the test list (see Testing): HTTP and HTTPS, with
-  the certificate checked.
-- It has the basics people expect: Back/Forward, Stop, a status line, a
-  resizable window, history, bookmarks, saved preferences, forms and logins
-  (cookies), and readable text on UTF-8 pages.
-- It ships as a downloadable app with a Read Me.
-
-Not in 1.0: mail, news, the editor and Java (none are in this source), and
-plugins. JavaScript is never planned (`unimplemented.md`).
+A web browser for 68k Macs built with Retro68 GCC. It reaches today's 
+web on its own, including HTTPS, with no proxy or helper computer.
 
 ## Target machines
 
@@ -120,7 +105,7 @@ parse); left as is. What's left out on purpose is in `unimplemented.md`.
 
 ### 4. Working without JavaScript
 
-NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
+NetScorch is a no-JavaScript browser by design (`unimplemented.md`,
 "JavaScript"). Left to do so pages work well with scripts off:
 
 - No highlight on a picked picture in DuckDuckGo's bot challenge
