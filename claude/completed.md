@@ -3138,3 +3138,10 @@ https to http. Typed addresses and bookmarks send none. The Cookies panel has
 "Don't tell sites which page I came from" (`network.sendRefererHeader`).
 Emulator-verified against two local sites; the https case was not run.
 
+## The "Identify as" drop-down
+
+The Navigator panel chooses the User-Agent: NetScorch (default), Firefox,
+Mobile phone or Text browser (`general.useragent.choice`). Emulator-verified
+with Mobile phone: the header changes on OK and survives a restart. Firefox and
+Text browser were not selected, and no real site has been tried.
+

@@ -52,7 +52,24 @@ resource 'DITL' (141) {
 		{96, 40, 114, 300}, RadioButton { enabled, "Blank page" };
 		{126, 20, 142, 420}, StaticText { disabled, "Home page location:" };
 		{148, 23, 164, 417}, EditText { enabled, "" };
-		{176, 20, 196, 160}, Button { enabled, "Use Current Page" }
+		{176, 20, 196, 160}, Button { enabled, "Use Current Page" };
+		{214, 20, 230, 130}, StaticText { disabled, "Identify as:" };
+		{212, 133, 232, 333}, Control { enabled, 145 }
+	}
+};
+
+resource 'CNTL' (145) {
+	{212, 133, 232, 333}, 0, visible, 0, 145, 1009, 0, ""
+};
+
+/* The identities, in the order of agents[] in prefsdlg.c. */
+resource 'MENU' (145) {
+	145, textMenuProc, allEnabled, enabled, "Identity",
+	{
+		"NetScorch", noIcon, noKey, noMark, plain;
+		"Firefox", noIcon, noKey, noMark, plain;
+		"Mobile phone", noIcon, noKey, noMark, plain;
+		"Text browser", noIcon, noKey, noMark, plain
 	}
 };
 

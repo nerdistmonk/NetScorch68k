@@ -24,6 +24,7 @@
 #include "structs.h"
 #include "proto.h"
 #include "net.h"
+#include "gui.h"
 #include "prefapi.h"
 #include "qdfe.h"
 #include "download.h"
@@ -32,13 +33,13 @@
 
 enum { DLOG_PREFS = 140, DITL_PANEL = 141 };
 enum { MENU_PANEL = 140, MENU_FONT_PROP, MENU_FONT_FIXED, MENU_SIZE_PROP,
-       MENU_SIZE_FIXED };
+       MENU_SIZE_FIXED, MENU_AGENT };
 enum { I_OK = 1, I_CANCEL, I_PANEL, I_LINE, BASE_N = I_LINE };
 enum { P_NAV, P_LOOK, P_IMAGES, P_COOKIES, P_CACHE, P_PROXY, P_HELPERS,
        P_N };
 
 /* Each panel's items, numbered from 1 after the dialog's own. */
-enum { NAV_HOME = 2, NAV_BLANK, NAV_LOC = 5, NAV_CURRENT };
+enum { NAV_HOME = 2, NAV_BLANK, NAV_LOC = 5, NAV_CURRENT, NAV_AGENT = 8 };
 enum { LOOK_PROP_FONT = 2, LOOK_PROP_SIZE, LOOK_FIXED_FONT = 5,
        LOOK_FIXED_SIZE, LOOK_COLOR /* 4 pairs: button, swatch */,
        LOOK_MINE = LOOK_COLOR + 8, LOOK_UNDERLINE, LOOK_MY_FONTS };
@@ -67,7 +68,19 @@ static const char *const color_prompt[COLOR_N] = {
 	"Choose the link colour:", "Choose the visited link colour:"
 };
 
+/* The User-Agent choices, sent as name/version; MENU 145 names them. */
+static const struct { const char *name, *version; } agents[] = {
+	{ "Mozilla", "5.0 [en] (Macintosh; I; 68K)" },
+	{ "Mozilla", "5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) "
+		     "Gecko/20100101 Firefox/140.0" },
+	{ "Mozilla", "5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 "
+		     "Firefox/140.0" },
+	{ "Lynx", "2.9.0 libwww-FM/2.14" }
+};
+#define AGENT_N ((int32)(sizeof agents / sizeof agents[0]))
+
 typedef struct {
+	int32 agent;
 	int32 start_page;
 	char home[256];
 	char prop_font[64], fixed_font[64];
@@ -124,6 +137,9 @@ static void load_vals(prefs_vals *v)
 	int i;
 
 	memset(v, 0, sizeof *v);
+	PREF_GetIntPref("general.useragent.choice", &v->agent);
+	if (v->agent < 0 || v->agent >= AGENT_N)
+		v->agent = 0;
 	PREF_GetIntPref("browser.startup.page", &v->start_page);
 	get_str("browser.startup.homepage", v->home, sizeof v->home);
 	get_str("browser.font.proportional", v->prop_font,
@@ -164,6 +180,7 @@ static void save_vals(const prefs_vals *v, const prefs_vals *old)
 	if (v->f != old->f) PREF_SetBoolPref(name, v->f)
 #define SAVE_STR(f, name) \
 	if (strcmp(v->f, old->f)) PREF_SetCharPref(name, v->f)
+	SAVE_INT(agent, "general.useragent.choice");
 	SAVE_INT(start_page, "browser.startup.page");
 	SAVE_STR(home, "browser.startup.homepage");
 	SAVE_STR(prop_font, "browser.font.proportional");
@@ -219,12 +236,19 @@ static short font_size(int32 size)
 	return (short)(size < 6 ? 6 : size > 72 ? 72 : size);
 }
 
+static void set_agent(int32 i)
+{
+	XP_AppCodeName = (char *)agents[i].name;
+	XP_AppVersion = (char *)agents[i].version;
+}
+
 void PrefsDlg_Apply(void)
 {
 	prefs_vals v;
 	int i;
 
 	load_vals(&v);
+	set_agent(v.agent);
 	for (i = 0; i < COLOR_N; i++)
 		LO_SetDefaultColor(color_lo[i], v.color[i][0], v.color[i][1],
 				   v.color[i][2]);
@@ -482,7 +506,7 @@ static void free_menus(void)
 	MenuHandle m;
 	short id;
 
-	for (id = MENU_PANEL; id <= MENU_SIZE_FIXED; id++) {
+	for (id = MENU_PANEL; id <= MENU_AGENT; id++) {
 		m = GetMenuHandle(id);
 		if (!m)
 			continue;
@@ -503,6 +527,7 @@ static void load_panel(DialogPtr d, int p)
 		set_radio(d, NAV_HOME, 2,
 			  vals.start_page == START_HOME ? 0 : 1);
 		set_text(d, NAV_LOC, vals.home);
+		set_ctl(d, NAV_AGENT, (short)(vals.agent + 1));
 		if (!cur_url)
 			HiliteControl((ControlHandle)item(d, NAV_CURRENT, NULL),
 				      255);
@@ -568,6 +593,7 @@ static void save_panel(DialogPtr d, int p)
 		vals.start_page = get_ctl(d, NAV_HOME) ? START_HOME :
 							 START_BLANK;
 		get_text(d, NAV_LOC, vals.home, sizeof vals.home);
+		vals.agent = get_ctl(d, NAV_AGENT) - 1;
 		break;
 	case P_LOOK:
 		menu_text(d, LOOK_PROP_FONT, vals.prop_font,
@@ -871,6 +897,7 @@ int PrefsDlg_Run(const char *current_url)
 		return 0;
 	save_vals(&vals, &old);
 	PREF_SavePrefFile();
+	set_agent(vals.agent);
 	relayout = strcmp(vals.prop_font, old.prop_font) ||
 		   strcmp(vals.fixed_font, old.fixed_font) ||
 		   vals.prop_size != old.prop_size ||
