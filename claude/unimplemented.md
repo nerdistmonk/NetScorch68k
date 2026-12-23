@@ -1,6 +1,19 @@
 # Not implemented
 
-Spec features NetScorch68k leaves out on purpose, and why.
+Spec features NetScorch68k leaves out on purpose, and why, plus known
+limits on extreme pages.
+
+## Known display limits
+
+Seen in Basilisk II on 23 December 2026; none crashed the browser. The
+causes have not been traced.
+
+- **Very long lines in plain-text files**: after a 20,000-character
+  line, the next line prints on top of it. 5,000 characters is fine.
+- **Very long words**: a 20,000-character word with no spaces draws as
+  a garbled pattern. 5,000 characters is fine.
+- **Very wide images**: `<img width="70000">` shows an empty box. 5,000
+  draws.
 
 ## HTML 4.01
 
