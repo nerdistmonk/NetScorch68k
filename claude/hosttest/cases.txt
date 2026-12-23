@@ -275,7 +275,17 @@ gopher://127.0.0.1:9/
 # Hotline (claude/tools/hotlinesrv.py): the top folder with its agreement,
 # folders (one empty, one with an awkward name, one sent slowly, one
 # without its slash), a refused folder, a too-big reply, a closed
-# connection, a server that isn't Hotline and a path with a CR LF
+# connection, a server that isn't Hotline and a path with a CR LF;
+# downloads: text, a picture (queued), a program with a resource fork and
+# Finder flags, an empty file, one cut off, one garbled and one refused
+hotline://{HL}/Read%20Me
+hotline://{HL}/Picture
+hotline://{HL}/Software%20%26%20Games/Caf%8E%20Tool
+hotline://{HL}/Empty.sit
+hotline://{HL}/Cut
+hotline://{HL}/Garbled
+hotline://{HL}/No%20Such
+hotline://{HL}/Slow
 hotline://{HL}/
 hotline://{HL}/Software%20%26%20Games/
 hotline://{HL}/A%2FB%20%3Ccaf%8E%3E%20%231%3F/

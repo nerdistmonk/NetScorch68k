@@ -28,4 +28,8 @@ enum { DL_ACTION_SAVE = 0, DL_ACTION_OPEN = 1, DL_ACTION_INTERNAL = 2,
 int32 DL_FileTypes(URL_Struct *url, const char *name,
 		   uint32 *type, uint32 *creator);
 
+/* A Mac server (Hotline) sends the file's own type and creator; they
+ * replace the ones found above. */
+void DL_ServerTypes(URL_Struct *url, uint32 *type, uint32 *creator);
+
 #endif

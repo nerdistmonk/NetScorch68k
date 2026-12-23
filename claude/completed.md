@@ -3090,6 +3090,14 @@ markshost checks that removed ones stay removed.
 takes one connection per address every 2 seconds and drops the rest before
 the greeting, so those are retried. Names are MacRoman. No "agreed" is
 sent for the server's agreement. Tested with `claude/tools/hotlinesrv.py`
-(host tests), a real Mobius server and the emulator. Downloads, account
-logins and trackers are still to come (see `plan.md`).
+(host tests), a real Mobius server and the emulator. Account logins and
+trackers are still to come (see `plan.md`).
+
+Downloads: a `hotline://` address without a final `/` is a file, fetched
+over port+1 while the login connection stays open. The server's type,
+creator, resource fork and Finder flags (label, custom icon, stationery,
+bundle) are kept when saved. Pictures and text show in the window instead;
+`TEXT` counts as text only for a name with no extension. Mobius doesn't
+refuse a folder or a missing name: a folder arrives typed `fldr` (listed
+instead), and a missing file stops after its headers.
 

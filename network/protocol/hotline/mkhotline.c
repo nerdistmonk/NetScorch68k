@@ -1,9 +1,15 @@
 /* mkhotline: hotline:// URLs.
  *
  * hotline://host[:port]/folder/.../ logs in to the server as a guest, asks
- * for that folder's list and shows it as a page: folders are links, files
- * are listed with their sizes. Each page is its own connection. The server's
- * agreement is shown above the top folder; no "agreed" is sent back.
+ * for that folder's list and shows it as a page of links. Each page is its
+ * own connection. The server's agreement is shown above the top folder; no
+ * "agreed" is sent back.
+ *
+ * Without the last "/" the URL is a file. Its reply gives a reference
+ * number, which is sent on a second connection, to the next port up, while
+ * the first one stays open. That brings "FILP", then the file in forks: an
+ * information fork (type, creator, Finder flags), the data fork, which goes
+ * to the stream, and maybe a resource fork.
  *
  * On the wire, a 12 byte hello is answered by 8 bytes, then both sides send
  * transactions: a 20 byte header (flags, is-reply, type, id, error, total
@@ -22,6 +28,7 @@
 #include "mkformat.h"
 #include "mkparse.h"
 #include "merrors.h"
+#include "libi18n.h"
 #include "mkhotline.h"
 
 extern int MK_OUT_OF_MEMORY;
@@ -34,6 +41,11 @@ extern int MK_TCP_WRITE_ERROR;
 #define HL_TRAN_LOGIN		107
 #define HL_TRAN_AGREEMENT	109
 #define HL_TRAN_FILE_LIST	200
+#define HL_TRAN_DOWNLOAD	202
+
+#define HL_FIELD_REFNUM		107
+#define HL_FIELD_WAITING	116
+#define HL_FIELD_FILE_NAME	201
 
 #define HL_FIELD_ERROR		100
 #define HL_FIELD_DATA		101
@@ -48,6 +60,8 @@ extern int MK_TCP_WRITE_ERROR;
 #define HL_MAX_DATA	(512L * 1024)	/* of one transaction */
 #define HL_LOGIN_ID	1
 #define HL_LIST_ID	2
+#define HL_DOWNLOAD_ID	3
+#define HL_MAX_INFO	(140L * 1024)	/* the information fork */
 
 /* Mobius servers take one connection per address every 2 seconds, and drop
  * any more before the greeting. */
@@ -60,10 +74,22 @@ typedef enum {
 	HOTLINE_FINISH_CONNECT,
 	HOTLINE_SEND_HELLO,
 	HOTLINE_READ,
+	HOTLINE_XFER_READ,
 	HOTLINE_DONE,
 	HOTLINE_ERROR_DONE,
 	HOTLINE_FREE
 } HotlineState;
+
+/* The parts of a file on the second connection. */
+typedef enum {
+	XFER_HEADER,		/* "FILP" and the fork count */
+	XFER_INFO_HEADER,
+	XFER_INFO,
+	XFER_DATA_HEADER,
+	XFER_DATA,
+	XFER_RSRC_HEADER,
+	XFER_RSRC
+} HotlineStage;
 
 typedef struct {
 	HotlineState next_state;
@@ -84,6 +110,18 @@ typedef struct {
 	int32 out_size;
 	int retries;
 	time_t retry_at;
+
+	/* Downloading a file */
+	Bool is_file;
+	char *refused;		/* why the server wouldn't send it */
+	char *xfer_url;		/* set once on the second connection */
+	PRFileDesc *xsock;
+	uint32 refnum;
+	HotlineStage stage;
+	unsigned int forks;
+	uint32 left;		/* of the fork being read */
+	unsigned int finder_flags;
+	Bool graph;		/* the progress graph is up */
 } HotlineConData;
 
 #define CE_URL_S ce->URL_s
@@ -91,6 +129,7 @@ typedef struct {
 #define CE_WINDOW_ID ce->window_id
 
 static int32 net_ProcessHotline(ActiveEntry *ce);
+static int hotline_retry(ActiveEntry *ce, HotlineConData *cd);
 
 static unsigned int hl_get16(const unsigned char *p)
 {
@@ -190,7 +229,8 @@ static const unsigned char *hotline_field(const unsigned char **pos,
 static int hotline_write(ActiveEntry *ce, HotlineConData *cd,
 			 const void *buf, int32 len)
 {
-	if (NET_BlockingWrite(cd->sock, buf, len) < 0) {
+	if (NET_BlockingWrite(cd->xfer_url ? cd->xsock : cd->sock, buf,
+			      len) < 0) {
 		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_TCP_WRITE_ERROR,
 							      PR_GetError());
 		return MK_TCP_WRITE_ERROR;
@@ -233,18 +273,19 @@ static int hotline_login(ActiveEntry *ce, HotlineConData *cd)
 			    (int32)(p - buf) - HL_HEADER);
 }
 
-/* Asks for the URL's folder. Its path field is a count and then, for each
- * folder, two zero bytes, a length byte and the name; the top folder has no
- * field. */
-static int hotline_request_list(ActiveEntry *ce, HotlineConData *cd)
+/* Asks for the URL's folder list or file. A path field is a count and then,
+ * for each folder, two zero bytes, a length byte and the name; the top folder
+ * has no field. A file's name has a field of its own. */
+static int hotline_request(ActiveEntry *ce, HotlineConData *cd,
+			   unsigned int tran, uint32 id)
 {
 	/* Unescaping only shrinks a name, and each "/x" adds 3 bytes to
 	 * its x. */
 	unsigned char *buf = (unsigned char *)
-		PR_Malloc(HL_HEADER + 8 + 3 * PL_strlen(cd->path));
+		PR_Malloc(HL_HEADER + 16 + 3 * PL_strlen(cd->path));
 	unsigned char *p, *field;
-	char *path = PL_strdup(cd->path), *seg, *next;
-	unsigned int count = 0;
+	char *path = PL_strdup(cd->path), *seg, *next, *file = NULL;
+	unsigned int count = 0, fields = 0;
 	int status = 0;
 
 	if (!buf || !path) {
@@ -252,9 +293,27 @@ static int hotline_request_list(ActiveEntry *ce, HotlineConData *cd)
 		PR_FREEIF(path);
 		return MK_OUT_OF_MEMORY;
 	}
-	field = buf + HL_HEADER + 2;
+	p = buf + HL_HEADER + 2;
+	if (tran == HL_TRAN_DOWNLOAD) {
+		int32 len;
+
+		file = PL_strrchr(path, '/');
+		if (file)
+			*file++ = '\0';
+		len = file ? NET_UnEscapeBytes(file, PL_strlen(file)) : 0;
+		if (!len || len > 255)
+			status = MK_MALFORMED_URL_ERROR;
+		else {
+			hl_put16(p, HL_FIELD_FILE_NAME);
+			hl_put16(p + 2, (unsigned int)len);
+			memcpy(p + 4, file, len);
+			p += 4 + len;
+			fields++;
+		}
+	}
+	field = p;
 	p = field + 6;
-	for (seg = path; seg; seg = next) {
+	for (seg = path; seg && status >= 0; seg = next) {
 		int32 len;
 
 		next = PL_strchr(seg, '/');
@@ -266,8 +325,6 @@ static int hotline_request_list(ActiveEntry *ce, HotlineConData *cd)
 			continue;
 		if (len > 255 || p + 3 + len - field > 0xffff) {
 			status = MK_MALFORMED_URL_ERROR;
-			CE_URL_S->error_msg = NET_ExplainErrorDetails(
-				status, CE_URL_S->address);
 			break;
 		}
 		p[0] = p[1] = 0;
@@ -281,13 +338,15 @@ static int hotline_request_list(ActiveEntry *ce, HotlineConData *cd)
 			hl_put16(field, HL_FIELD_FILE_PATH);
 			hl_put16(field + 2, (unsigned int)(p - field - 4));
 			hl_put16(field + 4, count);
+			fields++;
 		} else
 			p = field;
-		hl_put16(buf + HL_HEADER, count ? 1 : 0);
-		status = hotline_send(ce, cd, buf, HL_TRAN_FILE_LIST,
-				      HL_LIST_ID,
+		hl_put16(buf + HL_HEADER, fields);
+		status = hotline_send(ce, cd, buf, tran, id,
 				      (int32)(p - buf) - HL_HEADER);
-	}
+	} else
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(status,
+							      CE_URL_S->address);
 	PR_Free(buf);
 	PR_Free(path);
 	return status;
@@ -330,24 +389,33 @@ static int hotline_entry(HotlineConData *cd, const unsigned char *p,
 	name = hotline_string(p + 20, name_len, FALSE);
 	if (!name)
 		return MK_OUT_OF_MEMORY;
-	if (folder) {
-		esc = NET_EscapeBytes((const char *)p + 20, name_len,
-				      URL_XALPHAS, NULL);
-		if (!esc)
-			status = MK_OUT_OF_MEMORY;
-		if (status >= 0)
-			status = hotline_puts(cd, "<A HREF=\"hotline://");
-		if (status >= 0)
-			status = hotline_puts_html(cd, cd->hostport);
-		if (status >= 0)
-			status = hotline_puts_html(cd, cd->path);
-		if (status >= 0)
-			status = hotline_puts(cd, esc);
-		if (status >= 0)
-			status = hotline_puts(cd, "/\">");
+	esc = NET_EscapeBytes((const char *)p + 20, name_len, URL_XALPHAS,
+			      NULL);
+	if (!esc)
+		status = MK_OUT_OF_MEMORY;
+	if (status >= 0)
+		status = hotline_puts(cd, "<IMG ALIGN=absbottom BORDER=0 "
+					  "SRC=\"");
+	if (status >= 0)
+		status = hotline_puts(cd, hotline_icon(p));
+	if (status >= 0)
+		status = hotline_puts(cd, "\"> <A HREF=\"hotline://");
+	if (status >= 0)
+		status = hotline_puts_html(cd, cd->hostport);
+	if (status >= 0)
+		status = hotline_puts_html(cd, cd->path);
+	if (status >= 0)
+		status = hotline_puts(cd, esc);
+	if (status >= 0)
+		status = hotline_puts(cd, folder ? "/\">" : "\">");
+	if (status >= 0)
+		status = hotline_puts_html(cd, name);
+	if (status >= 0)
+		status = hotline_puts(cd, "</A>");
+	if (folder)
 		PR_snprintf(note, sizeof note, "  (%lu item%s)\n",
 			    (unsigned long)size, size == 1 ? "" : "s");
-	} else if (size < 1024)
+	else if (size < 1024)
 		PR_snprintf(note, sizeof note, "  %lu byte%s\n",
 			    (unsigned long)size, size == 1 ? "" : "s");
 	else if (size < 1024L * 1024)
@@ -357,17 +425,6 @@ static int hotline_entry(HotlineConData *cd, const unsigned char *p,
 		PR_snprintf(note, sizeof note, "  %lu.%luMB\n",
 			    (unsigned long)(size >> 20),
 			    (unsigned long)(((size & 0xfffff) * 10) >> 20));
-	if (status >= 0)
-		status = hotline_puts(cd, "<IMG ALIGN=absbottom BORDER=0 "
-					  "SRC=\"");
-	if (status >= 0)
-		status = hotline_puts(cd, hotline_icon(p));
-	if (status >= 0)
-		status = hotline_puts(cd, "\"> ");
-	if (status >= 0)
-		status = hotline_puts_html(cd, name);
-	if (status >= 0 && folder)
-		status = hotline_puts(cd, "</A>");
 	if (status >= 0)
 		status = hotline_puts(cd, note);
 	PR_FREEIF(esc);
@@ -482,6 +539,52 @@ static int hotline_fail(ActiveEntry *ce, const char *what, const char *why)
 	return MK_TCP_READ_ERROR;
 }
 
+/* The reply to a download: connect to the next port up and give its
+ * reference number. */
+static int hotline_start_transfer(ActiveEntry *ce, HotlineConData *cd,
+				  const unsigned char *p,
+				  const unsigned char *end)
+{
+	const unsigned char *data;
+	unsigned int type, waiting = 0;
+	int32 len;
+	Bool found = FALSE;
+	char *host, *colon, *at;
+	long port = HOTLINE_PORT;
+
+	while ((data = hotline_field(&p, end, &type, &len)) != NULL)
+		if (type == HL_FIELD_REFNUM && len == 4) {
+			cd->refnum = hl_get32(data);
+			found = TRUE;
+		} else if (type == HL_FIELD_WAITING && len == 2)
+			waiting = hl_get16(data);
+	if (!found)
+		return hotline_fail(ce,
+			"The Hotline server's reply is too big or garbled.",
+			NULL);
+	host = PL_strdup(cd->hostport);
+	if (!host)
+		return MK_OUT_OF_MEMORY;
+	at = PL_strrchr(host, '@');
+	colon = PL_strchr(at ? at : host, ':');
+	if (colon) {
+		*colon = '\0';
+		port = atol(colon + 1);
+	}
+	cd->xfer_url = PR_smprintf("hotline://%s:%ld/", host, port + 1);
+	PR_Free(host);
+	if (!cd->xfer_url)
+		return MK_OUT_OF_MEMORY;
+	if (waiting)
+		NET_Progress(CE_WINDOW_ID,
+			     "Waiting in the Hotline server's queue...");
+	/* From here the login's connection is only drained, not waited on. */
+	NET_ClearReadSelect(CE_WINDOW_ID, cd->sock);
+	cd->next_state = HOTLINE_START_CONNECT;
+	cd->pause_for_read = FALSE;
+	return 0;
+}
+
 /* One whole transaction from the server: size bytes of fields follow hdr. */
 static int hotline_transaction(ActiveEntry *ce, HotlineConData *cd,
 			       const unsigned char *hdr, int32 size)
@@ -495,7 +598,7 @@ static int hotline_transaction(ActiveEntry *ce, HotlineConData *cd,
 	unsigned int type;
 	int32 len;
 
-	if (reply && (id == HL_LOGIN_ID || id == HL_LIST_ID) &&
+	if (reply && id >= HL_LOGIN_ID && id <= HL_DOWNLOAD_ID &&
 	    hl_get32(hdr + 8) != 0) {
 		char *why = NULL;
 		int status;
@@ -503,9 +606,26 @@ static int hotline_transaction(ActiveEntry *ce, HotlineConData *cd,
 		while ((data = hotline_field(&q, end, &type, &len)) != NULL)
 			if (type == HL_FIELD_ERROR && !why)
 				why = hotline_string(data, len, TRUE);
-		status = hotline_fail(ce, id == HL_LOGIN_ID
-			? "The Hotline server refused the guest login."
-			: "The Hotline server wouldn't list this folder.", why);
+		if (id == HL_DOWNLOAD_ID) {
+			/* It may be a folder typed without its "/". */
+			cd->refused = PR_smprintf("%s%s%s",
+				"The Hotline server wouldn't send this file.",
+				why ? "\n\n" : "", why ? why : "");
+			PR_FREEIF(why);
+			cd->is_file = FALSE;
+			StrAllocCat(cd->path, "/");
+			if (!cd->refused || !cd->path)
+				return MK_OUT_OF_MEMORY;
+			return hotline_request(ce, cd, HL_TRAN_FILE_LIST,
+					       HL_LIST_ID);
+		}
+		if (id == HL_LIST_ID && cd->refused)
+			status = hotline_fail(ce, cd->refused, NULL);
+		else
+			status = hotline_fail(ce, id == HL_LOGIN_ID
+				? "The Hotline server refused the guest login."
+				: "The Hotline server wouldn't list this folder.",
+				why);
 		PR_FREEIF(why);
 		return status;
 	}
@@ -514,10 +634,16 @@ static int hotline_transaction(ActiveEntry *ce, HotlineConData *cd,
 			if (type == HL_FIELD_SERVER_NAME && !cd->server_name)
 				cd->server_name = hotline_string(data, len,
 								 FALSE);
-		return hotline_request_list(ce, cd);
+		return cd->is_file
+			? hotline_request(ce, cd, HL_TRAN_DOWNLOAD,
+					  HL_DOWNLOAD_ID)
+			: hotline_request(ce, cd, HL_TRAN_FILE_LIST,
+					  HL_LIST_ID);
 	}
 	if (reply && id == HL_LIST_ID)
 		return hotline_page(ce, cd, p, end);
+	if (reply && id == HL_DOWNLOAD_ID)
+		return hotline_start_transfer(ce, cd, p, end);
 	if (!reply && tran == HL_TRAN_AGREEMENT && !cd->agreement) {
 		const unsigned char *text = NULL;
 		int32 text_len = 0;
@@ -577,16 +703,22 @@ static int hotline_parse(ActiveEntry *ce, HotlineConData *cd)
 	return status;
 }
 
+static void hotline_close_sock(ActiveEntry *ce, PRFileDesc **sock)
+{
+	if (!*sock)
+		return;
+	NET_ClearDNSSelect(CE_WINDOW_ID, *sock);
+	NET_ClearReadSelect(CE_WINDOW_ID, *sock);
+	NET_ClearConnectSelect(CE_WINDOW_ID, *sock);
+	PR_Close(*sock);
+	NET_TotalNumberOfOpenConnections--;
+	*sock = NULL;
+}
+
 static void hotline_close(ActiveEntry *ce, HotlineConData *cd)
 {
-	if (!cd->sock)
-		return;
-	NET_ClearDNSSelect(CE_WINDOW_ID, cd->sock);
-	NET_ClearReadSelect(CE_WINDOW_ID, cd->sock);
-	NET_ClearConnectSelect(CE_WINDOW_ID, cd->sock);
-	PR_Close(cd->sock);
-	NET_TotalNumberOfOpenConnections--;
-	cd->sock = NULL;
+	hotline_close_sock(ce, &cd->xsock);
+	hotline_close_sock(ce, &cd->sock);
 	ce->socket = NULL;
 	ce->con_sock = NULL;
 }
@@ -656,6 +788,225 @@ static int hotline_read(ActiveEntry *ce, HotlineConData *cd)
 	return hotline_parse(ce, cd);
 }
 
+/* The information fork: platform, type, creator, flags, the Finder's flags
+ * at 16, and the name's length at 70. */
+static int hotline_info(ActiveEntry *ce, HotlineConData *cd,
+			const unsigned char *p, int32 len)
+{
+	char type[5], creator[5];
+	int32 name_len = hl_get16(p + 70), i;
+	char *name, *utf8;
+
+	memcpy(type, p + 4, 4);
+	memcpy(creator, p + 8, 4);
+	type[4] = creator[4] = '\0';
+	cd->finder_flags = hl_get16(p + 18);
+	if (PL_strlen(type) == 4)
+		StrAllocCopy(CE_URL_S->x_mac_type, type);
+	if (PL_strlen(creator) == 4)
+		StrAllocCopy(CE_URL_S->x_mac_creator, creator);
+	if (name_len > len - 72)
+		name_len = len - 72;
+	name = hotline_string(p + 72, name_len, FALSE);
+	if (!name)
+		return MK_OUT_OF_MEMORY;
+	/* The Save dialog's name is wanted in UTF-8. */
+	for (i = 0; i < name_len && !(name[i] & 0x80); i++)
+		;
+	utf8 = i < name_len ? (char *)INTL_ConvertLineWithoutAutoDetect(
+		CS_MAC_ROMAN, CS_UTF8, (unsigned char *)name,
+		(uint32)name_len) : NULL;
+	PR_FREEIF(CE_URL_S->content_name);
+	CE_URL_S->content_name = PL_strdup(utf8 ? utf8 : name);
+	if (utf8 && utf8 != name)
+		PR_Free(utf8);
+	PR_Free(name);
+	return 0;
+}
+
+/* The stream for the data fork, typed by the name's extension or else by
+ * the Mac type, so that pictures and text show in the window and everything
+ * else is saved. */
+static int hotline_start_stream(ActiveEntry *ce, HotlineConData *cd)
+{
+	const char *mac = CE_URL_S->x_mac_type ? CE_URL_S->x_mac_type : "";
+	const char *name = CE_URL_S->content_name;
+	const char *type = APPLICATION_OCTET_STREAM;
+	NET_cinfo *ci = NET_cinfo_find_type((char *)name);
+
+	if (ci && !ci->is_default && ci->type)
+		type = ci->type;
+	else if (!PL_strcmp(mac, "TEXT") && !PL_strchr(name, '.'))
+		type = TEXT_PLAIN;	/* a "Read Me"; not a BinHex file */
+	else if (!PL_strcmp(mac, "GIFf"))
+		type = IMAGE_GIF;
+	else if (!PL_strcmp(mac, "JPEG"))
+		type = IMAGE_JPG;
+	else if (!PL_strcmp(mac, "PNGf"))
+		type = IMAGE_PNG;
+	StrAllocCopy(CE_URL_S->content_type, type);
+	if (!PL_strcmp(type, TEXT_PLAIN))
+		StrAllocCopy(CE_URL_S->charset, "x-mac-roman");
+	CE_URL_S->content_length = (int32)cd->left;
+	/* A cached copy would have lost the Mac parts. */
+	CE_URL_S->dont_cache = TRUE;
+	ce->bytes_received = 0;
+	cd->stream = NET_StreamBuilder(ce->format_out, CE_URL_S, CE_WINDOW_ID);
+	if (!cd->stream) {
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_UNABLE_TO_CONVERT);
+		return MK_UNABLE_TO_CONVERT;
+	}
+	FE_GraphProgressInit(CE_WINDOW_ID, CE_URL_S, CE_URL_S->content_length);
+	cd->graph = TRUE;
+	return 0;
+}
+
+/* Starts again from the login, to list what was taken for a file. */
+static int hotline_as_folder(ActiveEntry *ce, HotlineConData *cd)
+{
+	hotline_close(ce, cd);
+	PR_FREEIF(cd->xfer_url);
+	cd->xfer_url = NULL;
+	cd->is_file = FALSE;
+	cd->greeted = FALSE;
+	cd->in_len = 0;
+	cd->retries = 0;
+	cd->next_state = HOTLINE_START_CONNECT;
+	cd->pause_for_read = FALSE;
+	StrAllocCat(cd->path, "/");
+	return cd->path ? 0 : MK_OUT_OF_MEMORY;
+}
+
+/* Uses up what it can of the file in cd->in. */
+static int hotline_parse_file(ActiveEntry *ce, HotlineConData *cd)
+{
+	int32 used = 0;
+	int status = 0;
+
+	while (status >= 0 && cd->next_state == HOTLINE_XFER_READ) {
+		const unsigned char *p = cd->in + used;
+		int32 avail = cd->in_len - used;
+		int32 n = (uint32)avail < cd->left ? avail : (int32)cd->left;
+
+		switch (cd->stage) {
+		case XFER_HEADER:
+			if (avail < 24)
+				goto out;
+			if (PL_strncmp((const char *)p, "FILP", 4))
+				goto garbled;
+			cd->forks = hl_get16(p + 22);
+			used += 24;
+			cd->stage = XFER_INFO_HEADER;
+			break;
+		case XFER_INFO_HEADER:
+			if (avail < 16)
+				goto out;
+			cd->left = hl_get32(p + 12);
+			if (PL_strncmp((const char *)p, "INFO", 4) ||
+			    cd->left < 72 || cd->left > HL_MAX_INFO)
+				goto garbled;
+			used += 16;
+			cd->stage = XFER_INFO;
+			break;
+		case XFER_INFO:
+			if ((uint32)avail < cd->left)
+				goto out;
+			/* Some servers (Mobius) "send" a folder typed without
+			 * its "/" rather than refusing. */
+			if (!PL_strncmp((const char *)p + 4, "fldr", 4))
+				return hotline_as_folder(ce, cd);
+			status = hotline_info(ce, cd, p, (int32)cd->left);
+			used += (int32)cd->left;
+			cd->stage = XFER_DATA_HEADER;
+			break;
+		case XFER_DATA_HEADER:
+		case XFER_RSRC_HEADER:
+			if (avail < 16)
+				goto out;
+			/* No server compresses. */
+			if (PL_strncmp((const char *)p,
+				       cd->stage == XFER_DATA_HEADER ? "DATA"
+								     : "MACR",
+				       4) || hl_get32(p + 4) != 0)
+				goto garbled;
+			cd->left = hl_get32(p + 12);
+			used += 16;
+			if (cd->stage == XFER_DATA_HEADER) {
+				status = hotline_start_stream(ce, cd);
+				cd->stage = XFER_DATA;
+			} else
+				cd->stage = XFER_RSRC;
+			break;
+		case XFER_DATA:
+		case XFER_RSRC:
+			if (cd->left && !n)
+				goto out;
+			if (n && cd->stage == XFER_DATA) {
+				status = (*cd->stream->put_block)(cd->stream,
+						(const char *)p, n);
+				ce->bytes_received += n;
+				FE_GraphProgress(CE_WINDOW_ID, CE_URL_S,
+						 ce->bytes_received, n,
+						 CE_URL_S->content_length);
+			} else if (n)
+				status = FE_SaveResourceFork(CE_WINDOW_ID,
+						(const char *)p, n);
+			used += n;
+			cd->left -= n;
+			if (status < 0 || cd->left)
+				break;
+			if (cd->stage == XFER_DATA && cd->forks > 2)
+				cd->stage = XFER_RSRC_HEADER;
+			else {
+				cd->next_state = HOTLINE_DONE;
+				cd->pause_for_read = FALSE;
+			}
+			break;
+		}
+	}
+out:
+	cd->in_len -= used;
+	memmove(cd->in, cd->in + used, cd->in_len);
+	return status;
+garbled:
+	return hotline_fail(ce, "The Hotline server's file is garbled.", NULL);
+}
+
+static int hotline_read_file(ActiveEntry *ce, HotlineConData *cd)
+{
+	int32 n;
+
+	cd->pause_for_read = TRUE;
+	/* The login's connection must stay open; drop whatever it brings, so
+	 * that the server is never left waiting to send. */
+	while (PR_Read(cd->sock, NET_Socket_Buffer,
+		       NET_Socket_Buffer_Size) > 0)
+		;
+	n = PR_Read(cd->xsock, NET_Socket_Buffer, NET_Socket_Buffer_Size);
+	if (n < 0 && PR_GetError() == PR_WOULD_BLOCK_ERROR)
+		return 0;
+	if (n <= 0) {
+		cd->pause_for_read = FALSE;
+		/* Mobius gives a missing file headers, then nothing. */
+		return hotline_fail(ce, cd->stream && CE_URL_S->content_length
+				? "The Hotline download was cut short."
+				: "The Hotline server couldn't send this file.",
+				    NULL);
+	}
+	if (cd->in_len + n > cd->in_size) {
+		int32 size = cd->in_len + n + 4096;
+		unsigned char *p = (unsigned char *)PR_Realloc(cd->in, size);
+
+		if (!p)
+			return MK_OUT_OF_MEMORY;
+		cd->in = p;
+		cd->in_size = size;
+	}
+	memcpy(cd->in + cd->in_len, NET_Socket_Buffer, n);
+	cd->in_len += n;
+	return hotline_parse_file(ce, cd);
+}
+
 static int32 net_HotlineLoad(ActiveEntry *ce)
 {
 	HotlineConData *cd = PR_NEWZAP(HotlineConData);
@@ -666,11 +1017,13 @@ static int32 net_HotlineLoad(ActiveEntry *ce)
 		cd->path = NET_ParseURL(CE_URL_S->address, GET_PATH_PART);
 	}
 	if (cd && cd->path) {
-		/* Make it "/" or "/.../". */
 		int32 len = PL_strlen(cd->path);
 
-		if (!len || cd->path[len - 1] != '/')
-			StrAllocCat(cd->path, "/");
+		/* "" is the top folder; otherwise no last "/" means a file. */
+		if (!len)
+			StrAllocCopy(cd->path, "/");
+		else
+			cd->is_file = cd->path[len - 1] != '/';
 	}
 	if (!cd || !cd->hostport || !cd->path) {
 		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_OUT_OF_MEMORY);
@@ -689,15 +1042,17 @@ static int32 net_HotlineLoad(ActiveEntry *ce)
 
 static int hotline_start_connect(ActiveEntry *ce, HotlineConData *cd)
 {
-	int status = NET_BeginConnect(CE_URL_S->address,
+	PRFileDesc **sock = cd->xfer_url ? &cd->xsock : &cd->sock;
+	int status = NET_BeginConnect(cd->xfer_url ? cd->xfer_url
+						   : CE_URL_S->address,
 				      CE_URL_S->IPAddressString, "Hotline",
-				      HOTLINE_PORT, &cd->sock, FALSE,
+				      HOTLINE_PORT, sock, FALSE,
 				      &cd->tcp_con_data, CE_WINDOW_ID,
 				      &CE_URL_S->error_msg, ce->socks_host,
 				      ce->socks_port);
 
-	ce->socket = cd->sock;
-	if (cd->sock)
+	ce->socket = *sock;
+	if (*sock)
 		NET_TotalNumberOfOpenConnections++;
 	if (status < 0) {
 		cd->next_state = HOTLINE_ERROR_DONE;
@@ -705,11 +1060,11 @@ static int hotline_start_connect(ActiveEntry *ce, HotlineConData *cd)
 	}
 	if (status == MK_CONNECTED) {
 		cd->next_state = HOTLINE_SEND_HELLO;
-		NET_SetReadSelect(CE_WINDOW_ID, cd->sock);
+		NET_SetReadSelect(CE_WINDOW_ID, *sock);
 	} else {
 		cd->next_state = HOTLINE_FINISH_CONNECT;
 		cd->pause_for_read = TRUE;
-		ce->con_sock = cd->sock;
+		ce->con_sock = *sock;
 		NET_SetConnectSelect(CE_WINDOW_ID, ce->con_sock);
 	}
 	return status;
@@ -717,8 +1072,10 @@ static int hotline_start_connect(ActiveEntry *ce, HotlineConData *cd)
 
 static int hotline_finish_connect(ActiveEntry *ce, HotlineConData *cd)
 {
-	int status = NET_FinishConnect(CE_URL_S->address, "Hotline",
-				       HOTLINE_PORT, &cd->sock,
+	PRFileDesc **sock = cd->xfer_url ? &cd->xsock : &cd->sock;
+	int status = NET_FinishConnect(cd->xfer_url ? cd->xfer_url
+						    : CE_URL_S->address,
+				       "Hotline", HOTLINE_PORT, sock,
 				       &cd->tcp_con_data, CE_WINDOW_ID,
 				       &CE_URL_S->error_msg);
 
@@ -731,17 +1088,41 @@ static int hotline_finish_connect(ActiveEntry *ce, HotlineConData *cd)
 	if (status == MK_CONNECTED) {
 		NET_ClearConnectSelect(CE_WINDOW_ID, ce->con_sock);
 		ce->con_sock = NULL;
-		ce->socket = cd->sock;
+		ce->socket = *sock;
 		cd->next_state = HOTLINE_SEND_HELLO;
-		NET_SetReadSelect(CE_WINDOW_ID, cd->sock);
+		NET_SetReadSelect(CE_WINDOW_ID, *sock);
 	} else {
-		if (ce->con_sock != cd->sock) {
+		if (ce->con_sock != *sock) {
 			NET_ClearConnectSelect(CE_WINDOW_ID, ce->con_sock);
-			ce->con_sock = cd->sock;
+			ce->con_sock = *sock;
 			NET_SetConnectSelect(CE_WINDOW_ID, ce->con_sock);
 		}
 		cd->pause_for_read = TRUE;
 	}
+	return status;
+}
+
+/* The first bytes of a connection: the login's hello, or "HTXF", the
+ * download's reference number and two zeroes. */
+static int hotline_hello(ActiveEntry *ce, HotlineConData *cd)
+{
+	unsigned char htxf[16];
+	int status;
+
+	cd->pause_for_read = TRUE;
+	if (cd->xfer_url) {
+		memset(htxf, 0, sizeof htxf);
+		memcpy(htxf, "HTXF", 4);
+		hl_put32(htxf + 4, cd->refnum);
+		cd->next_state = HOTLINE_XFER_READ;
+		cd->in_len = 0;
+		return hotline_write(ce, cd, htxf, sizeof htxf);
+	}
+	/* "TRTP" "HOTL", version 1, subversion 2 */
+	status = hotline_write(ce, cd, "TRTPHOTL\0\1\0\2", 12);
+	cd->next_state = HOTLINE_READ;
+	if (status < 0 && cd->retries < HL_RETRIES)
+		status = hotline_retry(ce, cd);
 	return status;
 }
 
@@ -767,19 +1148,23 @@ static int32 net_ProcessHotline(ActiveEntry *ce)
 			CE_STATUS = hotline_finish_connect(ce, cd);
 			break;
 		case HOTLINE_SEND_HELLO:
-			/* "TRTP" "HOTL", version 1, subversion 2 */
-			CE_STATUS = hotline_write(ce, cd,
-						  "TRTPHOTL\0\1\0\2", 12);
-			cd->next_state = HOTLINE_READ;
-			cd->pause_for_read = TRUE;
-			if (CE_STATUS < 0 && cd->retries < HL_RETRIES)
-				CE_STATUS = hotline_retry(ce, cd);
+			CE_STATUS = hotline_hello(ce, cd);
 			break;
 		case HOTLINE_READ:
 			CE_STATUS = hotline_read(ce, cd);
 			break;
+		case HOTLINE_XFER_READ:
+			CE_STATUS = hotline_read_file(ce, cd);
+			break;
 		case HOTLINE_DONE:
 			hotline_close(ce, cd);
+			if (cd->graph)
+				FE_GraphProgressDestroy(CE_WINDOW_ID, CE_URL_S,
+						CE_URL_S->content_length,
+						ce->bytes_received);
+			if (cd->graph)
+				FE_SetFinderFlags(CE_WINDOW_ID,
+						  (uint16)cd->finder_flags);
 			if (cd->stream)
 				(*cd->stream->complete)(cd->stream);
 			cd->next_state = HOTLINE_FREE;
@@ -788,11 +1173,17 @@ static int32 net_ProcessHotline(ActiveEntry *ce)
 		case HOTLINE_ERROR_DONE:
 			hotline_end_wait(ce);
 			hotline_close(ce, cd);
+			if (cd->graph)
+				FE_GraphProgressDestroy(CE_WINDOW_ID, CE_URL_S,
+						CE_URL_S->content_length,
+						ce->bytes_received);
 			if (cd->stream)
 				(*cd->stream->abort)(cd->stream, CE_STATUS);
 			cd->next_state = HOTLINE_FREE;
 			break;
 		case HOTLINE_FREE:
+			PR_FREEIF(cd->refused);
+			PR_FREEIF(cd->xfer_url);
 			PR_FREEIF(cd->stream);
 			PR_FREEIF(cd->hostport);
 			PR_FREEIF(cd->path);

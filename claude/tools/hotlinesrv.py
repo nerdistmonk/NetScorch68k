@@ -3,15 +3,18 @@
 
     hotlinesrv.py [PORT]
 
-Guest login and folder lists only, on 127.0.0.1:PORT (default 5500). The top
+Guest login, folder lists and downloads, on 127.0.0.1:PORT (default 5500),
+with file transfers on PORT+1. The top
 folder holds awkward names; "Empty" is empty, "Slow" arrives a few bytes at a
 time, "Locked" is refused with an error, "Huge" declares a reply too big to
-take, and "Gone" closes the connection. The very first connection is dropped
-before the greeting, as a busy server does.
+take, and "Gone" closes the connection. FILES lists what can be downloaded,
+in any folder: "Cut" stops halfway and "Garbled" isn't a file. The very first
+connection is dropped before the greeting, as a busy server does.
 """
 import socketserver
 import struct
 import sys
+import threading
 import time
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 5500
@@ -50,6 +53,49 @@ LISTS = {
     ("Empty",): [],
     ("Slow",): [entry("Eventually")],
 }
+
+
+def fork(name, data):
+    return name + struct.pack(">III", 0, 0, len(data)) + data
+
+
+def flat_file(name, ftype, creator, data, rsrc=None, flags=0):
+    name = name.encode("mac_roman")
+    info = (b"AMAC" + ftype + creator + bytes(4) + struct.pack(">I", flags) +
+            bytes(32) + bytes(16) + struct.pack(">HH", 0, len(name)) + name +
+            bytes(2))
+    forks = fork(b"INFO", info) + fork(b"DATA", data)
+    if rsrc is not None:
+        forks += fork(b"MACR", rsrc)
+    return (b"FILP" + struct.pack(">H", 1) + bytes(16) +
+            struct.pack(">H", 2 if rsrc is None else 3) + forks)
+
+
+FILES = {
+    "Read Me": flat_file("Read Me", b"TEXT", b"ttxt",
+                         b"Hello from the server.\rCaf\x8e.\r"),
+    "Picture": flat_file("Picture", b"JPEG", b"ogle",
+                         b"\xff\xd8\xff\xe0" + bytes(20000)),
+    "Caf\u00e9 Tool": flat_file("Caf\u00e9 Tool", b"APPL", b"Tool",
+                                b"data fork", rsrc=b"R" * 40000,
+                                flags=0x2401),
+    "Empty.sit": flat_file("Empty.sit", b"SIT!", b"SIT!", b""),
+    "Cut": flat_file("Cut", b"BINA", b"????", bytes(5000))[:3000],
+    # A folder asked for as a file, as Mobius answers.
+    "Slow": flat_file("Slow", b"fldr", b"n/a ", b""),
+    "Garbled": b"This is not a flattened file at all.",
+}
+
+
+def names(data):
+    """The names in a FilePath field."""
+    found, pos = [], 2
+    if data:
+        for _ in range(struct.unpack(">H", data[:2])[0]):
+            length = data[pos + 2]
+            found.append(data[pos + 3:pos + 3 + length].decode("mac_roman"))
+            pos += 3 + length
+    return tuple(found)
 
 
 class Handler(socketserver.BaseRequestHandler):
@@ -93,14 +139,10 @@ class Handler(socketserver.BaseRequestHandler):
             transaction(354, 1, [field(110, bytes(8))]) +
             transaction(109, 2, [field(101, b"Be nice.\rNo <spam> & such.")]))
         tran, tid, fields = self.request_in()
+        if tran == 202:
+            tran, tid, fields = self.download(tid, fields)
         assert tran == 200
-        path, data, pos = [], fields.get(202), 2
-        if data:
-            for _ in range(struct.unpack(">H", data[:2])[0]):
-                length = data[pos + 2]
-                path.append(data[pos + 3:pos + 3 + length].decode("mac_roman"))
-                pos += 3 + length
-        path = tuple(path)
+        path = names(fields.get(202))
         print(path, file=sys.stderr, flush=True)
         if path == ("Gone",):
             return
@@ -123,10 +165,45 @@ class Handler(socketserver.BaseRequestHandler):
             self.request.sendall(out)
 
 
+    def download(self, tid, fields):
+        """Sends a file's reference number and waits for the client to hang
+        up. A file that isn't there is refused, and the next request is
+        handed back."""
+        name = fields[201].decode("mac_roman")
+        print("get", names(fields.get(202)), name, file=sys.stderr, flush=True)
+        if name not in FILES:
+            self.request.sendall(transaction(
+                0, tid, [field(100, b"Cannot download file.")], reply=True,
+                error=1))
+            return self.request_in()
+        ref = struct.pack(">I", list(FILES).index(name) + 0x1000)
+        reply = [field(107, ref), field(108, bytes(4)), field(207, bytes(4))]
+        if name == "Picture":
+            reply.append(field(116, struct.pack(">H", 1)))
+        # The reply, and some chat for the client to ignore.
+        self.request.sendall(transaction(0, tid, reply, reply=True) +
+                             transaction(106, 3, [field(101, b"hi")]))
+        while self.request.recv(4096):
+            pass
+        raise EOFError
+
+
+class Transfer(Handler):
+    def serve(self):
+        magic, ref, size, rest = struct.unpack(">4sIII", self.read(16))
+        assert magic == b"HTXF" and size == 0 and rest == 0
+        data = list(FILES.values())[ref - 0x1000]
+        for i in range(0, len(data), 7000):
+            self.request.sendall(data[i:i + 7000])
+            time.sleep(0.01)
+
+
 class Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
     dropped = False
 
 
+transfers = Server(("127.0.0.1", PORT + 1), Transfer)
+threading.Thread(target=transfers.serve_forever, daemon=True).start()
 Server(("127.0.0.1", PORT), Handler).serve_forever()

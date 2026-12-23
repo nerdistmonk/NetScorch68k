@@ -183,6 +183,17 @@ static XP_Bool dl_ostype(const char *s, uint32 *t)
 	return TRUE;
 }
 
+void DL_ServerTypes(URL_Struct *url, uint32 *type, uint32 *creator)
+{
+	uint32 t;
+
+	/* "????" says the server doesn't know */
+	if (dl_ostype(url->x_mac_type, &t) && t != 0x3F3F3F3FUL)
+		*type = t;
+	if (dl_ostype(url->x_mac_creator, &t) && t != 0x3F3F3F3FUL)
+		*creator = t;
+}
+
 static char *dl_child_pref(const char *child, size_t len, const char *leaf)
 {
 	char *key = PR_smprintf("%.*s.%s", (int)len, child, leaf);

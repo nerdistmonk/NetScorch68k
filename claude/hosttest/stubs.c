@@ -677,6 +677,45 @@ void INTL_SetCSIWinCSID(INTL_CharSetInfo obj, int16 csid)
 	(void)csid;
 }
 
+/* Only MacRoman to UTF-8, and only the test server's e-acute. */
+unsigned char *INTL_ConvertLineWithoutAutoDetect(int16 from, int16 to,
+		unsigned char *in, uint32 len)
+{
+	unsigned char *out = malloc(2 * len + 1), *o = out;
+	uint32 i;
+
+	(void)from;
+	(void)to;
+	if (!out)
+		return NULL;
+	for (i = 0; i < len; i++)
+		if (in[i] == 0x8E) {
+			*o++ = 0xC3;
+			*o++ = 0xA9;
+		} else
+			*o++ = in[i];
+	*o = '\0';
+	return out;
+}
+
+static long rsrc_bytes;
+
+int FE_SaveResourceFork(MWContext *cx, const char *buf, int32 len)
+{
+	(void)cx;
+	(void)buf;
+	rsrc_bytes += len;
+	return 0;
+}
+
+void FE_SetFinderFlags(MWContext *cx, uint16 flags)
+{
+	(void)cx;
+	printf("finder: flags=%04x rsrc=%ld bytes\n", (unsigned)flags,
+	       rsrc_bytes);
+	rsrc_bytes = 0;
+}
+
 /* Every tag is unknown, so the source comes out uncoloured. */
 intn pa_tokenize_tag(char *str)
 {

@@ -259,6 +259,7 @@ static NET_StreamClass *save_converter(FO_Present_Types format_out,
 
 	if (name) {
 		DL_FileTypes(url, name, &type, &creator);
+		DL_ServerTypes(url, &type, &creator);
 		ostype_str(type, ts);
 		ostype_str(creator, cs);
 		printf("save: name=\"%s\"", name);

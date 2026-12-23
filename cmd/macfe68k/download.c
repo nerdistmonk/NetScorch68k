@@ -26,6 +26,7 @@
 #include "xp_thrmo.h"
 #include "dlname.h"
 #include "download.h"
+#include "mkhotline.h"
 
 extern MWContext *STUBFE_CreateMWContext(void);
 
@@ -39,6 +40,7 @@ typedef struct download {
 	ControlHandle cancel;
 	MWContext *cx;
 	short ref; /* the file's data fork; 0 once closed */
+	short rref; /* its resource fork, if one is being written */
 	FSSpec spec;
 	unsigned long total, got, start;
 	unsigned long drawn; /* TickCount of the last progress drawn */
@@ -242,6 +244,9 @@ static void close_file(download *d, int keep)
 		return;
 	FSClose(d->ref);
 	d->ref = 0;
+	if (d->rref)
+		FSClose(d->rref);
+	d->rref = 0;
 	d->saved = keep;
 	if (keep)
 		FlushVol(NULL, d->spec.vRefNum);
@@ -268,6 +273,45 @@ static void file_alert(const StringPtr name, const char *what, OSErr err)
 		sprintf(msg, "Couldn't %s \322%s\323 (error %d).", what, cname,
 			(int)err);
 	fe_note(msg);
+}
+
+int FE_SaveResourceFork(MWContext *cx, const char *buf, int32 len)
+{
+	download *d = find_by_context(cx);
+	long count = len;
+	OSErr err = noErr;
+
+	/* a picture or text shown in a window has nowhere to keep one */
+	if (!d || !d->ref)
+		return 0;
+	if (!d->rref) {
+		err = FSpOpenRF(&d->spec, fsRdWrPerm, &d->rref);
+		if (err != noErr)
+			d->rref = 0;
+	}
+	if (err == noErr)
+		err = FSWrite(d->rref, &count, buf);
+	if (err != noErr) {
+		d->alerted = 1;
+		close_file(d, 0);
+		file_alert(d->spec.name, "save", err);
+		return MK_FILE_WRITE_ERROR;
+	}
+	return 0;
+}
+
+void FE_SetFinderFlags(MWContext *cx, uint16 flags)
+{
+	download *d = find_by_context(cx);
+	FInfo info;
+
+	if (!d || !d->ref || FSpGetFInfo(&d->spec, &info) != noErr)
+		return;
+	/* The label, custom icon, stationery and bundle bits; the rest are
+	 * the Finder's own business on this disk. */
+	info.fdFlags = flags & (0x000E | kHasCustomIcon | kIsStationery |
+				kHasBundle);
+	FSpSetFInfo(&d->spec, &info);
 }
 
 /* Opening a downloaded file with its helper app (a load action of
@@ -643,7 +687,7 @@ NET_StreamClass *DL_NewStream(URL_Struct *url, MWContext *cx)
 	download *d;
 	char *utf8;
 	Str63 name;
-	uint32 type, creator;
+	uint32 type, creator, helper;
 	int32 action;
 	Point where;
 	OSErr err;
@@ -654,6 +698,8 @@ NET_StreamClass *DL_NewStream(URL_Struct *url, MWContext *cx)
 	if (!utf8)
 		return NULL;
 	action = DL_FileTypes(url, utf8, &type, &creator);
+	helper = creator;
+	DL_ServerTypes(url, &type, &creator);
 	suggest_name(url, utf8, name);
 	XP_FREE(utf8);
 
@@ -675,8 +721,8 @@ NET_StreamClass *DL_NewStream(URL_Struct *url, MWContext *cx)
 	if (!d)
 		return NULL;
 	d->spec = reply.sfFile;
-	if (action == DL_ACTION_OPEN && creator != 0x3F3F3F3FUL)
-		d->open_with = creator;
+	if (action == DL_ACTION_OPEN && helper != 0x3F3F3F3FUL)
+		d->open_with = helper;
 	/* Replacing: delete the old file, so the new one has none of its
 	 * resource fork or Finder information. */
 	if (reply.sfReplacing && (err = FSpDelete(&d->spec)) != noErr) {

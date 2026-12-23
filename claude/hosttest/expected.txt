@@ -201,11 +201,30 @@ alert: This Location (URL) is not recognized:   gopher://{G}/0/text%0D%0Ax  Chec
 url=gopher://{G}/0/text%0D%0Ax status=-209 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: Sorry, access to the port number given has been disabled for security reasons
 url=gopher://127.0.0.1:9/ status=-219 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
-url=hotline://{HL}/ status=1 http=0 type=text/html enc=- len=0 bytes=1340 sum=f13637fd
-url=hotline://{HL}/Software%20%26%20Games/ status=1 http=0 type=text/html enc=- len=0 bytes=391 sum=86e321be
-url=hotline://{HL}/A%2FB%20%3Ccaf%8E%3E%20%231%3F/ status=1 http=0 type=text/html enc=- len=0 bytes=245 sum=f0060677
+finder: flags=0000 rsrc=0 bytes
+url=hotline://{HL}/Read%20Me status=1 http=0 type=text/plain enc=- len=29 bytes=29 sum=4f8123cd name="Read Me"
+save: name="Picture" fit="Picture" type=JPEG creator=ogle
+finder: flags=0000 rsrc=0 bytes
+url=hotline://{HL}/Picture status=1 http=0 type=image/jpeg enc=- len=20004 bytes=20004 sum=d9ab6c85 name="Picture"
+save: name="Café Tool" fit="Café Tool" type=APPL creator=Tool
+finder: flags=2401 rsrc=40000 bytes
+url=hotline://{HL}/Software%20%26%20Games/Caf%8E%20Tool status=1 http=0 type=application/octet-stream enc=- len=9 bytes=9 sum=a03aeef3 name="Café Tool"
+save: name="Empty.sit" fit="Empty.sit" type=SIT! creator=SIT!
+finder: flags=0000 rsrc=0 bytes
+url=hotline://{HL}/Empty.sit status=1 http=0 type=application/x-stuffit enc=- len=0 bytes=0 sum=811c9dc5 name="Empty.sit"
+save: name="Cut" fit="Cut" type=BINA creator=????
+alert: The Hotline download was cut short.
+url=hotline://{HL}/Cut status=-252 http=0 type=application/octet-stream enc=- len=5000 bytes=2867 sum=85496ef7 name="Cut"
+alert: The Hotline server's file is garbled.
+url=hotline://{HL}/Garbled status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+alert: The Hotline server wouldn't send this file.  Cannot download file.
+url=hotline://{HL}/No%20Such status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=hotline://{HL}/Slow status=1 http=0 type=text/html enc=- len=0 bytes=269 sum=9c2a022f
+url=hotline://{HL}/ status=1 http=0 type=text/html enc=- len=0 bytes=1534 sum=7cde1838
+url=hotline://{HL}/Software%20%26%20Games/ status=1 http=0 type=text/html enc=- len=0 bytes=458 sum=96093e65
+url=hotline://{HL}/A%2FB%20%3Ccaf%8E%3E%20%231%3F/ status=1 http=0 type=text/html enc=- len=0 bytes=327 sum=67b68782
 url=hotline://{HL}/Empty status=1 http=0 type=text/html enc=- len=0 bytes=160 sum=242eb77b
-url=hotline://{HL}/Slow/ status=1 http=0 type=text/html enc=- len=0 bytes=214 sum=0abdc623
+url=hotline://{HL}/Slow/ status=1 http=0 type=text/html enc=- len=0 bytes=269 sum=9c2a022f
 alert: The Hotline server wouldn't list this folder.  Cannot get file list.
 url=hotline://{HL}/Locked/ status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: The Hotline server's reply is too big or garbled.
