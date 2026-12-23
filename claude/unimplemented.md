@@ -65,6 +65,13 @@ left out:
   NanoSVG (zlib licence; no text or animation) could rasterise linked
   files if that ever changes.
 
+- **WebP images** (RFC 9649): lossy WebP is VP8, likely two to three
+  times slower to decode than JPEG on a IIci, and libwebp would add
+  perhaps 150-250 KB of code. NetScorch doesn't ask for `image/webp`,
+  so sites that negotiate keep sending JPEG or PNG. If that ever
+  changes, use libwebp's incremental decoder (`WebPIDecoder`), from a
+  release with the CVE-2023-4863 fix.
+
 - **PNG images over 8000 pixels wide or tall**: libpng refuses them
   (`modules/libpng/ns68k.dfa`). One would take far more time, and at
   full size more memory, than a 68k Mac has to give.
