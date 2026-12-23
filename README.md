@@ -1,3 +1,4 @@
+![Alt text describing the image](pics/scorchbw.png)
 # NetScorch
 # Status: 94% Completed, 1.0 launched expected either Christmas Eve or Christmas Day.
 
