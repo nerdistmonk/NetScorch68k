@@ -6,7 +6,7 @@ and renders with QuickDraw. It is cross-compiled on Linux with the Retro68 GCC t
 
 The only graphical web browser on System 7 with working source code available
 
-![Alt text describing the image](css.png)
+![Alt text describing the image](pics/css.png)
 
 ## Supported Technologies
 
