@@ -66,7 +66,7 @@ static intn
 parsed(void *data_object, PA_Tag *tag, intn status)
 {
     char *wanted[] = { "href", "src", "name", "value", "style", "alt" };
-    char *found[6], **names, **values;
+    char *found[6] = { NULL }, **names, **values;
     int32 i, n;
 
     (void)data_object;
@@ -120,6 +120,10 @@ parse(const char *buf, long len, long step, int xhtml)
         /* netlib's buffer is only good for the length it gives */
         char *piece = malloc((size_t)n);
 
+        if (!piece) {
+            printf("out of memory\n");
+            exit(1);
+        }
         memcpy(piece, buf + off, (size_t)n);
         if (stream->put_block(stream, piece, (int32)n) < 0)
             off = len;

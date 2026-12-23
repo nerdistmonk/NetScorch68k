@@ -1943,10 +1943,14 @@ PA_FetchAllNameValues(PA_Tag *tag, char ***names, char ***values, uint16 win_csi
 			 * The last parameter should force no
 			 * partial amperstand escapes here.
 			 */
-			/* XP_STRDUP stops at a NUL, so vlen may be too long */
-			pa_ExpandEscapes(tmp_value, XP_STRLEN(tmp_value), &nlen,
-				TRUE, win_csid);
-			tmp_value[nlen] = '\0';
+			/* out of memory leaves the attribute without a value */
+			if (tmp_value != NULL)
+			{
+				/* XP_STRDUP stops at a NUL, so vlen may be too long */
+				pa_ExpandEscapes(tmp_value, XP_STRLEN(tmp_value),
+					&nlen, TRUE, win_csid);
+				tmp_value[nlen] = '\0';
+			}
 
 			/*
 			 * Stuff the value into the list, and restore
