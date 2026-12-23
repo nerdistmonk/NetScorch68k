@@ -302,8 +302,9 @@ lo_is_tidied_away(StyleStruct *style_struct)
 	return rv;
 }
 
-/* returns TRUE if the display: none property
- * is set, or Tidy Page hides the element
+/* Pages hide menus, dialogs and the like for scripts to reveal. We run no
+ * scripts, so nothing is hidden unless View > Tidy Page is on. Then this
+ * returns TRUE for display: none, or an element Tidy Page hides.
  */
 XP_Bool
 LO_CheckForContentHiding(lo_DocState *state)
@@ -312,7 +313,8 @@ LO_CheckForContentHiding(lo_DocState *state)
 	char *prop;
 	XP_Bool hide_content = FALSE;
 
-	if(!state || !state->top_state || !state->top_state->style_stack)
+	if(!LO_TidyPage || !state || !state->top_state
+	   || !state->top_state->style_stack)
 		return FALSE;
 
 	/* check the current stack to see if we are currently hiding text */
@@ -329,7 +331,7 @@ LO_CheckForContentHiding(lo_DocState *state)
 	
 			XP_FREE(prop);
 		}
-		if(LO_TidyPage && lo_is_tidied_away(style_struct))
+		if(lo_is_tidied_away(style_struct))
 			hide_content = TRUE;
 	}
 	

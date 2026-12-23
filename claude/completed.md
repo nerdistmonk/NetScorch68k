@@ -2460,13 +2460,18 @@ the plan, and open issues found along the way are listed in `plan.md`.
     and `charform1.html` `caf%E9+%93q%94+%97+EUR5+%26%23960%3B`; replayed
     Wikipedia, Macintosh Garden and Slashdot have no mojibake left
     (Wikipedia's Japanese and Russian names are `?`).
-- **View > Tidy Page** (December 2026), off by default. Ticked, it also
-  hides elements that are both `visibility: hidden` and
+- **View > Tidy Page** (December 2026), off by default. Unticked,
+  nothing on a page is hidden: without scripts, what a page hides can
+  never be revealed. So `display: none` (also TEMPLATE, SVG text and a
+  closed DIALOG) and NOEMBED content show. Ticked, those are hidden, as
+  are elements that are both `visibility: hidden` and
   `position: absolute` or `fixed` (closed menus, which would otherwise
-  sit in the page since there's no absolute positioning), and reloads.
-  Hidden menus can't be opened; untick it to get their links back.
-  Test page `hidden.html`. Also fixed: a list inside `display: none`
-  left the following text indented.
+  sit in the page since there's no absolute positioning), and the page
+  reloads. Test page `hidden.html`. Also fixed: a list inside
+  `display: none` left the following text indented. In seven live pages
+  recorded with netscorch-webtest, hiding by default had lost
+  Wikipedia's table of contents and python.org's submenus. Ticked,
+  SELECT and TEXTAREA under `display:none` are still not submitted.
 
 ## Milestone 4: Working without JavaScript
 

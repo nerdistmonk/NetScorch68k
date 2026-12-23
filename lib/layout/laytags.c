@@ -301,7 +301,7 @@ lo_FilterTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
      */
 	if (((tag->type == P_NOSCRIPT) && LM_CanDoJS(context)) ||
         ((tag->type == P_NOLAYER)) ||
-        ((tag->type == P_NOEMBED) && SUPPRESS_NOEMBED_CONTENTS))
+        ((tag->type == P_NOEMBED) && SUPPRESS_NOEMBED_CONTENTS && LO_TidyPage))
     {
 		if (!tag->is_end)
             top_state->ignore_tag_nest_level++;

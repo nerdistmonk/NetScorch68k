@@ -180,7 +180,7 @@ extern void LO_ClearEmbedBlock(MWContext *context, LO_EmbedStruct *embed);
 extern Bool LO_BlockedOnImage(MWContext *, LO_ImageStruct *image);
 extern void LO_CloseAllTags(MWContext *);
 extern void LO_DiscardDocument(MWContext *);
-/* View > Tidy Page: also hide invisible boxes that are positioned */
+/* View > Tidy Page: hide what the page hides (nothing is hidden otherwise) */
 extern XP_Bool LO_TidyPage;
 extern LO_FormSubmitData *LO_SubmitForm(MWContext *context,
 	LO_FormElementStruct *form_element);
