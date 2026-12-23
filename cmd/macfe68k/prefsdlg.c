@@ -41,9 +41,9 @@ enum { P_NAV, P_LOOK, P_IMAGES, P_COOKIES, P_CACHE, P_PROXY, P_HELPERS,
 enum { NAV_HOME = 2, NAV_BLANK, NAV_LOC = 5, NAV_CURRENT };
 enum { LOOK_PROP_FONT = 2, LOOK_PROP_SIZE, LOOK_FIXED_FONT = 5,
        LOOK_FIXED_SIZE, LOOK_COLOR /* 4 pairs: button, swatch */,
-       LOOK_MINE = LOOK_COLOR + 8, LOOK_UNDERLINE };
+       LOOK_MINE = LOOK_COLOR + 8, LOOK_UNDERLINE, LOOK_MY_FONTS };
 enum { IMG_AUTO = 1 };
-enum { CK_ALL = 1, CK_WARN = 4, CK_DELETE };
+enum { CK_ALL = 1, CK_WARN = 4, CK_DELETE, CK_NO_REFERER };
 enum { CA_MEM = 2, CA_MEM_CLEAR = 4, CA_DISK = 6, CA_DISK_CLEAR = 8,
        CA_SESSION = 10 };
 enum { PX_DIRECT = 1, PX_MANUAL, PX_HTTP = 4, PX_PORT = 6, PX_SSL = 8,
@@ -76,7 +76,8 @@ typedef struct {
 	XP_Bool use_doc_colors, underline;
 	XP_Bool autoload;
 	int32 cookie;
-	XP_Bool warn;
+	XP_Bool warn, send_referer;
+	int32 doc_fonts; /* 0: the page's fonts are ignored */
 	int32 mem_kb, disk_kb, check;
 	int32 proxy;
 	char http[256];
@@ -138,6 +139,8 @@ static void load_vals(prefs_vals *v)
 	PREF_GetBoolPref("general.always_load_images", &v->autoload);
 	PREF_GetIntPref("network.cookie.cookieBehavior", &v->cookie);
 	PREF_GetBoolPref("network.cookie.warnAboutCookies", &v->warn);
+	PREF_GetBoolPref("network.sendRefererHeader", &v->send_referer);
+	PREF_GetIntPref("browser.use_document_fonts", &v->doc_fonts);
 	PREF_GetIntPref("browser.cache.memory_cache_size", &v->mem_kb);
 	PREF_GetIntPref("browser.cache.disk_cache_size", &v->disk_kb);
 	PREF_GetIntPref("browser.cache.check_doc_frequency", &v->check);
@@ -176,6 +179,8 @@ static void save_vals(const prefs_vals *v, const prefs_vals *old)
 	SAVE_BOOL(autoload, "general.always_load_images");
 	SAVE_INT(cookie, "network.cookie.cookieBehavior");
 	SAVE_BOOL(warn, "network.cookie.warnAboutCookies");
+	SAVE_BOOL(send_referer, "network.sendRefererHeader");
+	SAVE_INT(doc_fonts, "browser.use_document_fonts");
 	SAVE_INT(mem_kb, "browser.cache.memory_cache_size");
 	SAVE_INT(disk_kb, "browser.cache.disk_cache_size");
 	SAVE_INT(check, "browser.cache.check_doc_frequency");
@@ -517,6 +522,7 @@ static void load_panel(DialogPtr d, int p)
 				      swatch_upp);
 		set_ctl(d, LOOK_MINE, !vals.use_doc_colors);
 		set_ctl(d, LOOK_UNDERLINE, vals.underline);
+		set_ctl(d, LOOK_MY_FONTS, !vals.doc_fonts);
 		break;
 	case P_IMAGES:
 		set_ctl(d, IMG_AUTO, vals.autoload);
@@ -524,6 +530,7 @@ static void load_panel(DialogPtr d, int p)
 	case P_COOKIES:
 		set_radio(d, CK_ALL, 3, (short)vals.cookie);
 		set_ctl(d, CK_WARN, vals.warn);
+		set_ctl(d, CK_NO_REFERER, !vals.send_referer);
 		break;
 	case P_CACHE:
 		set_num(d, CA_MEM, vals.mem_kb);
@@ -572,6 +579,10 @@ static void save_panel(DialogPtr d, int p)
 					     vals.fixed_size);
 		vals.use_doc_colors = !get_ctl(d, LOOK_MINE);
 		vals.underline = get_ctl(d, LOOK_UNDERLINE) != 0;
+		if (get_ctl(d, LOOK_MY_FONTS))
+			vals.doc_fonts = 0;
+		else if (!vals.doc_fonts)
+			vals.doc_fonts = 2;
 		break;
 	case P_IMAGES:
 		vals.autoload = get_ctl(d, IMG_AUTO) != 0;
@@ -581,6 +592,7 @@ static void save_panel(DialogPtr d, int p)
 		if (i >= 0)
 			vals.cookie = i;
 		vals.warn = get_ctl(d, CK_WARN) != 0;
+		vals.send_referer = !get_ctl(d, CK_NO_REFERER);
 		break;
 	case P_CACHE:
 		vals.mem_kb = get_num(d, CA_MEM, vals.mem_kb, 0x7FFFFF);
@@ -695,7 +707,7 @@ static void panel_hit(DialogPtr d, int p, short i)
 		}
 		break;
 	case P_LOOK:
-		if (i == LOOK_MINE || i == LOOK_UNDERLINE)
+		if (i == LOOK_MINE || i == LOOK_UNDERLINE || i == LOOK_MY_FONTS)
 			set_ctl(d, i, !get_ctl(d, i));
 		else if (i >= LOOK_COLOR && i < LOOK_MINE &&
 			 !((i - LOOK_COLOR) & 1))
@@ -708,7 +720,7 @@ static void panel_hit(DialogPtr d, int p, short i)
 	case P_COOKIES:
 		if (i >= CK_ALL && i < CK_WARN)
 			set_radio(d, CK_ALL, 3, (short)(i - CK_ALL));
-		else if (i == CK_WARN)
+		else if (i == CK_WARN || i == CK_NO_REFERER)
 			set_ctl(d, i, !get_ctl(d, i));
 		else if (i == CK_DELETE)
 			NET_DeleteAllCookies();
@@ -865,7 +877,8 @@ int PrefsDlg_Run(const char *current_url)
 		   vals.fixed_size != old.fixed_size ||
 		   memcmp(vals.color, old.color, sizeof vals.color) ||
 		   vals.use_doc_colors != old.use_doc_colors ||
-		   vals.underline != old.underline;
+		   vals.underline != old.underline ||
+		   vals.doc_fonts != old.doc_fonts;
 	if (relayout)
 		PrefsDlg_Apply();
 	return relayout;

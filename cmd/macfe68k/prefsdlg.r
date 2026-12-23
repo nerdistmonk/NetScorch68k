@@ -76,7 +76,9 @@ resource 'DITL' (142) {
 		{144, 360, 164, 400}, UserItem { disabled };
 		{178, 20, 196, 420}, CheckBox { enabled,
 			"Always use my colours, not the page\325s" };
-		{200, 20, 218, 420}, CheckBox { enabled, "Underline links" }
+		{222, 20, 240, 420}, CheckBox { enabled, "Underline links" };
+		{200, 20, 218, 420}, CheckBox { enabled,
+			"Always use my fonts, not the page\325s" }
 	}
 };
 
@@ -142,7 +144,9 @@ resource 'DITL' (144) {
 		{96, 20, 114, 420}, RadioButton { enabled, "Do not accept cookies" };
 		{126, 20, 144, 420}, CheckBox { enabled,
 			"Ask me before accepting a cookie" };
-		{158, 20, 178, 180}, Button { enabled, "Delete All Cookies" }
+		{158, 20, 178, 180}, Button { enabled, "Delete All Cookies" };
+		{198, 20, 216, 420}, CheckBox { enabled,
+			"Don\325t tell sites which page I came from" }
 	}
 };
 

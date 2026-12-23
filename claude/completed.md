@@ -3123,3 +3123,18 @@ fit is skipped. Also fixed: the assertion (now no crash or alert on a bad
 chunk), an HTTP error from the data read with the headers being ignored, and a
 one-byte over-read in `PL_strnchr`/`PL_strnrchr`.
 
+## Preferences: always use my fonts
+
+Appearance has "Always use my fonts, not the page's"
+(`browser.use_document_fonts` 0). Emulator-verified: applies on OK, survives a
+restart, and unticking brings the page's fonts back.
+
+## The Referer header, and its switch
+
+Links, forms and pictures send a Referer following the web's default,
+`strict-origin-when-cross-origin` (`net_referer_for` in `mkhttp.c`): the full
+page address within its own site, only the site's to others, nothing from
+https to http. Typed addresses and bookmarks send none. The Cookies panel has
+"Don't tell sites which page I came from" (`network.sendRefererHeader`).
+Emulator-verified against two local sites; the https case was not run.
+

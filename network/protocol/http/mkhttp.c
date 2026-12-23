@@ -297,6 +297,38 @@ NET_SetSendRefererHeader(Bool b)
 	sendRefererHeader=b;
 }
 
+/* The Referer to send from one page's address for a request to another, as
+ * the web's default policy (strict-origin-when-cross-origin) has it: the
+ * page's address within its own site, only the site's to others, and
+ * nothing when leaving https. NULL if nothing is to be sent. */
+PRIVATE char *
+net_referer_for(const char *from, const char *to)
+{
+	char *from_site, *to_site, *rv = NULL;
+
+	if (!from || (PL_strncasecmp(from, "http://", 7) &&
+		      PL_strncasecmp(from, "https://", 8)))
+		return NULL;
+	if (!PL_strncasecmp(from, "https:", 6) &&
+	    PL_strncasecmp(to, "https:", 6))
+		return NULL;
+	from_site = NET_ParseURL(from, GET_PROTOCOL_PART | GET_HOST_PART);
+	to_site = NET_ParseURL(to, GET_PROTOCOL_PART | GET_HOST_PART);
+	if (from_site && to_site) {
+		/* Either way without any user name, password or #fragment. */
+		if (!PL_strcasecmp(from_site, to_site))
+			rv = NET_ParseURL(from, GET_PROTOCOL_PART | GET_HOST_PART |
+					  GET_PATH_PART | GET_SEARCH_PART);
+		else {
+			StrAllocCopy(rv, from_site);
+			StrAllocCat(rv, "/");
+		}
+	}
+	PR_FREEIF(from_site);
+	PR_FREEIF(to_site);
+	return rv;
+}
+
 /* set the method that the user wishes to identify themselves
  * with.
  * Default is DoNotIdentify unless this is called at startup
@@ -1368,21 +1400,20 @@ net_build_http_request (URL_Struct * URL_s,
 			   settle some privacy/security issue */
 			if(sendRefererHeader)
 			{
-				int url_type = NET_URL_Type(URL_s->referer);
-				if(URL_s->referer 
-					&& url_type != MAILBOX_TYPE_URL
-					&& url_type != IMAP_TYPE_URL
-					&& url_type != FILE_TYPE_URL)
+				char *referer = net_referer_for(URL_s->referer,
+												URL_s->address);
+				if(referer)
 				  {
 					TRACEMSG(("Sending referer field"));
             		PL_strcpy(line_buffer, "Referer: ");
 					BlockAllocCat(*command, csize, line_buffer, PL_strlen(line_buffer));
 					csize += PL_strlen(line_buffer);
-					BlockAllocCat(*command,  csize, URL_s->referer,
-								  PL_strlen(URL_s->referer));
-					csize += PL_strlen(URL_s->referer);
+					BlockAllocCat(*command,  csize, referer,
+								  PL_strlen(referer));
+					csize += PL_strlen(referer);
 					BlockAllocCat(*command, csize, CRLF, 2);
 					csize += 2;
+					PR_Free(referer);
 				  }
 			}
 

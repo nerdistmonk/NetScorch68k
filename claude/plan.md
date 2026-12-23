@@ -144,8 +144,6 @@ NetScorch is a no-JavaScript browser, for good (`unimplemented.md`,
 - Hidden SELECT and TEXTAREA are left out of their forms.
 - Test Return in search.yahoo.com's search field (its only button is
   `type=button`).
-- Decide on the Referer header: links and forms send none, but the 1998
-  image code sets one (not checked at run time).
 
 **Exit test:** pages on the test list that offer a no-script version
 (Wikipedia, news sites) read properly, and `javascript:` links do

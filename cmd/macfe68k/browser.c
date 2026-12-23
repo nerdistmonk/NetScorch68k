@@ -1321,8 +1321,10 @@ static void load_url(URL_Struct *url)
 	NET_GetURL(url, FO_CACHE_AND_PRESENT, B->cx, url_exit);
 }
 
+/* from is the address of the page whose link or form is being followed,
+ * else NULL; mkhttp.c decides how much of it the site is told. */
 static void load(const char *addr, LO_FormSubmitData *sub,
-		 NET_ReloadMethod how)
+		 NET_ReloadMethod how, const char *from)
 {
 	URL_Struct *url;
 
@@ -1334,12 +1336,22 @@ static void load(const char *addr, LO_FormSubmitData *sub,
 		return;
 	if (sub)
 		NET_AddLOSubmitDataToURLStruct(sub, url);
+	if (from)
+		url->referer = XP_STRDUP(from);
 	load_url(url);
 }
 
 static void go(const char *addr, LO_FormSubmitData *sub)
 {
-	load(addr, sub, NET_DONT_RELOAD);
+	load(addr, sub, NET_DONT_RELOAD, NULL);
+}
+
+/* A link or form on the current page. */
+static void follow(const char *addr, LO_FormSubmitData *sub)
+{
+	History_entry *h = SHIST_GetCurrent(&B->cx->hist);
+
+	load(addr, sub, NET_DONT_RELOAD, h ? h->address : NULL);
 }
 
 /* Reloads the current page, keeping where it was scrolled to (and, when
@@ -2815,7 +2827,7 @@ static void submit(LO_FormSubmitData *sub)
 
 	PA_LOCK(action, char *, sub->action);
 	if (action)
-		go(action, sub);
+		follow(action, sub);
 	PA_UNLOCK(sub->action);
 	LO_FreeSubmitData(sub);
 }
@@ -2909,7 +2921,7 @@ static void content_click(EventRecord *ev)
 	}
 	link = qdfe_link_at(B->cx, pt);
 	if (link) {
-		go(link, NULL);
+		follow(link, NULL);
 		XP_FREE(link);
 	}
 }
@@ -2959,7 +2971,7 @@ static int ring_key(char c)
 	if (sub)
 		submit(sub);
 	if (link) {
-		go(link, NULL);
+		follow(link, NULL);
 		XP_FREE(link);
 	}
 	return 1;
