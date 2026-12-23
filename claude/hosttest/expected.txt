@@ -349,6 +349,23 @@ url=https://{S4}/long.html status=1 http=200 type=text/html enc=- len=0 bytes=28
 alert: This link has expired. Load the page again to see what's wrong with its certificate.
 url=about:tls-continue?none status=-485 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 url=https://{S3}/long.html status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=9a715913
+url=https://{S1}/long.html?fin status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
+url=hotline://localhost:5600/ status=1 http=0 type=text/html enc=- len=0 bytes=1534 sum=47ed8f2c secure
+url=hotline://localhost:5600/Software%20%26%20Games/ status=1 http=0 type=text/html enc=- len=0 bytes=458 sum=396f0bc3 secure
+finder: flags=0000 rsrc=0 bytes
+url=hotline://localhost:5600/Read%20Me status=1 http=0 type=text/plain enc=- len=29 bytes=29 sum=4f8123cd name="Read Me" secure
+save: name="Café Tool" fit="Café Tool" type=APPL creator=Tool
+finder: flags=2401 rsrc=40000 bytes
+url=hotline://localhost:5600/Software%20%26%20Games/Caf%8E%20Tool status=1 http=0 type=application/octet-stream enc=- len=9 bytes=9 sum=a03aeef3 name="Café Tool" secure
+save: name="Cut" fit="Cut" type=BINA creator=????
+alert: The Hotline download was cut short.
+url=hotline://localhost:5600/Cut status=-252 http=0 type=application/octet-stream enc=- len=5000 bytes=2867 sum=85496ef7 name="Cut" secure
+url=hotline://bob:secret@localhost:5600/ status=1 http=0 type=text/html enc=- len=0 bytes=1578 sum=c859f497 secure
+url=hotline://127.0.0.1:5600/ status=-480 http=0 type=text/html enc=- len=0 bytes=809 sum=008b79ee
+url=hotline://127.0.0.1:5600/ status=1 http=0 type=text/html enc=- len=0 bytes=1534 sum=6470c338
+save: name="Picture" fit="Picture" type=JPEG creator=ogle
+finder: flags=0000 rsrc=0 bytes
+url=hotline://127.0.0.1:5600/Picture status=1 http=0 type=image/jpeg enc=- len=20004 bytes=20004 sum=d9ab6c85 name="Picture"
 url=https://{S2}/cookies?set status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=b4ae785b secure
 url=https://{S2}/long.html?enc=gzip status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89 secure
 url=https://{S2}/cookies status=1 http=200 type=text/html enc=- len=47 bytes=47 sum=d4dd1db3 secure

@@ -35,10 +35,6 @@ extern int MK_MALFORMED_URL_ERROR;
 extern int MK_TCP_READ_ERROR;
 extern int MK_TCP_WRITE_ERROR;
 extern int MK_ZERO_LENGTH_FILE;
-extern int MK_TLS_CERT_UNTRUSTED;
-extern int MK_TLS_CERT_WRONG_NAME;
-extern int MK_TLS_CERT_EXPIRED;
-extern int MK_TLS_CERT_BAD;
 
 #define GOPHER_PORT 70
 /* Longest line kept from a menu or text item; the rest of a longer line is
@@ -360,41 +356,6 @@ static int gopher_start_tls(ActiveEntry *ce, GopherConData *cd)
 	return status;
 }
 
-/* As for https:, a document whose server's certificate failed its check is
- * replaced by a page saying so. FALSE if that page wasn't shown. */
-static Bool gopher_tls_error_page(ActiveEntry *ce, GopherConData *cd,
-				  int status)
-{
-	NET_StreamClass *stream;
-	char *page;
-	int rv;
-
-	if ((status != MK_TLS_CERT_UNTRUSTED &&
-	     status != MK_TLS_CERT_WRONG_NAME &&
-	     status != MK_TLS_CERT_EXPIRED && status != MK_TLS_CERT_BAD) ||
-	    CLEAR_CACHE_BIT(ce->format_out) != FO_PRESENT)
-		return FALSE;
-	page = NET_TLSErrorPage(cd->sock, status, cd->hostport,
-				CE_URL_S->address);
-	if (!page)
-		return FALSE;
-	StrAllocCopy(CE_URL_S->content_type, TEXT_HTML);
-	ce->format_out = CLEAR_CACHE_BIT(ce->format_out);
-	stream = NET_StreamBuilder(ce->format_out, CE_URL_S, CE_WINDOW_ID);
-	if (!stream) {
-		PR_Free(page);
-		return FALSE;
-	}
-	rv = (*stream->put_block)(stream, page, (int32)PL_strlen(page));
-	if (rv < 0)
-		(*stream->abort)(stream, rv);
-	else
-		(*stream->complete)(stream);
-	PR_Free(stream);
-	PR_Free(page);
-	return TRUE;
-}
-
 static int gopher_tls_handshake(ActiveEntry *ce, GopherConData *cd)
 {
 	int status = NET_TLSHandshake(cd->sock);
@@ -410,7 +371,7 @@ static int gopher_tls_handshake(ActiveEntry *ce, GopherConData *cd)
 		cd->next_state = GOPHER_SEND_REQUEST;
 		return 0;
 	}
-	if (!gopher_tls_error_page(ce, cd, status))
+	if (!NET_TLSShowErrorPage(ce, cd->sock, status, cd->hostport))
 		CE_URL_S->error_msg = NET_ExplainErrorDetails(
 			status, cd->hostport, NET_TLSError(cd->sock));
 	return status;

@@ -11,10 +11,15 @@
 #include "prprf.h"
 #include "net.h"
 #include "netutils.h"
+#include "mkgeturl.h"
+#include "mkstream.h"
 #include "xpgetstr.h"
 #include "tlsio.h"
 
+extern int MK_TLS_CERT_UNTRUSTED;
+extern int MK_TLS_CERT_WRONG_NAME;
 extern int MK_TLS_CERT_EXPIRED;
+extern int MK_TLS_CERT_BAD;
 extern int XP_TLS_PAGE_TITLE;
 extern int XP_TLS_PAGE_RISK;
 extern int XP_TLS_PAGE_CONTINUE;
@@ -120,4 +125,37 @@ NET_TLSErrorPage(PRFileDesc *sock, int code, const char *host,
 	PR_FREEIF(choice);
 	PR_FREEIF(token);
 	return page;
+}
+
+XP_Bool
+NET_TLSShowErrorPage(ActiveEntry *ce, PRFileDesc *sock, int status,
+		     const char *host)
+{
+	NET_StreamClass *stream;
+	char *page;
+	int rv;
+
+	if ((status != MK_TLS_CERT_UNTRUSTED &&
+	     status != MK_TLS_CERT_WRONG_NAME &&
+	     status != MK_TLS_CERT_EXPIRED && status != MK_TLS_CERT_BAD) ||
+	    CLEAR_CACHE_BIT(ce->format_out) != FO_PRESENT)
+		return FALSE;
+	page = NET_TLSErrorPage(sock, status, host, ce->URL_s->address);
+	if (!page)
+		return FALSE;
+	StrAllocCopy(ce->URL_s->content_type, TEXT_HTML);
+	ce->format_out = CLEAR_CACHE_BIT(ce->format_out);
+	stream = NET_StreamBuilder(ce->format_out, ce->URL_s, ce->window_id);
+	if (!stream) {
+		PR_Free(page);
+		return FALSE;
+	}
+	rv = (*stream->put_block)(stream, page, (int32)PL_strlen(page));
+	if (rv < 0)
+		(*stream->abort)(stream, rv);
+	else
+		(*stream->complete)(stream);
+	PR_Free(stream);
+	PR_Free(page);
+	return TRUE;
 }

@@ -84,6 +84,14 @@ extern int NET_TLSAddTrusted(const unsigned char *data, size_t len);
 extern char *NET_TLSErrorPage(PRFileDesc *sock, int code, const char *host,
 			      const char *url);
 
+/* For the protocols netlib loads besides https: if status is a failed
+ * certificate check and ce is loading a document, shows that page in its
+ * place. FALSE if it wasn't shown (tlspage.c). */
+struct _ActiveEntry;
+extern XP_Bool NET_TLSShowErrorPage(struct _ActiveEntry *ce,
+				    PRFileDesc *sock, int status,
+				    const char *host);
+
 /* From the front end: the time now in UTC, as seconds since 1970. */
 extern time_t FE_UTCTime(void);
 

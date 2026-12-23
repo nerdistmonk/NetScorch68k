@@ -11,7 +11,7 @@
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
 # on PORT (default 8011); Python's http.server, which sends Last-Modified
 # (modsrv doesn't, so netlib never uses the cache for its pages), on PORT+1;
-# gophersrv on PORT+2 and ftpsrv on PORT+3; hotlinesrv on PORT+10 to PORT+13 (and its trackers on 5498); modsrv's TLS listeners on
+# gophersrv on PORT+2 and ftpsrv on PORT+3; hotlinesrv on PORT+10 to PORT+13 (its trackers on 5498, TLS on 5600 and 5601); modsrv's TLS listeners on
 # PORT+4 to PORT+7 and gophers on PORT+8 and PORT+9, with certificates mkcerts.sh makes for the run.
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
@@ -104,7 +104,7 @@ SRV5=$!
 python3 "$S/claude/tools/gophersrv.py" "$GTLS2" "$S/claude/testpages" localhost "$C/self.pem" \
 	2>"$T/gophers2.log" >&2 &
 SRV6=$!
-python3 "$S/claude/tools/hotlinesrv.py" "$HLPORT" 2>"$T/hotline.log" >&2 &
+python3 "$S/claude/tools/hotlinesrv.py" "$HLPORT" "$C/rsa.pem" 2>"$T/hotline.log" >&2 &
 SRV7=$!
 trap 'kill $SRV $SRV2 $SRV3 $SRV4 $SRV5 $SRV6 $SRV7 2>/dev/null; rm -rf "$T"' EXIT
 for p in $PORT $PORT2 $PORT3 $PORT4 $TLS1 $TLS2 $TLS3 $TLS4 $GTLS1 $GTLS2 $HLPORT $HMPORT 5498; do

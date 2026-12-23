@@ -78,9 +78,6 @@ as Mozilla adds and removes roots, and refresh
   the front end has no child windows (`FE_MakeGridWindow` is a stub).
 - Bookmarks: an editor window to rename and reorder, then folders (after
   1.0).
-- Hotline: optional TLS (Mobius, ports 5600/5601) through BearSSL.
-  Written from the protocol description (no GPL code); test against a
-  local Mobius server.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.

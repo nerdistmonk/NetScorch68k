@@ -11,6 +11,9 @@
  * hotline://host:5498/ is a tracker: its list of servers is shown as a page
  * of links to them.
  *
+ * hotline://host:5600/ (Mobius's TLS port) is the same over TLS, file
+ * transfers included.
+ *
  * Without the last "/" the URL is a file. Its reply gives a reference
  * number, which is sent on a second connection, to the next port up, while
  * the first one stays open. That brings "FILP", then the file in forks: an
@@ -36,6 +39,8 @@
 #include "merrors.h"
 #include "libi18n.h"
 #include "mkhotline.h"
+#include "ssl.h"
+#include "tlsio.h"
 
 extern int MK_OUT_OF_MEMORY;
 extern int MK_MALFORMED_URL_ERROR;
@@ -44,6 +49,7 @@ extern int MK_TCP_WRITE_ERROR;
 
 #define HOTLINE_PORT 5500
 #define HL_TRACKER_PORT 5498	/* a URL on it is a tracker's list */
+#define HL_TLS_PORT 5600	/* a URL on it is over TLS */
 #define HL_MAX_SERVERS 2000	/* of a tracker's list that are shown */
 
 #define HL_TRAN_LOGIN		107
@@ -86,6 +92,8 @@ typedef enum {
 	HOTLINE_WAIT,
 	HOTLINE_START_CONNECT,
 	HOTLINE_FINISH_CONNECT,
+	HOTLINE_START_TLS,
+	HOTLINE_TLS_HANDSHAKE,
 	HOTLINE_SEND_HELLO,
 	HOTLINE_READ,
 	HOTLINE_XFER_READ,
@@ -113,6 +121,7 @@ typedef struct {
 	NET_StreamClass *stream;
 	Bool pause_for_read;
 	char *hostport;		/* the URL's host[:port] */
+	Bool secure;		/* TLS, on both connections */
 	char *user;		/* NULL for a guest */
 	char *pass;		/* NULL until known */
 	Bool need_login;	/* ask before connecting */
@@ -1402,11 +1411,11 @@ static int hotline_read_file(ActiveEntry *ce, HotlineConData *cd)
 	return hotline_parse_file(ce, cd);
 }
 
-static Bool hotline_is_tracker(const char *hostport)
+static int hotline_port(const char *hostport)
 {
 	const char *colon = PL_strrchr(hostport, ':');
 
-	return colon && atol(colon + 1) == HL_TRACKER_PORT;
+	return colon ? (int)atol(colon + 1) : HOTLINE_PORT;
 }
 
 static int32 net_HotlineLoad(ActiveEntry *ce)
@@ -1443,14 +1452,15 @@ static int32 net_HotlineLoad(ActiveEntry *ce)
 		cd->next_state = HOTLINE_ERROR_DONE;
 		CE_STATUS = MK_OUT_OF_MEMORY;
 		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_OUT_OF_MEMORY);
-	} else if (hotline_is_tracker(cd->hostport)) {
+	} else if (hotline_port(cd->hostport) == HL_TRACKER_PORT) {
 		/* It has no folders, and takes no login. */
 		cd->tracker = TRUE;
 		cd->is_file = FALSE;
 		PR_FREEIF(cd->user);
 		cd->user = NULL;
 		hotline_free_pass(&cd->pass);
-	}
+	} else
+		cd->secure = hotline_port(cd->hostport) == HL_TLS_PORT;
 	return net_ProcessHotline(ce);
 }
 
@@ -1482,7 +1492,8 @@ static int hotline_start_connect(ActiveEntry *ce, HotlineConData *cd)
 		return status;
 	}
 	if (status == MK_CONNECTED) {
-		cd->next_state = HOTLINE_SEND_HELLO;
+		cd->next_state = cd->secure ? HOTLINE_START_TLS
+					    : HOTLINE_SEND_HELLO;
 		NET_SetReadSelect(CE_WINDOW_ID, *sock);
 	} else {
 		cd->next_state = HOTLINE_FINISH_CONNECT;
@@ -1512,7 +1523,8 @@ static int hotline_finish_connect(ActiveEntry *ce, HotlineConData *cd)
 		NET_ClearConnectSelect(CE_WINDOW_ID, ce->con_sock);
 		ce->con_sock = NULL;
 		ce->socket = *sock;
-		cd->next_state = HOTLINE_SEND_HELLO;
+		cd->next_state = cd->secure ? HOTLINE_START_TLS
+					    : HOTLINE_SEND_HELLO;
 		NET_SetReadSelect(CE_WINDOW_ID, *sock);
 	} else {
 		if (ce->con_sock != *sock) {
@@ -1522,6 +1534,54 @@ static int hotline_finish_connect(ActiveEntry *ce, HotlineConData *cd)
 		}
 		cd->pause_for_read = TRUE;
 	}
+	return status;
+}
+
+static int hotline_start_tls(ActiveEntry *ce, HotlineConData *cd)
+{
+	/* The transfer's port is another server as far as TLS sessions go. */
+	char *host = cd->xfer_url
+		? NET_ParseURL(cd->xfer_url, GET_HOST_PART) : NULL;
+	int status;
+
+	if (cd->xfer_url && !host)
+		return MK_OUT_OF_MEMORY;
+	status = NET_TLSStart(cd->xfer_url ? cd->xsock : cd->sock,
+			      host ? host : cd->hostport);
+	if (status < 0)
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(status,
+							      cd->hostport, 0);
+	else
+		cd->next_state = HOTLINE_TLS_HANDSHAKE;
+	PR_FREEIF(host);
+	return status;
+}
+
+static int hotline_tls_handshake(ActiveEntry *ce, HotlineConData *cd)
+{
+	PRFileDesc *sock = cd->xfer_url ? cd->xsock : cd->sock;
+	int status = NET_TLSHandshake(sock);
+
+	if (status == 0) {
+		cd->pause_for_read = TRUE;
+		return 0;
+	}
+	if (status > 0) {
+		if (!cd->xfer_url)
+			CE_URL_S->security_on = NET_TLSSecure(sock)
+						? SSL_SECURITY_STATUS_ON_HIGH
+						: SSL_SECURITY_STATUS_OFF;
+		cd->next_state = HOTLINE_SEND_HELLO;
+		return 0;
+	}
+	/* A busy Mobius drops the connection before the handshake. */
+	if (!cd->xfer_url && NET_TLSError(sock) == BR_ERR_IO &&
+	    cd->retries < HL_RETRIES)
+		return hotline_retry(ce, cd);
+	if (cd->xfer_url || !NET_TLSShowErrorPage(ce, sock, status,
+						  cd->hostport))
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(
+			status, cd->hostport, NET_TLSError(sock));
 	return status;
 }
 
@@ -1573,6 +1633,12 @@ static int32 net_ProcessHotline(ActiveEntry *ce)
 			break;
 		case HOTLINE_FINISH_CONNECT:
 			CE_STATUS = hotline_finish_connect(ce, cd);
+			break;
+		case HOTLINE_START_TLS:
+			CE_STATUS = hotline_start_tls(ce, cd);
+			break;
+		case HOTLINE_TLS_HANDSHAKE:
+			CE_STATUS = hotline_tls_handshake(ce, cd);
 			break;
 		case HOTLINE_SEND_HELLO:
 			CE_STATUS = hotline_hello(ce, cd);

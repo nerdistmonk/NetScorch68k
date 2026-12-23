@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """hotlinesrv: a fake Hotline server for testing NetScorch's hotline: code.
 
-    hotlinesrv.py [PORT]
+    hotlinesrv.py [PORT] [PEM]
+
+With PEM (certificate chain and key), port 5600 also serves it over TLS,
+with transfers on 5601; NetScorch knows TLS by the port. Its first
+connection is dropped too.
 
 Logins (guest, or one of ACCOUNTS), folder lists and downloads, on
 127.0.0.1:PORT (default 5500), with file transfers on PORT+1. PORT+2 is the
@@ -14,6 +18,7 @@ connection is dropped before the greeting, as a busy server does. Fake
 trackers, TRACKERS below, listen on port 5498.
 """
 import socketserver
+import ssl
 import struct
 import sys
 import threading
@@ -230,6 +235,14 @@ class Members(Server):
     members = True
 
 
+class TLSServer(Server):
+    def get_request(self):
+        sock, addr = super().get_request()
+        # The handshake is left to the handler's thread.
+        return self.tls.wrap_socket(sock, server_side=True,
+                                    do_handshake_on_connect=False), addr
+
+
 def listing(addr, port, users, name, desc=""):
     name, desc = name.encode("mac_roman"), desc.encode("mac_roman")
     return (bytes(map(int, addr.split("."))) +
@@ -292,4 +305,10 @@ members = Members(("127.0.0.1", PORT + 2), Handler)
 members_transfers = Server(("127.0.0.1", PORT + 3), Transfer)
 for server in (members, members_transfers):
     threading.Thread(target=server.serve_forever, daemon=True).start()
+if len(sys.argv) > 2:
+    TLSServer.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    TLSServer.tls.load_cert_chain(sys.argv[2])
+    for server in (TLSServer(("127.0.0.1", 5600), Handler),
+                   TLSServer(("127.0.0.1", 5601), Transfer)):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
 Server(("127.0.0.1", PORT), Handler).serve_forever()

@@ -3092,6 +3092,12 @@ the greeting, so those are retried. Names are MacRoman. No "agreed" is
 sent for the server's agreement. Tested with `claude/tools/hotlinesrv.py`
 (host tests), a real Mobius server and the emulator.
 
+TLS (Dec 2026): `hotline://host:5600/` (Mobius's TLS port; the port is what
+says TLS) is the same over TLS, with transfers on 5601. A TLS server on
+another port isn't recognised. A certificate failure shows the same page as
+`https://` and `gophers://` (`NET_TLSShowErrorPage`, `tlspage.c`). Tested as
+above, including a certificate for another name, loaded anyway.
+
 Trackers: `hotline://host:5498/` (the port is what says tracker) shows the
 tracker's list as links, up to 2000; other ports and tracker passwords aren't
 supported. Six are factory bookmarks, so only a Mac with no bookmarks file yet

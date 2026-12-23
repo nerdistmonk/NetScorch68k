@@ -472,6 +472,9 @@ Testing section) and find its clone through `$AB_DIR` (default
   item, over-long lines and a menu sent slowly; the docstring lists the
   selectors. Menus name the server as NAME: give `10.0.2.2` for the
   emulator.
+- `hotlinesrv.py [PORT] [PEM]`: a fake Hotline server (port 5500 by
+  default, transfers on the next) with fake trackers on 5498; with PEM,
+  also over TLS on 5600 and 5601. The docstring lists what it serves.
 - `ftpsrv.py [PORT] [TESTPAGES]`: an FTP server (port 2121 by default)
   over a fixed tree with fixed dates. The login picks how it behaves:
   `anonymous` gets `MLSD` and `EPSV`, `bob`/`secret` also sees
@@ -551,7 +554,9 @@ N loads as expected` or a diff. modsrv also serves over TLS on
 committed): a test CA's for localhost, RSA (8015) and ECDSA P-256
 (8016); the CA's for another name (8017); self-signed (8018). Two more
 `gophersrv.py` serve over TLS, with the RSA (8019) and self-signed
-(8020) certificates, as `{T1}` and `{T2}`. Add a case
+(8020) certificates, as `{T1}` and `{T2}`. `hotlinesrv.py` listens on
+8021-8024 (`{HL}`, and `{HM}` for members only), 5498 and, over TLS with
+the RSA certificate, 5600 and 5601. Add a case
 to `cases.txt`, run `-u`, and read the new line in `expected.txt` before
 committing it. In `cases.txt`, `//@` (or a line of just `@`) is modsrv's
 host:port, `%%` http.server's, `{G}` gophersrv's, `{F}` ftpsrv's and

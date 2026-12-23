@@ -448,6 +448,20 @@ https://{S4}/long.html
 https://{S4}/long.html
 -k
 https://{S3}/long.html
+# Hotline over TLS, which port 5600 means (hotlinesrv.py): the top folder
+# (the first connection is dropped, so retried), a folder, downloads over
+# TLS on 5601 (one cut off), a login; then a certificate for another name:
+# the error page, and loaded anyway.
+https://{S1}/long.html?fin
+hotline://localhost:5600/
+hotline://localhost:5600/Software%20%26%20Games/
+hotline://localhost:5600/Read%20Me
+hotline://localhost:5600/Software%20%26%20Games/Caf%8E%20Tool
+hotline://localhost:5600/Cut
+hotline://bob:secret@localhost:5600/
+hotline://127.0.0.1:5600/
+-k
+hotline://127.0.0.1:5600/Picture
 # Through a proxy, in a CONNECT tunnel. The site's cookie is kept; the
 # proxy's replies set one each, which are ignored (the second /cookies
 # shows site=1 only). A 407 asks for the proxy login: cancelled, then
