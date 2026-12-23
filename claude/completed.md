@@ -3204,3 +3204,14 @@ lowercase table; and every unterminated comment or quote nested
 `PA_MDLComplete` once more, which would overflow the Mac's stack. It loops
 now. Cases are in `claude/hosttest/parse/`.
 
+
+## CSS 1 float placement
+
+The eight placement rules of CSS 1 section 4.1.4 were each tried on a page in
+the emulator. A float too wide for the room beside earlier ones goes below
+them, floats nested in blocks, cells and other floats keep the block's
+margins, and a floated block after text stays on that line if it fits
+(`claude/testpages/floattext.html`). `text-align` and `ALIGN` on a float now
+apply inside it. Resizing the window gives the same page as loading it at that
+size. `<table align=left>` after text follows the same rule. Floated images
+and lists don't yet: see `unimplemented.md`.

@@ -8420,11 +8420,39 @@ fprintf(stderr, "lo_EndTable called\n");
 	{
 		int32 push_right;
 		int32 line_height;
+		int32 float_dx = 0;
+		Bool on_line;
                 LO_Element *tptr;
                 LO_Element *last;
 
+		/* after content on the line, it goes beside that if it fits
+		 * and no earlier float is waiting for the next line */
+		on_line = (state->at_begin_line == FALSE &&
+			(state->left_margin_stack == NULL ||
+				state->left_margin_stack->y_min >= 0) &&
+			(state->right_margin_stack == NULL ||
+				state->right_margin_stack->y_min >= 0));
+
 		line_height = cell_y - state->y;
+
+		/* a float too wide for the room beside earlier floats goes
+		 * below them; the move down is applied when it is placed */
 		push_right = 0;
+		if (state->at_begin_line != FALSE)
+		{
+			int32 width = table->table_ele->width +
+				table->table_ele->border_left_width +
+				table->table_ele->border_right_width +
+				(2 * table->table_ele->border_horiz_space);
+
+			while (width > state->right_margin - state->left_margin &&
+				lo_ClearNextFloat(context, state, (! relayout)))
+			{
+				save_state_y = state->y;
+				save_state_x = state->left_margin;
+				push_right = state->left_margin - table->table_ele->x;
+			}
+		}
 		if (table->table_ele->alignment == LO_ALIGN_RIGHT)
 		{
 			push_right = state->right_margin - cell_x;
@@ -8469,7 +8497,8 @@ fprintf(stderr, "lo_EndTable called\n");
 
 		if (relayout == FALSE)
 		{
-			lo_AppendFloatInLineList(context, state, (LO_Element *)table->table_ele, save_line_list );
+			state->line_list = save_line_list;
+			lo_AppendFloatInLineList(context, state, (LO_Element *)table->table_ele);
 		}
 		else
 		{
@@ -8504,6 +8533,44 @@ fprintf(stderr, "lo_EndTable called\n");
 				mptr->margin += right ? -table->ib_margin[3]
 									  : table->ib_margin[1];
 				mptr->y_max += table->ib_margin[2];
+
+				/* a line's first float has its top margin above it
+				 * already; one after content carries its own */
+				if (state->at_begin_line == FALSE && table->ib_margin[0])
+				{
+					int32 top = table->ib_margin[0];
+
+					table->table_ele->y_offset += top;
+					for (tptr = table->table_ele->next; tptr != NULL &&
+						tptr->type == LO_CELL; tptr = tptr->lo_any.next)
+					{
+						tptr->lo_any.y += top;
+						lo_ShiftCell((LO_CellStruct *)tptr, 0, top);
+					}
+					mptr->y_max += top;
+				}
+			}
+			else
+				on_line = FALSE;
+
+			if (on_line)
+			{
+				int32 from_x = table->table_ele->x - table->ib_margin[3];
+
+				float_dx = right ? 0 : mptr->margin - from_x;
+				on_line = right ? (save_state_x <= mptr->margin)
+					: (save_state_x + float_dx <=
+						state->right_margin + table->ib_margin[1]);
+				if (on_line)
+				{
+					state->x = save_state_x;
+					state->y = save_state_y;
+					lo_FindLineMargins(context, state, (! relayout));
+					/* a reflow shifts the line itself (lo_rl_FitFloat) */
+					lo_ShiftLineRight(state->line_list, from_x, float_dx);
+					save_state_x += float_dx;
+					state->break_holder += float_dx;
+				}
 			}
 		}
 

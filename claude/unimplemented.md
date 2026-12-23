@@ -165,6 +165,14 @@ left out:
   page by a stylesheet) is big, almost unused, and being removed from
   Chrome.
 
+## CSS 1 floats
+
+- **Floated images after text** go below the line even when they fit, and
+  can cover the start of the next line.
+- **Floated lists after text** go below the line even when they fit.
+- **`:first-letter` on a float** styles all of its first words, not one
+  letter.
+
 ## Forms
 
 - **Hidden lists and text boxes with View > Tidy Page**: when it is

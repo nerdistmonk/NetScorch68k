@@ -3725,6 +3725,9 @@ lo_is_inline_block(StyleStruct *style_struct)
 	return rv;
 }
 
+PRIVATE Bool lo_can_be_inline_block(PA_Tag *tag);
+PRIVATE Bool lo_is_floated_block(StyleStruct *style_struct, PA_Tag *tag);
+
 /* An element CSS lays out inline, so vertical-align applies to it.
  * HTML's SUB and SUP keep their own handling. */
 static Bool
@@ -4619,9 +4622,22 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		XP_FREE(page_break_property);
 	}
 
-	/* add a linebreak for block elements */
+	align_value = STYLESTRUCT_GetString(style_struct, HORIZONTAL_ALIGN_STYLE);
+	if(align_value && !strcasecomp(align_value, "none"))
+	{
+		XP_FREE(align_value);
+		align_value = NULL;
+	}
+
+	/* add a linebreak for block elements, but not for floats, which
+	 * leave the line open (lo_LayoutTag has closed any P) */
 	display_prop = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE);
-	if(display_prop && !strcasecomp(display_prop, BLOCK_STYLE))
+	if(!is_table_relayout_begin_dummy_tag
+	   && lo_is_floated_block(style_struct, tag))
+	{
+		;
+	}
+	else if(display_prop && !strcasecomp(display_prop, BLOCK_STYLE))
 	{
 		if (state->in_paragraph)
 		{
@@ -4703,13 +4719,6 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	/* process bottom margin and padding in PopTag
 	 *    bottom_margin = STYLESTRUCT_GetNumber(style_struct, BOTTOMMARGIN_STYLE);
 	 */	   
-
-	align_value = STYLESTRUCT_GetString(style_struct, HORIZONTAL_ALIGN_STYLE);
-	if(align_value && !strcasecomp(align_value, "none"))
-	{
-		XP_FREE(align_value);
-		align_value = NULL;
-	}
 
     bgimage_value = STYLESTRUCT_GetString(style_struct, BG_IMAGE_STYLE);
     if(bgimage_value && !strcasecomp(bgimage_value, "none"))
@@ -4882,6 +4891,8 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		   && tag->type != P_INPUT && tag->type != P_SELECT
 		   && tag->type != P_TEXTAREA && tag->type != P_BUTTON)
 		{
+			int32 line_x = state->x;
+
 			STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_MARGINS, "1", 0);
 			lo_SetNewMarginsForStyle(state, 
 									 tag, 
@@ -4890,17 +4901,33 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 									 ? (int32)text_width->value : 0,
 									 left_margin_offset, 
 									 right_margin_offset);
+			if(align_value && !state->at_begin_line)
+				state->x = line_x;
 		}
 	}
 
 		/* handle text alignment here too, even though it's not really a font */
 	align_property = inline_box ? NULL
 					 : STYLESTRUCT_GetString(style_struct, TEXT_ALIGN_STYLE);
-	/* an inline-block's text-align is its cell's, not the line's */
-	if (ib_box)
+	/* an inline-block's or float's text-align is its cell's, not the
+	 * line's */
+	if (ib_box || (align_value && use_table_for_box
+				   && !is_table_relayout_begin_dummy_tag))
 	{
 		ib_halign = align_property;
 		align_property = NULL;
+		if (!ib_halign && !ib_box && lo_can_be_inline_block(tag))
+		{
+			PA_Block buff = lo_FetchParamValue(context, tag, PARAM_ALIGN);
+
+			if (buff != NULL)
+			{
+				ib_halign = XP_STRDUP((char *)buff);
+				PA_FREE(buff);
+			}
+			else if (tag->type == P_CENTER)
+				ib_halign = XP_STRDUP("center");
+		}
 	}
 	if (align_property)
 	{
@@ -6189,8 +6216,24 @@ lo_display_inline_block(StyleStruct *style_struct, PA_Tag *tag)
 	return rv;
 }
 
-/* TRUE if this end tag closes a box that lo_display_inline_block
- * made inline. */
+/* TRUE for a block tag styled float:left or right */
+PRIVATE Bool
+lo_is_floated_block(StyleStruct *style_struct, PA_Tag *tag)
+{
+	char *side;
+	Bool rv;
+
+	if(!lo_can_be_inline_block(tag))
+		return FALSE;
+
+	side = STYLESTRUCT_GetString(style_struct, HORIZONTAL_ALIGN_STYLE);
+	rv = side && strcasecomp(side, "none");
+	XP_FREEIF(side);
+	return rv;
+}
+
+/* TRUE if this end tag closes a box that lo_LayoutTag marked
+ * STYLE_INLINE_BOX. */
 PRIVATE Bool
 lo_open_inline_box(lo_DocState *state, PA_Tag *tag)
 {
@@ -6399,6 +6442,7 @@ lo_LayoutTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	LO_TextAttr tmp_attr;
 	StyleStruct *style_struct=NULL;
 	Bool inline_box = FALSE;
+	Bool floated = FALSE;
 	Bool end_margin = FALSE;
 	INTL_CharSetInfo c = LO_GetDocumentCharacterSetInfo(context);
 
@@ -6460,10 +6504,19 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			else
 				style_struct = NULL;
 			if(style_struct && lo_display_inline_block(style_struct, tag))
-			{
-				STYLESTRUCT_SetString(style_struct, STYLE_INLINE_BOX, "1", 0);
 				inline_box = TRUE;
+			/* a floated block's box is the style's table too, and it
+			 * leaves the line around it open; but it ends a P */
+			if(style_struct && lo_is_floated_block(style_struct, tag))
+			{
+				inline_box = floated = TRUE;
+				state->top_state->in_head = FALSE;
+				state->top_state->in_body = TRUE;
+				if(state->in_paragraph)
+					lo_CloseParagraph(context, &state, tag, 2);
 			}
+			if(inline_box)
+				STYLESTRUCT_SetString(style_struct, STYLE_INLINE_BOX, "1", 0);
 		}
 		else if(push_status == PUSH_TAG_BLOCKED)
 			/* layout has been locked */
@@ -6501,7 +6554,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 	}
 
 	if(state->top_state)
-		lo_pe_tag(state, tag, style_struct, inline_box);
+		lo_pe_tag(state, tag, style_struct, inline_box && !floated);
 
 	if(tag->type != P_TEXT && tag->type != P_UNKNOWN)
 	{

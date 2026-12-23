@@ -1055,6 +1055,9 @@ extern void lo_UpdateElementPosition ( lo_DocState * state, LO_Element * element
 extern void lo_CopyTextAttr(LO_TextAttr *, LO_TextAttr *);
 extern LO_TextAttr *lo_FetchTextAttr(lo_DocState *, LO_TextAttr *);
 extern void lo_FindLineMargins(MWContext *, lo_DocState *, Bool updateFE);
+extern Bool lo_ClearNextFloat(MWContext *, lo_DocState *, Bool updateFE);
+extern void lo_RestoreLineMargins(lo_DocState *);
+extern void lo_ShiftLineRight(LO_Element *line, int32 from_x, int32 dx);
 extern void lo_AddMarginStack(lo_DocState *, int32, int32, int32, int32,
 				int32, int32, int32, intn);
 extern LO_AnchorData *lo_NewAnchor(lo_DocState *, PA_Block, PA_Block);
@@ -1538,7 +1541,7 @@ extern void lo_FillInLineFeed( MWContext *context, lo_DocState *state, int32 bre
 extern void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state );
 extern void lo_AppendLineFeed( MWContext *context, lo_DocState *state, LO_LinefeedStruct *linefeed, int32 breaking, Bool updateFE );
 extern void lo_UpdateStateAfterFlushingLine( MWContext *context, lo_DocState *state, LO_LinefeedStruct *linefeed, Bool inRelayout );
-extern void lo_AppendFloatInLineList( MWContext *context, lo_DocState *state, LO_Element *ele, LO_Element *restOfLine);
+extern void lo_AppendFloatInLineList( MWContext *context, lo_DocState *state, LO_Element *ele);
 
 /*
  * Common code for layout and relayout of tables

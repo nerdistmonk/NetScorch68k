@@ -191,6 +191,12 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 			 */
 			int32 cb_width = state->right_margin - state->left_margin;
 
+			/* floats narrow the line, not the containing block */
+			if((state->left_margin_stack || state->right_margin_stack)
+			   && state->list_stack && state->right_margin != 5000)
+				cb_width = state->list_stack->old_right_margin
+						   - state->list_stack->old_left_margin;
+
 			if(cb_width <= 0 || state->right_margin >= 5000)
 				cb_width = state->win_width;
 			number->value = number->value * (double)cb_width / 100.0;
@@ -1033,6 +1039,7 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
     SS_Number *bottom_padding; 
 	SS_Number *pop_table;
 	XP_Bool is_inline = FALSE;
+	XP_Bool is_float;
 
 	if(!(*state) || !context || !(*state)->top_state->style_stack || index < 0)
 		return;
@@ -1084,7 +1091,8 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	/* a float's bottom margin is in the space it keeps clear
 	 * (lo_EndTable), not added below the line */
 	property = STYLESTRUCT_GetString(top_style, HORIZONTAL_ALIGN_STYLE);
-	bottom_margin = (is_inline || (property && strcasecomp(property, "none")))
+	is_float = !is_inline && property && strcasecomp(property, "none");
+	bottom_margin = (is_inline || is_float)
 					? NULL
 					: STYLESTRUCT_GetNumber(top_style, BOTTOMMARGIN_STYLE);
 	XP_FREEIF(property);
@@ -1154,15 +1162,32 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	{
 		lo_AlignStack *lptr;
 		/* flush the line to get the alignment correct */
-		lo_SetSoftLineBreakState(context, *state, FALSE, 1);
+		if(!is_float)
+			lo_SetSoftLineBreakState(context, *state, FALSE, 1);
 		lptr = lo_PopAlignment(*state);
         if (lptr != NULL)
             XP_DELETE(lptr);
         XP_FREE(property);
 	}
 
+	/* a float after content on its line leaves that line open */
+	if(is_float && !(*state)->at_begin_line
+	   && (property = STYLESTRUCT_GetString(top_style,
+									STYLE_NEED_TO_POP_MARGINS)) != NULL)
+	{
+		lo_ListStack *lptr;
+
+		XP_FREE(property);
+		if((*state)->list_stack)
+		{
+			lptr = lo_PopList(*state, NULL);
+			if(lptr != NULL)
+				XP_DELETE(lptr);
+			lo_RestoreLineMargins(*state);
+		}
+	}
 	/* pop the last List */
-	if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_MARGINS)) != NULL)
+	else if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_MARGINS)) != NULL)
 	{
 		lo_ListStack *lptr;
 

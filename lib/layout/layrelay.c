@@ -1489,6 +1489,10 @@ lo_rl_FitFloat( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 		LO_Element *save_line_list = state->line_list;
 		LO_Element *save_elements_after_table = NULL;
 		LO_Element *ele = NULL;
+		int32 save_old_left, save_old_right;
+		int32 line_x = state->x;
+		Bool mid_line = !state->at_begin_line;
+		lo_TableRec *table = (lo_TableRec *)table_ele->table;
 
 		/* We want to layout the table that is in the float list on the doc state in
 		   relay_state.  So we need to save the float list and non-TABLE and non-CELL
@@ -1518,8 +1522,34 @@ lo_rl_FitFloat( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 		state->float_list = NULL;
 		state->line_list = NULL;
 		
+		/* the reflow knows nothing of CSS block margins: place the
+		 * float between the ones it had the first time */
+		save_old_left = state->list_stack->old_left_margin;
+		save_old_right = state->list_stack->old_right_margin;
+		state->list_stack->old_left_margin =
+			(lo_ele->lo_float.left_margin > save_old_left)
+			? lo_ele->lo_float.left_margin : save_old_left;
+		state->list_stack->old_right_margin =
+			(lo_ele->lo_float.right_margin < save_old_right)
+			? lo_ele->lo_float.right_margin : save_old_right;
+		if (state->left_margin_stack == NULL)
+			state->left_margin = state->list_stack->old_left_margin;
+		else if (mid_line && table != NULL)
+			state->left_margin += table->ib_margin[3];
+		if (state->right_margin_stack == NULL)
+			state->right_margin = state->list_stack->old_right_margin;
+		else if (mid_line && table != NULL)
+			state->right_margin -= table->ib_margin[1];
+
 		/* Layout the table onto relay_state->doc_state */
 		lo_rl_FitTable( relay_state, (LO_Element *)table_ele );
+
+		state->list_stack->old_left_margin = save_old_left;
+		state->list_stack->old_right_margin = save_old_right;
+		if (state->left_margin_stack == NULL)
+			state->left_margin = save_old_left;
+		if (state->right_margin_stack == NULL)
+			state->right_margin = save_old_right;
 
 		/* Restore line list, float list */
 		state->line_list = save_line_list;
@@ -1527,6 +1557,16 @@ lo_rl_FitFloat( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 		if (save_elements_after_table != NULL)
 		{
 			prev_ele->lo_any.next = save_elements_after_table;
+		}
+
+		if (mid_line)
+		{
+			lo_RestoreLineMargins(state);
+			/* the float was placed on this line: move over for it */
+			if (state->x > line_x)
+				lo_ShiftLineRight(state->line_list,
+					state->left_margin - (state->x - line_x),
+					state->x - line_x);
 		}
 	}
 
@@ -1683,7 +1723,7 @@ void lo_rl_AppendLinefeedAndFlushLine( MWContext *context, lo_DocState *state, L
  * Append a dummy layout element in the line list.  When the relayout engine
  * will see this dummy element, it will call lo_LayoutFloat{Image,JavaApp,Embed}()
  */
-void lo_AppendFloatInLineList( MWContext *context, lo_DocState *state, LO_Element *ele, LO_Element *restOfLine)
+void lo_AppendFloatInLineList( MWContext *context, lo_DocState *state, LO_Element *ele)
 {
 	LO_Element *eptr;
 	LO_Element *append;
@@ -1691,24 +1731,23 @@ void lo_AppendFloatInLineList( MWContext *context, lo_DocState *state, LO_Elemen
 	/* From the layout arena like every other element: a heap block here was
 	   never freed, since element teardown leaves arena memory alone. */
 	append = lo_NewElement(context, state, LO_FLOAT, NULL, 0);
-	if (append != NULL)
+	/* Out of memory: lose the float's relayout hook, keep the line. */
+	if (append == NULL)
+		return;
 	{
 		LO_FloatStruct *float_dummy = &append->lo_float;
 
 		XP_MEMSET(float_dummy, 0, sizeof(LO_FloatStruct));
 		float_dummy->float_ele = ele;
+		float_dummy->left_margin = (state->left_margin_stack != NULL)
+			? state->list_stack->old_left_margin : state->left_margin;
+		float_dummy->right_margin = (state->right_margin_stack != NULL)
+			? state->list_stack->old_right_margin : state->right_margin;
 		float_dummy->lo_any.type = LO_FLOAT;
 		float_dummy->lo_any.ele_id = NEXT_ELEMENT;
 		float_dummy->lo_any.x = state->x;
 		float_dummy->lo_any.y = state->y;
-		float_dummy->lo_any.next = restOfLine;
-	}
-	else
-	{
-		/* Out of memory: lose the float's relayout hook, keep the line. */
-		append = restOfLine;
-		if (append == NULL)
-			return;
+		float_dummy->lo_any.next = NULL;
 	}
 	append->lo_any.prev = NULL;
 

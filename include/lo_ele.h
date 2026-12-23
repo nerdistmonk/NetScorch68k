@@ -1240,6 +1240,9 @@ typedef struct LO_FloatStruct_struct {
     LO_Any lo_any;
 
     LO_Element *float_ele;
+    /* the block margins the float was placed between, for relayout */
+    int32 left_margin;
+    int32 right_margin;
 } LO_FloatStruct;
 
 typedef struct LO_ListStruct_struct {

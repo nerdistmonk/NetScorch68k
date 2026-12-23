@@ -2004,6 +2004,78 @@ lo_FindLineMargins(MWContext *context, lo_DocState *state, Bool updateFE)
 							? state->list_stack->old_right_margin
 							: 0;
 	}
+
+	/*
+	 * Floats that leave no room beside them (CSS width: 100%) push
+	 * the line below them.
+	 */
+	if (state->right_margin <= state->left_margin)
+	{
+		lo_ClearNextFloat(context, state, updateFE);
+	}
+}
+
+/* Move down past whichever float ends first; FALSE if there is none. */
+Bool
+lo_ClearNextFloat(MWContext *context, lo_DocState *state, Bool updateFE)
+{
+	lo_MarginStack *mptr = state->left_margin_stack;
+
+	if (mptr == NULL || (state->right_margin_stack != NULL &&
+		state->right_margin_stack->y_max < mptr->y_max))
+	{
+		mptr = state->right_margin_stack;
+	}
+	if (mptr == NULL)
+	{
+		return FALSE;
+	}
+	state->y = mptr->y_max + 1;
+	lo_FindLineMargins(context, state, updateFE);
+	return TRUE;
+}
+
+/* Put back a part-filled line's margins: the block's, or those of the
+ * floats beside it. Floats waiting for the next line don't count. */
+void
+lo_RestoreLineMargins(lo_DocState *state)
+{
+	lo_MarginStack *mptr;
+
+	state->left_margin = state->list_stack->old_left_margin;
+	for (mptr = state->left_margin_stack; mptr != NULL; mptr = mptr->next)
+	{
+		if (mptr->y_min >= 0)
+		{
+			if (mptr->margin > state->left_margin)
+				state->left_margin = mptr->margin;
+			break;
+		}
+	}
+	state->right_margin = state->list_stack->old_right_margin;
+	for (mptr = state->right_margin_stack; mptr != NULL; mptr = mptr->next)
+	{
+		if (mptr->y_min >= 0)
+		{
+			state->right_margin = mptr->margin;
+			break;
+		}
+	}
+}
+
+/* Make room for a left float placed on a line that already has content.
+ * What is left of from_x (a list's bullet) stays. */
+void
+lo_ShiftLineRight(LO_Element *line, int32 from_x, int32 dx)
+{
+	for (; line != NULL; line = line->lo_any.next)
+	{
+		if (line->lo_any.x < from_x)
+			continue;
+		line->lo_any.x += dx;
+		if (line->type == LO_CELL)
+			lo_ShiftCell((LO_CellStruct *)line, dx, 0);
+	}
 }
 
 void
