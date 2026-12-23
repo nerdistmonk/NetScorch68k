@@ -90,12 +90,12 @@ static const struct {
 enum { FILE_NEW = 1, FILE_OPEN, FILE_OPEN_FILE, FILE_CLOSE, FILE_SAVE,
        FILE_QUIT = 7 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
-       EDIT_PREFS = 9 };
+       EDIT_FIND = 9, EDIT_AGAIN, EDIT_PREFS = 12 };
 enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
 enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_TIDY, VIEW_SOURCE = 7 };
 enum { MARKS_TOGGLE = 1, MARKS_FIRST = 3 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
-       DLOG_LOGIN = 131, ALERT_ABOUT = 132 };
+       DLOG_LOGIN = 131, ALERT_ABOUT = 132, DLOG_FIND = 133 };
 enum { OPEN_FIELD = 4 };
 enum { LOGIN_NAME = 5, LOGIN_PASS = 7 };
 
@@ -1938,6 +1938,100 @@ static void open_location(void)
 	go_typed(addr);
 }
 
+/* The word last searched for. */
+static char find_text[256];
+
+/* Whether there is a finished page to search. */
+static int findable(void)
+{
+	return B && !B->loading && SHIST_GetCurrent(&B->cx->hist) != NULL;
+}
+
+/* Highlights the next match after the one now highlighted, going round to
+ * the top at the end of the page. */
+static void find_next(void)
+{
+	LO_Element *start, *end;
+	int32 start_pos, end_pos, x, y;
+	CL_Layer *layer;
+	int found;
+
+	page_state();
+	LO_GetSelectionEndpoints(B->cx, &start, &end, &start_pos, &end_pos,
+				 &layer);
+	found = LO_FindText(B->cx, find_text, &start, &start_pos, &end,
+			    &end_pos, FALSE, TRUE);
+	if (!found) {
+		start = end = NULL;
+		start_pos = end_pos = 0;
+		found = LO_FindText(B->cx, find_text, &start, &start_pos, &end,
+				    &end_pos, FALSE, TRUE);
+	}
+	if (!found) {
+		char msg[320];
+
+		sprintf(msg, "\322%s\323 was not found on this page.",
+			find_text);
+		fe_note(msg);
+		return;
+	}
+	LO_SelectText(B->cx, start, start_pos, end, end_pos, &x, &y);
+	if (y < B->scroll_y || y > B->scroll_y + page_h() - LINE_H) {
+		scroll_to(y - page_h() / 3);
+		page_state();
+	}
+	qdfe_invalidate(B->cx);
+}
+
+static void find_dialog(void)
+{
+	DialogPtr d;
+	short item, type;
+	Handle h;
+	Rect r;
+	Str255 p;
+
+	InitCursor();
+	d = GetNewDialog(DLOG_FIND, NULL, (WindowPtr)-1);
+	if (!d) {
+		page_state();
+		return;
+	}
+	GetDialogItem(d, OPEN_FIELD, &type, &h, &r);
+	c2p(find_text, p);
+	SetDialogItemText(h, p);
+	SelectDialogItemText(d, OPEN_FIELD, 0, 32767);
+	SetDialogDefaultItem(d, ok);
+	SetDialogCancelItem(d, cancel);
+	do
+		ModalDialog((ModalFilterUPP)fe_modal_filter, &item);
+	while (item != ok && item != cancel);
+	GetDialogItemText(h, p);
+	DisposeDialog(d);
+	fe_modal_done();
+	page_state();
+	if (item != ok || !p[0])
+		return;
+	memcpy(find_text, p + 1, p[0]);
+	find_text[p[0]] = '\0';
+	find_next();
+}
+
+/* A click on the page removes the highlight. */
+static void find_clear(void)
+{
+	LO_Element *start, *end;
+	int32 start_pos, end_pos;
+	CL_Layer *layer;
+
+	LO_GetSelectionEndpoints(B->cx, &start, &end, &start_pos, &end_pos,
+				 &layer);
+	if (!start)
+		return;
+	LO_ClearSelection(B->cx);
+	qdfe_invalidate(B->cx);
+}
+
 /* Edit > Preferences; open pages are laid out again for new fonts or
  * colours. */
 static void preferences(void)
@@ -2390,6 +2484,8 @@ static void update_edit_menu(void)
 		for (i = EDIT_UNDO; i <= EDIT_CLEAR; i++)
 			EnableItem(m, i);
 		DisableItem(m, EDIT_ALL);
+		DisableItem(m, EDIT_FIND);
+		DisableItem(m, EDIT_AGAIN);
 		return;
 	}
 	get_field(&f);
@@ -2409,6 +2505,8 @@ static void update_edit_menu(void)
 	enable(m, EDIT_PASTE, f.id && GetScrap(NULL, 'TEXT', &off) > 0);
 	enable(m, EDIT_CLEAR, sel);
 	enable(m, EDIT_ALL, f.te && (**f.te).teLength > 0);
+	enable(m, EDIT_FIND, findable());
+	enable(m, EDIT_AGAIN, findable() && find_text[0]);
 }
 
 static void update_view_menu(void)
@@ -2541,6 +2639,10 @@ static void do_menu(long choice)
 	case MENU_EDIT:
 		if (item == EDIT_PREFS)
 			preferences();
+		else if (item == EDIT_FIND && findable())
+			find_dialog();
+		else if (item == EDIT_AGAIN && findable() && find_text[0])
+			find_next();
 		else if (!SystemEdit((short)(item - 1)) && B)
 			edit_command(item);
 		break;
@@ -2680,6 +2782,7 @@ static void content_click(EventRecord *ev)
 	page_state();
 	pt = ev->where;
 	GlobalToLocal(&pt);
+	find_clear();
 	if (image_hold(pt))
 		return;
 	sub = qdfe_click(B->cx, pt, ev->modifiers);
@@ -2888,7 +2991,7 @@ static void make_menus(void)
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_EDIT, PSTR("\pEdit"));
 	AppendMenu(m, PSTR("\pUndo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;"
-			   "Select All/A;(-;Preferences\311"));
+			   "Select All/A;(-;Find\311/F;Find Again/G;(-;Preferences\311"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_VIEW, PSTR("\pView"));
 	AppendMenu(m, PSTR("\pReload/R;Stop Loading/.;(-;Load Images;Tidy Page;(-;Page Source/U"));

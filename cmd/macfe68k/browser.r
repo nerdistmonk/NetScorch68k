@@ -78,6 +78,21 @@ resource 'DITL' (130) {
 	}
 };
 
+/* Find: item 4 is the text to look for. */
+resource 'DLOG' (133) {
+	{0, 0, 100, 440}, dBoxProc, visible, noGoAway, 0x0, 133, "",
+	alertPositionMainScreen
+};
+
+resource 'DITL' (133) {
+	{
+		{68, 350, 88, 420}, Button { enabled, "Find" };
+		{68, 266, 88, 336}, Button { enabled, "Cancel" };
+		{12, 20, 28, 420}, StaticText { disabled, "Find on this page:" };
+		{36, 23, 52, 417}, EditText { enabled, "" }
+	}
+};
+
 /* HTTP login: ^0 is the message, item 5 the name, item 7 the password. */
 resource 'DLOG' (131) {
 	{0, 0, 164, 440}, dBoxProc, visible, noGoAway, 0x0, 131, "",

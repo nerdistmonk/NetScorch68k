@@ -3123,7 +3123,7 @@ lo_HighlightSelect(MWContext *context, lo_DocState *state,
         CL_CompositeNow(context->compositor);
 
     /* The stinkin' editor doesn't set the selection layer yet. */
-    if (!state->selection_layer) 
+    if (!state->selection_layer && context->compositor) 
         state->selection_layer = CL_FindLayer(context->compositor, LO_BODY_LAYER_NAME);
 
     layer_cell = lo_GetCellFromLayer(context, state->selection_layer);

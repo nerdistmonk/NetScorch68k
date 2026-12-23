@@ -3059,3 +3059,12 @@ loads the choice as a file:// URL, the same path as a dropped document.
 `qdfe_choose_file` in qdfe.c is shared with form "Browse..." buttons.
 Checked in the emulator: an HTML page, a JPEG, Cancel and Browse.
 
+### Find on page (Dec 2026)
+
+Edit > Find (Command-F) and Find Again (Command-G) use `LO_FindText` and
+`LO_SelectText`, case-insensitive, wrapping to the top. `draw_text` in qdfe.c
+fills the background of selected text. There is no compositor here, so
+`lo_HighlightSelect` and `lo_RefreshElement` now skip layer calls without one
+(they asserted in cl_comp.c). Checked in the emulator: off-screen and table
+matches, Find Again with wrap, not found, click to clear.
+

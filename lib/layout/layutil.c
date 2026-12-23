@@ -134,7 +134,12 @@ lo_RefreshElement(LO_Element *element, CL_Layer *layer, Bool update_now)
 {
     XP_Rect rect;
     int32 x_offset, y_offset;
-    CL_Compositor *compositor = CL_GetLayerCompositor(layer);
+    CL_Compositor *compositor;
+
+    /* No layers: the front end redraws the page itself. */
+    if (!layer)
+        return;
+    compositor = CL_GetLayerCompositor(layer);
 
     lo_GetElementBbox(element, &rect);
     

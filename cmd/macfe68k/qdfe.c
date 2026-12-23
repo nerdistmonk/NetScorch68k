@@ -495,6 +495,11 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 	/* !no_background: a CSS background-color on an inline element */
 	else if (need_bg || !text->text_attr->no_background)
 		fill_rect(&r, &text->text_attr->bg);
+	/* Selected text arrives with its colours swapped, so the background
+	 * must be painted even where it normally isn't. */
+	if ((text->ele_attrmask & LO_ELE_SELECTED) &&
+	    start >= text->sel_start && end <= text->sel_end)
+		fill_rect(&r, &text->text_attr->bg);
 	set_color(&text->text_attr->fg, 1);
 	MoveTo(x, base);
 	(void)sc_text(s, (short)start, (short)(end - start + 1), 1);
