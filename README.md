@@ -1,7 +1,7 @@
 # NetScorch
 
 # Notice: Still under heavy development, not considered ready to ship until Milestone 5.
-# Status: Milestone 3 underway
+# Status: 92% Completed, 1.0 launched expected either Christmas Eve or Christmas Day.
 
 NetScorch68k is a web browser for 68k based Macintosh computers that uses Open Transport
 and renders with QuickDraw. It is cross-compiled on Linux with the Retro68 GCC toolchain.
@@ -19,7 +19,7 @@ The only graphical web browser on System 7 with working source code available
 - HTTP 1.0, HTTP 1.1, HTTPS
 - CSS 1.X per W3C Specifications (Some lightweight CSS 2.X support is included too)
 - TLS 1.1 and 1.2 via BearSSL
-- Gopher and GopherS
+- Gopher/GopherS
 - FTP
 - Hotline (guest access, folder browsing and downloads)
 - Markdown MD (text mode only atm)
@@ -28,8 +28,6 @@ The only graphical web browser on System 7 with working source code available
 - Search menu (DuckDuckGo, Bing, Yahoo, Kagi, Lycos, FrogFind, Wiby)
 - Save Page (the page's HTML, without its pictures)
 - Save Image (hold the mouse on a picture)
-- Open File (from disk)
-- Find on page (Edit menu)
 - Control Guide (Help menu): keyboard and mouse controls
 
 ## System Requirements (Preliminary)
