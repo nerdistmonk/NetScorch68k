@@ -1233,7 +1233,7 @@ pa_fetch_values(PA_Tag *tag, char *namesToFind[], int32 numNamesToFind, char *va
 				{
 					/* XP_STRDUP stops at a NUL, so vlen may be too long */
 					pa_ExpandEscapes(tmp_value, XP_STRLEN(tmp_value),
-						&nlen, TRUE, win_csid);
+						&nlen, TRUE, win_csid, TRUE);
 					tmp_value[nlen] = '\0';
 				}
 
@@ -1574,7 +1574,7 @@ PA_FetchParamValue(PA_Tag *tag, char *param_name, uint16 win_csid)
 					 * partial amperstand escapes here.
 					 */
 					pa_ExpandEscapes(locked_buff,
-						XP_STRLEN(locked_buff), &nlen, TRUE, win_csid);
+						XP_STRLEN(locked_buff), &nlen, TRUE, win_csid, TRUE);
 					locked_buff[nlen] = '\0';
 
 					PA_UNLOCK(buff);
@@ -1948,7 +1948,7 @@ PA_FetchAllNameValues(PA_Tag *tag, char ***names, char ***values, uint16 win_csi
 			{
 				/* XP_STRDUP stops at a NUL, so vlen may be too long */
 				pa_ExpandEscapes(tmp_value, XP_STRLEN(tmp_value),
-					&nlen, TRUE, win_csid);
+					&nlen, TRUE, win_csid, TRUE);
 				tmp_value[nlen] = '\0';
 			}
 

@@ -330,6 +330,8 @@ static PA_N2U PA_Name2Unicode[] = {
 	{"clubs",	5,	0x2663 },
 	{"hearts",	6,	0x2665 },
 	{"diams",	5,	0x2666 },
+	{"check",	5,	0x2713 },
+	{"checkmark",	9,	0x2713 },
 
 	{NULL,		0,	0x0000 },
 };
@@ -416,7 +418,8 @@ pa_NumericCharacterReference(unsigned char *in, uint32 inlen, uint32 *inread,
  *************************************/
 static void
 pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
-	uint16 outbuflen, uint16 *outlen, Bool force, uint16 win_csid)
+	uint16 outbuflen, uint16 *outlen, Bool force, uint16 win_csid,
+	Bool in_attribute)
 {
 	uint16 unicode;
 	int32 cnt;
@@ -474,10 +477,19 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 				 * Only match a prefix if the next
 				 * character is NOT an alphanumeric
 				 */
-				if ((!XP_IS_ALPHA(*(buf +
-					PA_Name2Unicode[cnt].len)))&&
-				    (!XP_IS_DIGIT(*(buf +
-					PA_Name2Unicode[cnt].len))))
+				/*
+				 * In an attribute, "name=" is a URL query
+				 * such as &copy=2 (HTML 13.2.5.73).
+				 * &check needs its ';', being a likely query
+				 * or word on its own.
+				 */
+				char next = *(buf + PA_Name2Unicode[cnt].len);
+
+				if ((!XP_IS_ALPHA(next))&&
+				    (!XP_IS_DIGIT(next))&&
+				    !(in_attribute && next == '=')&&
+				    (PA_Name2Unicode[cnt].unicode != 0x2713 ||
+					next == ';'))
 				{
 					unicode = PA_Name2Unicode[cnt].unicode;
 					*esc_len = PA_Name2Unicode[cnt].len;
@@ -874,7 +886,8 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
  *         a \0 terminated string).  Also takes a pointer to a new length.
  *         This is the new (possibly shorter) length of the buffer
  *         after the escapes have been replaced.  Finally takes a boolean
- *	   that specifies whether partial escapes are allowed or not.
+ *	   that specifies whether partial escapes are allowed or not,
+ *	   and one that says the buffer is an attribute value.
  *
  * Returns: The new length of the string in the nlen parameter. Also
  * 	    returns a NULL character pointer on success.  
@@ -887,7 +900,8 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
  *************************************/
 
 char *
-pa_ExpandEscapes(char *buf, int32 len, int32 *nlen, Bool force, int16 win_csid)
+pa_ExpandEscapes(char *buf, int32 len, int32 *nlen, Bool force, int16 win_csid,
+	Bool in_attribute)
 {
 	int32 cnt;
 	char *from_ptr;
@@ -1020,7 +1034,8 @@ pa_ExpandEscapes(char *buf, int32 len, int32 *nlen, Bool force, int16 win_csid)
 
 		esc_len = 0;
 		pa_map_escape(from_ptr, (intn)(tptr2 - from_ptr + 1),
-			&esc_len, out, sizeof(out), &outlen, force, win_csid);
+			&esc_len, out, sizeof(out), &outlen, force, win_csid,
+			in_attribute);
 		if (esc_len > (tptr2 - from_ptr + 1))
 		{
 			/*

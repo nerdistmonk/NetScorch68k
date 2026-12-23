@@ -119,7 +119,7 @@ extern char *pa_FindMDLEndComment(pa_DocData *, char *, int32);
 extern char *pa_FindMDLEndProcessInstruction(pa_DocData *, char *, int32);
 extern PA_Tag *pa_CreateTextTag(pa_DocData *, char *, int32);
 extern PA_Tag *pa_CreateMDLTag(pa_DocData *, char *, int32);
-extern char *pa_ExpandEscapes(char *, int32, int32 *, Bool, int16);
+extern char *pa_ExpandEscapes(char *, int32, int32 *, Bool, int16, Bool);
 extern struct pa_TagTable * pa_LookupTag (char* str, unsigned int len);
 
 extern const char *pa_PrintTagToken(int32);    /* for debugging only */

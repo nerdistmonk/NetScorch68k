@@ -190,7 +190,10 @@ a new one somewhere else nearby.
   border. Clicking the image submits `q=hello&go.x=N&go.y=N`, N being the
   point inside the image, border not counted (see the server log).
 - `entity.html`: named entities, decimal and hex references, bare `&`,
-  and a raw Latin-1 byte. `utf8.html`: UTF-8 text with a META charset:
+  and a raw Latin-1 byte. Line 7 shows three ticks (√), then `&check`
+  and `&checkmark` as typed. Clicking line 8's link requests
+  `tables.html?a=1&copy=2&check=3&reg=4` followed by ® (see the server
+  log). `utf8.html`: UTF-8 text with a META charset:
   accents, stand-ins (`EUR5`, `1/2`, `->`), dropped invisible characters
   and `?` for what has no stand-in. The same text with no label
   (`utf8bare.html`, sniffed) and with a byte order mark (`utf8bom.html`)

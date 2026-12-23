@@ -78,7 +78,6 @@ as Mozilla adds and removes roots, and refresh
 ### 3. The modern web, readably
 
 - Form gaps: list drag-select; the `placeholder` attribute isn't shown.
-- The `&check;` entity isn't known (`lib/libparse/pa_amp.c`).
 - Real frames (after 1.0; frame links are done, see `completed.md`):
   the front end has no child windows (`FE_MakeGridWindow` is a stub).
 

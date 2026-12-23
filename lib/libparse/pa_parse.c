@@ -1190,12 +1190,12 @@ PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
 		if (tptr != NULL)
 		{
 			tptr2 = pa_ExpandEscapes(buf, text_len,
-				&new_len, TRUE, INTL_GetCSIWinCSID(c));
+				&new_len, TRUE, INTL_GetCSIWinCSID(c), FALSE);
 		}
 		else
 		{
 			tptr2 = pa_ExpandEscapes(buf, text_len,
-				&new_len, FALSE,INTL_GetCSIWinCSID(c));
+				&new_len, FALSE,INTL_GetCSIWinCSID(c), FALSE);
 		}
 		
 		/*
