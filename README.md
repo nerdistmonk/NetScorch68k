@@ -146,4 +146,4 @@ Berkeley and its contributors.
 ## Notice
 
 This project is not associated with Netscape, AOL, or their parent companies.
-NetScorch is designed by R.Shaklfrd and programmed by Claude Opus.
+NetScorch is designed by R.Shaklfrd (nerdistmonk) with programming by Claude.
