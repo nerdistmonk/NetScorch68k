@@ -1,6 +1,4 @@
 # NetScorch
-
-# Notice: Still under heavy development, not considered ready to ship until Milestone 5.
 # Status: 92% Completed, 1.0 launched expected either Christmas Eve or Christmas Day.
 
 NetScorch68k is a web browser for 68k based Macintosh computers that uses Open Transport
