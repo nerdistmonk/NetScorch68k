@@ -96,7 +96,8 @@ enum { FILE_NEW = 1, FILE_OPEN, FILE_OPEN_FILE, FILE_CLOSE, FILE_SAVE,
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
        EDIT_FIND = 9, EDIT_AGAIN, EDIT_PREFS = 12 };
 enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
-enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_TIDY, VIEW_SOURCE = 7 };
+enum { VIEW_RELOAD = 1, VIEW_STOP, VIEW_IMAGES = 4, VIEW_TIDY, VIEW_STYLES,
+       VIEW_SOURCE = 8 };
 enum { MARKS_TOGGLE = 1, MARKS_FIRST = 3 };
 enum { ALERT_NOTE = 128, ALERT_CONFIRM = 129, DLOG_OPEN = 130,
        DLOG_LOGIN = 131, ALERT_ABOUT = 132, DLOG_FIND = 133,
@@ -2632,6 +2633,14 @@ static void update_edit_menu(void)
 	enable(m, EDIT_AGAIN, findable() && find_text[0]);
 }
 
+static XP_Bool style_sheets_on(void)
+{
+	XP_Bool on = TRUE;
+
+	PREF_GetBoolPref("browser.enable_style_sheets", &on);
+	return on;
+}
+
 static void update_view_menu(void)
 {
 	MenuHandle m = GetMenuHandle(MENU_VIEW);
@@ -2642,6 +2651,8 @@ static void update_view_menu(void)
 	       !B->cx->loadImages && !autoload_images());
 	enable(m, VIEW_TIDY, B != NULL);
 	CheckItem(m, VIEW_TIDY, LO_TidyPage);
+	enable(m, VIEW_STYLES, B != NULL);
+	CheckItem(m, VIEW_STYLES, style_sheets_on());
 	enable(m, VIEW_SOURCE, source_page() != NULL);
 }
 
@@ -2780,6 +2791,12 @@ static void do_menu(long choice)
 			load_images();
 		else if (item == VIEW_TIDY) {
 			LO_TidyPage = !LO_TidyPage;
+			if (btn_enabled(BTN_RELOAD))
+				reload();
+		}
+		else if (item == VIEW_STYLES) {
+			PREF_SetBoolPref("browser.enable_style_sheets",
+					 !style_sheets_on());
 			if (btn_enabled(BTN_RELOAD))
 				reload();
 		}
@@ -3150,7 +3167,7 @@ static void make_menus(void)
 			   "Select All/A;(-;Find\311/F;Find Again/G;(-;Preferences\311"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_VIEW, PSTR("\pView"));
-	AppendMenu(m, PSTR("\pReload/R;Stop Loading/.;(-;Load Images;Tidy Page;(-;Page Source/U"));
+	AppendMenu(m, PSTR("\pReload/R;Stop Loading/.;(-;Load Images;Tidy Page;Style Sheets;(-;Page Source/U"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_GO, PSTR("\pGo"));
 	AppendMenu(m, PSTR("\pBack/[;Forward/];Home/H"));

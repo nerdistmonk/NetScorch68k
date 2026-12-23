@@ -2472,6 +2472,10 @@ the plan, and open issues found along the way are listed in `plan.md`.
   recorded with netscorch-webtest, hiding by default had lost
   Wikipedia's table of contents and python.org's submenus. Ticked,
   SELECT and TEXTAREA under `display:none` are still not submitted.
+- **View > Style Sheets** (December 2026), ticked by default. Unticking
+  it sets `browser.enable_style_sheets` off (kept across launches) and
+  reloads, so a page the layout can't cope with reads as plain HTML.
+  Checked in the emulator on a recorded Slashdot front page.
 
 ## Milestone 4: Working without JavaScript
 
