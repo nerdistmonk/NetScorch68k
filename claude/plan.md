@@ -31,9 +31,7 @@ plugins. JavaScript is never planned (`unimplemented.md`).
 - Basilisk68k's speed limit matches both, so emulator timings count.
 - HTTPS speed: a full handshake takes about 20 s on the IIci and 5 s on
   the Quadra 650, and a page with images on several hosts multiplies
-  that. Connection reuse and session resumption (one full handshake for
-  a page's images on one host) cut slashdot.org on the IIci from 56 s
-  to 30 s.
+  that.
 - Memory: a 12 MB partition (16 MB preferred). System 7.6 with Open
   Transport takes about 5.5 MB, so that means 20 MB of RAM (24 MB for
   the preferred size); on 16 MB only 10.7 MB is free and NetScorch
@@ -71,14 +69,9 @@ code for bugs before implementing it because the reference codebase from
 
 Each milestone ends with its exit test passing in the emulator.
 
-**Where we are:** milestones 0 (foundation), 1 (a browser you can
-use on plain HTTP, with full HTML 4.01) and 2 (HTTPS) are done, and so
-are native CSS, UTF-8 pages and PNG images from milestone 3, HTML5
-markup (read the HTML5 parsing way) and XHTML. The JavaScript engine
-is out of the build (milestone 4 started). The user's site list is
-recorded and replays to the emulator without crashes; what's left open
-is in "Open bugs". Setting up a machine and the test loop are in
-`claude/test.md`; notes on finished work are in `claude/completed.md`.
+**Where we are:** milestones 0 (foundation), 1 (plain HTTP and HTML
+4.01) and 2 (HTTPS) are done; 3 and 4 are under way. Only what's left is
+listed here; notes on finished work are in `claude/completed.md`.
 
 Still open from milestone 1: the download disk-full alert has never been
 seen, as no test fills the disk. Not planned: ACCESSKEY, HTTP/2 and
@@ -87,7 +80,7 @@ RFC, broken in practice).
 
 ### 2. HTTPS: upkeep
 
-Done (`completed.md`). Rerun `network/ssl/mkroots.sh` every few months,
+Rerun `network/ssl/mkroots.sh` every few months,
 as Mozilla adds and removes roots, and refresh
 `network/ssl/intermediates.pem` from CCADB when CAs add issuing CAs
 (Let's Encrypt and Google rotate theirs yearly).
@@ -111,28 +104,19 @@ as Mozilla adds and removes roots, and refresh
   fields (today they only append and backspace), list drag-select.
 - Real frames (after 1.0; frame links are done, see `completed.md`):
   the front end has no child windows (`FE_MakeGridWindow` is a stub).
-- Bookmarks (the menu is done, see `completed.md`): an editor window to
-  rename, reorder and delete, then folders (after 1.0).
-- Hotline (1997 Mac chat and file servers, still run today, mostly
-  Mobius, MIT): trackers and files only. A new netlib
-  protocol module like FTP's: `hotline://` logs in (guest or a
-  user/password), shows folders as a generated listing, and downloads
-  over the transfer connection (port 5501); a tracker's server list is a
-  page of `hotline://` links. Optional TLS (Mobius, ports 5600/5601)
-  through BearSSL. Not chat, messages, news, boards or uploads: those
-  need live windows, and NetScorch is a browser, not Communicator.
-  Written from the protocol description (no GPL code); tested against a
-  local Mobius server. (Done, trackers included; only TLS is left.)
+- Bookmarks: an editor window to rename and reorder, then folders (after
+  1.0).
+- Hotline: optional TLS (Mobius, ports 5600/5601) through BearSSL.
+  Written from the protocol description (no GPL code); test against a
+  local Mobius server.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.
 
 #### CSS
 
-CSS1 and the cheap CSS 2.1 parts, including all four combinators, are
-done (see `completed.md`). What's left out on purpose, and why, is in
-`unimplemented.md`. A large sheet is slow on the IIci
-(Bootstrap 3's 146 KB takes 7.3 s to parse); left as is.
+A large sheet is slow on the IIci (Bootstrap 3's 146 KB takes 7.3 s to
+parse); left as is. What's left out on purpose is in `unimplemented.md`.
 
 ### 4. Working without JavaScript
 
