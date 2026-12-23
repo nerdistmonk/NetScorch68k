@@ -50,6 +50,9 @@ left out:
 
 ## Other standards
 
+- **Hotline chat, messages, news, message boards and uploads**: they
+  need live windows, and NetScorch is a browser.
+
 - **SVG** (W3C Scalable Vector Graphics, both `<img>` and inline
   `<svg>`): drawing shapes from their descriptions on a 68k Mac would
   slow down pages that now simply skip them. A small library such as

@@ -3083,3 +3083,13 @@ The user's nine sites are in `header` in bookmarks.c, the starting file
 when "NetScorch Bookmarks" is missing. An existing file is left alone.
 markshost checks that removed ones stay removed.
 
+### Hotline browsing (Dec 2026)
+
+`hotline://host[:port]/folder/` logs in as a guest and shows the folder
+(`network/protocol/hotline/mkhotline.c`), one connection per page. Mobius
+takes one connection per address every 2 seconds and drops the rest before
+the greeting, so those are retried. Names are MacRoman. No "agreed" is
+sent for the server's agreement. Tested with `claude/tools/hotlinesrv.py`
+(host tests), a real Mobius server and the emulator. Downloads, account
+logins and trackers are still to come (see `plan.md`).
+

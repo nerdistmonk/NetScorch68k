@@ -2042,6 +2042,7 @@ extern void NET_PlusToSpace(char *str);
 #define MARIMBA_TYPE_URL	    37
 #define INTERNAL_CERTLDAP_TYPE_URL 38
 #define ADDRESS_BOOK_LDAP_TYPE_URL 39
+#define HOTLINE_TYPE_URL        40
 
 #define LAST_URL_TYPE 40  /* defines the max number of URL types there are */
 

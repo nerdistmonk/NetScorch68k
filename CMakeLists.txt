@@ -50,6 +50,7 @@ set(INC ${FE} ${FE}/compat ${S}/include ${S}/lib/mac/NSStdLib/include
 	${S}/modules/security/freenav
 	${S}/network/main ${S}/network/cache ${S}/network/cnvts ${S}/network/client
 	${S}/network/protocol/http ${S}/network/protocol/file ${S}/network/protocol/gopher ${S}/network/protocol/ftp
+	${S}/network/protocol/hotline
 	${S}/modules/zlib ${S}/network/ssl)
 
 # NSPR, the portable runtime (threads, sockets over Open Transport, files).
@@ -93,7 +94,8 @@ set(ENGINE_DIRS cmd/stubfe dbm/src jpeg lib/htmldlgs lib/layout lib/libi18n
 	lib/liblayer/src lib/libmisc lib/libparse lib/libstyle
 	lib/mac/Misc lib/xp modules/libimg/src modules/libpref/src
 	modules/libutil/src modules/security/freenav network/cache network/cnvts
-	network/main network/protocol/file network/protocol/gopher network/protocol/ftp network/protocol/http)
+	network/main network/protocol/file network/protocol/gopher network/protocol/ftp network/protocol/http
+	network/protocol/hotline)
 set(ENGINE_SRC)
 foreach(d ${ENGINE_DIRS})
 	file(GLOB F ${S}/${d}/*.c)

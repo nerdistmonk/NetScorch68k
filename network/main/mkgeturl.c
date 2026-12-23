@@ -1053,7 +1053,8 @@ net_does_url_require_socket_limit(int urltype)
 	|| urltype == SECURE_HTTP_TYPE_URL
 	|| urltype == FTP_TYPE_URL
 	|| urltype == NEWS_TYPE_URL
-	|| urltype == GOPHER_TYPE_URL)
+	|| urltype == GOPHER_TYPE_URL
+	|| urltype == HOTLINE_TYPE_URL)
 		return TRUE;
 
 	return(FALSE);
@@ -2372,7 +2373,8 @@ NET_GetURL (URL_Struct *URL_s,
 	}
 
     if(type == HTTP_TYPE_URL || type == FILE_TYPE_URL ||
-		type == SECURE_HTTP_TYPE_URL || type == GOPHER_TYPE_URL
+		type == SECURE_HTTP_TYPE_URL || type == GOPHER_TYPE_URL ||
+		type == HOTLINE_TYPE_URL
 #ifdef JAVA
 	/* Castanet URLs don't work when there's no Java */
 		|| type == MARIMBA_TYPE_URL

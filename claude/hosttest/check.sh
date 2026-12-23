@@ -11,7 +11,7 @@
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
 # on PORT (default 8011); Python's http.server, which sends Last-Modified
 # (modsrv doesn't, so netlib never uses the cache for its pages), on PORT+1;
-# gophersrv on PORT+2 and ftpsrv on PORT+3; modsrv's TLS listeners on
+# gophersrv on PORT+2 and ftpsrv on PORT+3; hotlinesrv on PORT+10; modsrv's TLS listeners on
 # PORT+4 to PORT+7 and gophers on PORT+8 and PORT+9, with certificates mkcerts.sh makes for the run.
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
@@ -29,6 +29,7 @@ TLS3=$((PORT + 6))
 TLS4=$((PORT + 7))
 GTLS1=$((PORT + 8))
 GTLS2=$((PORT + 9))
+HLPORT=$((PORT + 10))
 cmake -S "$H" -B "$BUILD" >/dev/null
 if ! make -C "$BUILD" --no-print-directory >"$T/build.log" 2>&1; then
 	cat "$T/build.log" >&2
@@ -101,8 +102,10 @@ SRV5=$!
 python3 "$S/claude/tools/gophersrv.py" "$GTLS2" "$S/claude/testpages" localhost "$C/self.pem" \
 	2>"$T/gophers2.log" >&2 &
 SRV6=$!
-trap 'kill $SRV $SRV2 $SRV3 $SRV4 $SRV5 $SRV6 2>/dev/null; rm -rf "$T"' EXIT
-for p in $PORT $PORT2 $PORT3 $PORT4 $TLS1 $TLS2 $TLS3 $TLS4 $GTLS1 $GTLS2; do
+python3 "$S/claude/tools/hotlinesrv.py" "$HLPORT" 2>"$T/hotline.log" >&2 &
+SRV7=$!
+trap 'kill $SRV $SRV2 $SRV3 $SRV4 $SRV5 $SRV6 $SRV7 2>/dev/null; rm -rf "$T"' EXIT
+for p in $PORT $PORT2 $PORT3 $PORT4 $TLS1 $TLS2 $TLS3 $TLS4 $GTLS1 $GTLS2 $HLPORT; do
 	i=0
 	until python3 -c "import socket; socket.create_connection(('127.0.0.1', $p), 1)" 2>/dev/null; do
 		i=$((i + 1))
@@ -120,7 +123,7 @@ done
 sed -e '/^#/d' -e '/^$/d' -e "s|^@\$|127.0.0.1:$PORT|" -e "s|//@|//127.0.0.1:$PORT|g" \
 	-e "s|{S1}|localhost:$TLS1|g" -e "s|{S2}|localhost:$TLS2|g" -e "s|{S3}|localhost:$TLS3|g" -e "s|{S4}|localhost:$TLS4|g" \
 	-e "s|{T1}|localhost:$GTLS1|g" -e "s|{T2}|localhost:$GTLS2|g" \
-	-e "s|{H}|localhost:$PORT|g" -e "s|%%|127.0.0.1:$PORT2|g" -e "s|{G}|127.0.0.1:$PORT3|g" -e "s|{F}|127.0.0.1:$PORT4|g" -e "s|\$TP|$S/claude/testpages|g" \
+	-e "s|{H}|localhost:$PORT|g" -e "s|%%|127.0.0.1:$PORT2|g" -e "s|{G}|127.0.0.1:$PORT3|g" -e "s|{HL}|127.0.0.1:$HLPORT|g" -e "s|{F}|127.0.0.1:$PORT4|g" -e "s|\$TP|$S/claude/testpages|g" \
 	"$H/cases.txt" >"$T/args"
 set +e
 (cd "$T" && tr '\n' '\0' <args | xargs -0 "$BUILD/nethost" -t 20) >"$T/out" 2>&1
@@ -136,7 +139,7 @@ tr '\n' '\r' <"$C/ca.crt" >"$C/ca-cr.crt"
 	"$BUILD/nethost" -t 20 -c ta3 -a certs/rsa.pem "https://localhost:$TLS2/long.html"
 	"$BUILD/nethost" -t 20 -c ta4 -a certs/rsa.key "https://localhost:$TLS1/long.html") >>"$T/out" 2>&1
 set -e
-sed -e 's/ secs=-\{0,1\}[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|{S2}|g" -e "s|localhost:$TLS3|{S3}|g" -e "s|localhost:$TLS4|{S4}|g" -e "s|localhost:$GTLS1|{T1}|g" -e "s|localhost:$GTLS2|{T2}|g" -e "s|localhost:$PORT|{H}|g" -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
+sed -e 's/ secs=-\{0,1\}[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhost:$TLS2|{S2}|g" -e "s|localhost:$TLS3|{S3}|g" -e "s|localhost:$TLS4|{S4}|g" -e "s|localhost:$GTLS1|{T1}|g" -e "s|localhost:$GTLS2|{T2}|g" -e "s|localhost:$PORT|{H}|g" -e "s|127.0.0.1:$PORT2|%%|g" -e "s|127.0.0.1:$PORT3|{G}|g" -e "s|127.0.0.1:$PORT4|{F}|g" -e "s|127.0.0.1:$HLPORT|{HL}|g" -e "s|127.0.0.1:$PORT|@|g" -e "s|$S/claude/testpages|\$TP|g" \
 	"$T/out" >"$T/got"
 
 if [ "$1" = -u ]; then

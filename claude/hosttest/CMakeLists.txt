@@ -33,6 +33,7 @@ set(INC ${H}/include ${S}/cmd/macfe68k ${S}/include
 	${S}/network/main ${S}/network/cache ${S}/network/cnvts ${S}/network/client
 	${S}/network/protocol/http ${S}/network/protocol/file
 	${S}/network/protocol/gopher ${S}/network/protocol/ftp ${S}/network/ssl
+	${S}/network/protocol/hotline
 	${S}/modules/zlib
 	${S}/modules/libpref/public ${S}/modules/libutil/public ${S}/modules/libhook/public
 	${S}/modules/libimg/public ${S}/modules/libfont/src ${S}/modules/libfont/jmcgen/include
@@ -44,7 +45,7 @@ set(INC ${H}/include ${S}/cmd/macfe68k ${S}/include
 set(NET_SRC)
 foreach(d network/main network/cache network/cnvts network/protocol/http
 		network/protocol/file network/protocol/gopher
-		network/protocol/ftp)
+		network/protocol/ftp network/protocol/hotline)
 	file(GLOB F ${S}/${d}/*.c)
 	list(APPEND NET_SRC ${F})
 endforeach()

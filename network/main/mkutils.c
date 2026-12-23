@@ -3310,6 +3310,8 @@ NET_URL_Type (CONST char *url_str)
 		    return(HTTP_TYPE_URL);
 		else if(!PL_strncasecmp(url_str,"https:",6))
 		    return(SECURE_HTTP_TYPE_URL);
+		else if(!PL_strncasecmp(url_str,"hotline:",8))
+		    return(HOTLINE_TYPE_URL);
 		break;
 	case 'i':
 	case 'I':
