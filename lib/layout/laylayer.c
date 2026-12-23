@@ -2607,7 +2607,7 @@ lo_ImageDelayed(MWContext *context, LO_ImageStruct *image, int icon_number, int 
         text = lo_AltTextElement(context);
         if (text) {
             XP_Rect frame;
-            int total_width, total_height, text_width, text_height;
+            int fits = 0, most = image->alt_len;
 			LO_TextInfo text_info;
 
             text->text = image->alt;
@@ -2625,18 +2625,22 @@ lo_ImageDelayed(MWContext *context, LO_ImageStruct *image, int icon_number, int 
 			text->x = x + x_offset;
             text->y = y + y_offset;
 
-			FE_GetTextFrame(context, text, 0, text->text_len - 1, &frame);
+            /* Draw as many of the characters as fit across the box. */
+            while (fits < most) {
+                int mid = (fits + most + 1) / 2;
 
-            text_width = frame.right - frame.left;
-            text_height = frame.bottom - frame.top;
+                FE_GetTextFrame(context, text, 0, mid - 1, &frame);
+                if (x_offset + frame.right - frame.left <= image->width)
+                    fits = mid;
+                else
+                    most = mid - 1;
+            }
 
-            if (text_width && text_height) {
-                total_width = text_width + x_offset;
-                total_height = text_height + y_offset;
-
-                if (total_width <= image->width &&
-                    total_height <= image->height)
-                    FE_DisplayText(context, FE_VIEW, text, FALSE);
+            if (fits) {
+                FE_GetTextFrame(context, text, 0, fits - 1, &frame);
+                if (y_offset + frame.bottom - frame.top <= image->height)
+                    FE_DisplaySubtext(context, FE_VIEW, text, 0, fits - 1,
+                                      FALSE);
             }
 
             /* Free the ALT text element. */

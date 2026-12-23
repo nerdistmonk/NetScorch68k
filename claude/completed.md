@@ -230,7 +230,8 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Placeholders: done. A failed image is drawn as Netscape draws it: the
     icon, the ALT text beside it and a raised frame, where they fit (a
     40x30 image is too small for the 32x32 icon, so it gets only the
-    frame). Layout drew these only with a compositor (`lo_ImageDelayed`);
+    frame). Unlike Netscape, ALT text too wide for the box is cut off at
+    its edge (whole characters) instead of being left out. Layout drew these only with a compositor (`lo_ImageDelayed`);
     `lo_DisplayIcon` (laylayer.c) now picks the placeholder or the bare
     icon on both paths. The front end gained `GetTextFrame` (the stub left
     the frame unset, so ALT text was skipped) and draws LO_BEVEL raised.
