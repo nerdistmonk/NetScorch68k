@@ -58,7 +58,11 @@ main(void)
 
 	remove("marks");
 	Marks_Load("marks");
-	check(Marks_Count() == 0, "no file is no bookmarks");
+	check(Marks_Count() == 9, "no file gives the factory bookmarks");
+	while (Marks_Count() && Marks_Remove(0))
+		;
+	Marks_Load("marks");
+	check(Marks_Count() == 0, "removed factory bookmarks stay removed");
 	check(Marks_Add(odd, "A <b> & \"c\"\n;(-"), "add");
 	check(Marks_Add("http://two/", ""), "add with no title");
 	Marks_Load("marks");
@@ -92,7 +96,7 @@ main(void)
 	check(Marks_Add("http://a/", "a") && Marks_Count() == 1,
 	      "file with no list end");
 
-	remove("marks");
+	put("marks", "<DL><p>\r</DL><p>\r");
 	Marks_Load("marks");
 	for (i = 0; i < MARKS_MAX; i++) {
 		sprintf(url, "http://%d/", i);

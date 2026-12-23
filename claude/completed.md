@@ -3030,8 +3030,8 @@ field or an empty Return cancels. The table is `engines[]` in browser.c.
 Checked in the emulator up to the host lookup (the URLs, including `&`,
 `+` and é); the real sites were not reached from there.
 Kagi (a few free searches without an account; the user found the plain
-page works with JavaScript off), Lycos and FrogFind were added later, not
-tried from the emulator.
+page works with JavaScript off), Lycos, FrogFind and Wiby were added
+later, not tried from the emulator.
 
 ### Save Page (Dec 2026)
 
@@ -3076,4 +3076,10 @@ matches, Find Again with wrap, not found, click to clear.
 Help > Control Guide lists keyboard and mouse controls in two columns, drawn
 by `draw_guide` in browser.c (DLOG 134). Add new controls to `guide_keys` or
 `guide_mouse` there, and to the Read Me. Checked in the emulator.
+
+### Factory bookmarks (Dec 2026)
+
+The user's nine sites are in `header` in bookmarks.c, the starting file
+when "NetScorch Bookmarks" is missing. An existing file is left alone.
+markshost checks that removed ones stay removed.
 

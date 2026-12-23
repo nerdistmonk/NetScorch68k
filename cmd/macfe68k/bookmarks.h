@@ -7,7 +7,8 @@
 
 #define MARKS_MAX 200 /* bookmarks listed */
 
-/* Reads the file at path; call once, first. A missing file is no bookmarks. */
+/* Reads the file at path; call once, first. A missing file gives the
+ * factory bookmarks. */
 void Marks_Load(const char *path);
 
 int Marks_Count(void);

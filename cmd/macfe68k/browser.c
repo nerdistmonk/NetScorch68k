@@ -88,6 +88,7 @@ static const struct {
 	{ "Kagi", "https://kagi.com/html/search?q=" },
 	{ "Lycos", "https://search1.lycos.com/search?kw=" },
 	{ "FrogFind", "http://frogfind.com/?q=" },
+	{ "Wiby", "https://www.wiby.org/?q=" },
 };
 #define ENGINE_N ((int)(sizeof engines / sizeof engines[0]))
 enum { FILE_NEW = 1, FILE_OPEN, FILE_OPEN_FILE, FILE_CLOSE, FILE_SAVE,

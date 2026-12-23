@@ -12,6 +12,9 @@
 #define MAX_TITLE 255
 #define EOL "\r" /* Mac line ends */
 
+#define FACTORY(url, title) "    <DT><A HREF=\"" url "\">" title "</A>" EOL
+
+/* What a Mac with no bookmarks file starts with. */
 static const char header[] =
 	"<!DOCTYPE NETSCAPE-Bookmark-file-1>" EOL
 	"<META HTTP-EQUIV=\"Content-Type\" "
@@ -19,6 +22,15 @@ static const char header[] =
 	"<TITLE>Bookmarks</TITLE>" EOL
 	"<H1>Bookmarks</H1>" EOL
 	"<DL><p>" EOL
+	FACTORY("https://gophervista.benjojo.co.uk/", "GopherVista")
+	FACTORY("https://ooh.directory/", "ooh.directory")
+	FACTORY("https://system7today.com/forums/", "System 7 Today Forums")
+	FACTORY("https://macintoshgarden.org/", "Macintosh Garden")
+	FACTORY("http://altexxanet.org/", "Altexxa Net")
+	FACTORY("http://frogfind.com/", "FrogFind")
+	FACTORY("https://www.wiby.org/", "Wiby")
+	FACTORY("https://lite.duckduckgo.com/lite/", "DuckDuckGo Lite")
+	FACTORY("https://www.bing.com/", "Bing")
 	"</DL><p>" EOL;
 
 static const struct {
