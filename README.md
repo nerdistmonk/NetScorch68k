@@ -13,9 +13,9 @@ The only graphical web browser on System 7 with working source code available
 - GIF, PNG and JPEG image format
 - HTML 3.2 and HTML 4.01 per W3C Specifications
 - Basic HTML5 Interpreter
-- xHTML 1.0 per W3C Appendix C specifications (the XML variant is not supported as xml is not supported)
+- xHTML 1.0 per W3C Appendix C specifications (xml is not supported)
 - HTTP 1.0, HTTP 1.1, HTTPS
-- CSS 1.X per W3C Specifications (Some lightweight CSS 2.X support is included too)
+- CSS 1.X per W3C Specifications (With some lightweight CSS 2.2 additions)
 - TLS 1.1 and 1.2 via BearSSL
 - Gopher/GopherS
 - FTP
