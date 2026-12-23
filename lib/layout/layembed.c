@@ -1299,6 +1299,8 @@ lo_UpdateStateAfterEmbedLayout(lo_DocState *state,
   y = embed->objTag.y + embed->objTag.y_offset + embed->objTag.border_width;
   
   /* Move layer to new position */
+  /* Without a compositor, embeds have no layer. */
+  if (embed->objTag.layer)
   CL_MoveLayer(embed->objTag.layer, x, y);
 }
 
