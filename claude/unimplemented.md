@@ -28,6 +28,12 @@ left out:
   a `fixed` box would scroll with the page. Pages fall back to the
   normal flow, which is readable.
 
+- **`background-size`** (CSS Backgrounds 3, e.g. `cover`): a background
+  is drawn at its own size, tiled from the top left, so a large one
+  shows only its upper left part. Stretching it to the window would mean
+  resizing the picture every time the window changes, too slow on a 68k
+  Mac.
+
 - **Flexbox and grid** (CSS Flexible Box Layout, CSS Grid Layout):
   sizing needs every child measured before any is placed, which the
   1998 one-pass layout can't do; it would be a new layout engine. Items
