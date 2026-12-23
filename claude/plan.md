@@ -138,9 +138,6 @@ nothing.
 - Memory and speed tuning on the IIci setting.
 - Ship the user guide, `docs/NetScorch Read Me` (CR line endings), with the
   app, as a TEXT file; keep it in step with the app.
-- A real default home page: it stays the test server
-  (`prefs68k.c`, `http://10.0.2.2:8000/`) until the work is mostly done,
-  as testing needs it. Then update the guide's "Getting started".
 - Packaging as a downloadable app; version numbering.
 
 **Exit test:** a fresh System 7.6 install, the downloaded app, and the full

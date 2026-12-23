@@ -94,8 +94,8 @@ a new one somewhere else nearby.
 1. With the emulator **stopped**, install the app:
    `hmount system7.img; hdel :NetScorch; hcopy -m build/NetScorch.bin :NetScorch; humount`.
 2. Start the test web server, `python3 -m http.server 8000 -d claude/testpages`.
-   The guest reaches it as `http://10.0.2.2:8000/`, which is NetScorch's
-   start page.
+   The guest reaches it as `http://10.0.2.2:8000/`. NetScorch's default
+   home page is FrogFind, so type that address, or set it as the home page.
 3. Start `Xvfb :99 -screen 0 1280x1024x24`, then boot the emulator with
    `DISPLAY=:99 basilisk68k --config prefs`. Booting takes about 3.5 minutes.
    Some machines already run an Xvfb on `:99` (1280x800, with its

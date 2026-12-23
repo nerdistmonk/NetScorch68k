@@ -117,8 +117,8 @@ set_source_files_properties(${S}/cmd/stubfe/stubctxt.c
 set_source_files_properties(${S}/lib/mac/Misc/mactime.c PROPERTIES COMPILE_FLAGS
 	"-include OSUtils.h -include DateTimeUtils.h -include ToolUtils.h -DMaclocaltime=MozMaclocaltime")
 
-# The application. Its start page is http://10.0.2.2:8000/, the host as seen
-# from Basilisk68k's slirp network; serve claude/testpages/ there.
+# The application. For testing, serve claude/testpages/ on the host, which
+# Basilisk68k's slirp network shows as http://10.0.2.2:8000/.
 # The default preference scripts, as 'TEXT' resources (see prefs68k.c).
 set(PREFSRC ${S}/modules/libpref/src)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/prefjs.r
