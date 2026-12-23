@@ -58,7 +58,11 @@ PRIVATE int net_ChunkedWrite (NET_StreamClass *stream, char* s, int32 l)
 	DataObject *obj=stream->data_object;	
     BlockAllocCat(obj->in_buf, obj->in_buf_size, s, l);
     if(!obj->in_buf)
+    {
+        /* NetScorch: what was held is lost, so don't count it */
+        obj->in_buf_size = 0;
     	return MK_OUT_OF_MEMORY;
+    }
     obj->in_buf_size += l;
 
 	while(obj->in_buf_size > 0)
@@ -178,8 +182,8 @@ PRIVATE int net_ChunkedWrite (NET_StreamClass *stream, char* s, int32 l)
                 {
                     int status;
                     
-                    /* a fatal parse error */
-                    PR_ASSERT(0);
+                    /* NetScorch: a bad chunk is the server's mistake, so
+                     * no assertion */
 
                     /* just spew the buf to the screen */
            			status = (obj->next_stream->put_block)(obj->next_stream,

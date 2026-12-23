@@ -3261,7 +3261,9 @@ void lo_GetImage(MWContext *context, IL_GroupContext *img_cx,
                                       trans_pixel,
                                       lo_image->width / context->convertPixX,
                                       lo_image->height / context->convertPixY,
-                                      0, net_cx);
+                                      (lo_image->image_attr->attrmask &
+                                       LO_ATTR_BACKDROP) ? IL_HIGH_PRIORITY : 0,
+                                      net_cx);
 
 		if(( dummy_ireq != lo_image->lowres_image_req ) && url_to_fetch )
 			lo_image->image_req = dummy_ireq;

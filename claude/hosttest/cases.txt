@@ -56,6 +56,8 @@ http://@/redir?http://@/mixed.css
 # chunked trailers (Content-Type and Content-Length ones must be ignored)
 http://@/long.html?trailer
 http://@/long.html?tecl
+# a chunk not followed by CRLF: shown as it is, with no assertion
+http://@/long.html?badchunk
 http://@/long.html?cl
 http://@/long.html?cl&cl2
 http://@/long.html?cl

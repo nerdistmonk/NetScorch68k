@@ -253,7 +253,8 @@ il_image_match(il_container *ic,          /* Candidate for match. */
                int req_depth,             /* Colorspace depth. */
                int req_width,             /* Target image width. */
                int req_height,            /* Target image height. */
-               PRBool is_view)            /* Image opened on its own. */
+               PRBool is_view,            /* Image opened on its own. */
+               PRBool is_backdrop)        /* Background image. */
 {
     PRBool ic_sized = (ic->state >= IC_SIZED);
     NI_PixmapHeader *img_header = &ic->image->header;
@@ -262,7 +263,7 @@ il_image_match(il_container *ic,          /* Candidate for match. */
 
     /* An opened image is shown capped, a page's copy at its real size, so
        they can't share a container. */
-    if (!ic->is_view != !is_view)
+    if (!ic->is_view != !is_view || !ic->is_backdrop != !is_backdrop)
         return FALSE;
 
     /* Allowable conditions for there to be a size match.  req_width and
@@ -285,8 +286,8 @@ il_image_match(il_container *ic,          /* Candidate for match. */
         /* Request dimensions zero, cache entry has natural dimensions. */
         (!req_width && !req_height && ic->natural_size) ||
         /* An image opened on its own is always asked for at its own size,
-           which may have been capped. */
-        (!req_width && !req_height && ic->is_view)
+           which may have been capped. A background's may have been too. */
+        (!req_width && !req_height && (ic->is_view || ic->is_backdrop))
         ))
         return FALSE;
 
@@ -361,7 +362,8 @@ il_images_match(il_container *ic1, il_container *ic2)
                           ic2->url_address,
                           ic2->background_color,
                           ic2->image->header.color_space->pixmap_depth,
-                          ic2->dest_width, ic2->dest_height, ic2->is_view);
+                          ic2->dest_width, ic2->dest_height, ic2->is_view,
+                          ic2->is_backdrop);
 }
 
 static il_container *
@@ -372,7 +374,8 @@ il_find_in_cache(IL_DisplayType display_type,
                  int req_depth,
                  int req_width,
                  int req_height,
-                 PRBool is_view)
+                 PRBool is_view,
+                 PRBool is_backdrop)
 {
 	il_container *ic=0;
 	XP_ASSERT(hash);
@@ -381,7 +384,7 @@ il_find_in_cache(IL_DisplayType display_type,
 		if (ic->hash != hash)
             continue;
         if (il_image_match(ic, display_type, image_url, background_color, req_depth,
-                           req_width, req_height, is_view))
+                           req_width, req_height, is_view, is_backdrop))
 			break;
 	}
 	if (ic)
@@ -423,7 +426,8 @@ il_get_container(IL_GroupContext *img_cx,
                  int req_depth,
                  int req_width,  /* Target width requested by client. */
                  int req_height, /* Target height requested by client. */
-                 PRBool is_view) /* Image opened on its own. */
+                 PRBool is_view, /* Image opened on its own. */
+                 PRBool is_backdrop)
 {
     uint32 urlhash, hash;
     il_container *ic;
@@ -440,7 +444,7 @@ il_get_container(IL_GroupContext *img_cx,
     /* Check the cache */
     ic = il_find_in_cache(img_cx->display_type, hash, image_url,
                           background_color, req_depth, req_width, req_height,
-                          is_view);
+                          is_view, is_backdrop);
     
     if (ic) {
        
@@ -539,6 +543,7 @@ il_get_container(IL_GroupContext *img_cx,
         ic->dest_width  = req_width;
         ic->dest_height = req_height;
         ic->is_view = is_view ? PR_TRUE : PR_FALSE;
+        ic->is_backdrop = is_backdrop ? PR_TRUE : PR_FALSE;
 
         /* The image context is saved for use during decoding only. */
         ic->img_cx = img_cx;

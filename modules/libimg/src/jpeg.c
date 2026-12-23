@@ -733,6 +733,43 @@ il_jpeg_coef_bytes(j_decompress_ptr jd, unsigned int d)
     return blocks * per * (long)sizeof(JCOEF);
 }
 
+/* Have libjpeg decode at 1/d size; il_size gets the reduced size. */
+static void
+il_jpeg_reduce(il_container *ic, j_decompress_ptr jd, unsigned int d)
+{
+    if (d == 1)
+        return;
+    jd->scale_num = 1;
+    jd->scale_denom = d;
+    jpeg_calc_output_dimensions(jd);
+    ic->full_width = jd->image_width;
+    ic->full_height = jd->image_height;
+    ic->src_header->width = jd->output_width;
+    ic->src_header->height = jd->output_height;
+}
+
+/* Shrink an oversized background. FALSE if it's progressive and its
+   coefficients won't fit even at 1/8 size. */
+static PRBool
+il_jpeg_backdrop_scale(il_container *ic, j_decompress_ptr jd)
+{
+    unsigned int d;
+
+    ic->full_width = ic->full_height = 0;
+    if (jd->image_width > MAX_IMAGE_WIDTH ||
+        jd->image_height > MAX_IMAGE_HEIGHT)
+        return PR_TRUE;         /* il_size turns it down */
+    d = (unsigned int)il_backdrop_divisor(jd->image_width, jd->image_height);
+    if (jpeg_has_multiple_scans(jd)) {
+        while (d < 8 && il_jpeg_coef_bytes(jd, d) > IL_VIEW_MAX_COEF_BYTES)
+            d *= 2;
+        if (il_jpeg_coef_bytes(jd, d) > IL_VIEW_MAX_COEF_BYTES)
+            return PR_FALSE;
+    }
+    il_jpeg_reduce(ic, jd, d);
+    return PR_TRUE;
+}
+
 /*
  * For an image opened on its own, have libjpeg decode it at 1/2, 1/4 or
  * 1/8 size when that still covers the capped display size: it needs less
@@ -761,15 +798,7 @@ il_jpeg_view_scale(il_container *ic, j_decompress_ptr jd)
     if (jpeg_has_multiple_scans(jd))
         while (d < 8 && il_jpeg_coef_bytes(jd, d) > IL_VIEW_MAX_COEF_BYTES)
             d *= 2;
-    if (d == 1)
-        return;
-    jd->scale_num = 1;
-    jd->scale_denom = d;
-    jpeg_calc_output_dimensions(jd);
-    ic->full_width = jd->image_width;
-    ic->full_height = jd->image_height;
-    ic->src_header->width = jd->output_width;
-    ic->src_header->height = jd->output_height;
+    il_jpeg_reduce(ic, jd, d);
 }
 
 int
@@ -825,6 +854,9 @@ il_jpeg_write(il_container *ic, const unsigned char *buf, int32 len)
                 ic->src_header->height = jd->image_height;
                 if (ic->is_view && ic->display_type != IL_Printer)
                     il_jpeg_view_scale(ic, jd);
+                else if (ic->is_backdrop && ic->display_type != IL_Printer &&
+                         !il_jpeg_backdrop_scale(ic, jd))
+                    return MK_IMAGE_LOSSAGE;
 				if ((status = il_size(ic))) {
 					XP_TRACE(("il:jpeg: MEM il_size"));
 					return status;

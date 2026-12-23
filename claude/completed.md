@@ -3114,3 +3114,12 @@ bundle) are kept when saved. Pictures and text show in the window instead;
 refuse a folder or a missing name: a folder arrives typed `fldr` (listed
 instead), and a missing file stops after its headers.
 
+Huge backgrounds (Dec 2026): a 2200×1457 progressive JPEG background on
+hotline.retro-os.live ran the 16 MB partition out on reload (broken banner,
+missing table, an assertion in `cvchunk.c`). JPEG and PNG backgrounds over
+`IL_BACKDROP_MAX_PIXELS` are now unpacked smaller (1/2, 1/4...); in-page
+pictures and GIFs are unchanged. A progressive JPEG whose coefficients won't
+fit is skipped. Also fixed: the assertion (now no crash or alert on a bad
+chunk), an HTTP error from the data read with the headers being ignored, and a
+one-byte over-read in `PL_strnchr`/`PL_strnrchr`.
+

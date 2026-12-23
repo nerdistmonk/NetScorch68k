@@ -33,6 +33,7 @@ save: name="mixed.css" fit="mixed.css" type=TEXT creator=ttxt
 url=http://@/mixed.css status=1 http=200 type=text/css enc=- len=24 bytes=24 sum=c41c0ef4
 url=http://@/long.html?trailer status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
 url=http://@/long.html?tecl status=1 http=200 type=text/html enc=- len=0 bytes=2898 sum=1bacba89
+url=http://@/long.html?badchunk status=1 http=200 type=text/html enc=- len=0 bytes=700 sum=6d1764ed
 url=http://@/long.html?cl status=1 http=200 type=text/html enc=- len=2898 bytes=2898 sum=1bacba89
 alert: The server sent conflicting lengths for this page, so it can't be read safely.
 url=http://@/long.html?cl&cl2 status=-474 http=200 type=text/html enc=- len=2903 bytes=0 sum=811c9dc5

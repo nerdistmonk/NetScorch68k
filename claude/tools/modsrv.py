@@ -492,6 +492,9 @@ def handle(conn, addr):
                     time.sleep(0.05)  # LF in a separate segment
                     conn.sendall(b"\n")
                     time.sleep(0.01)
+                    if "badchunk" in query:  # no CRLF after the data
+                        conn.sendall(b"oops")
+                        break
                 if "trailer" in query:
                     conn.sendall(b"0\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nX-Su")
                     time.sleep(0.05)

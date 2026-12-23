@@ -112,6 +112,11 @@ extern int Debug;
    for its coefficients; it is decoded at a smaller scale until it fits. */
 #define IL_VIEW_MAX_COEF_BYTES (6L * 1024 * 1024)
 
+/* A JPEG or PNG background with more pixels than this is halved until it
+   fits (1.5M pixels is 3 MB at 16 bits). The coefficient limit above
+   applies to progressive JPEG backgrounds too. */
+#define IL_BACKDROP_MAX_PIXELS (1536L * 1024)
+
 /* MAX and MIN are almost universal, but be paranoid and use our
    definitions. */
 #ifdef MAX
@@ -248,6 +253,9 @@ struct il_container_struct {
                                    at most IL_VIEW_MAX_WIDTH x
                                    IL_VIEW_MAX_HEIGHT, and never shared with
                                    a page's copy of the same image. */
+    PRPackedBool is_backdrop;   /* Made for a background: shrunk if it has
+                                   more than IL_BACKDROP_MAX_PIXELS, and
+                                   never shared with an IMG's copy. */
     uint32 full_width, full_height; /* The image's real size, if the decoder
                                        reports a reduced src_header size
                                        (0 if not). */
@@ -424,6 +432,7 @@ extern void il_destroy_image_transparent_pixel(il_container *ic);
    image. */
 extern int  il_size(il_container *);
 extern void il_view_fit(int *width, int *height);
+extern int  il_backdrop_divisor(uint32 width, uint32 height);
 
 extern int  il_setup_quantize(void);
 extern int  il_init_quantize(il_container *ic);
@@ -467,7 +476,8 @@ extern il_container
                   int req_depth,
                   int req_width,
                   int req_height,
-                  PRBool is_view);
+                  PRBool is_view,
+                  PRBool is_backdrop);
 
 /* Destroy an IL_Pixmap. */
 extern void

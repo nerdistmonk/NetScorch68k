@@ -444,6 +444,18 @@ il_view_fit(int *width, int *height)
     *height = h > 0 ? h : 1;
 }
 
+/* What to divide a background's size by to fit IL_BACKDROP_MAX_PIXELS. */
+int
+il_backdrop_divisor(uint32 width, uint32 height)
+{
+    int d = 1;
+
+    while ((int32)((width + d - 1) / d) * (int32)((height + d - 1) / d) >
+           IL_BACKDROP_MAX_PIXELS)
+        d *= 2;
+    return d;
+}
+
 /* Inform the Image Library of the source image's dimensions.  This function
    determines the size of the destination image, and calls the front end to
    allocate storage for the destination image's bits.  If the source image's
@@ -537,6 +549,16 @@ il_size(il_container *ic)
     /* Shrink an image opened on its own to fit the cap. */
     if (ic->is_view)
         il_view_fit(&ic->dest_width, &ic->dest_height);
+
+    /* A large PNG background is scaled down as its rows arrive. A JPEG's
+       decoder has shrunk it already. */
+    if (ic->is_backdrop && ic->type == IL_PNG &&
+        ic->display_type != IL_Printer) {
+        int d = il_backdrop_divisor(ic->dest_width, ic->dest_height);
+
+        ic->dest_width  = (ic->dest_width + d - 1) / d;
+        ic->dest_height = (ic->dest_height + d - 1) / d;
+    }
 
     /* Determine if the image will be displayed at its natural size. */
     if ((uint32)ic->dest_width == src_width && (uint32)ic->dest_height == src_height)
@@ -1723,7 +1745,6 @@ IL_GetImage(const char* image_url,
     int req_depth = img_cx->color_space->pixmap_depth;
     int is_internal_external_reconnect = FALSE;
     int is_view_image;
-    (void)flags;
 
     /* Create a new instance for this image request. */
     image_req = XP_NEW_ZAP(IL_ImageReq);
@@ -1796,7 +1817,8 @@ IL_GetImage(const char* image_url,
     ic = il_get_container(img_cx, cache_reload_policy, image_url,
                           background_color, img_cx->dither_mode, req_depth,
                           req_width, req_height,
-                          is_internal_external_reconnect ? PR_TRUE : PR_FALSE);
+                          is_internal_external_reconnect ? PR_TRUE : PR_FALSE,
+                          (flags & IL_HIGH_PRIORITY) ? PR_TRUE : PR_FALSE);
     if (!ic)
     {
         ILTRACE(0,("il: MEM il_container"));

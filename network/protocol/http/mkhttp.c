@@ -3463,6 +3463,10 @@ HG94794
     CD_LINE_BUFFER = NULL;
     CD_LINE_BUFFER_SIZE=0;
 
+	/* NetScorch: stop if the stream failed on the buffered data */
+	if(CE_STATUS < 0)
+		return STATUS(CE_STATUS);
+
 	/* check to see if we have read the whole object,
 	 * and finish the transfer if so. NetScorch: a content_length of 0
 	 * means "unknown", so Content-Length: 0 is checked for separately;
