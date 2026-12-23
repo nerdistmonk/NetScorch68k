@@ -3030,3 +3030,13 @@ field or an empty Return cancels. The table is `engines[]` in browser.c.
 Checked in the emulator up to the host lookup (the URLs, including `&`,
 `+` and é); the real sites were not reached from there.
 
+### Save Page (Dec 2026)
+
+File > Save Page (Command-S) saves the current http(s) page's HTML through
+download.c, from the cache when it is there (`FO_CACHE_AND_SAVE_AS`, which
+needed its cache converter registered). A form's answer that has left the
+cache is not fetched again. Pictures are not saved. Checked in the
+emulator: a plain page, a gzip page (saved decompressed and reopened), a
+POST answer (not re-sent) and Cancel. The "no longer in the cache" alert
+was not exercised.
+

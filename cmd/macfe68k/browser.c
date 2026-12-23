@@ -85,7 +85,7 @@ static const struct {
 	{ "Yahoo", "https://search.yahoo.com/search?p=" },
 };
 #define ENGINE_N ((int)(sizeof engines / sizeof engines[0]))
-enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_QUIT = 5 };
+enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_SAVE, FILE_QUIT = 6 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
        EDIT_PREFS = 9 };
 enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
@@ -123,6 +123,7 @@ typedef struct bwin {
 	int prog_unknown; /* connections of unknown length */
 	RgnHandle damage; /* updates held back by a modal dialog */
 	URL_Struct *nav_url; /* the page load in progress, if any */
+	URL_Struct *save_url; /* Save Page's fetch, until download.c has it */
 	/* A Refresh (header or META) waiting to load refresh_to; then the
 	 * load it started, which replaces the refreshing page's history entry
 	 * (refresh_from, matched by its unique_id too) once it shows. */
@@ -1264,7 +1265,7 @@ static NET_StreamClass *save_converter(int format_out, void *data,
 	for (b = windows; b; b = b->next)
 		if (b->cx == c)
 			break;
-	if (!b || url != b->nav_url)
+	if (!b || (url != b->nav_url && url != b->save_url))
 		return NULL;
 	return DL_NewStream(url, c);
 }
@@ -1405,6 +1406,57 @@ static void view_source(void)
 		go(url, NULL);
 		PR_smprintf_free(url);
 	}
+}
+
+/* The page File > Save Page saves, or NULL. */
+static History_entry *savable_page(void)
+{
+	History_entry *h = B ? SHIST_GetCurrent(&B->cx->hist) : NULL;
+	int type = h && h->address ? NET_URL_Type(h->address) : 0;
+
+	return type == HTTP_TYPE_URL || type == SECURE_HTTP_TYPE_URL ? h : NULL;
+}
+
+static void save_exit(URL_Struct *url, int result, MWContext *c)
+{
+	bwin *b = window_of(c);
+
+	if (b && b->save_url == url)
+		b->save_url = NULL;
+	/* The download has it now. */
+	if (result == MK_CHANGING_CONTEXT)
+		return;
+	if (result < 0 && result != MK_INTERRUPTED && url->error_msg)
+		fe_alert(c, url->error_msg);
+	NET_FreeURLStruct(url);
+}
+
+/* File > Save Page: the current page's HTML to a file, from the cache when
+ * it is there. */
+static void save_page(void)
+{
+	History_entry *h = savable_page();
+	URL_Struct *url;
+	size_t n;
+
+	if (!h || B->save_url)
+		return;
+	url = SHIST_CreateURLStructFromHistoryEntry(B->cx, h);
+	if (!url)
+		return;
+	/* Saving must never send a form a second time. */
+	if (url->method == URL_POST_METHOD && !NET_IsURLInMemCache(url) &&
+	    !NET_IsURLInDiskCache(url)) {
+		NET_FreeURLStruct(url);
+		fe_note("This page was the answer to a form and is no longer "
+			"in the cache, so it can't be saved.");
+		return;
+	}
+	n = strlen(url->address);
+	if (n && url->address[n - 1] == '/')
+		StrAllocCopy(url->content_name, "index.html");
+	B->save_url = url;
+	NET_GetURL(url, FO_CACHE_AND_SAVE_AS, B->cx, save_exit);
 }
 
 static int autoload_images(void)
@@ -2427,6 +2479,7 @@ static void update_menus(void)
 	B = front_window();
 	enable(GetMenuHandle(MENU_FILE), FILE_CLOSE,
 	       B != NULL || DL_IsWindow(FrontWindow()));
+	enable(GetMenuHandle(MENU_FILE), FILE_SAVE, savable_page() != NULL);
 	update_edit_menu();
 	update_view_menu();
 	update_go_menu();
@@ -2463,6 +2516,8 @@ static void do_menu(long choice)
 			DL_Cancel(FrontWindow());
 		else if (B && item == FILE_CLOSE)
 			close_window(B);
+		else if (B && item == FILE_SAVE)
+			save_page();
 		break;
 	case MENU_EDIT:
 		if (item == EDIT_PREFS)
@@ -2753,7 +2808,7 @@ static void make_menus(void)
 	AppendResMenu(m, 'DRVR');
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_FILE, PSTR("\pFile"));
-	AppendMenu(m, PSTR("\pNew Window/N;Open Location\311/L;Close/W;(-;Quit/Q"));
+	AppendMenu(m, PSTR("\pNew Window/N;Open Location\311/L;Close/W;Save Page\311/S;(-;Quit/Q"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_EDIT, PSTR("\pEdit"));
 	AppendMenu(m, PSTR("\pUndo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;"
@@ -3093,6 +3148,9 @@ static int start_engine(void)
 	NET_RegisterContentTypeConverter("*", FO_VIEW_SOURCE, TEXT_PLAIN,
 					 net_ColorHTMLStream);
 	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_VIEW_SOURCE, NULL,
+					 NET_CacheConverter);
+	/* Save Page. */
+	NET_RegisterContentTypeConverter("*", FO_CACHE_AND_SAVE_AS, NULL,
 					 NET_CacheConverter);
 	/* HTTP/1.1 servers send most pages chunked (also from cvmime.c). */
 	NET_RegisterUniversalEncodingConverter("chunked", NULL,
