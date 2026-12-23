@@ -76,8 +76,6 @@ as Mozilla adds and removes roots, and refresh
   fields (today they only append and backspace), list drag-select.
 - Real frames (after 1.0; frame links are done, see `completed.md`):
   the front end has no child windows (`FE_MakeGridWindow` is a stub).
-- Bookmarks: an editor window to rename and reorder, then folders (after
-  1.0).
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.

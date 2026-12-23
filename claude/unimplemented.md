@@ -152,6 +152,11 @@ left out:
   page by a stylesheet) is big, almost unused, and being removed from
   Chrome.
 
+## Bookmarks
+
+- **Bookmark editor and folders**: there is no window to rename or
+  reorder bookmarks, and no folders.
+
 ## Preferences
 
 - **`mime.table.allow_*`** (Netscape's locks on editing, adding and
