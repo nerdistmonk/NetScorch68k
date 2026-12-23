@@ -110,8 +110,7 @@ typedef enum {
     gif_netscape_extension_block,
     gif_consume_netscape_extension,
     gif_consume_comment,
-    gif_delay,
-    gif_wait_for_buffer_full
+    gif_delay
 } gstate;
 
 /* "Disposal" method indicates how the image should be handled in the
@@ -141,7 +140,6 @@ gif_struct {
     int32 gather_request_size;  /* Number of bytes to accumulate */
 	int32 gathered;             /* bytes accumulated so far*/
 	gstate post_gather_state;   /* State after requested bytes accumulated */
-    int32 requested_buffer_fullness; /* For netscape application extension */
 
 	/* LZW decoder state machine */
     uint8 *stack;               /* Base of decoder stack */
@@ -209,7 +207,6 @@ gif_state_reads_data(gstate state)
     case gif_done:
     case gif_oom:
     case gif_error:
-    case gif_wait_for_buffer_full:
         return 0;
     default:
         return 1;
@@ -224,8 +221,9 @@ do {gs->state=gif_gather; gs->gather_request_size = (n);                      \
 /* Get a 16-bit value stored in little-endian format */
 #define GETINT16(p)   ((p)[1]<<8|(p)[0])
 
-/* Get a 32-bit value stored in little-endian format */
-#define GETINT32(p)   (((p)[3]<<24) | ((p)[2]<<16) | ((p)[1]<<8) | ((p)[0]))
+/* Colormaps have room for every pixel value, as a corrupt image can use
+   indices past the colours it declares. */
+#define COLORMAP_ALLOC 256
 
 
 
@@ -423,6 +421,11 @@ do_lzw(gif_struct *gs, const uint8 *q)
 
 			if (oldcode == -1) 
 			{
+				/* Only a root code can follow a clear; anything else
+				   would leave a loop in the dictionary. */
+				if (code >= clear_code)
+					return -1;
+
 				*rowp++ = suffix[code];
 				if (rowp == rowend) {
 					OUTPUT_ROW(gs);
@@ -629,13 +632,11 @@ unsigned int
 il_gif_write_ready(il_container *ic)
 {
 	gif_struct *gs = (gif_struct *)ic->ds;
-    int32 max;
     
     if (!gs)
         return 1;               /* Let imglib generic code decide */
 
-    max = MAX(MAX_READ_AHEAD, gs->requested_buffer_fullness);
-    if (gs->gathered < max)
+    if (gs->gathered < MAX_READ_AHEAD)
         return 1;               /* Let imglib generic code decide */
     else
         return 0;               /* No more data until timeout expires */
@@ -735,7 +736,9 @@ gif_clear_screen(gif_struct *gs)
         IL_IRGB *saved_src_trans_pixel;
 
         /* Catch images that fall outside the logical screen. */
-        if ((erase_x_offset + erase_width) > gs->screen_width)
+        if (erase_x_offset >= gs->screen_width)
+            erase_width = 0;
+        else if ((erase_x_offset + erase_width) > gs->screen_width)
             erase_width = gs->screen_width - erase_x_offset;
 
         /* We have to temporarily pretend the image is transparent
@@ -849,7 +852,8 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
 
             /* Initialize LZW parser/decoder */
             gs->datasize = *q;
-            if(gs->datasize > MAX_LZW_BITS)
+            /* The codes after the root ones must fit the tables. */
+            if(gs->datasize >= MAX_LZW_BITS)
             {
                 gs->state=gif_error;
                 break;
@@ -972,8 +976,7 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
             IL_RGB* map;
             int i;
 
-            if(!(map = (IL_RGB*)XP_CALLOC(gs->global_colormap_size,
-                                          sizeof(IL_RGB))))
+            if(!(map = (IL_RGB*)XP_CALLOC(COLORMAP_ALLOC, sizeof(IL_RGB))))
             {
                 ILTRACE(0,("il:gif: MEM map"));
                 gs->state=gif_oom;
@@ -1083,6 +1086,10 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
 
         case gif_control_extension:
         {
+            if (gs->gather_request_size < 4) {
+                GETN(1, gif_consume_block);
+                break;
+            }
             if(*q & 0x1)
             {
                 gs->tpixel = *(q+3);
@@ -1132,8 +1139,9 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
 
         case gif_application_extension:
             /* Check for netscape application extension */
-            if (!strncmp((char*)q, "NETSCAPE2.0", 11) ||
-                !strncmp((char*)q, "ANIMEXTS1.0", 11))
+            if (gs->gather_request_size >= 11 &&
+                (!strncmp((char*)q, "NETSCAPE2.0", 11) ||
+                 !strncmp((char*)q, "ANIMEXTS1.0", 11)))
                 GETN(1, gif_netscape_extension_block);
             else
                 GETN(1, gif_consume_block);
@@ -1150,11 +1158,10 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
         /* Parse netscape-specific application extensions */
         case gif_consume_netscape_extension:
         {
-            int netscape_extension = q[0] & 7;
-
             /* Loop entire animation specified # of times.  Only read the
-               loop count during the first iteration. */
-            if (netscape_extension == 1) {
+               loop count during the first iteration.  Other sub-blocks,
+               such as the old buffering request, are skipped. */
+            if (gs->gather_request_size >= 3 && (q[0] & 7) == 1) {
                 if (!ic->is_looping) {
                     ic->loop_count = GETINT16(q + 1);
 
@@ -1169,24 +1176,11 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
 					  FE_UpdateStopState(ic->net_cx);
 #endif /* M12N */
                 }
-
-                GETN(1, gif_netscape_extension_block);
             }
 
-            /* Wait for specified # of bytes to enter buffer */
-            else if (netscape_extension == 2)
-            {
-                gs->requested_buffer_fullness = GETINT32(q + 1);
-                GETN(gs->requested_buffer_fullness, gif_wait_for_buffer_full);
-            }
-
-            break;
-        }
-
-        case gif_wait_for_buffer_full:
-            gs->gathered = gs->requested_buffer_fullness;
             GETN(1, gif_netscape_extension_block);
             break;
+        }
 
         case gif_image_header:
         {
@@ -1325,7 +1319,6 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
             }
 
             /* Clear state from last image */
-            gs->requested_buffer_fullness = 0;
             gs->control_extension = FALSE;
             gs->is_transparent = FALSE;
             gs->irow = 0;
@@ -1384,7 +1377,7 @@ il_gif_write(il_container *ic, const uint8 *buf, int32 len)
             if (!map) 
             {
                 map = gs->local_colormap = (IL_RGB*)XP_CALLOC(
-                    gs->local_colormap_size, sizeof(IL_RGB));
+                    COLORMAP_ALLOC, sizeof(IL_RGB));
 
                 if(!map)
                 {
@@ -1576,11 +1569,6 @@ il_gif_complete(il_container *ic)
         if (gs->delay_timeout) {
             /* We will free the data structures when image display completes. */
             gs->destroy_pending = TRUE;
-            return;
-        } else if (gs->requested_buffer_fullness) {
-            /* We will free the data structures when image display completes. */
-            gs->destroy_pending = TRUE;
-            process_buffered_gif_input_data(gs);
             return;
         }
         il_gif_abort(ic);

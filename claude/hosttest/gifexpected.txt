@@ -1,7 +1,11 @@
 anim.gif: 40x30 frames 3 crc da98cfa3
 badcode.gif: 8x8 frames 1 crc d71bfbed
 badcode2.gif: error -277 after 0 frames
+badfirst.gif: error -277 after 0 frames
+bigcode.gif: error -277 after 0 frames
 deferred.gif: 96x96 frames 1 crc fb5defe7
+extblocks.gif: 8x8 frames 1 crc 2f34b3b3
+offscreen.gif: 8x8 frames 3 crc 7d1c32d7
 trunccmap.gif: 8x8 frames 1 crc 6f4e7c07
 trunclzw.gif: 32x32 frames 0 crc 4f606259
 zero.gif: 1x1 frames 1 crc 0e8e3af5

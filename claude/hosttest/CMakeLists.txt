@@ -160,6 +160,14 @@ target_include_directories(pnghost PRIVATE ${INC} ${S}/modules/libimg/src)
 target_compile_options(pnghost PRIVATE ${OLDC})
 target_link_libraries(pnghost hostpng hostzlib)
 
+# parsehost: the HTML parser (lib/libparse).
+file(GLOB PARSE_SRC ${S}/lib/libparse/pa_*.c)
+add_executable(parsehost ${H}/parsehost.c ${H}/prshim.c ${H}/stubs.c ${H}/unused.c ${PARSE_SRC})
+target_include_directories(parsehost PRIVATE ${INC})
+target_compile_options(parsehost PRIVATE ${OLDC}
+	-DPARSEHOST -DNETHOST_PREFDIR="${S}/modules/libpref/src")
+target_link_libraries(parsehost -Wl,--start-group netold hostzlib -Wl,--end-group)
+
 # gifhost: GIF decoding (modules/libimg/src/gif.c), likewise.
 add_executable(gifhost ${H}/gifhost.c ${S}/modules/libimg/src/gif.c)
 target_include_directories(gifhost PRIVATE ${INC} ${S}/modules/libimg/src ${S}/modules/zlib)

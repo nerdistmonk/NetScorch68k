@@ -716,9 +716,12 @@ void FE_SetFinderFlags(MWContext *cx, uint16 flags)
 	rsrc_bytes = 0;
 }
 
-/* Every tag is unknown, so the source comes out uncoloured. */
+/* Every tag is unknown, so the source comes out uncoloured. parsehost
+   links the real one. */
+#ifndef PARSEHOST
 intn pa_tokenize_tag(char *str)
 {
 	(void)str;
 	return P_UNKNOWN;
 }
+#endif

@@ -366,10 +366,12 @@ pa_new_document(FO_Present_Types format_out,
 unsigned int
 pa_ParseWriteReady (NET_StreamClass *stream)
 {
-	pa_DocData *doc_data = (pa_DocData *) stream->data_object;	
 #ifndef XP_UNIX
+	pa_DocData *doc_data = (pa_DocData *) stream->data_object;	
 	if (doc_data->overflow_depth)
 		return 0;
+#else
+	(void)stream;
 #endif
 	return WRITE_READY_SIZE;
 }
@@ -1659,6 +1661,34 @@ PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
 }
 
 
+/*
+ * Parse what PA_MDLComplete left in the hold buffer, taking ownership of the
+ * one-byte buffer "nothing". Returns the stream still to be completed, or NULL
+ * if something else will finish the document. This is PA_DropDocData without
+ * its call back into PA_MDLComplete.
+ */
+static NET_StreamClass *
+pa_reparse_held(pa_DocData *doc_data, char *nothing)
+{
+	NET_StreamClass *stream = doc_data->parser_stream;
+
+	nothing[0] = '\0';
+	PA_HoldDocData(doc_data);
+	(void)PA_ParseBlock(stream, nothing, 0);
+	XP_FREE(nothing);
+
+	doc_data->stream_count--;
+	if (doc_data->stream_count + doc_data->overflow_depth > 0)
+		return NULL;
+	if (doc_data->stream_status != 0)
+	{
+		PA_MDLAbort(stream, doc_data->stream_status);
+		return NULL;
+	}
+	return stream;
+}
+
+
 /*************************************
  * Function: PA_MDLComplete
  *
@@ -1677,14 +1707,18 @@ PA_ParseBlock(NET_StreamClass *stream, const char *block, int block_len)
 void
 PA_MDLComplete(NET_StreamClass *stream)
 {
-	void *data_object=stream->data_object;
+	void *data_object;
     pa_DocData *doc_data;
     PA_Tag *tag;
     Bool is_main_context_stream;	
 
+    /* Looped back to after each repair of held data.  Not recursion: a file
+     * full of unterminated comments would nest thousands deep. */
+again:
     /*
      * This MDL document is complete
      */
+    data_object = stream->data_object;
     doc_data = (pa_DocData *)data_object;
 
     XP_ASSERT(doc_data->overflow_depth == 0);
@@ -1712,12 +1746,11 @@ PA_MDLComplete(NET_StreamClass *stream)
 	 * has a starting comment, this is probably what happened,
 	 * So terminate the starting comment with the next > and
 	 * parse on.
-	 * Of necessity this may involve recursion for multiple comments
+	 * Multiple comments take one pass each.
 	 */
 	if ((doc_data->hold_len > 4)&&(XP_STRNCMP(tptr, "<!--", 4) == 0))
 	{
 		char *nothing;
-		NET_StreamClass *newstream;
 
 		/*
 		 * Break the comment
@@ -1726,7 +1759,7 @@ PA_MDLComplete(NET_StreamClass *stream)
 		XP_UNLOCK_BLOCK((doc_data->hold_buf));
 
 		/*
-		 * Reparse this, then call yourself.
+		 * Reparse this, then start over.
 		 */
 		nothing = (char*) XP_ALLOC(1);
 		if (nothing == NULL)
@@ -1734,12 +1767,8 @@ PA_MDLComplete(NET_StreamClass *stream)
 			XP_FREE_BLOCK((doc_data->hold_buf));
 			return;
 		}
-		nothing[0] = '\0';
-		newstream = doc_data->parser_stream;
-		PA_HoldDocData(doc_data);
-		(void)PA_ParseBlock(newstream, nothing, 0);
-		XP_FREE(nothing);
-		PA_DropDocData(newstream);
+		if ((stream = pa_reparse_held(doc_data, nothing)) != NULL)
+			goto again;
 		return;
 	}
 #ifndef LENIENT_END_TAG
@@ -1749,13 +1778,12 @@ PA_MDLComplete(NET_StreamClass *stream)
 	 * we could have held the whole thing looking for the close quote,
 	 * and never found the tag.  Skip this malformed tag by dropping
 	 * its starting '<' and parsing on.
-	 * Of necessity this may involve recursion for multiple errors.
+	 * Multiple errors take one pass each.
 	 */
 	else if ((doc_data->hold_len > 3)&&(*tptr ==  '<'))
 	{
 		char *nothing;
 		PA_Tag *tmp_tag;
-		NET_StreamClass *newstream;
 
 		/*
 		 * Push out the '<'
@@ -1780,12 +1808,8 @@ PA_MDLComplete(NET_StreamClass *stream)
 		/*
 		 * reparse the rest.
 		 */
-		nothing[0] = '\0';
-		newstream = doc_data->parser_stream;
-		PA_HoldDocData(doc_data);
-		(void)PA_ParseBlock(newstream, nothing, 0);
-		XP_FREE(nothing);
-		PA_DropDocData(newstream);
+		if ((stream = pa_reparse_held(doc_data, nothing)) != NULL)
+			goto again;
 		return;
 	}
 #endif /* LENIENT_END_TAG */

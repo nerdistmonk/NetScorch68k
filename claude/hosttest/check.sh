@@ -4,8 +4,8 @@
 # csshost over csscases.txt and compares that with cssexpected.txt; and
 # runs randhost, which checks the TLS random pool, and charhost, which
 # checks the conversion of page text to Mac Roman; and runs pnghost over
-# png/ (also scaled) and gifhost over gif/ and compares those with
-# pngexpected.txt and gifexpected.txt.
+# png/ (also scaled), gifhost over gif/ and parsehost over parse/ and compares
+# those with pngexpected.txt, gifexpected.txt and parseexpected.txt.
 #   claude/hosttest/check.sh          check
 #   claude/hosttest/check.sh -u       rewrite the expected files from this run
 # BUILD (default /tmp/nethost-build) is the build directory. modsrv listens
@@ -87,6 +87,17 @@ else
 	CSSFAIL=1
 fi
 
+# A small stack, as on the Mac: the parser mustn't nest once per error.
+(cd "$H/parse" && ulimit -s 256 && "$BUILD/parsehost" *.html) >"$T/parsegot" 2>&1 ||
+	echo "parsehost exited $?" >>"$T/parsegot"
+if [ "$1" = -u ]; then
+	cp "$T/parsegot" "$H/parseexpected.txt"
+elif diff -u "$H/parseexpected.txt" "$T/parsegot"; then
+	echo "parsehost: all $(grep -c ':' "$H/parseexpected.txt") pages as expected"
+else
+	CSSFAIL=1
+fi
+
 sh "$H/mkcerts.sh" "$T/certs"
 C=$T/certs
 python3 "$S/claude/tools/modsrv.py" "$S/claude/testpages" "$PORT" "$TLS1:$C/rsa.pem" \
@@ -146,7 +157,7 @@ sed -e 's/ secs=-\{0,1\}[0-9.]*$//' -e "s|localhost:$TLS1|{S1}|g" -e "s|localhos
 
 if [ "$1" = -u ]; then
 	cp "$T/got" "$H/expected.txt"
-	echo "expected.txt, cssexpected.txt, pngexpected.txt and gifexpected.txt rewritten"
+	echo "expected.txt, cssexpected.txt, pngexpected.txt, gifexpected.txt and parseexpected.txt rewritten"
 elif diff -u "$H/expected.txt" "$T/got"; then
 	echo "nethost: all $(grep -c '^url=' "$T/got") loads as expected"
 else

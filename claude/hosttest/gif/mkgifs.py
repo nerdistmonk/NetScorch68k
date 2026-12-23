@@ -13,6 +13,11 @@ trunclzw.gif  cut off in the middle of the image data.
 trunccmap.gif second frame has a bigger local colormap and the file ends
               inside it.
 zero.gif      0x0 logical screen.
+extblocks.gif extension blocks too short or of unknown kinds, and pixel
+              values past the end of the colormap.
+badfirst.gif  the first LZW code after a clear is not a root code.
+bigcode.gif   12-bit root codes, leaving no room in the tables.
+offscreen.gif a frame right of the screen, cleared by its disposal method.
 """
 import os
 import struct
@@ -150,6 +155,28 @@ def main():
 
     write("zero.gif", header(0, 0, palette(2, 0)) +
           frame(0, 0, 1, 1, b"\0", 2) + b"\x3b")
+
+    app = b"\x21\xff\x0bNETSCAPE2.0"
+    write("extblocks.gif", header(8, 8, palette(2, 0)) +
+          b"\x21\xff\x03NET\0" + b"\x21\xf9\x01\x01\0" +
+          app + b"\x01\x01\0" + app + b"\x03\x03\0\0\0" +
+          app + b"\x05\x02\x60\x79\xfe\xff\0" +
+          frame(0, 0, 8, 8, noise(64, 4, 9), 2) + b"\x3b")
+
+    def raw(w, h, bits, data):
+        return (b"\x2c" + struct.pack("<HHHHB", 0, 0, w, h, 0) +
+                bytes([bits]) + blocks(data))
+
+    # Codes clear, 6, 6: the first one must be a root code.
+    write("badfirst.gif", header(8, 8, palette(4, 0)) +
+          raw(8, 8, 2, b"\xb4\x01") + b"\x3b")
+    write("bigcode.gif", header(8, 8, palette(4, 0)) +
+          raw(8, 8, 12, b"\0\x10\0\0") + b"\x3b")
+    # A frame right of the screen whose area is then to be cleared.
+    write("offscreen.gif", header(8, 8, palette(4, 0)) +
+          frame(0, 0, 8, 8, noise(64, 4, 2), 2) +
+          gce(2) + frame(100, 0, 4, 4, noise(16, 4, 3), 2) +
+          frame(0, 0, 4, 4, noise(16, 4, 4), 2) + b"\x3b")
 
 
 if __name__ == "__main__":

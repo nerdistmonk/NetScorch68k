@@ -705,6 +705,11 @@ white in erase mode, so its frames can be compared with
 are white here). Run them in the ASan build (`/tmp/nhasan`, under nethost's
 **Debugging** above) to catch memory errors in the decoders.
 
+**parsehost** (likewise) feeds each page in `parse/` (made by
+`parse/mkpages.py`) to the HTML parser, HTML and XHTML, in the same chunk
+sizes, on a 256 KB stack, and prints the tag and byte counts, compared
+with `parseexpected.txt`. `parsehost -p FILE` lists the tags of one page.
+
 ## Real sites, AppleBridge setup and DNS
 
 - **Real sites:** record the site test list (`plan.md`, Testing) with

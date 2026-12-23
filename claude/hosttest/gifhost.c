@@ -20,6 +20,7 @@ int il_debug;                   /* for ILTRACE */
 int MK_OUT_OF_MEMORY = -207;
 static uint8 *canvas;           /* RGB, what il_emit_row was given */
 static uint32 rows, frames;
+static uint32 cw, ch;           /* canvas size */
 static TimeoutCallbackFunction timer_func;
 static void *timer_closure;
 
@@ -86,8 +87,14 @@ il_size(il_container *ic)
 
     if (w == 0 || h == 0 || w > MAX_IMAGE_WIDTH || h > MAX_IMAGE_HEIGHT)
         return MK_IMAGE_LOSSAGE;
-    if (canvas)
+    if (canvas && w == cw && h == ch)
         return 0;
+    /* A later frame growing the image isn't supported here. */
+    if (canvas && frames)
+        return MK_IMAGE_LOSSAGE;
+    free(canvas);
+    cw = w;
+    ch = h;
     canvas = calloc((size_t)w * h, 3);
     return canvas ? 0 : MK_IMAGE_LOSSAGE;
 }
@@ -238,12 +245,13 @@ decode(const uint8 *buf, long len, long step, char *out, size_t outlen)
         ;
     if (!canvas)
         snprintf(out, outlen, "no image");
-    else
+    else {
+        /* A refused frame can leave the decoder's size unlike the canvas's. */
         snprintf(out, outlen, "%lux%lu frames %lu crc %08lx%s",
-                 (unsigned long)src.width, (unsigned long)src.height,
-                 (unsigned long)frames,
-                 crc32(0, canvas, (uInt)(src.width * src.height * 3)),
+                 (unsigned long)cw, (unsigned long)ch, (unsigned long)frames,
+                 crc32(0, canvas, (uInt)(cw * ch * 3)),
                  rows ? "" : " no rows");
+    }
 
 done:
     /* What il_gif_abort leaves is the container's to free. */

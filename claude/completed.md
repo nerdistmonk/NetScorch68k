@@ -3167,3 +3167,20 @@ Mobile phone or Text browser (`general.useragent.choice`). Emulator-verified
 with Mobile phone: the header changes on OK and survives a restart. Firefox and
 Text browser were not selected, and no real site has been tried.
 
+## GIF decoder crashes
+
+Found by mutation fuzzing under ASan/UBSan. A crafted GIF could hang the
+decoder (unknown NETSCAPE2.0 sub-block) or corrupt memory (negative buffer
+size, first LZW code past the roots, 12-bit root codes, clearing a frame right
+of the screen). Short extension blocks and pixel values past the colormap read
+out of bounds. The NETSCAPE2.0 "buffering" sub-block is now ignored. All have
+a GIF in `claude/hosttest/gif/`; the set was loaded on the emulator.
+
+## HTML parser crashes
+
+Found the same way (`claude/hosttest/parsehost.c`): a NUL byte in an attribute
+value overflowed the heap; a high-bit byte in a tag name indexed before the
+lowercase table; and every unterminated comment or quote nested
+`PA_MDLComplete` once more, which would overflow the Mac's stack. It loops
+now. Cases are in `claude/hosttest/parse/`.
+

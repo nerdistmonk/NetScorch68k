@@ -347,7 +347,7 @@ pa_tokenize_tag(char *str)
 	  */
 	  while ((*tag != '\0')&&(*str != '\0'))
 	  {
-	    if (*tag != (char) TOLOWER(*str))
+	    if (*tag != (char) TOLOWER((unsigned char) *str))
 	      return(P_UNKNOWN);
 	    tag++;
 	    str++;
