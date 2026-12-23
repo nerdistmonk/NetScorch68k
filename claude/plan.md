@@ -122,7 +122,7 @@ as Mozilla adds and removes roots, and refresh
   through BearSSL. Not chat, messages, news, boards or uploads: those
   need live windows, and NetScorch is a browser, not Communicator.
   Written from the protocol description (no GPL code); tested against a
-  local Mobius server.
+  local Mobius server. (Done, trackers included; only TLS is left.)
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.

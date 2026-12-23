@@ -10,7 +10,8 @@ folder holds awkward names; "Empty" is empty, "Slow" arrives a few bytes at a
 time, "Locked" is refused with an error, "Huge" declares a reply too big to
 take, and "Gone" closes the connection. FILES lists what can be downloaded,
 in any folder: "Cut" stops halfway and "Garbled" isn't a file. The very first
-connection is dropped before the greeting, as a busy server does.
+connection is dropped before the greeting, as a busy server does. Fake
+trackers, TRACKERS below, listen on port 5498.
 """
 import socketserver
 import struct
@@ -229,6 +230,62 @@ class Members(Server):
     members = True
 
 
+def listing(addr, port, users, name, desc=""):
+    name, desc = name.encode("mac_roman"), desc.encode("mac_roman")
+    return (bytes(map(int, addr.split("."))) +
+            struct.pack(">HHHB", port, users, 0, len(name)) + name +
+            bytes([len(desc)]) + desc)
+
+
+def batch(total, servers):
+    body = b"".join(servers)
+    return struct.pack(">HHHH", 1, len(body) + 4, total, len(servers)) + body
+
+
+SERVERS = [
+    listing("127.0.0.1", PORT, 1, "Test <Server>", "Be nice & such."),
+    listing("0.0.0.0", 0, 0, "------------"),
+    listing("10.1.2.3", 5500, 0, "Caf\u00e9 \"Mac\""),
+    listing("192.168.200.255", 65535, 65535, "", "No name\rtwo lines"),
+    listing("10.0.0.9", 6000, 12, "Last"),
+]
+
+
+def plenty(n):
+    out = b""
+    for i in range(0, n, 100):
+        out += batch(n, [listing("10.0.%d.%d" % divmod(j, 256), 5500, 0,
+                                 "Server %d" % j)
+                         for j in range(i, min(i + 100, n))])
+    return out
+
+
+# The app knows a tracker by its port, so there is only one, and it answers
+# each request in turn with the next of these.
+TRACKERS = [
+    b"HTRK\0\1" + batch(5, SERVERS[:3]) + batch(5, SERVERS[3:]),
+    b"HTRK\0\1" + batch(5, SERVERS[:3]) + batch(5, SERVERS[3:]),
+    b"HTRK\0\1" + batch(9, SERVERS[:2])[:-3],  # cut short
+    b"HTTP/1.0 400 Bad Request\r\n\r\n",
+    b"HTRK\0\1" + batch(0, []),
+    b"HTRK\0\1" + plenty(2100),
+]
+
+
+class Tracker(Handler):
+    def serve(self):
+        assert self.read(6) == b"HTRK\x00\x01"
+        data = TRACKERS[self.server.asked % len(TRACKERS)]
+        self.server.asked += 1
+        step = 7 if len(data) < 500 else 7000
+        for i in range(0, len(data), step):
+            self.request.sendall(data[i:i + step])
+            time.sleep(0.005)
+
+
+tracker = Server(("127.0.0.1", 5498), Tracker)
+tracker.asked = 0
+threading.Thread(target=tracker.serve_forever, daemon=True).start()
 transfers = Server(("127.0.0.1", PORT + 1), Transfer)
 threading.Thread(target=transfers.serve_forever, daemon=True).start()
 members = Members(("127.0.0.1", PORT + 2), Handler)

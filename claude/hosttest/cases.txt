@@ -322,7 +322,14 @@ hotline://{HM}/
 -
 hotline://{HM}/Software%20%26%20Games/
 hotline://{HM}/Read%20Me
-
+# trackers, which the fake one answers in turn: a list (two batches, a
+# divider, awkward names), the same asked for with a path and a login, which
+# are ignored, one cut short, a server that isn't a tracker and an empty list
+hotline://127.0.0.1:5498/
+hotline://bob:secret@127.0.0.1:5498/Some%20File
+hotline://127.0.0.1:5498/cut
+hotline://127.0.0.1:5498/http
+hotline://127.0.0.1:5498/none
 # gophers: the menu (its own links stay gophers:, others are gopher:), text,
 # a search, an image, a download, and a self-signed certificate
 gophers://{T1}/

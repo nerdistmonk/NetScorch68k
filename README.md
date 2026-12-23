@@ -19,7 +19,7 @@ The only graphical web browser on System 7 with working source code available
 - TLS 1.1 and 1.2 via BearSSL
 - Gopher/GopherS
 - FTP
-- Hotline (guest or account login, folder browsing and downloads)
+- Hotline (guest or account login, folder browsing, downloads and tracker lists)
 - Markdown MD (text mode only atm)
 - UTF-8 and older Windows, ISO 8859 and KOI8 character sets (Greek and Cyrillic are shown in Latin letters)
 - Bookmarks (add, remove and open from the Bookmarks menu; a few are included)

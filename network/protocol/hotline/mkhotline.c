@@ -8,6 +8,9 @@
  * for. The server's agreement is shown above the top folder; no "agreed" is
  * sent back.
  *
+ * hotline://host:5498/ is a tracker: its list of servers is shown as a page
+ * of links to them.
+ *
  * Without the last "/" the URL is a file. Its reply gives a reference
  * number, which is sent on a second connection, to the next port up, while
  * the first one stays open. That brings "FILP", then the file in forks: an
@@ -40,6 +43,8 @@ extern int MK_TCP_READ_ERROR;
 extern int MK_TCP_WRITE_ERROR;
 
 #define HOTLINE_PORT 5500
+#define HL_TRACKER_PORT 5498	/* a URL on it is a tracker's list */
+#define HL_MAX_SERVERS 2000	/* of a tracker's list that are shown */
 
 #define HL_TRAN_LOGIN		107
 #define HL_TRAN_AGREEMENT	109
@@ -125,6 +130,12 @@ typedef struct {
 	int retries;
 	time_t retry_at;
 
+	/* A tracker's list */
+	Bool tracker;
+	unsigned int total;	/* servers the tracker says it has */
+	unsigned int listed;	/* of them, those shown */
+	unsigned int batch;	/* of them, still to come before a header */
+
 	/* Downloading a file */
 	Bool is_file;
 	char *refused;		/* why the server wouldn't send it */
@@ -146,6 +157,7 @@ static int32 net_ProcessHotline(ActiveEntry *ce);
 static int hotline_retry(ActiveEntry *ce, HotlineConData *cd);
 static void hotline_close(ActiveEntry *ce, HotlineConData *cd);
 static int hotline_puts_html(HotlineConData *cd, const char *s);
+static int hotline_fail(ActiveEntry *ce, const char *what, const char *why);
 
 static unsigned int hl_get16(const unsigned char *p)
 {
@@ -688,6 +700,25 @@ static int hotline_page_head(HotlineConData *cd)
 	return status;
 }
 
+/* Hands the finished page over to be shown. */
+static int hotline_show(ActiveEntry *ce, HotlineConData *cd)
+{
+	int status;
+
+	StrAllocCopy(CE_URL_S->content_type, TEXT_HTML);
+	StrAllocCopy(CE_URL_S->charset, "x-mac-roman");
+	cd->stream = NET_StreamBuilder(ce->format_out, CE_URL_S, CE_WINDOW_ID);
+	if (!cd->stream) {
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_UNABLE_TO_CONVERT);
+		return MK_UNABLE_TO_CONVERT;
+	}
+	status = (*cd->stream->put_block)(cd->stream, cd->out, cd->out_len);
+	if (status >= 0)
+		cd->next_state = HOTLINE_DONE;
+	cd->pause_for_read = FALSE;
+	return status;
+}
+
 /* Shows the folder list in the reply's fields. */
 static int hotline_page(ActiveEntry *ce, HotlineConData *cd,
 			const unsigned char *p, const unsigned char *end)
@@ -707,19 +738,147 @@ static int hotline_page(ActiveEntry *ce, HotlineConData *cd,
 		status = hotline_puts(cd, "This folder is empty.\n");
 	if (status >= 0)
 		status = hotline_puts(cd, "</PRE>\n");
-	if (status < 0)
-		return status;
-	StrAllocCopy(CE_URL_S->content_type, TEXT_HTML);
-	StrAllocCopy(CE_URL_S->charset, "x-mac-roman");
-	cd->stream = NET_StreamBuilder(ce->format_out, CE_URL_S, CE_WINDOW_ID);
-	if (!cd->stream) {
-		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_UNABLE_TO_CONVERT);
-		return MK_UNABLE_TO_CONVERT;
-	}
-	status = (*cd->stream->put_block)(cd->stream, cd->out, cd->out_len);
+	return status < 0 ? status : hotline_show(ce, cd);
+}
+
+static int hotline_tracker_head(HotlineConData *cd)
+{
+	int status = hotline_puts(cd, "<TITLE>");
+
 	if (status >= 0)
-		cd->next_state = HOTLINE_DONE;
-	cd->pause_for_read = FALSE;
+		status = hotline_puts_html(cd, cd->hostport);
+	if (status >= 0)
+		status = hotline_puts(cd, "</TITLE>\n<H2>Hotline servers</H2>\n"
+					  "<DL>\n");
+	return status;
+}
+
+/* One server: address, port, user count, 2 more bytes, then its name and
+ * description, each after a length byte. A list's divider lines have no
+ * address, and get no link. */
+static int hotline_server(HotlineConData *cd, const unsigned char *p)
+{
+	unsigned int port = hl_get16(p + 4), users = hl_get16(p + 6);
+	int32 name_len = p[10], desc_len = p[11 + name_len];
+	char *name, *desc;
+	char link[64], note[40];
+	int status;
+
+	name = hotline_string(p + 11, name_len, FALSE);
+	desc = hotline_string(p + 12 + name_len, desc_len, FALSE);
+	if (!name || !desc) {
+		PR_FREEIF(name);
+		PR_FREEIF(desc);
+		return MK_OUT_OF_MEMORY;
+	}
+	link[0] = '\0';
+	if (port && hl_get32(p)) {
+		if (port == HOTLINE_PORT)
+			PR_snprintf(link, sizeof link, "%d.%d.%d.%d",
+				    p[0], p[1], p[2], p[3]);
+		else
+			PR_snprintf(link, sizeof link, "%d.%d.%d.%d:%u",
+				    p[0], p[1], p[2], p[3], port);
+	}
+	status = hotline_puts(cd, "<DT>");
+	if (status >= 0 && *link) {
+		status = hotline_puts(cd, "<IMG ALIGN=absbottom BORDER=0 "
+					  "SRC=\"internal-gopher-menu\"> "
+					  "<A HREF=\"hotline://");
+		if (status >= 0)
+			status = hotline_puts(cd, link);
+		if (status >= 0)
+			status = hotline_puts(cd, "/\">");
+	}
+	if (status >= 0)
+		status = hotline_puts_html(cd, *name ? name : link);
+	if (status >= 0 && *link) {
+		PR_snprintf(note, sizeof note, "</A>  (%u user%s)", users,
+			    users == 1 ? "" : "s");
+		status = hotline_puts(cd, note);
+	}
+	if (status >= 0 && *desc) {
+		status = hotline_puts(cd, "<DD>");
+		if (status >= 0)
+			status = hotline_puts_html(cd, desc);
+	}
+	if (status >= 0)
+		status = hotline_puts(cd, "\n");
+	PR_Free(name);
+	PR_Free(desc);
+	return status;
+}
+
+static int hotline_tracker_end(ActiveEntry *ce, HotlineConData *cd)
+{
+	int status = 0;
+	char note[80];
+
+	if (!cd->total)
+		status = hotline_puts(cd, "<DT>This tracker lists no "
+					  "servers.\n");
+	else if (cd->listed < cd->total) {
+		PR_snprintf(note, sizeof note,
+			    "<DT>Entries shown: %u of %u.\n",
+			    cd->listed, cd->total);
+		status = hotline_puts(cd, note);
+	}
+	if (status >= 0)
+		status = hotline_puts(cd, "</DL>\n");
+	return status < 0 ? status : hotline_show(ce, cd);
+}
+
+/* Uses up the tracker's greeting, "HTRK" and a version, and then its batches:
+ * a header (type, size, the total and the count in this batch) and that many
+ * servers. */
+static int hotline_parse_tracker(ActiveEntry *ce, HotlineConData *cd)
+{
+	int32 used = 0;
+	int status = 0;
+
+	while (status >= 0 && cd->next_state == HOTLINE_READ) {
+		const unsigned char *p = cd->in + used;
+		int32 left = cd->in_len - used;
+		int32 size;
+
+		if (!cd->greeted) {
+			if (left < 6)
+				break;
+			if (PL_strncmp((const char *)p, "HTRK", 4))
+				return hotline_fail(ce,
+					"This isn't a Hotline tracker.", NULL);
+			cd->greeted = TRUE;
+			used += 6;
+			status = hotline_tracker_head(cd);
+			continue;
+		}
+		if (!cd->batch) {
+			if (left < 8)
+				break;
+			if (hl_get16(p) != 1)
+				return hotline_fail(ce,
+					"The Hotline tracker's list is garbled.",
+					NULL);
+			cd->total = hl_get16(p + 4);
+			cd->batch = hl_get16(p + 6);
+			used += 8;
+		} else {
+			if (left < 11)
+				break;
+			size = 12 + p[10];
+			if (left < size || left < (size += p[size - 1]))
+				break;
+			status = hotline_server(cd, p);
+			used += size;
+			cd->listed++;
+			cd->batch--;
+		}
+		if (status >= 0 && (cd->listed >= cd->total ||
+				    cd->listed >= HL_MAX_SERVERS))
+			status = hotline_tracker_end(ce, cd);
+	}
+	cd->in_len -= used;
+	memmove(cd->in, cd->in + used, cd->in_len);
 	return status;
 }
 
@@ -1005,8 +1164,13 @@ static int hotline_read(ActiveEntry *ce, HotlineConData *cd)
 		if (!cd->greeted && cd->retries < HL_RETRIES)
 			return hotline_retry(ce, cd);
 		cd->pause_for_read = FALSE;
-		return hotline_fail(ce, "The Hotline server closed the "
-					"connection.", NULL);
+		/* Show as much of a tracker's list as came. */
+		if (cd->tracker && cd->listed)
+			return hotline_tracker_end(ce, cd);
+		return hotline_fail(ce, cd->tracker
+				    ? "The Hotline tracker closed the connection."
+				    : "The Hotline server closed the "
+				      "connection.", NULL);
 	}
 	if (cd->in_len + n > cd->in_size) {
 		int32 size = cd->in_len + n + 4096;
@@ -1020,7 +1184,8 @@ static int hotline_read(ActiveEntry *ce, HotlineConData *cd)
 	memcpy(cd->in + cd->in_len, NET_Socket_Buffer, n);
 	cd->in_len += n;
 	ce->bytes_received += n;
-	return hotline_parse(ce, cd);
+	return cd->tracker ? hotline_parse_tracker(ce, cd)
+			   : hotline_parse(ce, cd);
 }
 
 /* The information fork: platform, type, creator, flags, the Finder's flags
@@ -1237,6 +1402,13 @@ static int hotline_read_file(ActiveEntry *ce, HotlineConData *cd)
 	return hotline_parse_file(ce, cd);
 }
 
+static Bool hotline_is_tracker(const char *hostport)
+{
+	const char *colon = PL_strrchr(hostport, ':');
+
+	return colon && atol(colon + 1) == HL_TRACKER_PORT;
+}
+
 static int32 net_HotlineLoad(ActiveEntry *ce)
 {
 	HotlineConData *cd = PR_NEWZAP(HotlineConData);
@@ -1271,6 +1443,13 @@ static int32 net_HotlineLoad(ActiveEntry *ce)
 		cd->next_state = HOTLINE_ERROR_DONE;
 		CE_STATUS = MK_OUT_OF_MEMORY;
 		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_OUT_OF_MEMORY);
+	} else if (hotline_is_tracker(cd->hostport)) {
+		/* It has no folders, and takes no login. */
+		cd->tracker = TRUE;
+		cd->is_file = FALSE;
+		PR_FREEIF(cd->user);
+		cd->user = NULL;
+		hotline_free_pass(&cd->pass);
 	}
 	return net_ProcessHotline(ce);
 }
@@ -1363,8 +1542,11 @@ static int hotline_hello(ActiveEntry *ce, HotlineConData *cd)
 		cd->next_state = HOTLINE_XFER_READ;
 		return hotline_write(ce, cd, htxf, sizeof htxf);
 	}
-	/* "TRTP" "HOTL", version 1, subversion 2 */
-	status = hotline_write(ce, cd, "TRTPHOTL\0\1\0\2", 12);
+	/* "TRTP" "HOTL", version 1, subversion 2; a tracker is asked with
+	 * "HTRK", version 1 */
+	status = cd->tracker
+		? hotline_write(ce, cd, "HTRK\0\1", 6)
+		: hotline_write(ce, cd, "TRTPHOTL\0\1\0\2", 12);
 	cd->next_state = HOTLINE_READ;
 	if (status < 0 && cd->retries < HL_RETRIES)
 		status = hotline_retry(ce, cd);

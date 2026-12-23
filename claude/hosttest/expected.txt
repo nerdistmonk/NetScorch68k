@@ -260,6 +260,12 @@ url=hotline://{HM}/ status=1 http=0 type=text/html enc=- len=0 bytes=1578 sum=f4
 url=hotline://{HM}/Software%20%26%20Games/ status=1 http=0 type=text/html enc=- len=0 bytes=470 sum=5d0b08d4
 finder: flags=0000 rsrc=0 bytes
 url=hotline://{HM}/Read%20Me status=1 http=0 type=text/plain enc=- len=29 bytes=29 sum=4f8123cd name="Read Me"
+url=hotline://127.0.0.1:5498/ status=1 http=0 type=text/html enc=- len=0 bytes=651 sum=73603440
+url=hotline://bob:secret@127.0.0.1:5498/Some%20File status=1 http=0 type=text/html enc=- len=0 bytes=651 sum=73603440
+url=hotline://127.0.0.1:5498/cut status=1 http=0 type=text/html enc=- len=0 bytes=248 sum=57e3a9c9
+alert: This isn't a Hotline tracker.
+url=hotline://127.0.0.1:5498/http status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=hotline://127.0.0.1:5498/none status=1 http=0 type=text/html enc=- len=0 bytes=101 sum=951f52f4
 url=gophers://{T1}/ status=1 http=0 type=text/html enc=- len=0 bytes=1599 sum=ec562fe0 secure
 url=gophers://{T1}/0/text status=1 http=0 type=text/plain enc=- len=0 bytes=35 sum=d76bb072 secure
 url=gophers://{T1}/7/search?two+words status=1 http=0 type=text/html enc=- len=0 bytes=90 sum=2ef36eba secure

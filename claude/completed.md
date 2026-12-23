@@ -3090,8 +3090,14 @@ markshost checks that removed ones stay removed.
 takes one connection per address every 2 seconds and drops the rest before
 the greeting, so those are retried. Names are MacRoman. No "agreed" is
 sent for the server's agreement. Tested with `claude/tools/hotlinesrv.py`
-(host tests), a real Mobius server and the emulator. Trackers are still to
-come (see `plan.md`).
+(host tests), a real Mobius server and the emulator.
+
+Trackers: `hotline://host:5498/` (the port is what says tracker) shows the
+tracker's list as links, up to 2000; other ports and tracker passwords aren't
+supported. Six are factory bookmarks, so only a Mac with no bookmarks file yet
+gets them. The host only routes 127.0.0.1, so the fake tracker answers in turn
+with its variants. No public tracker's name resolved from the test host, so
+real ones are untried.
 
 Logins (Dec 2026): `hotline://name@host/` asks for the password, and so does
 a refused login, a guest's included (three prompts a load). A login that

@@ -31,6 +31,17 @@ static const char header[] =
 	FACTORY("https://www.wiby.org/", "Wiby")
 	FACTORY("https://lite.duckduckgo.com/lite/", "DuckDuckGo Lite")
 	FACTORY("https://www.bing.com/", "Bing")
+	FACTORY("hotline://hltracker.com:5498/", "Tracker: hltracker.com")
+	FACTORY("hotline://hotline.duckdns.org:5498/",
+		"Tracker: hotline.duckdns.org")
+	FACTORY("hotline://hotline.ubersoft.org:5498/",
+		"Tracker: hotline.ubersoft.org")
+	FACTORY("hotline://tracked.nailbat.com:5498/",
+		"Tracker: tracked.nailbat.com")
+	FACTORY("hotline://tracker.preterhuman.net:5498/",
+		"Tracker: tracker.preterhuman.net")
+	FACTORY("hotline://tracker.vespernet.net:5498/",
+		"Tracker: tracker.vespernet.net")
 	"</DL><p>" EOL;
 
 static const struct {
