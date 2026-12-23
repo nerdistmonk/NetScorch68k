@@ -235,6 +235,31 @@ alert: This isn't a Hotline server.
 url=hotline://{F}/ status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
 alert: The Hotline server wouldn't list this folder.  Cannot get file list.
 url=hotline://{HL}/x%0D%0Ay/ status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+login: Enter your name and password for the Hotline server at {HL}. (cancel)
+alert: Not logged in.
+url=hotline://bob@{HL}/ status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+login: Enter your name and password for the Hotline server at {HL}. (cancel)
+alert: The Hotline server refused the login.  Incorrect login.
+url=hotline://bob:wrong@{HL}/ status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+url=hotline://bob:secret@{HL}/ status=1 http=0 type=text/html enc=- len=0 bytes=1578 sum=b1faf29b
+finder: flags=0000 rsrc=0 bytes
+url=hotline://bob@{HL}/Read%20Me status=1 http=0 type=text/plain enc=- len=29 bytes=29 sum=4f8123cd name="Read Me"
+url=hotline://ann%20smith:p%40%3As@{HL}/Software%20%26%20Games/ status=1 http=0 type=text/html enc=- len=0 bytes=494 sum=034e90ce
+login: Enter your name and password for the Hotline server at {HL}. (carl:x)
+login: Enter your name and password for the Hotline server at {HL}. (carl:x)
+login: Enter your name and password for the Hotline server at {HL}. (carl:x)
+alert: The Hotline server refused the login.  Incorrect login.
+url=hotline://carl@{HL}/ status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+login: Enter your name and password for the Hotline server at {HL}. (nopass:)
+url=hotline://nopass@{HL}/Empty status=1 http=0 type=text/html enc=- len=0 bytes=167 sum=9dfd898d
+login: Enter your name and password for the Hotline server at {HM}. (cancel)
+alert: The Hotline server refused the guest login.  Incorrect login.
+url=hotline://{HM}/ status=-252 http=0 type=- enc=- len=0 bytes=0 sum=811c9dc5
+login: Enter your name and password for the Hotline server at {HM}. (bob:secret)
+url=hotline://{HM}/ status=1 http=0 type=text/html enc=- len=0 bytes=1578 sum=f4b9998f
+url=hotline://{HM}/Software%20%26%20Games/ status=1 http=0 type=text/html enc=- len=0 bytes=470 sum=5d0b08d4
+finder: flags=0000 rsrc=0 bytes
+url=hotline://{HM}/Read%20Me status=1 http=0 type=text/plain enc=- len=29 bytes=29 sum=4f8123cd name="Read Me"
 url=gophers://{T1}/ status=1 http=0 type=text/html enc=- len=0 bytes=1599 sum=ec562fe0 secure
 url=gophers://{T1}/0/text status=1 http=0 type=text/plain enc=- len=0 bytes=35 sum=d76bb072 secure
 url=gophers://{T1}/7/search?two+words status=1 http=0 type=text/html enc=- len=0 bytes=90 sum=2ef36eba secure

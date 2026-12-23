@@ -3090,8 +3090,15 @@ markshost checks that removed ones stay removed.
 takes one connection per address every 2 seconds and drops the rest before
 the greeting, so those are retried. Names are MacRoman. No "agreed" is
 sent for the server's agreement. Tested with `claude/tools/hotlinesrv.py`
-(host tests), a real Mobius server and the emulator. Account logins and
-trackers are still to come (see `plan.md`).
+(host tests), a real Mobius server and the emulator. Trackers are still to
+come (see `plan.md`).
+
+Logins (Dec 2026): `hotline://name@host/` asks for the password, and so does
+a refused login, a guest's included (three prompts a load). A login that
+works is remembered until quit (the last four), so each page doesn't ask
+again; a server refusing guests gets it unasked. Links carry the name, never
+the password. `NET_ParseURL` drops the name, so it's read from the address,
+as FTP does.
 
 Downloads: a `hotline://` address without a final `/` is a file, fetched
 over port+1 while the login connection stays open. The server's type,

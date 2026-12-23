@@ -1,9 +1,12 @@
 /* mkhotline: hotline:// URLs.
  *
- * hotline://host[:port]/folder/.../ logs in to the server as a guest, asks
- * for that folder's list and shows it as a page of links. Each page is its
- * own connection. The server's agreement is shown above the top folder; no
- * "agreed" is sent back.
+ * hotline://[user[:password]@]host[:port]/folder/.../ logs in to the server,
+ * as a guest if there is no user, asks for that folder's list and shows it
+ * as a page of links. Each page is its own connection, so a login that works
+ * is remembered until quit and the links carry the user's name, never the
+ * password. A missing password, or a refused login (a guest's too), is asked
+ * for. The server's agreement is shown above the top folder; no "agreed" is
+ * sent back.
  *
  * Without the last "/" the URL is a file. Its reply gives a reference
  * number, which is sent on a second connection, to the next port up, while
@@ -51,6 +54,8 @@ extern int MK_TCP_WRITE_ERROR;
 #define HL_FIELD_DATA		101
 #define HL_FIELD_USER_NAME	102
 #define HL_FIELD_USER_ICON	104
+#define HL_FIELD_USER_LOGIN	105
+#define HL_FIELD_PASSWORD	106
 #define HL_FIELD_NO_AGREEMENT	154
 #define HL_FIELD_SERVER_NAME	162
 #define HL_FIELD_FILE_INFO	200
@@ -62,6 +67,10 @@ extern int MK_TCP_WRITE_ERROR;
 #define HL_LIST_ID	2
 #define HL_DOWNLOAD_ID	3
 #define HL_MAX_INFO	(140L * 1024)	/* the information fork */
+
+#define HL_MAX_NAME	255	/* of a user name or password */
+#define HL_LOGIN_TRIES	3
+#define HL_REMEMBERED	4
 
 /* Mobius servers take one connection per address every 2 seconds, and drop
  * any more before the greeting. */
@@ -99,6 +108,11 @@ typedef struct {
 	NET_StreamClass *stream;
 	Bool pause_for_read;
 	char *hostport;		/* the URL's host[:port] */
+	char *user;		/* NULL for a guest */
+	char *pass;		/* NULL until known */
+	Bool need_login;	/* ask before connecting */
+	char *login_error;	/* why the last login was refused */
+	int login_tries;
 	char *path;		/* the folder, escaped: "/" or "/a/b/" */
 	unsigned char *in;	/* bytes read and not yet used */
 	int32 in_len;
@@ -130,6 +144,8 @@ typedef struct {
 
 static int32 net_ProcessHotline(ActiveEntry *ce);
 static int hotline_retry(ActiveEntry *ce, HotlineConData *cd);
+static void hotline_close(ActiveEntry *ce, HotlineConData *cd);
+static int hotline_puts_html(HotlineConData *cd, const char *s);
 
 static unsigned int hl_get16(const unsigned char *p)
 {
@@ -151,6 +167,173 @@ static void hl_put32(unsigned char *p, uint32 v)
 {
 	hl_put16(p, (unsigned int)(v >> 16));
 	hl_put16(p + 2, (unsigned int)v);
+}
+
+/* A login or password field: each byte's bits flipped. */
+static unsigned char *hl_put_secret(unsigned char *p, unsigned int type,
+				    const char *s)
+{
+	int32 i, len = PL_strlen(s);
+
+	if (len > HL_MAX_NAME)
+		len = HL_MAX_NAME;
+	hl_put16(p, type);
+	hl_put16(p + 2, (unsigned int)len);
+	for (i = 0; i < len; i++)
+		p[4 + i] = (unsigned char)~s[i];
+	return p + 4 + len;
+}
+
+static void hotline_free_pass(char **pass)
+{
+	if (!*pass)
+		return;
+	memset(*pass, 0, PL_strlen(*pass));
+	PR_Free(*pass);
+	*pass = NULL;
+}
+
+/* The logins that have worked, kept until quit. */
+static struct {
+	char *hostport, *user, *pass;
+} remembered[HL_REMEMBERED];
+static int remember_next;
+
+/* The entry for hostport and user (NULL: any user), or -1. */
+static int hotline_recall(const char *hostport, const char *user)
+{
+	int i;
+
+	for (i = 0; i < HL_REMEMBERED; i++)
+		if (remembered[i].pass &&
+		    !PL_strcasecmp(remembered[i].hostport, hostport) &&
+		    (!user || !PL_strcmp(remembered[i].user, user)))
+			return i;
+	return -1;
+}
+
+static void hotline_forget(int i)
+{
+	PR_FREEIF(remembered[i].hostport);
+	remembered[i].hostport = NULL;
+	PR_FREEIF(remembered[i].user);
+	remembered[i].user = NULL;
+	hotline_free_pass(&remembered[i].pass);
+}
+
+static void hotline_remember(const HotlineConData *cd)
+{
+	int i = hotline_recall(cd->hostport, cd->user);
+
+	if (i < 0) {
+		i = remember_next;
+		remember_next = (i + 1) % HL_REMEMBERED;
+	}
+	hotline_forget(i);
+	remembered[i].hostport = PL_strdup(cd->hostport);
+	remembered[i].user = PL_strdup(cd->user);
+	remembered[i].pass = PL_strdup(cd->pass);
+	if (!remembered[i].hostport || !remembered[i].user)
+		hotline_forget(i);
+}
+
+/* Takes user[:password]@ from the URL, which NET_ParseURL drops. */
+static int hotline_userinfo(HotlineConData *cd, const char *address)
+{
+	const char *start = PL_strstr(address, "://");
+	const char *end, *at = NULL, *p;
+	char *info, *colon;
+	int i;
+
+	if (!start)
+		return 0;
+	start += 3;
+	end = start + strcspn(start, "/?#");
+	for (p = start; p < end; p++)
+		if (*p == '@')
+			at = p;
+	if (!at)
+		return 0;
+	info = PL_strndup(start, at - start);
+	if (!info)
+		return MK_OUT_OF_MEMORY;
+	colon = PL_strchr(info, ':');
+	if (colon)
+		*colon++ = '\0';
+	/* An empty user is a guest. */
+	if (*info) {
+		cd->user = PL_strdup(info);
+		if (cd->user)
+			NET_UnEscape(cd->user);
+		if (colon) {
+			cd->pass = PL_strdup(colon);
+			if (cd->pass)
+				NET_UnEscape(cd->pass);
+		}
+	}
+	i = *info && (!cd->user || (colon && !cd->pass));
+	if (colon)
+		memset(colon, 0, PL_strlen(colon));
+	PR_Free(info);
+	if (i)
+		return MK_OUT_OF_MEMORY;
+	/* In case NET_ParseURL ever keeps it. */
+	if ((p = PL_strrchr(cd->hostport, '@')) != NULL)
+		memmove(cd->hostport, p + 1, PL_strlen(p + 1) + 1);
+	if (cd->user && !cd->pass &&
+	    (i = hotline_recall(cd->hostport, cd->user)) >= 0)
+		cd->pass = PL_strdup(remembered[i].pass);
+	return 0;
+}
+
+/* Asks for the user name and password. */
+static Bool hotline_ask(ActiveEntry *ce, HotlineConData *cd)
+{
+	char *def = cd->user ? PL_strdup(cd->user) : NULL;
+	char *u = def, *p = NULL;
+	char *msg = PR_smprintf("Enter your name and password for the Hotline "
+				"server at %s.", cd->hostport);
+	Bool ok;
+
+	if (!msg) {
+		PR_FREEIF(def);
+		return FALSE;
+	}
+	ok = FE_PromptUsernameAndPassword(CE_WINDOW_ID, msg, &u, &p);
+	PR_Free(msg);
+	if (u != def)
+		PR_FREEIF(def);
+	if (!ok || !u || !*u) {
+		PR_FREEIF(u);
+		hotline_free_pass(&p);
+		return FALSE;
+	}
+	PR_FREEIF(cd->user);
+	hotline_free_pass(&cd->pass);
+	cd->user = u;
+	cd->pass = p ? p : PL_strdup("");
+	return cd->pass != NULL;
+}
+
+/* "hotline://[user@]host[:port]", for the page's links. */
+static int hotline_puts_base(HotlineConData *cd)
+{
+	char *user = NULL, *base;
+	int status;
+
+	if (cd->user) {
+		user = NET_Escape(cd->user, URL_XALPHAS);
+		if (!user)
+			return MK_OUT_OF_MEMORY;
+	}
+	base = PR_smprintf("hotline://%s%s%s", user ? user : "",
+			   user ? "@" : "", cd->hostport);
+	PR_FREEIF(user);
+	if (!base)
+		return MK_OUT_OF_MEMORY;
+	status = hotline_puts_html(cd, base);
+	PR_Free(base);
+	return status;
 }
 
 static int hotline_out(HotlineConData *cd, const char *s, int32 len)
@@ -256,10 +439,12 @@ static int hotline_send(ActiveEntry *ce, HotlineConData *cd,
 static int hotline_login(ActiveEntry *ce, HotlineConData *cd)
 {
 	static const char name[] = "NetScorch";
-	unsigned char buf[HL_HEADER + 2 + 4 + sizeof name - 1 + 4 + 2];
+	unsigned char buf[HL_HEADER + 2 + 4 + sizeof name - 1 + 4 + 2 +
+			  2 * (4 + HL_MAX_NAME)];
 	unsigned char *p = buf + HL_HEADER;
+	int status;
 
-	hl_put16(p, 2);
+	hl_put16(p, cd->user ? 4 : 2);
 	p += 2;
 	hl_put16(p, HL_FIELD_USER_NAME);
 	hl_put16(p + 2, sizeof name - 1);
@@ -269,8 +454,14 @@ static int hotline_login(ActiveEntry *ce, HotlineConData *cd)
 	hl_put16(p + 2, 2);
 	hl_put16(p + 4, 128);
 	p += 6;
-	return hotline_send(ce, cd, buf, HL_TRAN_LOGIN, HL_LOGIN_ID,
-			    (int32)(p - buf) - HL_HEADER);
+	if (cd->user) {
+		p = hl_put_secret(p, HL_FIELD_USER_LOGIN, cd->user);
+		p = hl_put_secret(p, HL_FIELD_PASSWORD, cd->pass);
+	}
+	status = hotline_send(ce, cd, buf, HL_TRAN_LOGIN, HL_LOGIN_ID,
+			      (int32)(p - buf) - HL_HEADER);
+	memset(buf, 0, sizeof buf);
+	return status;
 }
 
 /* Asks for the URL's folder list or file. A path field is a count and then,
@@ -399,9 +590,9 @@ static int hotline_entry(HotlineConData *cd, const unsigned char *p,
 	if (status >= 0)
 		status = hotline_puts(cd, hotline_icon(p));
 	if (status >= 0)
-		status = hotline_puts(cd, "\"> <A HREF=\"hotline://");
+		status = hotline_puts(cd, "\"> <A HREF=\"");
 	if (status >= 0)
-		status = hotline_puts_html(cd, cd->hostport);
+		status = hotline_puts_base(cd);
 	if (status >= 0)
 		status = hotline_puts_html(cd, cd->path);
 	if (status >= 0)
@@ -485,9 +676,9 @@ static int hotline_page_head(HotlineConData *cd)
 		while (len > 0 && up[len - 1] != '/')
 			len--;
 		up[len] = '\0';
-		status = hotline_puts(cd, "<A HREF=\"hotline://");
+		status = hotline_puts(cd, "<A HREF=\"");
 		if (status >= 0)
-			status = hotline_puts_html(cd, cd->hostport);
+			status = hotline_puts_base(cd);
 		if (status >= 0)
 			status = hotline_puts_html(cd, up);
 		if (status >= 0)
@@ -549,7 +740,7 @@ static int hotline_start_transfer(ActiveEntry *ce, HotlineConData *cd,
 	unsigned int type, waiting = 0;
 	int32 len;
 	Bool found = FALSE;
-	char *host, *colon, *at;
+	char *host, *colon;
 	long port = HOTLINE_PORT;
 
 	while ((data = hotline_field(&p, end, &type, &len)) != NULL)
@@ -565,8 +756,7 @@ static int hotline_start_transfer(ActiveEntry *ce, HotlineConData *cd,
 	host = PL_strdup(cd->hostport);
 	if (!host)
 		return MK_OUT_OF_MEMORY;
-	at = PL_strrchr(host, '@');
-	colon = PL_strchr(at ? at : host, ':');
+	colon = PL_strchr(host, ':');
 	if (colon) {
 		*colon = '\0';
 		port = atol(colon + 1);
@@ -582,6 +772,48 @@ static int hotline_start_transfer(ActiveEntry *ce, HotlineConData *cd,
 	NET_ClearReadSelect(CE_WINDOW_ID, cd->sock);
 	cd->next_state = HOTLINE_START_CONNECT;
 	cd->pause_for_read = FALSE;
+	return 0;
+}
+
+/* Connects again from the start. */
+static void hotline_reconnect(ActiveEntry *ce, HotlineConData *cd)
+{
+	hotline_close(ce, cd);
+	PR_FREEIF(cd->server_name);
+	cd->server_name = NULL;
+	PR_FREEIF(cd->agreement);
+	cd->agreement = NULL;
+	cd->greeted = FALSE;
+	cd->retries = 0;
+	cd->next_state = HOTLINE_START_CONNECT;
+	cd->pause_for_read = FALSE;
+}
+
+/* Tries again with a remembered login, or else one to be asked for. */
+static int hotline_login_refused(ActiveEntry *ce, HotlineConData *cd,
+				 const char *why)
+{
+	int i;
+
+	PR_FREEIF(cd->login_error);
+	cd->login_error = PR_smprintf("The Hotline server refused the %slogin."
+				      "%s%s", cd->user ? "" : "guest ",
+				      why ? "\n\n" : "", why ? why : "");
+	if (!cd->login_error)
+		return MK_OUT_OF_MEMORY;
+	if (!cd->user && (i = hotline_recall(cd->hostport, NULL)) >= 0) {
+		cd->user = PL_strdup(remembered[i].user);
+		cd->pass = PL_strdup(remembered[i].pass);
+		if (!cd->user || !cd->pass)
+			return MK_OUT_OF_MEMORY;
+	} else {
+		if (cd->user &&
+		    (i = hotline_recall(cd->hostport, cd->user)) >= 0)
+			hotline_forget(i);
+		hotline_free_pass(&cd->pass);
+		cd->need_login = TRUE;
+	}
+	hotline_reconnect(ce, cd);
 	return 0;
 }
 
@@ -619,17 +851,20 @@ static int hotline_transaction(ActiveEntry *ce, HotlineConData *cd,
 			return hotline_request(ce, cd, HL_TRAN_FILE_LIST,
 					       HL_LIST_ID);
 		}
-		if (id == HL_LIST_ID && cd->refused)
+		if (id == HL_LOGIN_ID)
+			status = hotline_login_refused(ce, cd, why);
+		else if (id == HL_LIST_ID && cd->refused)
 			status = hotline_fail(ce, cd->refused, NULL);
 		else
-			status = hotline_fail(ce, id == HL_LOGIN_ID
-				? "The Hotline server refused the guest login."
-				: "The Hotline server wouldn't list this folder.",
+			status = hotline_fail(ce,
+				"The Hotline server wouldn't list this folder.",
 				why);
 		PR_FREEIF(why);
 		return status;
 	}
 	if (reply && id == HL_LOGIN_ID) {
+		if (cd->user)
+			hotline_remember(cd);
 		while ((data = hotline_field(&q, end, &type, &len)) != NULL)
 			if (type == HL_FIELD_SERVER_NAME && !cd->server_name)
 				cd->server_name = hotline_string(data, len,
@@ -864,15 +1099,10 @@ static int hotline_start_stream(ActiveEntry *ce, HotlineConData *cd)
 /* Starts again from the login, to list what was taken for a file. */
 static int hotline_as_folder(ActiveEntry *ce, HotlineConData *cd)
 {
-	hotline_close(ce, cd);
+	hotline_reconnect(ce, cd);
 	PR_FREEIF(cd->xfer_url);
 	cd->xfer_url = NULL;
 	cd->is_file = FALSE;
-	cd->greeted = FALSE;
-	cd->in_len = 0;
-	cd->retries = 0;
-	cd->next_state = HOTLINE_START_CONNECT;
-	cd->pause_for_read = FALSE;
 	StrAllocCat(cd->path, "/");
 	return cd->path ? 0 : MK_OUT_OF_MEMORY;
 }
@@ -1037,19 +1267,33 @@ static int32 net_HotlineLoad(ActiveEntry *ce)
 		return -1;
 	}
 	cd->next_state = HOTLINE_START_CONNECT;
+	if (hotline_userinfo(cd, CE_URL_S->address) < 0) {
+		cd->next_state = HOTLINE_ERROR_DONE;
+		CE_STATUS = MK_OUT_OF_MEMORY;
+		CE_URL_S->error_msg = NET_ExplainErrorDetails(MK_OUT_OF_MEMORY);
+	}
 	return net_ProcessHotline(ce);
 }
 
 static int hotline_start_connect(ActiveEntry *ce, HotlineConData *cd)
 {
 	PRFileDesc **sock = cd->xfer_url ? &cd->xsock : &cd->sock;
-	int status = NET_BeginConnect(cd->xfer_url ? cd->xfer_url
-						   : CE_URL_S->address,
-				      CE_URL_S->IPAddressString, "Hotline",
-				      HOTLINE_PORT, sock, FALSE,
-				      &cd->tcp_con_data, CE_WINDOW_ID,
-				      &CE_URL_S->error_msg, ce->socks_host,
-				      ce->socks_port);
+	int status;
+
+	if (!cd->xfer_url &&
+	    (cd->need_login || (cd->user && !cd->pass))) {
+		cd->need_login = FALSE;
+		if (++cd->login_tries > HL_LOGIN_TRIES || !hotline_ask(ce, cd))
+			return hotline_fail(ce, cd->login_error
+					    ? cd->login_error
+					    : "Not logged in.", NULL);
+	}
+	status = NET_BeginConnect(cd->xfer_url ? cd->xfer_url : cd->hostport,
+				  CE_URL_S->IPAddressString, "Hotline",
+				  HOTLINE_PORT, sock, FALSE,
+				  &cd->tcp_con_data, CE_WINDOW_ID,
+				  &CE_URL_S->error_msg, ce->socks_host,
+				  ce->socks_port);
 
 	ce->socket = *sock;
 	if (*sock)
@@ -1074,7 +1318,7 @@ static int hotline_finish_connect(ActiveEntry *ce, HotlineConData *cd)
 {
 	PRFileDesc **sock = cd->xfer_url ? &cd->xsock : &cd->sock;
 	int status = NET_FinishConnect(cd->xfer_url ? cd->xfer_url
-						    : CE_URL_S->address,
+						    : cd->hostport,
 				       "Hotline", HOTLINE_PORT, sock,
 				       &cd->tcp_con_data, CE_WINDOW_ID,
 				       &CE_URL_S->error_msg);
@@ -1110,12 +1354,13 @@ static int hotline_hello(ActiveEntry *ce, HotlineConData *cd)
 	int status;
 
 	cd->pause_for_read = TRUE;
+	/* Not on reconnecting: hotline_parse is still using it then. */
+	cd->in_len = 0;
 	if (cd->xfer_url) {
 		memset(htxf, 0, sizeof htxf);
 		memcpy(htxf, "HTXF", 4);
 		hl_put32(htxf + 4, cd->refnum);
 		cd->next_state = HOTLINE_XFER_READ;
-		cd->in_len = 0;
 		return hotline_write(ce, cd, htxf, sizeof htxf);
 	}
 	/* "TRTP" "HOTL", version 1, subversion 2 */
@@ -1186,6 +1431,9 @@ static int32 net_ProcessHotline(ActiveEntry *ce)
 			PR_FREEIF(cd->xfer_url);
 			PR_FREEIF(cd->stream);
 			PR_FREEIF(cd->hostport);
+			PR_FREEIF(cd->user);
+			hotline_free_pass(&cd->pass);
+			PR_FREEIF(cd->login_error);
 			PR_FREEIF(cd->path);
 			PR_FREEIF(cd->in);
 			PR_FREEIF(cd->server_name);

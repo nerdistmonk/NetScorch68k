@@ -296,6 +296,32 @@ hotline://{HL}/Huge/
 hotline://{HL}/Gone/
 hotline://{F}/
 hotline://{HL}/x%0D%0Ay/
+# logins: none to give, a wrong password, a right one (remembered, so asked
+# once), escaped names, wrong every time, no password; then a server that
+# refuses guests, where a remembered login is used unasked
+-l
+-
+hotline://bob@{HL}/
+hotline://bob:wrong@{HL}/
+hotline://bob:secret@{HL}/
+hotline://bob@{HL}/Read%20Me
+hotline://ann%20smith:p%40%3As@{HL}/Software%20%26%20Games/
+-l
+carl:x
+hotline://carl@{HL}/
+-l
+nopass:
+hotline://nopass@{HL}/Empty
+-l
+-
+hotline://{HM}/
+-l
+bob:secret
+hotline://{HM}/
+-l
+-
+hotline://{HM}/Software%20%26%20Games/
+hotline://{HM}/Read%20Me
 
 # gophers: the menu (its own links stay gophers:, others are gopher:), text,
 # a search, an image, a download, and a self-signed certificate

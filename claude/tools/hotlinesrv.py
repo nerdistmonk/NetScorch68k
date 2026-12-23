@@ -3,8 +3,9 @@
 
     hotlinesrv.py [PORT]
 
-Guest login, folder lists and downloads, on 127.0.0.1:PORT (default 5500),
-with file transfers on PORT+1. The top
+Logins (guest, or one of ACCOUNTS), folder lists and downloads, on
+127.0.0.1:PORT (default 5500), with file transfers on PORT+1. PORT+2 is the
+same server with no guests. The top
 folder holds awkward names; "Empty" is empty, "Slow" arrives a few bytes at a
 time, "Locked" is refused with an error, "Huge" declares a reply too big to
 take, and "Gone" closes the connection. FILES lists what can be downloaded,
@@ -18,6 +19,12 @@ import threading
 import time
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 5500
+
+ACCOUNTS = {"bob": "secret", "ann smith": "p@:s", "nopass": ""}
+
+
+def secret(data):
+    return bytes(255 - b for b in data).decode("mac_roman")
 
 
 def field(ftype, data):
@@ -133,6 +140,18 @@ class Handler(socketserver.BaseRequestHandler):
         self.request.sendall(b"TRTP\0\0\0\0")
         tran, tid, fields = self.request_in()
         assert tran == 107 and fields[102] == b"NetScorch"
+        if 105 in fields:
+            user = secret(fields[105])
+            ok = ACCOUNTS.get(user) == secret(fields[106])
+        else:
+            assert 106 not in fields
+            user, ok = "guest", not self.server.members
+        print("login", user, ok, file=sys.stderr, flush=True)
+        if not ok:
+            self.request.sendall(transaction(
+                0, tid, [field(100, b"Incorrect login.")], reply=True,
+                error=1))
+            return
         # The reply, an unasked-for transaction and the agreement at once.
         self.request.sendall(
             transaction(0, tid, [field(162, b"Test <Server>")], reply=True) +
@@ -202,8 +221,18 @@ class Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
     dropped = False
+    members = False
+
+
+class Members(Server):
+    dropped = True
+    members = True
 
 
 transfers = Server(("127.0.0.1", PORT + 1), Transfer)
 threading.Thread(target=transfers.serve_forever, daemon=True).start()
+members = Members(("127.0.0.1", PORT + 2), Handler)
+members_transfers = Server(("127.0.0.1", PORT + 3), Transfer)
+for server in (members, members_transfers):
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 Server(("127.0.0.1", PORT), Handler).serve_forever()
