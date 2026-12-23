@@ -3183,6 +3183,15 @@ of the screen). Short extension blocks and pixel values past the colormap read
 out of bounds. The NETSCAPE2.0 "buffering" sub-block is now ignored. All have
 a GIF in `claude/hosttest/gif/`; the set was loaded on the emulator.
 
+## Failed allocations in tables and line clipping
+
+Found with `-Wnull-dereference`. A table whose subdocument or row/column span
+record can't be allocated is now dropped, and `clipline.c` stops or skips on a
+failed copy. Forced table failures on the emulator didn't crash; the line
+clipping paths were not run. The other warnings had no route found to them
+from running out of memory. `-Wuseless-cast` and `-Wformat=2` showed no bugs
+in the places checked (casts were sampled, not all read).
+
 ## HTML parser crashes
 
 Found the same way (`claude/hosttest/parsehost.c`): a NUL byte in an attribute

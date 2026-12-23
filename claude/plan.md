@@ -50,6 +50,13 @@ improvement (say so in `completed.md`). Be sure to check any 1998 era
 code for bugs before implementing it because the reference codebase from
 1998 is very buggy.
 
+## Resume here
+
+- `prototype/NetScorch.bin` predates the latest code change (the
+  failed-allocation fixes in tables and line clipping); rebuild it when
+  asked.
+- No task is in progress. Ask the user which item to take next.
+
 ## Milestones
 
 Each milestone ends with its exit test passing in the emulator.
@@ -72,7 +79,8 @@ as Mozilla adds and removes roots, and refresh
 
 ### 3. The modern web, readably
 
-- Form gaps: list drag-select.
+- Form gaps: list drag-select; the `placeholder` attribute isn't shown.
+- The `&check;` entity isn't known (`lib/libparse/pa_amp.c`).
 - Real frames (after 1.0; frame links are done, see `completed.md`):
   the front end has no child windows (`FE_MakeGridWindow` is a stub).
 
@@ -91,7 +99,10 @@ NetScorch is a no-JavaScript browser by design (`unimplemented.md`,
 
 - No highlight on a picked picture in DuckDuckGo's bot challenge
   (`testpages/ddgchallenge.html`): `:checked` isn't supported.
-- Hidden SELECT and TEXTAREA are left out of their forms.
+- With View > Tidy Page ticked, SELECT and TEXTAREA under
+  `display: none` are left out of their forms. Off (the default) they
+  show and submit. A first fix hid visible controls and was rejected;
+  ask whether this is worth doing at all.
 
 **Exit test:** pages on the test list that offer a no-script version
 (Wikipedia, news sites) read properly, and `javascript:` links do
@@ -129,7 +140,8 @@ test list.
   after 1.0: render RSS/Atom feeds as a page of headlines (makes news
   sites usable on a 68030); a small Markdown to HTML converter for
   READMEs; more CSS (`var()`, `max-width`, `rgba()`/`hsl()`, `:not()`;
-  check what the CSS code already parses first).
+  only `rgb()` of these colour forms is parsed today, and `rem` is
+  already taken as 16px).
 
 ## Open bugs (real sites, December 2026)
 
