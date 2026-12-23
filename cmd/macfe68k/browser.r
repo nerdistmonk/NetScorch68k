@@ -96,14 +96,14 @@ resource 'DITL' (133) {
 
 /* Control Guide: the program draws the list in item 2. */
 resource 'DLOG' (134) {
-	{0, 0, 380, 580}, dBoxProc, visible, noGoAway, 0x0, 134, "",
+	{0, 0, 406, 580}, dBoxProc, visible, noGoAway, 0x0, 134, "",
 	alertPositionMainScreen
 };
 
 resource 'DITL' (134) {
 	{
-		{348, 490, 368, 560}, Button { enabled, "OK" };
-		{14, 20, 336, 564}, UserItem { disabled }
+		{374, 490, 394, 560}, Button { enabled, "OK" };
+		{14, 20, 362, 564}, UserItem { disabled }
 	}
 };
 

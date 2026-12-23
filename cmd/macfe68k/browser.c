@@ -2077,9 +2077,11 @@ static const struct control guide_keys[] = {
 	{ "Command-H", "Home" },
 	{ "Command-D", "Add or remove bookmark" },
 	{ "Up, Down arrows", "Scroll" },
+	{ "Page Up, Page Down", "Scroll a screenful" },
+	{ "Home, End", "Top, bottom of page" },
 	{ "Tab, Shift-Tab", "Next, previous link or field" },
 	{ "Return", "Follow link or open address" },
-	{ "Space", "Tick box or press button" },
+	{ "Space", "Tick, press or scroll down" },
 	{ "Esc", "Cancel a search" },
 };
 
@@ -2972,6 +2974,34 @@ static int ring_key(char c)
 	return 1;
 }
 
+/* The extended keyboard's scroll keys, and space (Shift-space goes up) as in
+ * other browsers; true if used. */
+static int scroll_key(char c, EventModifiers mods)
+{
+	long page = page_h() - LINE_H;
+
+	if (c == ' ')
+		c = (mods & shiftKey) ? 0x0B : 0x0C;
+	switch (c) {
+	case 0x01: /* Home */
+		scroll_to(0);
+		break;
+	case 0x04: /* End */
+		scroll_to(GetControlMaximum(B->vbar));
+		break;
+	case 0x0B: /* Page Up */
+		scroll_to(B->scroll_y - page);
+		break;
+	case 0x0C: /* Page Down */
+		scroll_to(B->scroll_y + page);
+		break;
+	default:
+		return 0;
+	}
+	chrome_state();
+	return 1;
+}
+
 static void do_event(EventRecord *ev)
 {
 	WindowPtr w;
@@ -3043,6 +3073,8 @@ static void do_event(EventRecord *ev)
 			;
 		} else if ((c == 0x1E || c == 0x1F) && !focused_field()) {
 			scroll_to(B->scroll_y + (c == 0x1E ? -ARROW_STEP : ARROW_STEP));
+		} else if (!focused_field() && scroll_key(c, ev->modifiers)) {
+			;
 		} else {
 			field_key(c, ev->modifiers);
 		}

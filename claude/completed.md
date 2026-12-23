@@ -553,7 +553,9 @@ the plan, and open issues found along the way are listed in `plan.md`.
   up and down arrow keys scroll the page 48 pixels (three lines) per
   press, and repeat, when neither the address field nor a text field on
   the page has the focus; otherwise they go to the field. Checked on the
-  Quadra with `long.html`.
+  Quadra with `long.html`. Page Up, Page Down, Home, End, space and
+  Shift-space scroll too (December 2026); space still ticks a box or
+  presses a button that has the focus.
 - Leaving `many.html` no longer trips `client_deleted`
   (`ilclient.c` line 1350); likely fixed by the socket fix. Checked on the
   Quadra (33 MHz limit): Back after the page said Done, with no assertion.
