@@ -24,7 +24,7 @@ The only graphical web browser on System 7 with working source code available
 - Markdown MD (text mode only atm)
 - UTF-8 and older Windows, ISO 8859 and KOI8 character sets (Greek and Cyrillic are shown in Latin letters)
 - Bookmarks (add, remove and open from the Bookmarks menu)
-- Search menu (DuckDuckGo, Bing, Yahoo)
+- Search menu (DuckDuckGo, Bing, Yahoo, Kagi, Lycos, FrogFind)
 - Save Page (the page's HTML, without its pictures)
 - Save Image (hold the mouse on a picture)
 - Open File (from disk)

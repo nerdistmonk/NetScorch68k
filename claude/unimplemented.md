@@ -50,6 +50,12 @@ left out:
 
 ## Other standards
 
+- **SVG** (W3C Scalable Vector Graphics, both `<img>` and inline
+  `<svg>`): drawing shapes from their descriptions on a 68k Mac would
+  slow down pages that now simply skip them. A small library such as
+  NanoSVG (zlib licence; no text or animation) could rasterise linked
+  files if that ever changes.
+
 - **PNG images over 8000 pixels wide or tall**: libpng refuses them
   (`modules/libpng/ns68k.dfa`). One would take far more time, and at
   full size more memory, than a 68k Mac has to give.
