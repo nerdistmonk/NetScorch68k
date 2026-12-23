@@ -56,6 +56,7 @@ code for bugs before implementing it because the reference codebase from
   failed-allocation fixes in tables and line clipping); rebuild it when
   asked.
 - No task is in progress. Ask the user which item to take next.
+- The toolchain can be found on the MonkDevKit repo.
 
 ## Milestones
 
