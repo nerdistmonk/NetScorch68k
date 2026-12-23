@@ -165,6 +165,13 @@ left out:
   page by a stylesheet) is big, almost unused, and being removed from
   Chrome.
 
+## Forms
+
+- **Hidden lists and text boxes with View > Tidy Page**: when it is
+  ticked, `SELECT` and `TEXTAREA` under `display: none` are left out of
+  their forms. With it off (the default) they show and submit. A first
+  fix hid visible controls and was rejected.
+
 ## Bookmarks
 
 - **Bookmark editor and folders**: there is no window to rename or

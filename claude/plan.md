@@ -96,10 +96,6 @@ NetScorch is a no-JavaScript browser by design (`unimplemented.md`,
 
 - No highlight on a picked picture in DuckDuckGo's bot challenge
   (`testpages/ddgchallenge.html`): `:checked` isn't supported.
-- With View > Tidy Page ticked, SELECT and TEXTAREA under
-  `display: none` are left out of their forms. Off (the default) they
-  show and submit. A first fix hid visible controls and was rejected;
-  ask whether this is worth doing at all.
 
 **Exit test:** pages on the test list that offer a no-script version
 (Wikipedia, news sites) read properly, and `javascript:` links do
