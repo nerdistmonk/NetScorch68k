@@ -3129,6 +3129,13 @@ fit is skipped. Also fixed: the assertion (now no crash or alert on a bad
 chunk), an HTTP error from the data read with the headers being ignored, and a
 one-byte over-read in `PL_strnchr`/`PL_strnrchr`.
 
+## Sideways scrolling in one-line fields
+
+Text fields and the Location field now scroll to keep the caret in view.
+TextEdit only scrolls within `destRect`, so `qdfe_te_home` makes a one-line
+field's much wider than its view. Emulator-verified: typing past the edge,
+arrowing back, Undo and the Location field. Textareas are unchanged.
+
 ## Preferences: always use my fonts
 
 Appearance has "Always use my fonts, not the page's"

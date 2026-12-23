@@ -62,6 +62,9 @@ int qdfe_ring_key(MWContext *cx, char c, LO_FormSubmitData **sub,
  * field has the focus, otherwise a number that changes whenever the focus
  * moves. Call with the page's port state. */
 long qdfe_edit_field(MWContext *cx, TEHandle *te, int *multiline, long *max);
+/* Scroll te back to its start. A one-line field's destRect is made much
+ * wider than the view: TextEdit only scrolls sideways within it. */
+void qdfe_te_home(TEHandle te, int one_line);
 /* Redraw the focused field after its TextEdit text was replaced. */
 void qdfe_edit_redraw(MWContext *cx);
 /* A copy of the focused password field's text, or NULL. */

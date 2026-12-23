@@ -485,7 +485,7 @@ static void set_loc(const char *addr)
 	loc_gen++;
 	B->search = 0;
 	TESetText(addr, (long)strlen(addr), B->loc);
-	(**B->loc).destRect = (**B->loc).viewRect;
+	qdfe_te_home(B->loc, 1);
 	TECalText(B->loc);
 	TESetSelect(32767, 32767, B->loc);
 	r = (**B->loc).viewRect;
@@ -2353,7 +2353,7 @@ static void field_restore(const edit_field *f, Handle h, short ss, short se)
 	field_state(f);
 	TESetText(*h, n, f->te);
 	HUnlock(h);
-	(**f->te).destRect = (**f->te).viewRect;
+	qdfe_te_home(f->te, !f->multiline);
 	TECalText(f->te);
 	TESetSelect(ss, se, f->te);
 	TESelView(f->te);
@@ -3158,7 +3158,7 @@ static void layout_chrome(void)
 	r = B->loc_frame;
 	InsetRect(&r, 3, 2);
 	(**B->loc).viewRect = r;
-	(**B->loc).destRect = r;
+	qdfe_te_home(B->loc, 1);
 	TECalText(B->loc);
 	page_state();
 }

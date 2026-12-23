@@ -1927,6 +1927,13 @@ static PA_Block *focus_text(void)
 	return &V->focus_data->ele_text.current_text;
 }
 
+void qdfe_te_home(TEHandle te, int one_line)
+{
+	(**te).destRect = (**te).viewRect;
+	if (one_line)
+		(**te).destRect.right = (short)((**te).destRect.left + 20000);
+}
+
 /* TextEdit breaks lines with CR; layout's Mac LINEBREAK is LF. */
 static void te_load(void)
 {
@@ -1936,7 +1943,7 @@ static void te_load(void)
 
 	if (!V->focus_te || !text)
 		return;
-	(**V->focus_te).destRect = (**V->focus_te).viewRect;
+	qdfe_te_home(V->focus_te, !focus_multiline());
 	s = lock_str(*text);
 	n = s ? (long)strlen(s) : 0;
 	buf = n ? (char *)NewPtr(n) : NULL;

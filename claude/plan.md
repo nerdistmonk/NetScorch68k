@@ -72,8 +72,8 @@ as Mozilla adds and removes roots, and refresh
 
 ### 3. The modern web, readably
 
-- Form gaps: sideways scrolling in text fields, full editing in password
-  fields (today they only append and backspace), list drag-select.
+- Form gaps: full editing in password fields (today they only append and
+  backspace), list drag-select.
 - Real frames (after 1.0; frame links are done, see `completed.md`):
   the front end has no child windows (`FE_MakeGridWindow` is a stub).
 
@@ -93,8 +93,6 @@ NetScorch is a no-JavaScript browser by design (`unimplemented.md`,
 - No highlight on a picked picture in DuckDuckGo's bot challenge
   (`testpages/ddgchallenge.html`): `:checked` isn't supported.
 - Hidden SELECT and TEXTAREA are left out of their forms.
-- Test Return in search.yahoo.com's search field (its only button is
-  `type=button`).
 
 **Exit test:** pages on the test list that offer a no-script version
 (Wikipedia, news sites) read properly, and `javascript:` links do
