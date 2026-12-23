@@ -72,7 +72,7 @@ The folder layout is Netscape's.
 ## Licence
 
 Netscape Public License 1.0; see `LICENSE` and `LEGAL`.
-Designed by R.Shaklfrd (nerdistmonk) and Programmed by Claude Opus.
+Designed by R.Shaklfrd (nerdistmonk) with programming by Claude.
 
 ### Third-party code
 

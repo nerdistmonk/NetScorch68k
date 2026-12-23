@@ -44,7 +44,8 @@ resource 'DITL' (132) {
 		{10, 70, 28, 420}, StaticText { disabled,
 			"NetScorch68k - Web Browser for Macintosh" };
 		{34, 70, 66, 420}, StaticText { disabled,
-			"Designed by R.Shaklfrd, programmed by Claude Opus." };
+			"Designed by R.Shaklfrd (nerdistmonk) with programming "
+			"by Claude." };
 		{74, 70, 122, 420}, StaticText { disabled,
 			"Based on Netscape\325s June 1998 source, under the Netscape "
 			"Public License 1.0. Not associated with Netscape or AOL." };
