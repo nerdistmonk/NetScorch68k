@@ -58,7 +58,7 @@ main(void)
 
 	remove("marks");
 	Marks_Load("marks");
-	check(Marks_Count() == 15, "no file gives the factory bookmarks");
+	check(Marks_Count() == 20, "no file gives the factory bookmarks");
 	while (Marks_Count() && Marks_Remove(0))
 		;
 	Marks_Load("marks");
