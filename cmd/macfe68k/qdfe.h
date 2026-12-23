@@ -2,6 +2,7 @@
 #define QDFE_H
 
 #include <Events.h>
+#include <Files.h>
 #include <TextEdit.h>
 
 /* Create a context that draws into port (document coordinates; scroll with
@@ -71,6 +72,7 @@ void qdfe_secret_set(MWContext *cx, const char *s, long n);
 char *qdfe_link_at(MWContext *cx, Point pt);
 /* The URL of the picture at pt, or NULL; free it with XP_FREE. */
 char *qdfe_image_at(MWContext *cx, Point pt);
+int qdfe_choose_file(FSSpec *fs);
 const char *qdfe_title_at(MWContext *cx, Point pt);
 
 #endif

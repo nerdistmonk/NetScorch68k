@@ -87,7 +87,8 @@ static const struct {
 	{ "Yahoo", "https://search.yahoo.com/search?p=" },
 };
 #define ENGINE_N ((int)(sizeof engines / sizeof engines[0]))
-enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_SAVE, FILE_QUIT = 6 };
+enum { FILE_NEW = 1, FILE_OPEN, FILE_OPEN_FILE, FILE_CLOSE, FILE_SAVE,
+       FILE_QUIT = 7 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
        EDIT_PREFS = 9 };
 enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
@@ -2490,6 +2491,20 @@ static void update_menus(void)
 		enable(GetMenuHandle(MENU_SEARCH), (short)i, B != NULL);
 }
 
+static void open_file(void)
+{
+	FSSpec fs;
+	char *url;
+
+	if (!qdfe_choose_file(&fs))
+		return;
+	url = fsspec_url(&fs);
+	if (url) {
+		load_later(url);
+		XP_FREE(url);
+	}
+}
+
 static void do_menu(long choice)
 {
 	short menu = (short)(choice >> 16), item = (short)choice;
@@ -2514,6 +2529,8 @@ static void do_menu(long choice)
 			new_window_home();
 		else if (item == FILE_OPEN)
 			open_location();
+		else if (item == FILE_OPEN_FILE)
+			open_file();
 		else if (item == FILE_CLOSE && DL_IsWindow(FrontWindow()))
 			DL_Cancel(FrontWindow());
 		else if (B && item == FILE_CLOSE)
@@ -2867,7 +2884,7 @@ static void make_menus(void)
 	AppendResMenu(m, 'DRVR');
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_FILE, PSTR("\pFile"));
-	AppendMenu(m, PSTR("\pNew Window/N;Open Location\311/L;Close/W;Save Page\311/S;(-;Quit/Q"));
+	AppendMenu(m, PSTR("\pNew Window/N;Open Location\311/L;Open File\311/O;Close/W;Save Page\311/S;(-;Quit/Q"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_EDIT, PSTR("\pEdit"));
 	AppendMenu(m, PSTR("\pUndo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;"

@@ -27,6 +27,7 @@ The only graphical web browser on System 7 with working source code available
 - Search menu (DuckDuckGo, Bing, Yahoo)
 - Save Page (the page's HTML, without its pictures)
 - Save Image (hold the mouse on a picture)
+- Open File (from disk)
 
 ## System Requirements (Preliminary)
 - Macintosh family computer with Motorola 68030-FPU or 68040 CPU

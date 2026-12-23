@@ -2402,18 +2402,13 @@ static pascal Boolean get_filter(DialogPtr dlg, EventRecord *ev, short *item,
 	return false;
 }
 
-/* Browse...: the chosen file's path ("/Volume/folder/file") becomes the
- * input's value, which netlib reads when the form is sent as
- * multipart/form-data. */
-static void choose_file(MWContext *cx, LO_FormElementStruct *fe)
+/* The system's Open dialog, for any kind of file; false if cancelled. */
+int qdfe_choose_file(FSSpec *fs)
 {
-	LO_FormElementData *d = fe->element_data;
 	StandardFileReply reply;
 	ModalFilterYDUPP filter;
 	Point where;
 	GrafPtr old;
-	PA_Block b;
-	char *path, *t;
 
 	GetPort(&old);
 	where.h = where.v = -1;
@@ -2425,8 +2420,24 @@ static void choose_file(MWContext *cx, LO_FormElementStruct *fe)
 	fe_modal_done();
 	SetPort(old);
 	if (!reply.sfGood)
+		return 0;
+	*fs = reply.sfFile;
+	return 1;
+}
+
+/* Browse...: the chosen file's path ("/Volume/folder/file") becomes the
+ * input's value, which netlib reads when the form is sent as
+ * multipart/form-data. */
+static void choose_file(MWContext *cx, LO_FormElementStruct *fe)
+{
+	LO_FormElementData *d = fe->element_data;
+	FSSpec fs;
+	PA_Block b;
+	char *path, *t;
+
+	if (!qdfe_choose_file(&fs))
 		return;
-	path = fe68k_SpecPath(&reply.sfFile, 0);
+	path = fe68k_SpecPath(&fs, 0);
 	if (!path)
 		return;
 	b = PA_ALLOC(strlen(path) + 1);

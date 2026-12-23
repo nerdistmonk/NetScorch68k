@@ -3052,3 +3052,10 @@ choosing and a linked picture (hold and click). Saved PNGs are PNGf with
 QuickTime PictureViewer's creator ('ogle'; JPEGView cannot read PNG), set by
 the image/png entry in macprefsNav.js.
 
+### Open File (Dec 2026)
+
+File > Open File (Command-O) shows the system Open dialog (all files) and
+loads the choice as a file:// URL, the same path as a dropped document.
+`qdfe_choose_file` in qdfe.c is shared with form "Browse..." buttons.
+Checked in the emulator: an HTML page, a JPEG, Cancel and Browse.
+
