@@ -376,6 +376,7 @@ typedef struct lo_TableRec_struct {
 					   top, right, bottom, left */
 	int32 ib_placed_yoff;		/* table_ele->y_offset its cells match */
 	Bool no_cell_borders;		/* a CSS box or FIELDSET: cells unbordered */
+	Bool spans_failed;		/* out of memory: a row or column has no span */
 } lo_TableRec;
 
 #define LO_RULES_ALL	0

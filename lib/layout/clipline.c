@@ -122,10 +122,14 @@ lo_duplicate_cell(MWContext *context, lo_DocState *state, int32 block_watch,
 		eptr = eptr->lo_any.next;
 	}
 	tail_ptr = list_ptr;
-	while (eptr != NULL)
+	while (eptr != NULL && tail_ptr != NULL)
 	{
 		tail_ptr->lo_any.next = lo_duplicate_element(context, state,
 							block_watch, eptr);
+		if (tail_ptr->lo_any.next == NULL)
+		{
+			break;		/* out of memory: the list ends here */
+		}
 		tail_ptr = tail_ptr->lo_any.next;
 		eptr = eptr->lo_any.next;
 	}
@@ -148,10 +152,14 @@ lo_duplicate_cell(MWContext *context, lo_DocState *state, int32 block_watch,
 		eptr = eptr->lo_any.next;
 	}
 	tail_ptr = list_ptr;
-	while (eptr != NULL)
+	while (eptr != NULL && tail_ptr != NULL)
 	{
 		tail_ptr->lo_any.next = lo_duplicate_element(context, state,
 						block_watch, eptr);
+		if (tail_ptr->lo_any.next == NULL)
+		{
+			break;
+		}
 		tail_ptr = tail_ptr->lo_any.next;
 		eptr = eptr->lo_any.next;
 	}
@@ -283,6 +291,7 @@ lo_ClipLines(MWContext *context, lo_DocState *state, int32 line)
 	LO_Element *end_last_line;
 	LO_Element *float_list;
 	LO_Element *float_ptr;
+	LO_Element *copy;
 
 #ifdef MEMORY_ARENAS	
 	lo_arena *old_first_arena;
@@ -380,7 +389,7 @@ lo_ClipLines(MWContext *context, lo_DocState *state, int32 line)
 		/*
 		 * Copy all the elements in the line.
 		 */
-		while (eptr != end_ptr)
+		while (eptr != end_ptr && lptr != NULL)
 		{
 			lptr->lo_any.y -= dy;
 			if (lptr->type == LO_CELL)
@@ -420,13 +429,16 @@ lo_ClipLines(MWContext *context, lo_DocState *state, int32 line)
 		 * Link the beginning of the line we just copied to
 		 * the end of the last line.
 		 */
-		line_start->lo_any.prev = end_last_line;
-		if (end_last_line != NULL)
+		if (line_start != NULL)
 		{
-			end_last_line->lo_any.next = line_start;
+			line_start->lo_any.prev = end_last_line;
+			if (end_last_line != NULL)
+			{
+				end_last_line->lo_any.next = line_start;
+			}
+			end_last_line = lptr;
+			lptr->lo_any.next = NULL;
 		}
-		end_last_line = lptr;
-		lptr->lo_any.next = NULL;
 	}
 
 	/*
@@ -452,18 +464,21 @@ lo_ClipLines(MWContext *context, lo_DocState *state, int32 line)
 			continue;
 		}
 
+		copy = lo_duplicate_element(context, state, block_watch, eptr);
+		eptr = eptr->lo_any.next;
+		if (copy == NULL)
+		{
+			continue;
+		}
 		if (float_list == NULL)
 		{
-			float_list = lo_duplicate_element(context, state,
-					block_watch, eptr);
-			float_ptr = float_list;
+			float_list = copy;
 		}
 		else
 		{
-			float_ptr->lo_any.next = lo_duplicate_element(context,
-						state, block_watch, eptr);
-			float_ptr = float_ptr->lo_any.next;
+			float_ptr->lo_any.next = copy;
 		}
+		float_ptr = copy;
 		float_ptr->lo_any.y -= dy;
 		if (float_ptr->type == LO_CELL)
 		{
@@ -473,8 +488,6 @@ lo_ClipLines(MWContext *context, lo_DocState *state, int32 line)
 		{
 			FE_ShiftImage(context, (LO_ImageStruct *)float_ptr);
 		}
-
-		eptr = eptr->lo_any.next;
 	}
 	if (float_ptr != NULL)
 	{

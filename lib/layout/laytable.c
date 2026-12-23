@@ -4416,6 +4416,7 @@ lo_EndTableCell(MWContext *context, lo_DocState *state, Bool relayout )
 			span_rec = XP_NEW(lo_table_span);
 			if (span_rec == NULL)
 			{
+				table->spans_failed = TRUE;
 				return;
 			}
 			span_rec->dim = 1;
@@ -4821,6 +4822,7 @@ lo_BeginTableRowAttributes(MWContext *context,
 	span_rec = XP_NEW(lo_table_span);
 	if (span_rec == NULL)
 	{
+		table->spans_failed = TRUE;
 		return;
 	}
 	
@@ -5396,6 +5398,7 @@ lo_BeginTableAttributes(MWContext *context,
 	XP_BZERO(table->ib_margin, sizeof(table->ib_margin));
 	table->ib_placed_yoff = 0;
 	table->no_cell_borders = FALSE;
+	table->spans_failed = FALSE;
 	table->row_list = NULL;
 	table->row_ptr = NULL;
 	table->width = 0;
@@ -5416,13 +5419,22 @@ lo_BeginTableAttributes(MWContext *context,
 	table->inter_cell_pad = TABLE_DEF_INTER_CELL_PAD;
 
 	table->current_subdoc = (LO_SubDocStruct *)lo_NewElement(context, state, LO_SUBDOC, NULL, 0);
+	if (table->current_subdoc != NULL)
+	{
+		table->current_subdoc->state = lo_NewLayout(context,
+			state->win_width, state->win_height, 0, 0, NULL);
+	}
+	if (table->current_subdoc == NULL || table->current_subdoc->state == NULL)
+	{
+		state->top_state->out_of_memory = TRUE;
+		table_ele->table = NULL;
+		XP_DELETE(table);
+		return;
+	}
 	table->current_subdoc->type = LO_SUBDOC;
-	
 	table->current_subdoc->backdrop.bg_color = NULL;
     table->current_subdoc->backdrop.url = NULL;
     table->current_subdoc->backdrop.tile_mode = LO_TILE_BOTH;
-	table->current_subdoc->state = lo_NewLayout(context,
-		state->win_width, state->win_height, 0, 0, NULL);
 
 	table->default_cell_width = 0;
 	table->fixed_width_remaining = 0;
@@ -7469,6 +7481,13 @@ fprintf(stderr, "lo_EndTable called\n");
 			lo_free_table_record(context, state, table, FALSE);
 		}		  
 		*/
+		return;
+	}
+	/* The layout below walks one span per row and column */
+	if (table->spans_failed)
+	{
+		state->top_state->out_of_memory = TRUE;
+		state->current_table = NULL;
 		return;
 	}
 #ifdef XP_WIN16
