@@ -73,7 +73,18 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define STAGGER 20 /* a new window is this far down and right of the last */
 #define PSTR(s) ((ConstStr255Param)(s))
 
-enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO, MENU_VIEW, MENU_MARKS };
+enum { MENU_APPLE = 128, MENU_FILE, MENU_EDIT, MENU_GO, MENU_VIEW, MENU_MARKS,
+       MENU_SEARCH };
+
+/* The Search menu: results pages that work without JavaScript. */
+static const struct {
+	const char *name, *url;
+} engines[] = {
+	{ "DuckDuckGo", "https://html.duckduckgo.com/html/?q=" },
+	{ "Bing", "https://www.bing.com/search?q=" },
+	{ "Yahoo", "https://search.yahoo.com/search?p=" },
+};
+#define ENGINE_N ((int)(sizeof engines / sizeof engines[0]))
 enum { FILE_NEW = 1, FILE_OPEN, FILE_CLOSE, FILE_QUIT = 5 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
        EDIT_PREFS = 9 };
@@ -96,6 +107,7 @@ typedef struct bwin {
 	TEHandle loc; /* the Location field */
 	Rect loc_frame;
 	int loc_active;
+	int search; /* Search menu item awaiting words, or 0 */
 	signed char btn_shown[BTN_N]; /* enabled state as drawn; -1 = never */
 	ControlHandle vbar;
 	MWContext *cx;
@@ -461,6 +473,7 @@ static void set_loc(const char *addr)
 
 	chrome_state();
 	loc_gen++;
+	B->search = 0;
 	TESetText(addr, (long)strlen(addr), B->loc);
 	(**B->loc).destRect = (**B->loc).viewRect;
 	TECalText(B->loc);
@@ -488,6 +501,13 @@ static void loc_focus(int on)
 		TEDeactivate(B->loc);
 	B->loc_active = on;
 	page_state();
+	/* Leaving without Return gives up the search. */
+	if (!on && B->search) {
+		History_entry *he = SHIST_GetCurrent(&B->cx->hist);
+
+		set_loc(he && he->address ? he->address : "");
+		set_status("");
+	}
 }
 
 static void fe_progress(MWContext *c, const char *msg)
@@ -1672,19 +1692,70 @@ static void go_home(void)
 	XP_FREE(url);
 }
 
+/* Search > an engine: the next thing typed in the Location field is what
+ * to search for. */
+static void start_search(int item)
+{
+	char msg[80];
+
+	loc_focus(1);
+	set_loc("");
+	B->search = item;
+	snprintf(msg, sizeof msg,
+		 "Type your words and press Return to search %s.",
+		 engines[item - 1].name);
+	set_status(msg);
+}
+
+static void search_for(int item, char *words)
+{
+	unsigned char *utf8, *p;
+	char *q, *url;
+
+	/* The field is MacRoman; the engines expect UTF-8. */
+	for (p = (unsigned char *)words; *p && *p < 0x80; p++)
+		;
+	utf8 = *p ? INTL_ConvertLineWithoutAutoDetect(CS_MAC_ROMAN, CS_UTF8,
+			(unsigned char *)words, (uint32)strlen(words)) : NULL;
+	q = NET_Escape(utf8 ? (char *)utf8 : words, URL_XPALPHAS);
+	if (utf8 && utf8 != (unsigned char *)words)
+		XP_FREE(utf8);
+	if (!q)
+		return;
+	url = PR_smprintf("%s%s", engines[item - 1].url, q);
+	XP_FREE(q);
+	if (url) {
+		/* As with a typed address, the field shows what is loading. */
+		set_loc(url);
+		go(url, NULL);
+		PR_smprintf_free(url);
+	}
+}
+
 static void loc_key(char c)
 {
 	char addr[256];
 	long n;
+	int search;
 
+	if (c == 0x1B && B->search) {
+		loc_focus(0);
+		return;
+	}
 	if (c == '\r' || c == 0x03) {
 		n = (**B->loc).teLength;
 		if (n > 255)
 			n = 255;
 		memcpy(addr, *(**B->loc).hText, (size_t)n);
 		addr[n] = '\0';
+		search = n ? B->search : 0;
+		if (search)
+			B->search = 0;
 		loc_focus(0);
-		go_typed(addr);
+		if (search)
+			search_for(search, addr);
+		else
+			go_typed(addr);
 		return;
 	}
 	if (c == '\t')
@@ -2351,6 +2422,8 @@ static void toggle_mark(void)
 /* Brings the menus up to date for the front window, which becomes B. */
 static void update_menus(void)
 {
+	int i;
+
 	B = front_window();
 	enable(GetMenuHandle(MENU_FILE), FILE_CLOSE,
 	       B != NULL || DL_IsWindow(FrontWindow()));
@@ -2358,6 +2431,8 @@ static void update_menus(void)
 	update_view_menu();
 	update_go_menu();
 	update_marks_menu();
+	for (i = 1; i <= ENGINE_N; i++)
+		enable(GetMenuHandle(MENU_SEARCH), (short)i, B != NULL);
 }
 
 static void do_menu(long choice)
@@ -2430,6 +2505,10 @@ static void do_menu(long choice)
 		else if (B && item >= MARKS_FIRST &&
 			 item - MARKS_FIRST < Marks_Count())
 			go(Marks_URL(item - MARKS_FIRST), NULL);
+		break;
+	case MENU_SEARCH:
+		if (B)
+			start_search(item);
 		break;
 	default:
 		break;
@@ -2667,6 +2746,7 @@ static void do_event(EventRecord *ev)
 static void make_menus(void)
 {
 	MenuHandle m;
+	int i;
 
 	m = NewMenu(MENU_APPLE, PSTR("\p\024"));
 	AppendMenu(m, PSTR("\pAbout NetScorch\311;(-"));
@@ -2687,6 +2767,10 @@ static void make_menus(void)
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_MARKS, PSTR("\pBookmarks"));
 	AppendMenu(m, PSTR("\pAdd Bookmark/D"));
+	InsertMenu(m, 0);
+	m = NewMenu(MENU_SEARCH, PSTR("\pSearch"));
+	for (i = 0; i < ENGINE_N; i++)
+		append_page(m, engines[i].name);
 	InsertMenu(m, 0);
 	DrawMenuBar();
 }

@@ -3022,3 +3022,11 @@ The About box has its own alert (132) with the name, credits, short licence
 notices and the memory line. The fixed text is in browser.r, one item per
 notice, since `^0` holds at most 255 characters. Checked in the emulator.
 
+### Search menu (Dec 2026)
+
+Search > DuckDuckGo/Bing/Yahoo empties the Location field; Return sends
+the words (UTF-8, form-escaped) to that engine, once. Esc, leaving the
+field or an empty Return cancels. The table is `engines[]` in browser.c.
+Checked in the emulator up to the host lookup (the URLs, including `&`,
+`+` and é); the real sites were not reached from there.
+

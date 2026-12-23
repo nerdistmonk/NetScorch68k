@@ -24,6 +24,7 @@ The only graphical web browser on System 7 with working source code available
 - Markdown MD (text mode only atm)
 - UTF-8 and older Windows, ISO 8859 and KOI8 character sets (Greek and Cyrillic are shown in Latin letters)
 - Bookmarks (add, remove and open from the Bookmarks menu)
+- Search menu (DuckDuckGo, Bing, Yahoo)
 
 ## System Requirements (Preliminary)
 - Macintosh family computer with Motorola 68030-FPU or 68040 CPU
