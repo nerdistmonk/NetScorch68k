@@ -385,6 +385,14 @@ Testing section) and find its clone through `$AB_DIR` (default
 `/root/work/AppleBridge`); run them from that folder or put it on
 `sys.path`.
 
+- Layout report, a text-only check of what is drawn (no screenshots):
+  configure a second build with `-DLAYOUT_REPORT=ON`, install that app, and
+  after each page it writes every item drawn, in paint order, to
+  `layout.txt`. `layoutreport.py OUTDIR URL...` collects the reports (about
+  2 s a page on the uncapped Quadra); `layoutcheck.py SUITE/css1
+  OUTDIR/*.txt [-v]` compares block indents and spacing with Chrome. Its
+  differences are leads to check against the spec: HR spacing, for one, is
+  each browser's own.
 - `css1score.py SUITE/css1 CSSHOST [-v]`: scores the CSS parser and
   cascade against Chrome on the CSS1 test suite's pages, with no emulator
   (about 2 minutes; needs `google-chrome`). `CSSHOST` comes from `cmake -S

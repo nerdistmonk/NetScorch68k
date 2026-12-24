@@ -33,6 +33,12 @@
 #include "qdfe.h"
 #include "download.h"
 #include "xpfile68k.h"
+#include "report.h"
+#ifdef LAYOUT_REPORT
+#include "shist.h"
+#include <stdarg.h>
+#include <stdio.h>
+#endif
 
 
 extern MWContext *STUBFE_CreateMWContext(void);
@@ -507,6 +513,16 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 	SetRect(&r, x, (short)(text->y + text->y_offset),
 		(short)(x + sc_text(s, (short)start, (short)(end - start + 1), 0)),
 		(short)(text->y + text->y_offset + text->height));
+	REPORT("TEXT %d %d %d %d size=%d face=%d color=%02x%02x%02x "
+	       "bg=%02x%02x%02x%s attr=%lx \"%.*s\"\n",
+	       r.left, r.top, r.right - r.left, r.bottom - r.top,
+	       V->port->txSize, V->port->txFace,
+	       text->text_attr->fg.red, text->text_attr->fg.green,
+	       text->text_attr->fg.blue, text->text_attr->bg.red,
+	       text->text_attr->bg.green, text->text_attr->bg.blue,
+	       need_bg || !text->text_attr->no_background ? "" : "(none)",
+	       (unsigned long)text->text_attr->attrmask,
+	       (int)(end - start + 1), s + start);
 	if (LO_ATTR_HAS_BOX(text->text_attr))
 		draw_inline_box(text, &r, start == 0, end == text->text_len - 1,
 				need_bg);
@@ -609,6 +625,10 @@ static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
 		return;
 	SetPort(V->port);
 	SetRect(&r, (short)x, (short)y, (short)(x + w), (short)(y + h));
+	REPORT("FILL %ld %ld %lu %lu color=%06lx\n", (long)x, (long)y,
+	       (unsigned long)w, (unsigned long)h,
+	       bg ? (unsigned long)bg->red << 16 | bg->green << 8 | bg->blue
+		  : 0x1000000UL);	/* the page background */
 	if (bg)
 		fill_rect(&r, bg);
 	else
@@ -663,6 +683,8 @@ static void qdfe_DisplayHR(MWContext *cx, int loc, LO_HorizRuleStruct *hr)
 		(short)(hr->y + hr->y_offset),
 		(short)(hr->x + hr->x_offset + hr->width),
 		(short)(hr->y + hr->y_offset + hr->height));
+	REPORT("HR %d %d %d %d\n", r.left, r.top, r.right - r.left,
+	       r.bottom - r.top);
 	if (hr->ele_attrmask & LO_ELE_SHADED)
 		draw_border(&r, one, BORDER_INSET, &V->bg);
 	else
@@ -680,6 +702,8 @@ static void qdfe_DisplayBullet(MWContext *cx, int loc, LO_BulletStruct *b)
 	SetRect(&r, (short)(b->x + b->x_offset), (short)(b->y + b->y_offset),
 		(short)(b->x + b->x_offset + b->width),
 		(short)(b->y + b->y_offset + b->height));
+	REPORT("BULLET %d %d %d %d type=%d\n", r.left, r.top,
+	       r.right - r.left, r.bottom - r.top, (int)b->bullet_type);
 	if (b->text_attr)
 		set_color(&b->text_attr->fg, 1);
 	if (b->bullet_type == BULLET_SQUARE)
@@ -955,6 +979,8 @@ static void qdfe_DisplayTable(MWContext *cx, int loc, LO_TableStruct *t)
 		style[i] = t->border_side_style[order[i]];
 		color[i] = &t->border_side_color[order[i]];
 	}
+	REPORT("TABLE %d %d %d %d border=%d,%d,%d,%d\n", r.left, r.top,
+	       r.right - r.left, r.bottom - r.top, w[0], w[3], w[2], w[1]);
 	draw_side_borders(&r, w, style, color);
 }
 
@@ -971,6 +997,11 @@ static void qdfe_DisplayCell(MWContext *cx, int loc, LO_CellStruct *c)
 	USE_VIEW(cx);
 	if (!V->port)
 		return;
+	REPORT("CELL %ld %ld %ld %ld border=%ld css=%d,%d,%d,%d\n",
+	       (long)(c->x + c->x_offset), (long)(c->y + c->y_offset),
+	       (long)c->width, (long)c->height, (long)c->border_width,
+	       (int)c->backdrop.css_border[0], (int)c->backdrop.css_border[1],
+	       (int)c->backdrop.css_border[2], (int)c->backdrop.css_border[3]);
 	if (c->backdrop.css_border[0] || c->backdrop.css_border[1] ||
 	    c->backdrop.css_border[2] || c->backdrop.css_border[3]) {
 		static const short order[4] = { 0, 3, 2, 1 };
@@ -1822,6 +1853,8 @@ static void qdfe_DisplayFormElement(MWContext *cx, int loc,
 	PenNormal();
 	if (!form_rect(fe, &b, &r))
 		return;
+	REPORT("FORM %d %d %d %d type=%d\n", r.left, r.top, r.right - r.left,
+	       r.bottom - r.top, (int)d->type);
 	switch (d->type) {
 	case FORM_TYPE_TEXT:
 	case FORM_TYPE_PASSWORD:
@@ -3128,9 +3161,53 @@ LO_FormSubmitData *qdfe_key(MWContext *cx, char c, EventModifiers mods)
 	return NULL;
 }
 
+#ifdef LAYOUT_REPORT
+static FILE *report_file;
+static MWContext *report_due;
+
+void report_line(const char *fmt, ...)
+{
+	va_list ap;
+
+	if (!report_file)
+		return;
+	va_start(ap, fmt);
+	vfprintf(report_file, fmt, ap);
+	va_end(ap);
+}
+
+void report_page_done(MWContext *cx)
+{
+	report_due = cx;
+}
+
+static void write_report(MWContext *cx)
+{
+	History_entry *he = SHIST_GetCurrent(&cx->hist);
+
+	report_file = fopen("layout.txt", "w");
+	if (!report_file)
+		return;
+	report_line("PAGE %ld %ld %s\n", (long)V->doc_w, (long)V->doc_h,
+		    he && he->address ? he->address : "");
+	/* everything, on screen or not: QuickDraw clips what isn't */
+	LO_RefreshArea(cx, 0, 0, (uint32)V->doc_w, (uint32)V->doc_h);
+	report_line("END\n");
+	fclose(report_file);
+	report_file = NULL;
+}
+#endif
+
 void qdfe_idle(MWContext *cx)
 {
 	USE_VIEW(cx);
+#ifdef LAYOUT_REPORT
+	if (report_due == cx && V->port) {
+		report_due = NULL;
+		SetPort(V->port);
+		write_report(cx);
+	}
+#endif
 	if (V->focus_te) {
 		SetPort(V->port);
 		TEIdle(V->focus_te);

@@ -47,6 +47,7 @@
 #include "cvchunk.h"
 #include "cvunzip.h"
 #include "qdfe.h"
+#include "report.h"
 #include "fetimer68k.h"
 #include "xpfile68k.h"
 #include "netcache.h"
@@ -578,6 +579,9 @@ static void fe_all_complete(MWContext *c)
 	B->prog_total = B->prog_read = B->prog_start = 0;
 	B->prog_unknown = 0;
 	set_status(B->stopped ? "Transfer interrupted" : "Document: Done");
+#ifdef LAYOUT_REPORT
+	report_page_done(c);
+#endif
 	B = was;
 }
 

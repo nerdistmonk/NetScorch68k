@@ -25,6 +25,13 @@ if(ANALYZE)
 	list(APPEND WARN -fanalyzer --param=analyzer-max-enodes-per-program-point=64)
 endif()
 
+# A test build: each loaded page's drawing is listed in layout.txt
+# (cmd/macfe68k/report.h).
+option(LAYOUT_REPORT "Write layout.txt after each page" OFF)
+if(LAYOUT_REPORT)
+	add_compile_definitions(LAYOUT_REPORT)
+endif()
+
 # The 1998 code was written for CodeWarrior: __option() is faked (the two
 # options jri_md.h insists on are on, the rest off), __declspec is dropped,
 # dprintf clashes with POSIX, and gnu89 avoids C23 keywords (bool). Assertion

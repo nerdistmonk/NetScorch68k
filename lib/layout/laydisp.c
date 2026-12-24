@@ -22,6 +22,7 @@
 #include "libi18n.h"
 #include "xlate.h"
 #include "layers.h"
+#include "report.h"
 
 #define IL_CLIENT               /* XXXM12N Defined by Image Library clients */
 #include "libimg.h"             /* Image Library public API. */
@@ -448,6 +449,8 @@ lo_DisplayImageWithoutCompositor(MWContext *context, LO_ImageStruct *image)
     /* its fallback bullet draws instead */
     if (LO_FAILED_MARKER(image))
         return;
+
+    REPORT("IMAGE %d %d %d %d border=%d\n", x, y, width, height, bw);
 
     /* lo_internal_image redraws an image that is already on screen. */
     image->ele_attrmask |= LO_ELE_DRAWN;
