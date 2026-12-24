@@ -420,6 +420,7 @@ lo_NewTopState(MWContext *context, char *url)
 
     top_state->flushing_blockage = FALSE;
     top_state->wedged_on_mocha = FALSE;
+    top_state->stream_ended = FALSE;
 	top_state->in_cell_relayout = FALSE;  /* Used for resize without reload stuff */
 	
 	return(top_state);
@@ -7608,6 +7609,24 @@ LO_CheckForUnload(MWContext *context)
 		return FALSE;
 
 	return top_state->mocha_has_onunload;
+}
+
+/*
+ * The whole document arrived (it wasn't stopped). Call before
+ * LO_NetlibComplete().  While layout is blocked the parser holds back
+ * PA_COMPLETE, so this is the only notice of a missing end tag.
+ */
+void
+LO_StreamEnded(MWContext * context)
+{
+	lo_TopState *top_state;
+
+	top_state = lo_FetchTopState(XP_DOCID(context));
+	if (!top_state || !top_state->doc_state)
+		return;
+	top_state->stream_ended = TRUE;
+	lo_CloseUnendedObject(context,
+			      lo_CurrentSubState(top_state->doc_state));
 }
 
 /*

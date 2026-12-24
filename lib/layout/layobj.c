@@ -850,6 +850,30 @@ lo_CheckObjectBlockage(MWContext* context, lo_DocState* state, lo_ObjectStack* t
 
 
 /*
+ * The document ended while layout waits on an OBJECT with no </OBJECT>,
+ * so nothing will start its fetch.
+ */
+void
+lo_CloseUnendedObject(MWContext* context, lo_DocState* state)
+{
+	lo_ObjectStack* top;
+
+	for (top = state->top_state->object_stack; top != NULL; top = top->next)
+	{
+		if (!top->read_params && top->object != NULL &&
+		    state->top_state->layout_blocking_element
+		    == (LO_Element*) top->object)
+		{
+			top->read_params = TRUE;
+			lo_CheckObjectBlockage(context, state, top);
+			return;
+		}
+	}
+}
+
+
+
+/*
  * Returns TRUE for the blocked </OBJECT> of the object layout is waiting
  * on: the caller must queue the tag, then call lo_CheckObjectBlockage().
  */
@@ -907,8 +931,11 @@ lo_ProcessObjectTag(MWContext* context, lo_DocState* state, PA_Tag* tag, XP_Bool
 				 * haven't read the params yet, we have to wait until
 				 * our matching </OBJECT> tag (this will be handled
 				 * by the code below).
+				 * Past the end of the document there is no such tag
+				 * to wait for.
 				 */
-				if (new_top != NULL && new_top->read_params)
+				if (new_top != NULL && (new_top->read_params ||
+				    top_state->stream_ended))
 					lo_CheckObjectBlockage(context, state, new_top);
 			}
 		}

@@ -560,6 +560,10 @@ pa_cleanup_after_netlib(NET_StreamClass *stream)
 static void
 pa_netlib_stream_complete(NET_StreamClass *stream)
 {	
+    pa_DocData *doc_data = (pa_DocData *)stream->data_object;
+
+    if (doc_data->window_id)
+	LO_StreamEnded(doc_data->window_id);
     pa_cleanup_after_netlib(stream);
 }
 

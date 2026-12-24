@@ -996,6 +996,7 @@ struct lo_TopState_struct {
     int32 tag_count;            /* sequential tag numbering */
     PRPackedBool flushing_blockage;
     PRPackedBool wedged_on_mocha;
+    PRPackedBool stream_ended;	/* all the document's data has arrived */
 	Bool in_cell_relayout;
 	int16 table_nesting_level;	/* Counter to keep track of depth of nesting within tables */
 #ifdef DEBUG_ScriptPlugin
@@ -1494,6 +1495,7 @@ extern void lo_FormatObject(MWContext*, lo_DocState*, PA_Tag*);
 extern void lo_ObjectParam(MWContext*, lo_DocState*, PA_Tag*, uint32*, char***, char***);
 extern Bool lo_ProcessObjectTag(MWContext*, lo_DocState*, PA_Tag*, Bool);
 extern Bool lo_CheckObjectBlockage(MWContext*, lo_DocState*, lo_ObjectStack*);
+extern void lo_CloseUnendedObject(MWContext*, lo_DocState*);
 extern void lo_ProcessParamTag(MWContext*, lo_DocState*, PA_Tag*, Bool);
 extern void lo_FormatEmbedObject(MWContext*, lo_DocState*, PA_Tag*, LO_EmbedStruct*, Bool,
 								 uint32 count, char** names, char** values);

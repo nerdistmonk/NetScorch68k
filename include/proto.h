@@ -319,6 +319,7 @@ extern void LO_LockLayout(void);
 extern void LO_UnlockLayout(void);
 extern Bool LO_VerifyUnlockedLayout();
 extern void LO_NetlibComplete(MWContext * context);
+extern void LO_StreamEnded(MWContext * context);
 
 extern void LO_UpdateTextData(lo_FormElementTextData * textData, const char * text);
 
