@@ -1973,14 +1973,14 @@ static void toggle_tidy(void)
 {
 	LO_TidyPage = !LO_TidyPage;
 	if (btn_enabled(BTN_RELOAD))
-		reload();
+		resize_reload();
 }
 
 static void toggle_styles(void)
 {
 	PREF_SetBoolPref("browser.enable_style_sheets", !style_sheets_on());
 	if (btn_enabled(BTN_RELOAD))
-		reload();
+		resize_reload();
 }
 
 static void button_action(int i)
