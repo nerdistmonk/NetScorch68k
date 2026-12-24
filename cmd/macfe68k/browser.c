@@ -71,7 +71,7 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define HOLD_TICKS 30	/* press on a picture for its menu */
 #define HOLD_MENU_ID 231
 #define GO_MENU_MAX 15 /* pages listed in the Go menu */
-#define MIN_W 220 /* the smallest a window can be sized */
+#define MIN_W 268 /* the smallest a window can be sized */
 #define MIN_H 120
 #define STAGGER 20 /* a new window is this far down and right of the last */
 #define PSTR(s) ((ConstStr255Param)(s))
@@ -107,9 +107,14 @@ enum { OPEN_FIELD = 4 };
 enum { GUIDE_LIST = 2 };
 enum { LOGIN_NAME = 5, LOGIN_PASS = 7 };
 
-/* Toolbar buttons; each has a 16x16 icon family, ID 130 + its index. */
-enum { BTN_BACK, BTN_FORWARD, BTN_RELOAD, BTN_STOP, BTN_HOME, BTN_N };
+/* Toolbar buttons; each has a 16x16 icon family, ID 130 + its index.
+ * The View menu toggles come last, right of the Location field. */
+enum { BTN_BACK, BTN_FORWARD, BTN_RELOAD, BTN_STOP, BTN_HOME,
+       BTN_TIDY, BTN_STYLES, BTN_N };
+#define BTN_LEFT BTN_TIDY /* how many are left of the field */
 #define BTN_ICON 130
+#define BTN_ENABLED 1 /* button state bits */
+#define BTN_ON 2
 
 /* A browser window and its page's context. */
 typedef struct bwin {
@@ -119,7 +124,7 @@ typedef struct bwin {
 	Rect loc_frame;
 	int loc_active;
 	int search; /* Search menu item awaiting words, or 0 */
-	signed char btn_shown[BTN_N]; /* enabled state as drawn; -1 = never */
+	signed char btn_shown[BTN_N]; /* state as drawn; -1 = never */
 	ControlHandle vbar;
 	MWContext *cx;
 	Rect page; /* page area at origin 0 */
@@ -396,6 +401,14 @@ static void check_prefs(void)
 	}
 }
 
+static XP_Bool style_sheets_on(void)
+{
+	XP_Bool on = TRUE;
+
+	PREF_GetBoolPref("browser.enable_style_sheets", &on);
+	return on;
+}
+
 static int btn_enabled(int i)
 {
 	switch (i) {
@@ -407,30 +420,58 @@ static int btn_enabled(int i)
 		return B->cx && SHIST_GetCurrent(&B->cx->hist);
 	case BTN_HOME:
 		return have_home;
-	default:
+	case BTN_STOP:
 		return B->cx && (B->refresh_timer ||
 				 NET_AreThereActiveConnectionsForWindow(B->cx));
+	default:
+		return B->cx != NULL;
 	}
+}
+
+static int btn_state(int i)
+{
+	int on = (i == BTN_TIDY && LO_TidyPage) ||
+		(i == BTN_STYLES && style_sheets_on());
+
+	return (btn_enabled(i) ? BTN_ENABLED : 0) | (on ? BTN_ON : 0);
 }
 
 static void btn_rect(int i, Rect *r)
 {
-	short left = (short)(4 + i * (BTN_W + 2));
+	short left = (short)(i < BTN_LEFT ? 4 + i * (BTN_W + 2) :
+		B->loc_frame.right + 4 + (i - BTN_LEFT) * (BTN_W + 2));
 
 	SetRect(r, left, 2, (short)(left + BTN_W), 2 + BTN_W);
 }
 
+/* The pushed-in look of a toggle that is on. */
+static void draw_sunken(const Rect *r)
+{
+	static const RGBColor face = { 0xBBBB, 0xBBBB, 0xBBBB };
+	static const RGBColor shade = { 0x5555, 0x5555, 0x5555 };
+
+	RGBForeColor(&face);
+	PaintRect(r);
+	RGBForeColor(&shade);
+	MoveTo(r->left, (short)(r->bottom - 1));
+	LineTo(r->left, r->top);
+	LineTo((short)(r->right - 1), r->top);
+	ForeColor(blackColor);
+}
+
 /* In chrome state. */
-static void plot_button(int i, int on, int pressed)
+static void plot_button(int i, int state, int pressed)
 {
 	Rect r, icon;
 
 	btn_rect(i, &r);
 	EraseRect(&r);
+	if (state & BTN_ON)
+		draw_sunken(&r);
 	SetRect(&icon, (short)(r.left + 3), (short)(r.top + 3),
 		(short)(r.left + 19), (short)(r.top + 19));
 	PlotIconID(&icon, kAlignNone,
-		   !on ? kTransformDisabled :
+		   !(state & BTN_ENABLED) ? kTransformDisabled :
 		   pressed ? kTransformSelected : kTransformNone,
 		   (short)(BTN_ICON + i));
 }
@@ -438,19 +479,19 @@ static void plot_button(int i, int on, int pressed)
 /* In chrome state. */
 static void draw_button(int i, int pressed)
 {
-	int on = btn_enabled(i);
+	int state = btn_state(i);
 
-	plot_button(i, on, pressed);
-	B->btn_shown[i] = (signed char)on;
+	plot_button(i, state, pressed);
+	B->btn_shown[i] = (signed char)state;
 }
 
-/* Redraws the buttons whose enabled state has changed. */
+/* Redraws the buttons whose state has changed. */
 static void update_buttons(void)
 {
 	int i, drawn = 0;
 
 	for (i = 0; i < BTN_N; i++) {
-		if (btn_enabled(i) == B->btn_shown[i])
+		if (btn_state(i) == B->btn_shown[i])
 			continue;
 		if (!drawn)
 			chrome_state();
@@ -468,8 +509,12 @@ static void update_buttons(void)
  * when a page finished while its area was being redrawn). */
 static void draw_toolbar(void)
 {
+	Rect r = B->win->portRect;
 	int i;
 
+	/* A resize moves the right-hand buttons: clear where they were. */
+	r.bottom = (short)(r.top + TOOL_H - 1);
+	EraseRect(&r);
 	for (i = 0; i < BTN_N; i++)
 		if (B->btn_shown[i] >= 0)
 			plot_button(i, B->btn_shown[i], 0);
@@ -1843,6 +1888,20 @@ static void loc_key(char c)
 	page_state();
 }
 
+static void toggle_tidy(void)
+{
+	LO_TidyPage = !LO_TidyPage;
+	if (btn_enabled(BTN_RELOAD))
+		reload();
+}
+
+static void toggle_styles(void)
+{
+	PREF_SetBoolPref("browser.enable_style_sheets", !style_sheets_on());
+	if (btn_enabled(BTN_RELOAD))
+		reload();
+}
+
 static void button_action(int i)
 {
 	switch (i) {
@@ -1860,6 +1919,12 @@ static void button_action(int i)
 		break;
 	case BTN_HOME:
 		go_home();
+		break;
+	case BTN_TIDY:
+		toggle_tidy();
+		break;
+	case BTN_STYLES:
+		toggle_styles();
 		break;
 	default:
 		break;
@@ -2637,14 +2702,6 @@ static void update_edit_menu(void)
 	enable(m, EDIT_AGAIN, findable() && find_text[0]);
 }
 
-static XP_Bool style_sheets_on(void)
-{
-	XP_Bool on = TRUE;
-
-	PREF_GetBoolPref("browser.enable_style_sheets", &on);
-	return on;
-}
-
 static void update_view_menu(void)
 {
 	MenuHandle m = GetMenuHandle(MENU_VIEW);
@@ -2793,17 +2850,10 @@ static void do_menu(long choice)
 			stop_load();
 		else if (item == VIEW_IMAGES)
 			load_images();
-		else if (item == VIEW_TIDY) {
-			LO_TidyPage = !LO_TidyPage;
-			if (btn_enabled(BTN_RELOAD))
-				reload();
-		}
-		else if (item == VIEW_STYLES) {
-			PREF_SetBoolPref("browser.enable_style_sheets",
-					 !style_sheets_on());
-			if (btn_enabled(BTN_RELOAD))
-				reload();
-		}
+		else if (item == VIEW_TIDY)
+			toggle_tidy();
+		else if (item == VIEW_STYLES)
+			toggle_styles();
 		else if (item == VIEW_SOURCE)
 			view_source();
 		break;
@@ -3201,8 +3251,8 @@ static void layout_chrome(void)
 	chrome_state();
 	MoveControl(B->vbar, (short)(r.right - BAR_W + 1), (short)(B->page.top - 1));
 	SizeControl(B->vbar, BAR_W, (short)(B->page.bottom - B->page.top + 2));
-	SetRect(&B->loc_frame, (short)(4 + BTN_N * (BTN_W + 2) + 6), 4,
-		(short)(r.right - 6), 22);
+	SetRect(&B->loc_frame, (short)(4 + BTN_LEFT * (BTN_W + 2) + 6), 4,
+		(short)(r.right - 6 - (BTN_N - BTN_LEFT) * (BTN_W + 2)), 22);
 	r = B->loc_frame;
 	InsetRect(&r, 3, 2);
 	(**B->loc).viewRect = r;

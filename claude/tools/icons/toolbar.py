@@ -15,9 +15,11 @@ import sys
 from macrsrc import P4, P8, blit, canvas, hexlines, pack, write_png
 
 C8 = {"K": 253, "G": 146, "g": 227, "d": 159, "S": 249, "W": 0, "L": 42, "P": 84,
-      "B": 127, "N": 239, "D": 171, "R": 216, "X": 255, "M": 105, "p": 19, "A": 247}
+      "B": 127, "N": 239, "D": 171, "R": 216, "X": 255, "M": 105, "p": 19, "A": 247,
+      "y": 5, "b": 162}
 C4 = {"W": 0, "G": 8, "g": 9, "d": 9, "K": 15, "S": 13, "L": 12, "P": 12, "B": 13,
-      "N": 6, "D": 14, "R": 3, "X": 15, "M": 3, "p": 4, "A": 12}
+      "N": 6, "D": 14, "R": 3, "X": 15, "M": 3, "p": 4, "A": 12,
+      "y": 1, "b": 6}
 BLACK = {"K", "X", "N", "d", "g"}
 
 HEADER = """#include "Icons.r"
@@ -129,12 +131,50 @@ def home():
                  "gdgdgdgdgdgdgdgd"])
 
 
+def tidy():
+    """Sparkles."""
+    return grid([".........K",
+                 "........KyK",
+                 "....K...KyK",
+                 "...KyK.KyyyK",
+                 "...KyKKyyyyyKK",
+                 "..KyyyKKyyyK",
+                 "KKyyyyyKKyK",
+                 "..KyyyK.KyK",
+                 "...KyK...K",
+                 "...KyK..K",
+                 "....K..KyK",
+                 "......KyyyK",
+                 ".......KyK",
+                 "........K"])
+
+
+def styles():
+    """Code braces."""
+    return grid(["",
+                 "....KK....KK",
+                 "...KbK....KbK",
+                 "...Kb......bK",
+                 "...Kb......bK",
+                 "...Kb......bK",
+                 "..Kb........bK",
+                 ".Kb..........bK",
+                 "..Kb........bK",
+                 "...Kb......bK",
+                 "...Kb......bK",
+                 "...Kb......bK",
+                 "...KbK....KbK",
+                 "....KK....KK"])
+
+
 # (name, art, kind for one_bit), in button order
 BUTTONS = [("Back", lambda: arrow(True), "arrow"),
            ("Forward", lambda: arrow(False), "arrow"),
            ("Reload", reload, "reload"),
            ("Stop", stop, "stop"),
-           ("Home", home, "home")]
+           ("Home", home, "home"),
+           ("Tidy Page", tidy, "reload"),
+           ("Style Sheets", styles, "reload")]
 
 
 def one_bit(g, kind):
