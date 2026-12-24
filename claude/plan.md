@@ -126,9 +126,8 @@ test list.
 ## Open decisions
 
 - **Ideas from the web tech review (Dec 2026)**, with the user, for
-  after 1.0: render RSS/Atom feeds as a page of headlines (makes news
-  sites usable on a 68030); a small Markdown to HTML converter for
-  READMEs; more CSS (`var()`, `max-width`, `:not()`).
+  after 1.0: a small Markdown to HTML converter for READMEs; more CSS
+  (`var()`, `max-width`, `:not()`).
 
 ## Open bugs (real sites, December 2026)
 

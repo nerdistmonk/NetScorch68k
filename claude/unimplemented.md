@@ -105,6 +105,13 @@ left out:
 
 ## Other standards
 
+- **RSS and Atom feeds**: not shown as a page of headlines; a feed
+  shows as its raw text. A headline page wouldn't be a big job (a separate
+  converter giving each story's title, link and plain-text description,
+  without pictures), but the user decided against it (December 2026).
+  A feed sent as one very long line is hard to read (see "Very long
+  lines" above).
+
 - **Hotline chat, messages, news, message boards and uploads**: they
   need live windows, and NetScorch is a browser.
 

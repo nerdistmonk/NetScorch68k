@@ -3607,6 +3607,13 @@ static int start_engine(void)
 					 NET_PlainTextConverter);
 	NET_RegisterContentTypeConverter(TEXT_X_MARKDOWN, FO_PRESENT, NULL,
 					 NET_PlainTextConverter);
+	/* News feeds (RSS, Atom and the older RDF kind), as their text. */
+	NET_RegisterContentTypeConverter("application/rss+xml", FO_PRESENT,
+					 NULL, NET_PlainTextConverter);
+	NET_RegisterContentTypeConverter("application/atom+xml", FO_PRESENT,
+					 NULL, NET_PlainTextConverter);
+	NET_RegisterContentTypeConverter("application/rdf+xml", FO_PRESENT,
+					 NULL, NET_PlainTextConverter);
 	/* Style sheets layout fetches; one opened as a page shows as text. */
 	NET_RegisterContentTypeConverter(TEXT_CSS, FO_PRESENT, NULL,
 					 LO_NewCSSStream);
