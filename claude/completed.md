@@ -3239,7 +3239,7 @@ is `claude/testpages/imgbox.html`.
 
 Eric Meyer's suite (127 pages) was run in the emulator, with every test
 repeated inside a table cell. The first run passed 45 of 106 test pages; the
-bugs were fixed and all 106 rerun. What's still open is in `plan.md`.
+bugs were fixed and all 106 rerun.
 
 - Cells, coloured or bordered boxes and floats lay out twice, and the second
   pass lost most CSS. Each style change is now an element both passes carry out.
@@ -3259,6 +3259,22 @@ bugs were fixed and all 106 rerun. What's still open is in `plan.md`.
   is off, by choice.
 - Large sheets are slow on the IIci (Bootstrap 3's 146 KB takes 7.3 s to
   parse); left as is.
+- The user's CSS 1 notes were retested with layout reports: nothing lost a
+  break after a wrapped line (4,824 cases), `medium` measured the same
+  everywhere, and a coloured block ends right under its last line's letters,
+  about 1px above Chrome's, which CSS1 allows.
+- The box acid test (Acid1, 5.5.26c: `test5526c.htm` with `sec5526c.gif`;
+  user uploads, not in the repo) passes: boxes match the reference to within
+  a pixel; lines wrap a little differently, as the fonts do.
+
+## HTML test suite comparison (December 2026)
+
+Text was compared with Chrome on the W3C HTML 4.01 test suite, the HTML
+3.2/4/5 sample pages and probe pages. All HTML 4.01 elements and named
+characters are recognised, and no fault particular to 3.2 showed. Only what
+is drawn was checked, not clicking or form submission. Tests whose pictures
+and frame pages are on w3.org were not judged (not in the user's copy of the
+suite). What is left out by choice is in `unimplemented.md`.
 
 ## Save All Text (December 2026)
 

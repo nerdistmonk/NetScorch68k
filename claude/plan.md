@@ -138,54 +138,11 @@ Confirm each bug before fixing.
 - Each reload of Wikipedia's Terminator 2 article still loses about 45K
   of memory. Minor; not yet investigated.
 
-## Open bugs (CSS 1, December 2026)
-
-The user's notes, none reproduced yet. Confirm each at runtime before
-fixing. The CSS 1 spec decides what is right, not any one site.
-
-Retested with layout reports: nothing lost a break after a wrapped line
-(4,824 cases) and `medium` measured the same everywhere. A coloured block
-ends right under its last line's letters, about 1px above Chrome's, which
-CSS1 allows.
-
-Left alone as default styling, which CSS 1 doesn't set:
-
-- `<LI><P>` at the start of a nested list gets no blank line above it.
-- A heading's default margin is dropped at the top of a box with a border
-  or padding (16px less than Chrome; a CSS margin there is kept).
-
-Box acid test (Acid1, 5.5.26c: `test5526c.htm` with `sec5526c.gif`; user
-uploads, not in the repo): passes in the emulator. Boxes match the
-reference to within a pixel; lines wrap a little differently, as the fonts
-do.
-
-## Open bugs (HTML, December 2026)
-
-From a text comparison with Chrome of the W3C HTML 4.01 test suite, the
-HTML 3.2/4/5 sample pages and small probe pages, in the emulator. All
-HTML 4.01 elements and named characters are recognised, and no fault
-particular to 3.2 showed. Only what is drawn was checked, not clicking or
-form submission. Causes not traced. The 3.2 and 4.01 specs are held to
-the letter (not looks); HTML5 only has to be readable and sensible.
-
-HTML 4.01:
-
-- `18_2_1-BF-03`: the contents of `<SCRIPT src=...>` are printed when
-  they are on more than one line, unless View > Tidy Page is on. Left so
-  by choice with Tidy off: hiding them also hides the rest of a page
-  whose script tag is never closed, as Chrome does.
-
-HTML5:
-
-- Not a bug: with View > Tidy Page off, nothing a page marks as hidden
-  is hidden (`<template>`, closed `<dialog>`, etc.). Without scripts it
-  could never be revealed.
-
-Not judged: tests whose pictures and frame pages are on w3.org (not in
-the user's copy of the suite, and the sandbox can't reach it).
-
 ## How to work on it
 
+- The specs are the judge, not any one site: CSS 1 and HTML 3.2 and 4.01
+  are held to the letter (not looks); HTML5 only has to be readable and
+  sensible.
 - Our code is in `cmd/macfe68k`. Fix Netscape's code in place where it
   can be fixed; replace a part outright when its 1998 design can't do the
   job (as with CSS).

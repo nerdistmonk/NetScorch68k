@@ -33,7 +33,16 @@ causes have not been traced.
   collapses, where Chrome keeps a line's height. Real pages all but never
   do this.
 
+- **Hiding multi-line `<SCRIPT src=...>` contents** (W3C test
+  `18_2_1-BF-03`): they print unless View > Tidy Page is on. Hiding them
+  always would also hide the rest of a page whose script tag is never
+  closed, as Chrome does.
+
 ## HTML5
+
+- **The `hidden` things** (`<template>`, closed `<dialog>`, etc.): with
+  View > Tidy Page off they all show, as without scripts they could never
+  be revealed.
 
 - **The rest of the named characters** (HTML 13.5): of HTML5's 2,000 or
   so names, the HTML 4.01 ones, a few others and those for keyboard
@@ -46,6 +55,11 @@ causes have not been traced.
 NetScorch does CSS1, plus the CSS 2.1 combinators (`>`, `+`, `~`),
 attribute selectors, `position: relative` and `inline-block`. These are
 left out:
+
+- **Some default spacing**, which CSS 1 doesn't set: `<LI><P>` at the start
+  of a nested list gets no blank line above it, and a heading's default
+  margin is dropped at the top of a box with a border or padding (a CSS
+  margin there is kept).
 
 - **`position: absolute` and `fixed`** (CSS 2.1 9.6): a box placed
   outside the normal flow, on top of other content. The layout engine
