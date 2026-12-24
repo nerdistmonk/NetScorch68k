@@ -233,8 +233,8 @@ typedef struct lo_ObjectStack_struct {
 
 
 typedef struct lo_LineHeightStack_struct {
-	int32  height;
-	int32  leading;	/* height less the font's own line height */
+	int32  height;	/* a length or percentage, inherited as pixels */
+	int32  factor;	/* a number, in thousandths; 0 none, -1 "normal" */
 	struct lo_LineHeightStack_struct *next;
 } lo_LineHeightStack;
 
@@ -676,6 +676,7 @@ typedef struct lo_DocState_struct {
     int32 break_width;
     Bool last_char_CR;
     Bool trailing_space;
+    Bool mid_word;	/* the last inline text ended inside a word */
     Bool at_begin_line;
     Bool hide_content;  /* set to not display text */
 

@@ -135,6 +135,32 @@ lo_FinishHorizontalRuleLayout(MWContext *context,
 	}
 }
 
+/* a CSS width leaves the HR centred unless its side margins or ALIGN say
+ * otherwise */
+static void
+lo_hrule_css_align(lo_DocState *state, LO_HorizRuleStruct *hrule,
+				   Bool has_align)
+{
+	StyleStruct *style;
+	char *left, *right;
+
+	if(!state->top_state->style_stack)
+		return;
+	style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+	if(!style)
+		return;
+	left = STYLESTRUCT_GetString(style, LEFTMARGIN_STYLE);
+	right = STYLESTRUCT_GetString(style, RIGHTMARGIN_STYLE);
+	if(left && strcasecomp(left, "auto"))
+		hrule->alignment = LO_ALIGN_LEFT;
+	else if(left && right && strcasecomp(right, "auto"))
+		hrule->alignment = LO_ALIGN_RIGHT;
+	else if(!has_align)
+		hrule->alignment = LO_ALIGN_CENTER;
+	XP_FREEIF(left);
+	XP_FREEIF(right);
+}
+
 void
 lo_HorizontalRule(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -142,6 +168,7 @@ lo_HorizontalRule(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	PA_Block buff;
 	char *str;
 	int32 val;
+	Bool has_align;
 
 	hrule = (LO_HorizRuleStruct *)lo_NewElement(context, state, LO_HRULE, NULL, 0);
 	if (hrule == NULL)
@@ -188,6 +215,7 @@ lo_HorizontalRule(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	  {
 		hrule->alignment = state->align_stack->alignment;
 	  }
+	has_align = (buff != NULL);
 	
 	buff = lo_FetchParamValue(context, tag, PARAM_SIZE);
 	if (buff != NULL)
@@ -235,12 +263,14 @@ lo_HorizontalRule(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	  {
 		hrule->percent_width = val;
 		hrule->width_in_initial_layout = 0;
+		lo_hrule_css_align(state, hrule, has_align);
 	  }
 	else if((val = LO_GetWidthFromStyleSheet(context, state)) != 0)
 	  {
 		hrule->percent_width = 0;
 		hrule->width = val;
 		hrule->width_in_initial_layout = val;		/* Store absolute width for use in relayout */
+		lo_hrule_css_align(state, hrule, has_align);
 	  }	
 
 	buff = lo_FetchParamValue(context, tag, PARAM_NOSHADE);

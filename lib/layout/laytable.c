@@ -5953,6 +5953,20 @@ lo_BeginTable(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			XP_FREEIF(bottompad_attr);
 			bottompad_attr = PR_smprintf("%ld", (int32)bottom_padding->value);
 		}
+
+		/* a CSS width overrides the attribute */
+		{
+			int32 pct = lo_GetPercentWidthFromStyleSheet(state);
+			int32 px = pct ? 0 : LO_GetWidthFromStyleSheet(context, state);
+
+			if(pct || px > 0)
+			{
+				if(width_attr)
+					PA_FREE(width_attr);
+				width_attr = pct ? PR_smprintf("%ld%%", pct)
+				                 : PR_smprintf("%ld", px);
+			}
+		}
 	}
 
 	/* remove the PA_LOCK stuff, it does nothing anyways */

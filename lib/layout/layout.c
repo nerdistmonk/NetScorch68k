@@ -800,6 +800,7 @@ lo_InitDocState(lo_DocState *state, MWContext *context,
 	state->break_width = 0;
 	state->last_char_CR = FALSE;
 	state->trailing_space = FALSE;
+	state->mid_word = FALSE;
 	state->at_begin_line = TRUE;
 	state->hide_content = FALSE;
 
@@ -7770,20 +7771,44 @@ lo_settle_inline_blocks(lo_DocState *state)
 	}
 }
 
-/* CSS line-height: the line box is the content's height plus the
- * leading, half above and half below, so the line's elements move down
- * by half and the line grows by all of it.
+/* CSS line-height: the line box is the line-height, the difference from
+ * the content's height split half above and half below. Text may overlap
+ * the next line when it is smaller; images and other boxes may not.
  */
 static void
 lo_apply_leading(lo_DocState *state)
 {
+	lo_LineHeightStack *lh = state->line_height_stack;
 	LO_Element *tptr;
-	int32 leading, half;
+	int32 leading, half, text_height = 0;
+	Bool boxes = FALSE;
 
-	if (state->line_height_stack == NULL || state->cur_ele_type == LO_SUBDOC
+	if (lh == NULL || lh->factor < 0 || state->cur_ele_type == LO_SUBDOC
 	    || state->line_list == NULL || state->line_height <= 0)
 		return;
-	leading = state->line_height_stack->leading;
+	for (tptr = state->line_list; tptr != NULL; tptr = tptr->lo_any.next)
+	{
+		if (tptr->type == LO_TEXT)
+		{
+			if (tptr->lo_text.height > text_height)
+				text_height = tptr->lo_text.height;
+		}
+		else if (tptr->type != LO_LINEFEED && tptr->type != LO_BULLET)
+			boxes = TRUE;
+	}
+	if (lh->factor == 0)
+		leading = lh->height - state->line_height;
+	else
+	{
+		/* a number multiplies the line's own font size */
+		if (text_height == 0 && !boxes)
+			text_height = state->line_height;
+		if (text_height == 0)
+			return;
+		leading = text_height * lh->factor / 1000 - state->line_height;
+	}
+	if (boxes && leading < 0)
+		leading = 0;
 	if (state->line_height + leading < 1)
 		leading = 1 - state->line_height;
 	half = leading / 2;

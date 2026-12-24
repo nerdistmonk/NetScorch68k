@@ -357,7 +357,7 @@ lo_PopAlignment(lo_DocState *state)
 }
 
 void
-lo_PushLineHeight(lo_DocState *state, int32 height, int32 leading)
+lo_PushLineHeight(lo_DocState *state, int32 height, int32 factor)
 {
 	lo_LineHeightStack *aptr;
 
@@ -369,7 +369,7 @@ lo_PushLineHeight(lo_DocState *state, int32 height, int32 leading)
 	}
 
 	aptr->height = height;
-	aptr->leading = leading;
+	aptr->factor = factor;
 
 	aptr->next = state->line_height_stack;
 	state->line_height_stack = aptr;
@@ -2482,10 +2482,9 @@ lo_change_case(char c, XP_Bool upper, XP_Bool mac_roman)
  * else : do nothing
  */
 PRIVATE void
-lo_transform_text(char *ptr, int method, XP_Bool mac_roman)
+lo_transform_text(char *ptr, int method, XP_Bool mac_roman,
+				  XP_Bool possible_first_letter)
 {
-	XP_Bool possible_first_letter = TRUE;
-
 	for(; *ptr; ptr++)
 	{
 		switch(method)
@@ -2523,16 +2522,26 @@ lo_transform_text(char *ptr, int method, XP_Bool mac_roman)
 
 /* Applies the text-transform in force to ptr. text-transform is
  * inherited, so the nearest open element that sets it decides; "none"
- * stops the search. */
+ * stops the search. A word may continue from the previous call, across
+ * inline elements. */
 PRIVATE void
 lo_transform_style_text(lo_DocState *state, char *ptr)
 {
 	XP_Bool mac_roman;
 	StyleStruct *style_struct;
 	char *method = NULL;
+	XP_Bool first_letter;
+	uint32 len;
 	int32 i;
 
-	if(!state || !state->top_state || !state->top_state->style_stack)
+	if(!state)
+		return;
+	first_letter = !state->mid_word;
+	len = XP_STRLEN(ptr);
+	if(len)
+		state->mid_word = !XP_IS_SPACE(ptr[len - 1])
+			&& (unsigned char)ptr[len - 1] != NON_BREAKING_SPACE;
+	if(!state->top_state || !state->top_state->style_stack)
 		return;
 	mac_roman = (state->font_stack && state->font_stack->text_attr
 				 && state->font_stack->text_attr->charset == CS_MAC_ROMAN);
@@ -2545,11 +2554,11 @@ lo_transform_style_text(lo_DocState *state, char *ptr)
 		method = STYLESTRUCT_GetString(style_struct, TEXT_TRANSFORM_STYLE);
 	}
 	if(!strcasecomp(method, "capitalize"))
-		lo_transform_text(ptr, CAPITALIZE, mac_roman);
+		lo_transform_text(ptr, CAPITALIZE, mac_roman, first_letter);
 	else if(!strcasecomp(method, "lowercase"))
-		lo_transform_text(ptr, LOWERCASE, mac_roman);
+		lo_transform_text(ptr, LOWERCASE, mac_roman, first_letter);
 	else if(!strcasecomp(method, "uppercase"))
-		lo_transform_text(ptr, UPPERCASE, mac_roman);
+		lo_transform_text(ptr, UPPERCASE, mac_roman, first_letter);
 	XP_FREE(method);
 }
 

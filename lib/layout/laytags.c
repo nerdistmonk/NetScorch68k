@@ -3191,14 +3191,21 @@ lo_SetupStateForList(MWContext *context,
 	  state->left_margin += LIST_MARGIN_INC;
 	}
 
-  lo_PushList(state, list->tag, list->quote_type);
+  {
+	int32 hang = state->list_stack->marker_out;
+
+	lo_PushList(state, list->tag, list->quote_type);
+	/* with no default indent, a boxed list's markers need its padding */
+	if(hang && list->own_padding)
+	  state->list_stack->marker_out = 1;
+  }
 
   /* <MQUOTE> gives less indent than other lists */
   if (list->quote_type == QUOTE_MQUOTE)
     {
       state->left_margin += MQUOTE_MARGIN_INC;
     }
-  else if (list->tag->type != P_DESC_LIST)
+  else if (list->tag->type != P_DESC_LIST && !list->own_padding)
     {
       state->left_margin += LIST_MARGIN_INC;
     }
@@ -3412,6 +3419,8 @@ lo_setup_list(lo_DocState *state,
 		list->compact = compact;
 		list->own_margin = state->top_state->style_stack
 						   && lo_top_style_has(state, TOPMARGIN_STYLE);
+		list->own_padding = state->top_state->style_stack
+							&& lo_top_style_has(state, LEFTPADDING_STYLE);
 		list->tag = PA_CloneMDLTag(tag);
 
 		list->lo_any.x = state->x;
@@ -3549,7 +3558,8 @@ lo_push_style_margins(MWContext *context, lo_DocState *state, int32 *val,
 	state->list_stack = lptr;
 
 	cb_left += left;
-	if(cb_left < 0)
+	/* a negative margin may reach out of a cell, not off the page */
+	if(cb_left < 0 && state->is_a_subdoc != SUBDOC_CELL)
 		cb_left = 0;
 	/* the right margin loses when a width is set */
 	cb_right = (width > 0) ? cb_left + width : cb_right - right;
@@ -5059,7 +5069,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	int32 mm[LO_MARK_VALUES];	/* the margins, for LO_MARK_PUSH_MARGINS */
 	int32 left_pct, right_pct, width_pct;
 	int32 cell_border[4] = { 0, 0, 0, 0 };
-	int32 css_height_px = 0, css_leading = 0;
+	int32 css_height_px = 0, css_factor = 0;
 	Bool has_leading = FALSE, pushed_margins = FALSE;
 	Bool is_cell = (tag->type == P_TABLE_DATA || tag->type == P_TABLE_HEADER);
 	Bool row_part = (tag->type == P_TABLE_ROW || tag->type == P_THEAD
@@ -5354,8 +5364,10 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			mm[LO_MM_RIGHT] += (int32)right_padding->value;
 	}
 
-	/* the width the margins go round, and auto ones share the rest of */
-	if(text_width && text_width->value >= 0 && !align_value)
+	/* the width the margins go round, and auto ones share the rest of;
+	 * an HR applies its own (lo_HorizontalRule) */
+	if(text_width && text_width->value >= 0 && !align_value
+	   && tag->type != P_HRULE)
 	{
 		if(width_pct)
 			mm[LO_MM_WIDTH_PCT] = width_pct;
@@ -5532,11 +5544,20 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			if(!strcasecomp(line_height_char_prop, "normal"))
 			{
 				ss_num = NULL;
+				if(state->line_height_stack)
+				{
+					has_leading = TRUE;
+					css_factor = -1;
+				}
 			}
 			else
 			{
 				ss_num = STYLESTRUCT_StringToSSNumber(style_struct, 
 													  line_height_char_prop);
+				/* a number is inherited as it is, not as pixels */
+				if(ss_num && ss_num->units && !*ss_num->units
+				   && ss_num->value > 0)
+					css_factor = (int32)(ss_num->value * 1000);
 			}
 			LO_AdjustSSUnits(ss_num, LINE_HEIGHT_STYLE, context, state);
 
@@ -5546,21 +5567,17 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		/* calculate a y offset to do a correct line height */
 		if (ss_num)
 		{
-			int32 cur_line_height = lo_FontHeight(context, state);
-
 			if(ss_num->value < 0)
 				ss_num->value = 0;  /* negative lineheight values are always illegal */
 
 			/* adjust line-height for printing */
 			ss_num->value = FEUNITS_Y(ss_num->value, context);
 
-			/* the leading, half above and half below every line of the
-			 * element (lo_UpdateStateWhileFlushingLine); it may be
-			 * negative, and then lines overlap, as CSS allows
+			/* applied to every line of the element
+			 * (lo_UpdateStateWhileFlushingLine)
 			 */
 			has_leading = TRUE;
 			css_height_px = (int32)ss_num->value;
-			css_leading = css_height_px - cur_line_height;
 
 			STYLESTRUCT_FreeSSNumber(style_struct, ss_num);
 		}
@@ -5569,7 +5586,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		if(has_leading && !use_table_for_box)
 		{
 			lo_AddStyleMark(context, state, LO_MARK_PUSH_LEADING,
-							css_height_px, css_leading);
+							css_height_px, css_factor);
 			STYLESTRUCT_SetString(style_struct,
 								  STYLE_NEED_TO_POP_LINE_HEIGHT, "1", 0);
 		}
@@ -5899,11 +5916,11 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		 * inherits */
 		if(has_leading)
 			lo_AddStyleMark(context, state, LO_MARK_PUSH_LEADING,
-							css_height_px, css_leading);
+							css_height_px, css_factor);
 		else if(outer_state->line_height_stack)
 			lo_AddStyleMark(context, state, LO_MARK_PUSH_LEADING,
 							outer_state->line_height_stack->height,
-							outer_state->line_height_stack->leading);
+							outer_state->line_height_stack->factor);
 
 		/* the list goes on inside; an item's marker hangs outside its box,
 		 * unless it's floated */
@@ -5926,6 +5943,10 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 									   borderwidth_value)
 						+ ((left_padding && left_padding->value > 0)
 						   ? (int32)left_padding->value : 0);
+				/* a list's own markers hang in its padding */
+				else if(tag->type != P_LIST_ITEM && left_padding
+						&& left_padding->value > 0)
+					div->val[5] = 1;
 				lo_DoStyleMark(context, state, div, FALSE);
 			}
 		}
@@ -7209,6 +7230,11 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 	lo_PreLayoutTag(context, state, tag);
 	if ( state->top_state->out_of_memory )
 		return;
+
+	/* anything but an inline element ends the word */
+	if (tag->type != P_TEXT && tag->type != P_UNKNOWN
+	    && !lo_title_inline(tag->type))
+		state->mid_word = FALSE;
 
 	if (!tag->is_end && tag->type != P_TEXT && !state->in_relayout)
 		lo_SetIdAnchor(context, state, tag);

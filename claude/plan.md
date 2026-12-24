@@ -154,9 +154,54 @@ right. A cause marked (?) is suspected, not traced.
 **Result: 45 of 106 test pages pass, 61 fail.** 5.5.26c couldn't be run: its
 test is on a second page (`sec5526c-test.htm`) our copy of the suite lacks.
 
-**The result and list below are from before the fixes.** Most of these are now
-fixed in the code. A full rerun is in progress; this section will be replaced
-with its result.
+**The result and list under "Before the fixes" are old.** All 106 pages were
+rerun on the committed code; only what follows is still open. Remove the old
+list once these are done.
+
+Retest, still open (the hidden-content choice in item 13 stays):
+
+Fixed, checked in the emulator:
+
+- [x] `text-transform: capitalize` capitalized again inside a word split by
+  an inline element. 5.4.5.
+- [x] A percentage or number `line-height` was inherited as a fixed length.
+  5.4.8.
+- [x] CSS `width` on `TABLE` was ignored (%, px, inline). 5.5.23.
+- [x] A negative `margin-left` was ignored inside a table cell. 5.5.04.
+- [x] A percentage `<HR width>` was applied twice (50% showed as 25%, 5% as a
+  dot). 4.1.4, 5.2.2.
+- [x] `padding: 0` left a list's default indent, and `padding-left` added to
+  it. 5.5.26b.
+
+Checked and not bugs:
+
+- 5.5.25d's black lines: the suite's `blank.gif` is missing (broken-image
+  outlines).
+- 5.5.26's "tall" float: two 50px images, one right under the other.
+- 5.5.26b's table beside the floats, which end below the article box; and
+  its `H1`, which is the built-in size.
+
+Open. The first five are the user's notes from the lost session; match and
+confirm each at runtime before fixing:
+
+- [ ] After restarting the Mac, the browser could show a different page's
+  saved (cached) copy. Not reproduced yet.
+- [ ] Line spacing: blocks inside other blocks could get the wrong spacing.
+  Re-check against the `line-height` fix above.
+- [ ] Tables: after a wrapped line, the next item or paragraph can lose its
+  line break or gap. Not reproduced yet.
+- [ ] Tables: one table runs wider than the window (4.1.1: a half-width float
+  beside a paragraph in a cell), and the last line in a coloured block sits
+  slightly too close.
+- [ ] Small: `medium` text comes out at two sizes (likely 5.2.6, which I had
+  wrongly cleared); one small image sits too low (5.4.4?); one letter isn't
+  capitalized (5.4.5?).
+- [ ] A non-floated block's background stops beside a float instead of
+  running under it. 5.5.25c.
+- [ ] After a negative margin, the next block's background paints over the
+  text above. 5.5.01, 5.5.03.
+
+Before the fixes:
 
 Pass: 0.4, 1.2, 1.3, 1.4, 1.5, 1.7, 2.1, 3.1, 3.2, 5.2.2, 5.2.3, 5.2.4, 5.2.5,
 5.3.1, 5.3.2, 5.3.3, 5.3.4, 5.3.5, 5.3.7, 5.4.1, 5.4.2, 5.4.6, 5.5.01b,

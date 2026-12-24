@@ -1287,6 +1287,8 @@ typedef struct LO_ListStruct_struct {
     /* the list sets its own CSS top (start) or bottom (end) margin, so
      * a top-level list adds no blank line there */
     Bool own_margin;
+    /* CSS padding-left takes the place of the default indent */
+    Bool own_padding;
 
 } LO_ListStruct;
 
