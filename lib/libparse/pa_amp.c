@@ -333,6 +333,44 @@ static PA_N2U PA_Name2Unicode[] = {
 	{"check",	5,	0x2713 },
 	{"checkmark",	9,	0x2713 },
 
+	/* HTML5's other names for keyboard characters; they need their ';' */
+	{"Tab",		3,	0x0009 },
+	{"NewLine",	7,	0x000a },
+	{"excl",	4,	0x0021 },
+	{"num",		3,	0x0023 },
+	{"dollar",	6,	0x0024 },
+	{"percnt",	6,	0x0025 },
+	{"lpar",	4,	0x0028 },
+	{"rpar",	4,	0x0029 },
+	{"ast",		3,	0x002a },
+	{"midast",	6,	0x002a },
+	{"plus",	4,	0x002b },
+	{"comma",	5,	0x002c },
+	{"period",	6,	0x002e },
+	{"sol",		3,	0x002f },
+	{"colon",	5,	0x003a },
+	{"semi",	4,	0x003b },
+	{"equals",	6,	0x003d },
+	{"quest",	5,	0x003f },
+	{"commat",	6,	0x0040 },
+	{"lsqb",	4,	0x005b },
+	{"lbrack",	6,	0x005b },
+	{"bsol",	4,	0x005c },
+	{"rsqb",	4,	0x005d },
+	{"rbrack",	6,	0x005d },
+	{"Hat",		3,	0x005e },
+	{"lowbar",	6,	0x005f },
+	{"UnderBar",	8,	0x005f },
+	{"grave",	5,	0x0060 },
+	{"DiacriticalGrave", 16, 0x0060 },
+	{"lcub",	4,	0x007b },
+	{"lbrace",	6,	0x007b },
+	{"verbar",	6,	0x007c },
+	{"vert",	4,	0x007c },
+	{"VerticalLine", 12,	0x007c },
+	{"rcub",	4,	0x007d },
+	{"rbrace",	6,	0x007d },
+
 	{NULL,		0,	0x0000 },
 };
 
@@ -483,18 +521,22 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 				/*
 				 * In an attribute, "name=" is a URL query
 				 * such as &copy=2 (HTML 13.2.5.73).
-				 * &check needs its ';', being a likely query
-				 * or word on its own.
+				 * &check and HTML5's keyboard characters
+				 * need their ';', being a likely query
+				 * or word on their own.
 				 */
 				char next = *(buf + PA_Name2Unicode[cnt].len);
+				int16 code = PA_Name2Unicode[cnt].unicode;
+				Bool need_semi = code == 0x2713 ||
+					(code < 0x80 &&
+					 !XP_STRCHR("\"&'<>", code));
 
 				if ((!XP_IS_ALPHA(next))&&
 				    (!XP_IS_DIGIT(next))&&
 				    !(in_attribute && next == '=')&&
-				    (PA_Name2Unicode[cnt].unicode != 0x2713 ||
-					next == ';'))
+				    (!need_semi || next == ';'))
 				{
-					unicode = PA_Name2Unicode[cnt].unicode;
+					unicode = code;
 					*esc_len = PA_Name2Unicode[cnt].len;
 					break;
 				}
