@@ -181,9 +181,9 @@ HTML 4.01:
 
 HTML5:
 
-- The `hidden` attribute is ignored.
-- `<template>`, a closed `<dialog>` and `<datalist>` show their contents
-  (`pa_html5_element` means to hide the first two).
+- Not a bug: with View > Tidy Page off, nothing a page marks as hidden
+  is hidden (`<template>`, closed `<dialog>`, etc.). Without scripts it
+  could never be revealed.
 - Many newer named characters print as typed (`&starf;`, `&num;`,
   `&comma;`), as does `&#x80;` (HTML5 reads it as a euro sign).
 
