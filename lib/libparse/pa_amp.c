@@ -415,16 +415,19 @@ pa_NumericCharacterReference(unsigned char *in, uint32 inlen, uint32 *inread,
  *	    char value '\0' in "out".  It also returns the length of
  *	    the part of the passed buffer that was replaced.
  *	    Also, the number of bytes written to the out buffer (outlen).
+ *	    A soft hyphen sets *hidden: it is a valid escape which
+ *	    writes nothing, as words are never split there.
  *************************************/
 static void
 pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 	uint16 outbuflen, uint16 *outlen, Bool force, uint16 win_csid,
-	Bool in_attribute)
+	Bool in_attribute, Bool *hidden)
 {
 	uint16 unicode;
 	int32 cnt;
 
 	*esc_len = 0;
+	*hidden = FALSE;
 
 	/* Navigator View->source does not support Unicode yet */
 	if( win_csid == 0 )   win_csid = CS_FE_ASCII;
@@ -510,6 +513,14 @@ pa_map_escape(char *buf, int32 len, int32 *esc_len, unsigned char *out,
 	if( unicode == NOT_USED )
 	{
 		out[0] = 0;
+		return;
+	}
+
+	if( unicode == 0x00ad )
+	{
+		out[0] = 0;
+		*outlen = 0;
+		*hidden = TRUE;
 		return;
 	}
 
@@ -933,6 +944,7 @@ pa_ExpandEscapes(char *buf, int32 len, int32 *nlen, Bool force, int16 win_csid,
 		char *tptr2;
 		int32 cnt2;
 		int32 esc_len;
+		Bool hidden;
 
 		if (*from_ptr == '&')
 		{
@@ -1035,7 +1047,7 @@ pa_ExpandEscapes(char *buf, int32 len, int32 *nlen, Bool force, int16 win_csid,
 		esc_len = 0;
 		pa_map_escape(from_ptr, (intn)(tptr2 - from_ptr + 1),
 			&esc_len, out, sizeof(out), &outlen, force, win_csid,
-			in_attribute);
+			in_attribute, &hidden);
 		if (esc_len > (tptr2 - from_ptr + 1))
 		{
 			/*
@@ -1048,7 +1060,7 @@ pa_ExpandEscapes(char *buf, int32 len, int32 *nlen, Bool force, int16 win_csid,
 		 * character.  Treat this not as an amperstand escape, but as
 		 * normal text.
 		 */
-		if (out[0] == '\0')
+		if (out[0] == '\0' && !hidden)
 		{
 			*to_ptr++ = *from_ptr++;
 			cnt++;

@@ -76,6 +76,10 @@ as Mozilla adds and removes roots, and refresh
 ### 3. The modern web, readably
 
 - Form gaps: list drag-select.
+- No sideways scrolling: pages wider than the window (fixed-width tables,
+  big pictures, `PRE`) are cut off. Needs a bottom scrollbar, with
+  drawing, clicks, selection and form controls following it (mostly
+  `cmd/macfe68k/browser.c`). Check scrolling speed on the 68030.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.
@@ -167,8 +171,9 @@ the letter (not looks); HTML5 only has to be readable and sensible.
 
 HTML 4.01:
 
-- `&shy;` (also `&#173;`, `&#X00AD;`) prints as typed, mid-word too
-  (`hy&shy;phen`).
+- `&shy;` is now hidden (words are never split there). Side effect: a
+  table row or paragraph holding nothing else collapses, where Chrome
+  keeps a line's height.
 - `13_3_1-BF-01`: nested `OBJECT`s naming pictures on an `https` server
   that can't be reached lose the rest of the page, though it says
   "Document: Done". With local missing pictures it is complete.
