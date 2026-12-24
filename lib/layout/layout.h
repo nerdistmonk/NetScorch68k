@@ -638,6 +638,9 @@ typedef struct lo_DocState_struct {
     Bool float_clear;		/* below earlier floats, to place one that clears
 							 * them; float_back_y is where the text goes on */
     int32 float_back_y;
+    int32 margin_y;		/* where a run of touching CSS margins ends, or -1; */
+    int32 margin_pos;	/* its largest and */
+    int32 margin_neg;	/* its most negative one */
 
     int32 text_divert;	/* the tag type of a text diverter (like P_TITLE) */
 
@@ -1184,6 +1187,7 @@ extern void lo_PlaceListMarker(MWContext *, lo_DocState *, Bool numbered);
 #define LO_FIRST_LINE_FONT	(-3)
 extern void lo_EndFirstLine(lo_DocState *);
 extern void lo_EndReflowFirstLine(lo_DocState *);
+extern int32 lo_FontHeight(MWContext *, lo_DocState *);
 extern void lo_ClearPseudoElements(lo_TopState *);
 extern void lo_BeginRelative(MWContext *, lo_DocState *, StyleStruct *);
 extern void lo_EndRelative(lo_DocState *);

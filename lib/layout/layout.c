@@ -663,6 +663,9 @@ lo_InitDocState(lo_DocState *state, MWContext *context,
 	state->right_margin_stack = NULL;
 	state->float_clear = FALSE;
 	state->float_back_y = 0;
+	state->margin_y = -1;
+	state->margin_pos = 0;
+	state->margin_neg = 0;
 
 	state->break_holder = state->x;
 	state->min_width = 0;
@@ -1074,6 +1077,7 @@ lo_FlushLineList(MWContext *context, lo_DocState *state, uint32 break_type, uint
 	/* :first-line's font ends with the line */
 	if (state->top_state->fl_state == state)
 		lo_EndFirstLine(state);
+	lo_EndReflowFirstLine(state);
 
 	/*
 	if (state->top_state->nothing_displayed != FALSE) {

@@ -158,6 +158,9 @@ extern int32
 LO_GetWidthFromStyleSheet(MWContext *context, lo_DocState *state);
 
 extern int32
+lo_GetPercentWidthFromStyleSheet(lo_DocState *state);
+
+extern int32
 LO_GetHeightFromStyleSheet(MWContext *context, lo_DocState *state);
 
 extern PushTagStatus

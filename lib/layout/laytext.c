@@ -570,6 +570,35 @@ lo_fillin_text_info(MWContext *context, lo_DocState *state)
 	PA_FREE(buff);
 }
 
+/* The height of the font now on the font stack. state->text_info is only
+ * brought up to date when text is laid out, so after a font change it
+ * still describes the one before. */
+int32
+lo_FontHeight(MWContext *context, lo_DocState *state)
+{
+	LO_TextStruct tmp_text;
+	LO_TextInfo info;
+	PA_Block buff;
+	char *str;
+
+	if (state->font_stack == NULL || state->font_stack->text_attr == NULL)
+		return state->text_info.ascent + state->text_info.descent;
+	buff = PA_ALLOC(1);
+	if (buff == NULL)
+		return state->text_info.ascent + state->text_info.descent;
+	PA_LOCK(str, char *, buff);
+	str[0] = ' ';
+	PA_UNLOCK(buff);
+	memset (&tmp_text, 0, sizeof (tmp_text));
+	memset (&info, 0, sizeof (info));
+	tmp_text.text = buff;
+	tmp_text.text_len = 1;
+	tmp_text.text_attr = state->font_stack->text_attr;
+	FE_GetTextInfo(context, &tmp_text, &info);
+	PA_FREE(buff);
+	return info.ascent + info.descent;
+}
+
 
 /*************************************
  * Function: lo_NewLinefeed
@@ -1695,6 +1724,9 @@ XP_TRACE(("lo_BreakOldElement, left over word (%s)\n", new_buf));
 	}
 
 	state->at_begin_line = FALSE;
+	/* the line has the text moved down to it, so it isn't a fresh one */
+	if (state->line_list != NULL)
+		state->linefeed_state = 0;
 	state->width = save_width;
 }
 
@@ -5191,7 +5223,6 @@ void lo_RelayoutTextElements ( MWContext * context,
 	LO_Element *	endElement;
 	uint32			lineWidth;
 	Bool			done;
-	Bool			fastPreformat;
 	Bool			reuse;
 	
 	/* start at the beginning of this text block */
@@ -5265,18 +5296,16 @@ void lo_RelayoutTextElements ( MWContext * context,
 	 * so that we can correctly update the state record with the last
 	 * break position and other flags.
 	 *
-	 * Column and line wrapped preformatted text can always reuse the
-	 * elements as it's wrapping will never change. Word wrapped
-	 * preformatted text may change if the document width changes.  
+	 * Preformatted text is laid out afresh: its line breaks aren't kept,
+	 * and lo_LayoutPreformattedText makes them again from its newlines.
      */
 	
 	element = (LO_Element *) fromElement;
-	done = element == endElement;
-	fastPreformat = ( block->format_mode == PRE_TEXT_YES ) || ( block->format_mode == PRE_TEXT_COLS );
+	done = element == endElement || block->format_mode != PRE_TEXT_NO;
 
 	/* lo_LayoutFormattedText keeps the spaces between words, the minimum
 	 * width and the break positions in the state, so it needs all the text */
-	reuse = ( block->format_mode != PRE_TEXT_NO ) || lo_UseBreakTable ( block );
+	reuse = lo_UseBreakTable ( block );
 	
 	while ( ( !done ) && ( element != NULL ) )
 		{
@@ -5293,15 +5322,10 @@ void lo_RelayoutTextElements ( MWContext * context,
 				 * element (the next one may appear on this line as
 				 * well) but we won't be able to set the state's
 				 * old_break_position, which may be needed!
-				 *
-				 * We can also always flush column or line wrapped
-				 * preformatted text (word wrapped preformatted text
-				 * may need to be layed out again as it's wrapping may
-				 * change).  
                  */
 				lineWidth = state->right_margin - state->x;
 				
-				if ( fastPreformat || ( reuse && element->lo_text.doc_width == lineWidth ) )
+				if ( reuse && element->lo_text.doc_width == lineWidth )
 					{
 					lo_PrepareElementForReuse ( context, state, element, element->lo_any.edit_element,
 							element->lo_any.edit_offset );
@@ -5571,6 +5595,7 @@ LO_Element * lo_RelayoutTextBlock ( MWContext * context, lo_DocState * state, LO
 	 * following text block that continues this same text buffer.  
      */
 	lo_FlushLineBuffer(context, state);
+	state->preformatted = PRE_TEXT_NO;
 		
 	return next;
 }
@@ -8541,6 +8566,9 @@ void lo_BreakOldTextBlockElement(MWContext *context, lo_DocState *state)
 		}
 
 	state->at_begin_line = FALSE;
+	/* the line has the text moved down to it, so it isn't a fresh one */
+	if (state->line_list != NULL)
+		state->linefeed_state = 0;
 	state->width = save_width;
 }
 

@@ -1339,7 +1339,7 @@ typedef struct LO_Span_struct {
 #define LO_MARK_NONE		0
 #define LO_MARK_SHIFT_X		1	/* px, 1 if from the left margin */
 #define LO_MARK_TOP_MARGIN	2	/* px, 1 if it's the body's */
-#define LO_MARK_ADD_Y		3	/* px, below the current line */
+#define LO_MARK_ADD_Y		3	/* px, below the current line; 1 if a margin */
 #define LO_MARK_PUSH_MARGINS	4	/* LO_MM_* */
 #define LO_MARK_POP_MARGINS	5	/* 1 to leave the line open */
 #define LO_MARK_PUSH_ALIGN	6	/* tag type, alignment */

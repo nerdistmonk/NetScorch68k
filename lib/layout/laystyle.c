@@ -58,23 +58,6 @@ lo_ParseStyleSheetURL(char *url_string)
 	return url_string;
 }
 
-PRIVATE int32
-lo_get_font_height(MWContext *context, lo_DocState *state)
-{
-	int32 font_height = state->text_info.ascent +
-           					state->text_info.descent;
-
-	if ((font_height <= 0)&&(state->font_stack != NULL)&&
-		(state->font_stack->text_attr != NULL))
-	{
-		lo_fillin_text_info(context, state);
-
-		font_height = state->text_info.ascent + state->text_info.descent;
-	}
-
-	return font_height;
-}
-
 PRIVATE double
 lo_get_css_scaling_factor_percentage(MWContext * context)
 {
@@ -153,7 +136,7 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 	}
 	else if(units == EMS || units == EXS)
 	{
-		int32 font_height = lo_get_font_height(context, state);
+		int32 font_height = lo_FontHeight(context, state);
 
 		if(units == EMS)
 			number->value *= font_height;
@@ -169,7 +152,7 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 			/* line height is a percentage of the current font
 			 * just like ems
 			 */
-			int32 font_height = lo_get_font_height(context, state);
+			int32 font_height = lo_FontHeight(context, state);
 
 			number->value *= ((double)font_height)/100;
 		}
@@ -210,7 +193,7 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 			/* line height is a percentage of the current font
 			 * just like ems
 			 */
-			int32 font_height = lo_get_font_height(context, state);
+			int32 font_height = lo_FontHeight(context, state);
 
 			number->value *= font_height;
 		}
@@ -1233,7 +1216,7 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	/* apply bottom margins */
 	if(bottom_margin && (int32)bottom_margin->value != 0 && !row_part)
 		lo_AddStyleMark(context, *state, LO_MARK_ADD_Y,
-			FEUNITS_Y((int32)bottom_margin->value, context), 0);
+			FEUNITS_Y((int32)bottom_margin->value, context), 1);
 	STYLESTRUCT_FreeSSNumber(top_style, bottom_margin);
 
 	/* pop layers last since they get pushed first */
@@ -1429,6 +1412,28 @@ LO_GetWidthFromStyleSheet(MWContext *context, lo_DocState *state)
 	return lo_get_width_or_height_from_style_sheet(context, 
 												   state, 
 												   _STYLE_GET_WIDTH);
+}
+
+/* The width as a percentage, 0 if it isn't one */
+int32
+lo_GetPercentWidthFromStyleSheet(lo_DocState *state)
+{
+	StyleStruct *style;
+	SS_Number *width;
+	int32 val = 0;
+
+	if(!state->top_state->style_stack)
+		return 0;
+	style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+	if(!style)
+		return 0;
+	width = STYLESTRUCT_GetNumber(style, WIDTH_STYLE);
+	if(!width)
+		return 0;
+	if(width->units && !XP_STRCMP(width->units, "%") && width->value > 0)
+		val = width->value < 1 ? 1 : (int32)(width->value + 0.5);
+	STYLESTRUCT_FreeSSNumber(style, width);
+	return val;
 }
 
 PUBLIC int32

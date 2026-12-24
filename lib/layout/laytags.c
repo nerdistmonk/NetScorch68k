@@ -3459,27 +3459,36 @@ lo_TeardownList(MWContext *context, lo_DocState *state, PA_Tag *tag,
 		lo_UpdateStateAfterList(context, state, list, FALSE);
 }
 
-PRIVATE int32
-lo_calc_distance_to_bottom_of_prev_line(lo_DocState *state)
+/* Moves down by a block's top or bottom margin. Margins that touch, with
+ * no text, padding or border between, become one: the largest, less the
+ * most negative. */
+PRIVATE void
+lo_add_block_margin(lo_DocState *state, int32 margin)
 {
-	int32 height;
-	LO_LinefeedStruct *linefeed;
+	int32 before;
 
-	if(!state->end_last_line)
-		return 0;
+	if(state->margin_y < 0 || state->y != state->margin_y)
+	{
+		LO_LinefeedStruct *blank = (LO_LinefeedStruct *)state->end_last_line;
 
-	linefeed = (LO_LinefeedStruct*)state->end_last_line;
-	height = state->y - (linefeed->y + linefeed->y_offset + linefeed->line_height);
-	
-
-#ifndef ALLOW_NEG_MARGINS
-	XP_ASSERT(height > -1); /* this happens w/ neg margins */
-#endif
-
-	if(height < 0)
-		height = 0;
-
-	return height;
+		state->margin_pos = 0;
+		state->margin_neg = 0;
+		/* the blank line a tag leaves by default is a margin too; <BR>'s
+		 * is not */
+		if(state->linefeed_state >= 2 && blank && blank->type == LO_LINEFEED
+		   && blank->break_type != LO_LINEFEED_BREAK_HARD
+		   && blank->y + blank->y_offset + blank->line_height == state->y)
+			state->margin_pos = blank->line_height;
+	}
+	before = state->margin_pos + state->margin_neg;
+	if(margin > state->margin_pos)
+		state->margin_pos = margin;
+	if(margin < state->margin_neg)
+		state->margin_neg = margin;
+	state->y += state->margin_pos + state->margin_neg - before;
+	if(state->y < 0)
+		state->y = 0;
+	state->margin_y = state->y;
 }
 
 /* A block's new margins, for LO_MARK_PUSH_MARGINS. They are measured from
@@ -3591,7 +3600,7 @@ lo_DoStyleMark(MWContext *context, lo_DocState *state, LO_DivStruct *div,
 			   Bool relayout)
 {
 	int32 *val = div->val;
-	int32 old_y, gap;
+	int32 old_y;
 	LO_Element *ele;
 
 	switch(div->mark)
@@ -3644,25 +3653,23 @@ lo_DoStyleMark(MWContext *context, lo_DocState *state, LO_DivStruct *div,
 			state->x += val[0];
 			break;
 		case LO_MARK_TOP_MARGIN:
-			/* collapse with the gap already below the previous line (its
-			 * bottom margin): the larger positive margin wins; a negative
-			 * one is added to it */
 			if(val[1] && !state->end_last_line)
-				gap = val[0] - state->win_top;
-			else if(val[0] >= 0)
 			{
-				gap = val[0] - lo_calc_distance_to_bottom_of_prev_line(state);
-				if(gap < 0)
-					gap = 0;
+				state->y += val[0] - state->win_top;
+				if(state->y < 0)
+					state->y = 0;
 			}
 			else
-				gap = val[0];
-			state->y += gap;
-			if(state->y < 0)
-				state->y = 0;
+				lo_add_block_margin(state, val[0]);
 			break;
 		case LO_MARK_ADD_Y:
-			state->y += val[0];
+			if(val[1])
+				lo_add_block_margin(state, val[0]);
+			else
+			{
+				state->y += val[0];
+				state->margin_y = -1;
+			}
 			break;
 		case LO_MARK_PUSH_MARGINS:
 			lo_push_style_margins(context, state, val, relayout);
@@ -3774,33 +3781,6 @@ lo_AddMarginsMark(MWContext *context, lo_DocState *state, int32 *val)
 		return;
 	XP_MEMCPY(div->val, val, sizeof(div->val));
 	lo_DoStyleMark(context, state, div, FALSE);
-}
-
-PRIVATE
-int32
-lo_CalcCurrentLineHeight(MWContext *context, lo_DocState *state)
-{
-
-		if(state->line_height)
-		{
-			return(state->line_height);
-		}
-		else
-		{
-			int32 new_height = state->text_info.ascent +
-            						state->text_info.descent;
-
-			if ((new_height <= 0)&&(state->font_stack != NULL)&&
-				(state->font_stack->text_attr != NULL))
-			{
-				lo_fillin_text_info(context, state);
-
-				new_height = state->text_info.ascent + state->text_info.descent;
-
-			}
-			
-			return new_height;
-		}
 }
 
 int PR_CALLBACK  lo_face_attribute_pref_callback(const char *pref_name, void *);
@@ -5552,7 +5532,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		/* calculate a y offset to do a correct line height */
 		if (ss_num)
 		{
-			int32 cur_line_height = lo_CalcCurrentLineHeight(context, state);
+			int32 cur_line_height = lo_FontHeight(context, state);
 
 			if(ss_num->value < 0)
 				ss_num->value = 0;  /* negative lineheight values are always illegal */
@@ -7290,9 +7270,12 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				char *flag = NULL;
 
 				end_margin = lo_top_style_has(state, BOTTOMMARGIN_STYLE);
-				if(tag->type != P_PARAGRAPH)
-					flag = STYLESTRUCT_GetString(STYLESTACK_GetStyleByIndex(
-							state->top_state->style_stack, 0), STYLE_LIST_BOX);
+				/* a list with no rules has no style */
+				style_struct = STYLESTACK_GetStyleByIndex(
+										state->top_state->style_stack, 0);
+				if(style_struct && tag->type != P_PARAGRAPH)
+					flag = STYLESTRUCT_GetString(style_struct,
+												 STYLE_LIST_BOX);
 				if(flag)
 				{
 					list_box = (*flag == '2') ? 2 : 1;
@@ -7938,7 +7921,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				LO_TextAttr *attr;
 				PA_Block buff;
 
-				lo_SetSoftLineBreakState(context, state, FALSE, 2);
+				lo_SetLineBreakState(context, state, FALSE,
+					LO_LINEFEED_BREAK_PARAGRAPH, 2, FALSE);
 
 				if ((tag->type == P_PLAIN_PIECE)||
 					(tag->type == P_PLAIN_TEXT))
@@ -8053,7 +8037,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				state->preformat_cols = 0;
 				state->preformatted = PRE_TEXT_NO;
 				state->allow_amp_escapes = TRUE;
-				lo_SetSoftLineBreakState(context, state, FALSE, 2);
+				lo_SetLineBreakState(context, state, FALSE,
+					LO_LINEFEED_BREAK_PARAGRAPH, 2, FALSE);
 				FE_EndPreSection(context);
 			}
 			break;
@@ -8073,7 +8058,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				LO_TextAttr *old_attr;
 				LO_TextAttr *attr;
 
-				lo_SetSoftLineBreakState(context, state, FALSE, 2);
+				lo_SetLineBreakState(context, state, FALSE,
+					LO_LINEFEED_BREAK_PARAGRAPH, 2, FALSE);
 
 				state->preformatted = PRE_TEXT_YES;
 				FE_BeginPreSection(context);
@@ -8091,7 +8077,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				lo_PopFont(state, tag->type);
 
 				state->preformatted = PRE_TEXT_NO;
-				lo_SetSoftLineBreakState(context, state, FALSE, 2);
+				lo_SetLineBreakState(context, state, FALSE,
+					LO_LINEFEED_BREAK_PARAGRAPH, 2, FALSE);
 				FE_EndPreSection(context);
 			}
 			break;
@@ -8109,7 +8096,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				LO_TextAttr *old_attr;
 				LO_TextAttr *attr;
 
-				lo_SetSoftLineBreakState(context, state, FALSE, 1);
+				lo_SetLineBreakState(context, state, FALSE,
+					LO_LINEFEED_BREAK_PARAGRAPH, 1, FALSE);
 
 				old_attr = state->font_stack->text_attr;
 				lo_CopyTextAttr(old_attr, &tmp_attr);
@@ -8122,7 +8110,8 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			{
 				lo_PopFont(state, tag->type);
 
-				lo_SetSoftLineBreakState(context, state, FALSE, 1);
+				lo_SetLineBreakState(context, state, FALSE,
+					LO_LINEFEED_BREAK_PARAGRAPH, 1, FALSE);
 			}
 			break;
 

@@ -477,6 +477,7 @@ lo_rl_InitDocState( MWContext *context, lo_DocState *state, int32 width, int32 h
 	state->left_margin_stack = NULL;
 	state->right_margin_stack = NULL;
 	state->float_clear = FALSE;
+	state->margin_y = -1;
 
 	state->break_holder = state->x;
 	state->min_width = 0;

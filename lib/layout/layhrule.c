@@ -229,10 +229,14 @@ lo_HorizontalRule(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_FREE(buff);
 	}
 
-	/* Possible bug here if LO_GetWidthFromStyleSheet() is converting % widths to
-	   absolute widths */
-	val = LO_GetWidthFromStyleSheet(context, state);
+	/* a percentage stays one, for the relayout of a table cell */
+	val = lo_GetPercentWidthFromStyleSheet(state);
 	if(val)
+	  {
+		hrule->percent_width = val;
+		hrule->width_in_initial_layout = 0;
+	  }
+	else if((val = LO_GetWidthFromStyleSheet(context, state)) != 0)
 	  {
 		hrule->percent_width = 0;
 		hrule->width = val;
