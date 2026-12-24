@@ -136,12 +136,12 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 	}
 	else if(units == EMS || units == EXS)
 	{
-		int32 font_height = lo_FontHeight(context, state);
+		int32 font_size = lo_FontSize(state);
 
 		if(units == EMS)
-			number->value *= font_height;
+			number->value *= font_size;
 		else 
-			number->value *= font_height/2;
+			number->value *= font_size/2;
 	}
 	else if(units == PER)
 	{
@@ -152,9 +152,7 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 			/* line height is a percentage of the current font
 			 * just like ems
 			 */
-			int32 font_height = lo_FontHeight(context, state);
-
-			number->value *= ((double)font_height)/100;
+			number->value *= ((double)lo_FontSize(state))/100;
 		}
 		else if(!strcasecomp(style_type, HEIGHT_STYLE))
 		{
@@ -193,9 +191,7 @@ LO_AdjustSSUnits(SS_Number *number, char *style_type, MWContext *context, lo_Doc
 			/* line height is a percentage of the current font
 			 * just like ems
 			 */
-			int32 font_height = lo_FontHeight(context, state);
-
-			number->value *= font_height;
+			number->value *= lo_FontSize(state);
 		}
 		else
 		{

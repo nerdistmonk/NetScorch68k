@@ -250,9 +250,31 @@ static int other_line_color(const LO_TextAttr *a, int line)
 		|| c->green != a->fg.green || c->blue != a->fg.blue);
 }
 
+/* The size QuickDraw draws a's text at. */
+static short font_size(const LO_TextAttr *a, int mono)
+{
+	short size;
+
+	if (a->point_size >= 1.0)
+		size = (short)(a->point_size + 0.5);
+	else
+		size = (short)((mono ? size_fixed : size_prop) +
+			       2 * ((a->size > 0 ? a->size : 3) - 3));
+	return size < 6 ? 6 : size;
+}
+
+int32 FE_GetFontSize(const LO_TextAttr *a)
+{
+	int mono = 0;
+
+	if (!a->font_face || face_font(a->font_face, &mono) < 0)
+		mono = (a->fontmask & LO_FONT_FIXED) != 0;
+	return font_size(a, mono);
+}
+
 static void set_font(const LO_TextAttr *a)
 {
-	short face = 0, size, base, id = -1;
+	short face = 0, size, id = -1;
 	int mono = 0;
 
 	if (a->font_face)
@@ -262,7 +284,6 @@ static void set_font(const LO_TextAttr *a)
 		id = mono ? font_fixed : font_prop;
 	}
 	TextFont(id);
-	base = mono ? size_fixed : size_prop;
 	if (a->fontmask & LO_FONT_BOLD)
 		face |= bold;
 	if (a->fontmask & LO_FONT_ITALIC)
@@ -271,12 +292,7 @@ static void set_font(const LO_TextAttr *a)
 	    && !other_line_color(a, LO_LINE_UNDER))
 		face |= underline;
 	TextFace(face);
-	if (a->point_size >= 1.0)
-		size = (short)(a->point_size + 0.5);
-	else
-		size = (short)(base + 2 * ((a->size > 0 ? a->size : 3) - 3));
-	if (size < 6)
-		size = 6;
+	size = font_size(a, mono);
 	TextSize(size);
 	sc_big = size;
 	sc_small = (short)((size * 7 + 5) / 10);

@@ -149,10 +149,12 @@ fixing. The CSS 1 spec decides what is right, not any one site.
 - Small: `medium` text comes out at two sizes (it measures the same in
   every parent size, in and out of tables).
 
-Not yet run: test 5.5.26c of Eric Meyer's CSS 1 suite (the box acid test).
-The user has supplied its missing second page, `test5526c.htm`, and the
-reference picture `sec5526c.gif` (not in the repo); only its styles have
-been checked (`css1score.py`), not its layout.
+Box acid test (Acid1, 5.5.26c: `test5526c.htm` with `sec5526c.gif`; user
+uploads, not in the repo), run in the emulator: close, but
+
+- `display: block` list items still show a bullet.
+- A white strip shows to the right of the body's border (not traced).
+- The `DD` box is 11px too tall (not traced).
 
 ## How to work on it
 

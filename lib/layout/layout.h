@@ -1192,7 +1192,9 @@ extern void lo_PlaceListMarker(MWContext *, lo_DocState *, Bool numbered);
 #define LO_FIRST_LINE_FONT	(-3)
 extern void lo_EndFirstLine(lo_DocState *);
 extern void lo_EndReflowFirstLine(lo_DocState *);
-extern int32 lo_FontHeight(MWContext *, lo_DocState *);
+extern int32 lo_FontSize(lo_DocState *);
+/* The front end's size, in pixels, for text with these attributes. */
+extern int32 FE_GetFontSize(const LO_TextAttr *);
 extern void lo_ClearPseudoElements(lo_TopState *);
 extern void lo_BeginRelative(MWContext *, lo_DocState *, StyleStruct *);
 extern void lo_EndRelative(lo_DocState *);

@@ -570,33 +570,13 @@ lo_fillin_text_info(MWContext *context, lo_DocState *state)
 	PA_FREE(buff);
 }
 
-/* The height of the font now on the font stack. state->text_info is only
- * brought up to date when text is laid out, so after a font change it
- * still describes the one before. */
+/* The size of the font now on the font stack: CSS's em. */
 int32
-lo_FontHeight(MWContext *context, lo_DocState *state)
+lo_FontSize(lo_DocState *state)
 {
-	LO_TextStruct tmp_text;
-	LO_TextInfo info;
-	PA_Block buff;
-	char *str;
-
 	if (state->font_stack == NULL || state->font_stack->text_attr == NULL)
 		return state->text_info.ascent + state->text_info.descent;
-	buff = PA_ALLOC(1);
-	if (buff == NULL)
-		return state->text_info.ascent + state->text_info.descent;
-	PA_LOCK(str, char *, buff);
-	str[0] = ' ';
-	PA_UNLOCK(buff);
-	memset (&tmp_text, 0, sizeof (tmp_text));
-	memset (&info, 0, sizeof (info));
-	tmp_text.text = buff;
-	tmp_text.text_len = 1;
-	tmp_text.text_attr = state->font_stack->text_attr;
-	FE_GetTextInfo(context, &tmp_text, &info);
-	PA_FREE(buff);
-	return info.ascent + info.descent;
+	return FE_GetFontSize(state->font_stack->text_attr);
 }
 
 
