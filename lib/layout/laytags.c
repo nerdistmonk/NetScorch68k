@@ -81,6 +81,20 @@
 
 /* Added to encapsulate code that was previously in six different places in LO_LayoutTag()! */
 static void lo_ProcessFontTag( lo_DocState *state, PA_Tag *tag, int32 fontSpecifier, int32 attrSpecifier );
+
+/* Underlines, strikes or overlines text in the colour it has now, which
+ * the line keeps in any child. */
+static void
+lo_add_line(LO_TextAttr *attr, int32 line)
+{
+	int i = line == LO_ATTR_UNDERLINE ? LO_LINE_UNDER :
+			line == LO_ATTR_STRIKEOUT ? LO_LINE_THROUGH : LO_LINE_OVER;
+
+	attr->attrmask |= line;
+	attr->line_set |= (uint8)(1 << i);
+	attr->line_color[i] = attr->fg;
+}
+
 static XP_Bool lo_in_rtl_override(lo_DocState *state);
 
 /* Takes the first refresh of <meta http-equiv="refresh" content="...">, as
@@ -426,6 +440,31 @@ lo_find_P_tag_in_style_stack(StyleAndTagStack *style_stack, int32 index)
 	return -1;
 }
 
+/* TRUE if the P that lo_CloseParagraph is about to close is a table box.
+ * A P on top of the stack is the new one doing the closing. */
+static Bool
+lo_open_paragraph_is_box(lo_DocState *state)
+{
+	StyleAndTagStack *stack = state->top_state->style_stack;
+	StyleStruct *ss;
+	char *flag;
+	int32 index;
+
+	if(!stack)
+		return FALSE;
+	index = lo_find_P_tag_in_style_stack(stack, 0);
+	if(index == 0)
+		index = lo_find_P_tag_in_style_stack(stack, 1);
+	if(index < 0)
+		return FALSE;
+	ss = STYLESTACK_GetStyleByIndex(stack, index);
+	flag = ss ? STYLESTRUCT_GetString(ss, STYLE_NEED_TO_POP_TABLE) : NULL;
+	if(!flag)
+		return FALSE;
+	XP_FREE(flag);
+	return TRUE;
+}
+
 static void
 lo_pop_paragraph_from_style_stack(lo_DocState **state, 
 				  MWContext *context, 
@@ -494,7 +533,7 @@ lo_ProcessParagraphElement(MWContext *context,
     }
   else
     {
-	  if (paragraph->implicit_end)
+	  if (paragraph->implicit_end && !in_relayout)
 		lo_pop_paragraph_from_style_stack(state, context, !paragraph->implicit_end);
 
       (*state)->in_paragraph = FALSE;
@@ -622,6 +661,13 @@ lo_CloseParagraph(MWContext *context, lo_DocState **state, PA_Tag *tag, intn bla
 	if ((*state)->in_paragraph != FALSE)
 	{
 	  LO_ParagraphStruct *paragraph;
+	  lo_DocState *inner = *state;
+	  intn gap = blank_lines;
+
+	  /* the space below a P that is a box goes outside the box */
+	  if (tag && !(tag->type == P_PARAGRAPH && tag->is_end)
+		  && lo_open_paragraph_is_box(*state))
+		blank_lines = 1;
 
 	  paragraph = (LO_ParagraphStruct*)lo_NewElement(context, *state, LO_PARAGRAPH, NULL, 0);
 	  XP_ASSERT(paragraph);
@@ -650,6 +696,9 @@ lo_CloseParagraph(MWContext *context, lo_DocState **state, PA_Tag *tag, intn bla
 	  lo_AppendToLineList(context, *state, (LO_Element*)paragraph, 0);
 
 	  lo_ProcessParagraphElement(context, state, paragraph, FALSE);
+	  if (*state != inner && gap > blank_lines)
+		lo_SetLineBreakState(context, *state, FALSE,
+							 LO_LINEFEED_BREAK_PARAGRAPH, gap, FALSE);
 	}
 }
 
@@ -670,14 +719,16 @@ lo_OpenHeader(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		PA_UNLOCK(buff);
 		PA_FREE(buff);
 
-		lo_PushAlignment(state, tag->type, alignment);
+		lo_AddStyleMark(context, state, LO_MARK_PUSH_ALIGN,
+			tag->type, alignment);
 	}
 	else
 	{
 		int32 alignment;
 
 		if (lo_dir_alignment(context, tag, &alignment))
-			lo_PushAlignment(state, tag->type, alignment);
+			lo_AddStyleMark(context, state, LO_MARK_PUSH_ALIGN,
+			tag->type, alignment);
 	}
 }
 
@@ -708,15 +759,7 @@ lo_CloseHeader(MWContext *context, lo_DocState *state)
 	lo_SetLineBreakState ( context, state, FALSE, LO_LINEFEED_BREAK_HARD, 1, FALSE);
 
 	if (aligned_header != FALSE)
-	{
-		lo_AlignStack *aptr;
-
-		aptr = lo_PopAlignment(state);
-		if (aptr != NULL)
-		{
-			XP_DELETE(aptr);
-		}
-	}
+		lo_AddStyleMark(context, state, LO_MARK_POP_ALIGN, 0, 0);
 	
 	/*
 	 * Now that we are on the line after the header, we
@@ -878,6 +921,7 @@ lo_start_first_line(MWContext *context, lo_DocState *state)
 		STYLESTRUCT_Delete(top_state->fl_style);
 	top_state->fl_style = top_state->pe_line;
 	top_state->pe_line = NULL;
+	lo_AddStyleMark(context, state, LO_MARK_FIRST_LINE, 0, 0);
 	top_state->fl_state = state;
 
 	XP_MEMSET(&fake_tag, 0, sizeof(fake_tag));
@@ -2052,7 +2096,11 @@ lo_process_anchor_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
             if(property)
                 XP_FREE(property);  /* don't underline here since SS will do it if neccessary */
             else if(lo_underline_anchors())
+            {
                 tmp_attr.attrmask = (old_attr->attrmask  | LO_ATTR_UNDERLINE);
+                /* in the link's own colour, set below */
+                tmp_attr.line_set &= ~(1 << LO_LINE_UNDER);
+            }
 
 			if (is_new != FALSE)
 			{
@@ -3434,51 +3482,293 @@ lo_calc_distance_to_bottom_of_prev_line(lo_DocState *state)
 	return height;
 }
 
-/**************************
- * Should be moved to laystyle.c eventually
- */
-PRIVATE
+/* A block's new margins, for LO_MARK_PUSH_MARGINS. They are measured from
+ * its container's, not from floats beside it; a float's own are measured
+ * from what it goes next to. */
+PRIVATE void
+lo_push_style_margins(MWContext *context, lo_DocState *state, int32 *val,
+					  Bool relayout)
+{
+	lo_ListStack *outer = state->list_stack, *lptr;
+	int32 cb_left = outer->old_left_margin;
+	int32 cb_right = outer->old_right_margin;
+	int32 cb_width = cb_right - cb_left;
+	int32 line_left = state->left_margin, line_right = state->right_margin;
+	int32 line_x = state->x;
+	int32 flags = val[LO_MM_FLAGS];
+	int32 left, right, width;
+	/* a first pass at 5000 wide, or before a cell's width is known,
+	 * only measures */
+	Bool known = (cb_right < 5000 && state->allow_percent_width);
+
+	if(cb_width <= 0 || cb_right >= 5000)
+		cb_width = state->win_width;
+	left = val[LO_MM_LEFT] + val[LO_MM_LEFT_PCT] * cb_width / 10000;
+	right = val[LO_MM_RIGHT] + val[LO_MM_RIGHT_PCT] * cb_width / 10000;
+	width = val[LO_MM_WIDTH];
+	if(val[LO_MM_WIDTH_PCT])
+		width = known ? width + val[LO_MM_WIDTH_PCT] * cb_width / 10000 : 0;
+	if(relayout && (flags & LO_MM_CELL))
+		width = 0;
+
+	if(width > 0)
+	{
+		int32 space = cb_width - left - right - width;
+
+		if(known && space > 0 && (flags & LO_MM_AUTO_LEFT))
+			left += (flags & LO_MM_AUTO_RIGHT) ? space / 2 : space;
+	}
+
+	lptr = XP_NEW(lo_ListStack);
+	if(lptr == NULL)
+	{
+		state->top_state->out_of_memory = TRUE;
+		return;
+	}
+	/* the same list goes on inside, with its bullets and numbers; the
+	 * bottom entry's type marks it as one not to pop */
+	*lptr = *outer;
+	if(lptr->type == P_UNKNOWN)
+		lptr->type = P_DIVISION;
+	lptr->quote_type = QUOTE_NONE;
+	lptr->next = outer;
+	state->list_stack = lptr;
+
+	cb_left += left;
+	if(cb_left < 0)
+		cb_left = 0;
+	/* the right margin loses when a width is set */
+	cb_right = (width > 0) ? cb_left + width : cb_right - right;
+	lptr->old_left_margin = cb_left;
+	lptr->old_right_margin = cb_right;
+
+	if(flags & LO_MM_FLOAT)
+	{
+		state->left_margin = (line_left + left > 0) ? line_left + left : 0;
+		state->right_margin = line_right - right;
+		state->x = state->at_begin_line ? state->left_margin : line_x;
+	}
+	else
+	{
+		state->left_margin = cb_left;
+		state->right_margin = cb_right;
+		if((state->left_margin_stack || state->right_margin_stack)
+		   && state->at_begin_line)
+			lo_FindLineMargins(context, state, TRUE);
+		state->x = state->left_margin;
+	}
+}
+
+PRIVATE void
+lo_pop_style_margins(MWContext *context, lo_DocState *state, Bool line_open)
+{
+	lo_ListStack *lptr = lo_PopList(state, NULL);
+
+	if(lptr != NULL)
+	{
+		/* an LI numbered inside counts for the list */
+		state->list_stack->value = lptr->value;
+		XP_DELETE(lptr);
+	}
+	if(line_open && !state->at_begin_line)
+	{
+		lo_RestoreLineMargins(state);
+		return;
+	}
+	state->left_margin = state->list_stack->old_left_margin;
+	state->right_margin = state->list_stack->old_right_margin;
+	/* the restored margins don't know about floats still beside the
+	 * line: put them back */
+	if(state->at_begin_line)
+		lo_FindLineMargins(context, state, TRUE);
+	state->x = state->left_margin;
+}
+
+/* Makes the change an LO_DIV stands for, and puts it on the line list:
+ * when a page is first laid out, and again in every reflow. */
 void
-lo_SetNewMarginsForStyle(lo_DocState *state, 
-						 PA_Tag *tag, 
-						 StyleStruct *style_struct,
-						 int32 text_width,
-						 int32 left_margin_offset, 
-						 int32 right_margin_offset)
- {
-        (void)style_struct;
+lo_DoStyleMark(MWContext *context, lo_DocState *state, LO_DivStruct *div,
+			   Bool relayout)
+{
+	int32 *val = div->val;
+	int32 old_y, gap;
+	LO_Element *ele;
 
-        /* set left and right margins */
-        lo_PushList(state, tag, QUOTE_NONE);
+	switch(div->mark)
+	{
+		case LO_MARK_POP_MARGINS:
+			if(val[0])
+				break;
+			/* fall through */
+		case LO_MARK_ADD_Y:
+		case LO_MARK_CLEAR:
+		case LO_MARK_BREAK:
+			lo_SetLineBreakState(context, state, FALSE,
+								 LO_LINEFEED_BREAK_SOFT, 1, relayout);
+			break;
+		default:
+			break;
+	}
 
-		if(left_margin_offset)
+	div->lo_any.ele_id = NEXT_ELEMENT;
+	div->lo_any.x = state->x;
+	div->lo_any.y = state->y;
+	div->lo_any.x_offset = 0;
+	div->lo_any.y_offset = 0;
+	div->lo_any.next = NULL;
+	div->lo_any.prev = NULL;
+	lo_AppendToLineList(context, state, (LO_Element *)div, 0);
+
+	old_y = state->y;
+	switch(div->mark)
+	{
+		case LO_MARK_SHIFT_X:
+			if(val[1] && state->at_begin_line)
+				state->x = state->left_margin;
+			state->x += val[0];
+			break;
+		case LO_MARK_FIRST_LINE:
+			if(relayout)
+				state->top_state->fl_reflow = state;
+			break;
+		case LO_MARK_BOX_START:
+			state->x += val[0];
+			state->box_first_pending = TRUE;
+			state->box_last = NULL;
+			break;
+		case LO_MARK_BOX_END:
+			if(state->box_last && state->box_last->type == LO_TEXT)
+				state->box_last->lo_text.ele_attrmask |= LO_ELE_BOX_LAST;
+			state->box_last = NULL;
+			state->box_first_pending = FALSE;
+			state->x += val[0];
+			break;
+		case LO_MARK_TOP_MARGIN:
+			/* collapse with the gap already below the previous line (its
+			 * bottom margin): the larger positive margin wins; a negative
+			 * one is added to it */
+			if(val[1] && !state->end_last_line)
+				gap = val[0] - state->win_top;
+			else if(val[0] >= 0)
+			{
+				gap = val[0] - lo_calc_distance_to_bottom_of_prev_line(state);
+				if(gap < 0)
+					gap = 0;
+			}
+			else
+				gap = val[0];
+			state->y += gap;
+			if(state->y < 0)
+				state->y = 0;
+			break;
+		case LO_MARK_ADD_Y:
+			state->y += val[0];
+			break;
+		case LO_MARK_PUSH_MARGINS:
+			lo_push_style_margins(context, state, val, relayout);
+			break;
+		case LO_MARK_POP_MARGINS:
+			lo_pop_style_margins(context, state, val[0] != 0);
+			break;
+		case LO_MARK_LIST:
+			state->list_stack->type = (int)val[0];
+			state->list_stack->level = (intn)val[1];
+			state->list_stack->value = val[2];
+			state->list_stack->bullet_type = (int)val[3];
+			state->list_stack->compact = (val[4] != 0);
+			state->list_stack->marker_out = val[5];
+			break;
+		case LO_MARK_PUSH_ALIGN:
+			lo_PushAlignment(state, (intn)val[0], val[1]);
+			if(state->align_stack)
+				state->align_stack->marked = TRUE;
+			break;
+		case LO_MARK_POP_ALIGN:
 		{
-            state->left_margin += left_margin_offset;
-			if(state->left_margin < 0)
-				state->left_margin = 0;
-		}
+			lo_AlignStack *aptr = lo_PopAlignment(state);
 
-		/* can't be negative */
-        if(right_margin_offset)
-            state->right_margin -= right_margin_offset;
-	
-		if(text_width > 0)
+			if(aptr != NULL)
+				XP_DELETE(aptr);
+			break;
+		}
+		case LO_MARK_PUSH_LEADING:
+			lo_PushLineHeight(state, val[0], val[1]);
+			break;
+		case LO_MARK_POP_LEADING:
 		{
-			int32 cur_width = state->right_margin - state->left_margin;
-			int32 width_diff = text_width - cur_width;
+			lo_LineHeightStack *hptr = lo_PopLineHeight(state);
 
-			/* right_margin loses when a width is set */
-			state->right_margin += width_diff;
-			
-			/* keep the right margin on the screen */
-			if(state->right_margin > (state->win_width - state->left_margin))
-				state->right_margin = state->win_width - state->left_margin;
+			if(hptr != NULL)
+				XP_DELETE(hptr);
+			break;
 		}
+		case LO_MARK_CLEAR:
+			/* place the last line's floats first */
+			lo_FindLineMargins(context, state, TRUE);
+			if(val[0] == LO_CLEAR_TO_LEFT)
+				lo_ClearToLeftMargin(context, state);
+			else if(val[0] == LO_CLEAR_TO_RIGHT)
+				lo_ClearToRightMargin(context, state);
+			else
+				lo_ClearToBothMargins(context, state);
+			lo_FindLineMargins(context, state, TRUE);
+			state->x = state->left_margin;
+			break;
+		default:
+			break;
+	}
 
-        state->x = state->left_margin;
+	/* a line is found by its first element's y, so what is waiting on
+	 * this one moves with it */
+	if(state->y != old_y)
+	{
+		for(ele = state->line_list; ele != NULL; ele = ele->lo_any.next)
+		{
+			if(ele->lo_any.y == old_y)
+				ele->lo_any.y = state->y;
+		}
+	}
+}
 
-        state->list_stack->old_left_margin = state->left_margin;
-        state->list_stack->old_right_margin = state->right_margin;
+PRIVATE LO_DivStruct *
+lo_new_style_mark(MWContext *context, lo_DocState *state, int16 mark)
+{
+	LO_DivStruct *div;
+
+	/* the text so far ends before the change */
+	lo_FlushTextBlock(context, state);
+	div = (LO_DivStruct *)lo_NewElement(context, state, LO_DIV, NULL, 0);
+	if(div == NULL)
+		return NULL;
+	XP_BZERO(div, sizeof(LO_DivStruct));
+	div->lo_any.type = LO_DIV;
+	div->mark = mark;
+	return div;
+}
+
+void
+lo_AddStyleMark(MWContext *context, lo_DocState *state, int16 mark,
+				int32 val0, int32 val1)
+{
+	LO_DivStruct *div = lo_new_style_mark(context, state, mark);
+
+	if(div == NULL)
+		return;
+	div->val[0] = val0;
+	div->val[1] = val1;
+	lo_DoStyleMark(context, state, div, FALSE);
+}
+
+PRIVATE void
+lo_AddMarginsMark(MWContext *context, lo_DocState *state, int32 *val)
+{
+	LO_DivStruct *div = lo_new_style_mark(context, state,
+										  LO_MARK_PUSH_MARGINS);
+
+	if(div == NULL)
+		return;
+	XP_MEMCPY(div->val, val, sizeof(div->val));
+	lo_DoStyleMark(context, state, div, FALSE);
 }
 
 PRIVATE
@@ -3979,7 +4269,11 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 		}
 		else if(!strcasecomp(property, "medium"))		
 		{
-			ss_num = STYLESTRUCT_StringToSSNumber(style_struct, "12pt");
+			/* the size text has when nothing sets one */
+			ss_num = NULL;
+			tmp_attr.point_size = 0;
+			tmp_attr.size = DEFAULT_BASE_FONT_SIZE;
+			push_font = TRUE;
 		}
 		else if(!strcasecomp(property, "large"))		
 		{
@@ -4121,8 +4415,24 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 	if(property)
 	{
 		char *token, *end_token;
-			
-		tmp_attr.attrmask &= (~(LO_ATTR_BLINK | LO_ATTR_STRIKEOUT | LO_ATTR_UNDERLINE | LO_ATTR_OVERLINE));
+		LO_TextAttr *outer = NULL;
+		const int32 lines = LO_ATTR_BLINK | LO_ATTR_STRIKEOUT
+							| LO_ATTR_UNDERLINE | LO_ATTR_OVERLINE;
+
+		/* CSS1 5.4.3: a parent's lines run on through its children,
+		 * whatever they say; what goes is the tag's own (<U>, <A>...),
+		 * already on the font stack */
+		if(state->font_stack && state->font_stack->next
+		   && state->font_stack->tag_type == tag->type)
+			outer = state->font_stack->next->text_attr;
+		if(outer)
+		{
+			tmp_attr.attrmask = (tmp_attr.attrmask & ~lines)
+								| (outer->attrmask & lines);
+			tmp_attr.line_set = outer->line_set;
+			XP_MEMCPY(tmp_attr.line_color, outer->line_color,
+					  sizeof(tmp_attr.line_color));
+		}
 
 		/* parse out separate tokens */
 		token = lo_find_first_style_token(property, &end_token);
@@ -4138,15 +4448,15 @@ lo_SetStyleSheetFontProperties(MWContext *context,
 			}
 			else if(!strcasecomp(token, STRIKEOUT_STYLE))
 			{
-				tmp_attr.attrmask |= LO_ATTR_STRIKEOUT;
+				lo_add_line(&tmp_attr, LO_ATTR_STRIKEOUT);
 			}
 			else if(!strcasecomp(token, UNDERLINE_STYLE))
 			{
-				tmp_attr.attrmask |= LO_ATTR_UNDERLINE;
+				lo_add_line(&tmp_attr, LO_ATTR_UNDERLINE);
 			}
 			else if(!strcasecomp(token, OVERLINE_STYLE))
 			{
-				tmp_attr.attrmask |= LO_ATTR_OVERLINE;
+				lo_add_line(&tmp_attr, LO_ATTR_OVERLINE);
 			}
 			else   
 			{
@@ -4224,10 +4534,24 @@ lo_style_has_bg_color(StyleStruct *style_struct)
 	return rv;
 }
 
+PRIVATE Bool
+lo_is_list_tag(PA_Tag *tag)
+{
+	switch(tag->type)
+	{
+		case P_NUM_LIST:
+		case P_UNUM_LIST:
+		case P_MENU:
+		case P_DIRECTORY:
+		case P_DESC_LIST:
+			return TRUE;
+		default:
+			return FALSE;
+	}
+}
+
 /* TRUE if the element lays out as a block box: display:block, or with
  * no display set, one of HTML's block elements.
- * Lists and their items are left out: their bullets and indents don't
- * survive being wrapped in a table yet.
  */
 PRIVATE Bool
 lo_is_block_box(StyleStruct *style_struct, PA_Tag *tag)
@@ -4257,9 +4581,12 @@ lo_is_block_box(StyleStruct *style_struct, PA_Tag *tag)
 		case P_BLOCKQUOTE:
 		case P_PREFORMAT:
 		case P_CENTER:
+		case P_LIST_ITEM:
+		case P_DESC_TITLE:
+		case P_DESC_TEXT:
 			return TRUE;
 		default:
-			return FALSE;
+			return lo_is_list_tag(tag);
 	}
 }
 
@@ -4272,6 +4599,15 @@ lo_style_is_auto(StyleStruct *style_struct, char *name)
 
 	XP_FREEIF(value);
 	return rv;
+}
+
+/* A percentage times 100, before LO_AdjustSSUnits makes it pixels; 0 if
+ * it isn't one */
+PRIVATE int32
+lo_percent_of(SS_Number *n)
+{
+	return (n && n->units && !XP_STRCMP(n->units, "%"))
+		   ? (int32)(n->value * 100) : 0;
 }
 
 /* a border width in pixels, 0 if unset */
@@ -4527,13 +4863,9 @@ lo_begin_inline_box(MWContext *context, lo_DocState *state,
 		if(!has_box && !lead && !trail)
 			return;
 		/* the text so far ends before the box */
-		lo_FlushTextBlock(context, state);
-		state->x += lead;
-		if(has_box)
-		{
-			state->box_first_pending = TRUE;
-			state->box_last = NULL;
-		}
+		lo_AddStyleMark(context, state,
+						has_box ? LO_MARK_BOX_START : LO_MARK_SHIFT_X,
+						lead, 0);
 		end = PR_smprintf("%ld,%d", trail, has_box ? 1 : 0);
 		if(end)
 		{
@@ -4554,83 +4886,109 @@ lo_EndInlineBox(MWContext *context, lo_DocState *state, char *how)
 
 	if(!how || sscanf(how, "%ld,%d", &trail, &has_box) != 2)
 		return;
-	lo_FlushTextBlock(context, state);
-	if(has_box)
-	{
-		if(state->box_last && state->box_last->type == LO_TEXT)
-			state->box_last->lo_text.ele_attrmask |= LO_ELE_BOX_LAST;
-		state->box_last = NULL;
-		state->box_first_pending = FALSE;
-	}
-	state->x += (int32)trail;
+	lo_AddStyleMark(context, state,
+					has_box ? LO_MARK_BOX_END : LO_MARK_SHIFT_X,
+					(int32)trail, 0);
 }
 
-/* Hands an image its own box (lo_ApplyImageBox reads it back): the space
- * its margins and padding take on each side, its border and whether CSS
- * floats it. An image has one border width, so sides that differ only
- * take up room. A border of -1 is one CSS says nothing about. */
+/* A table cell's CSS border: drawn with the cell, inside its edge, so its
+ * content keeps clear of it. room is the space each side needs. */
+PRIVATE void
+lo_set_cell_border(lo_DocState *state, StyleStruct *style_struct,
+				   SS_Number *width[4], SS_Number *all,
+				   char *style_value, char *color_value, int32 room[4])
+{
+	lo_DocState *outer = state->top_state->doc_state;
+	LO_SubDocStruct *cell;
+	int side;
+
+	while(outer && outer->sub_state != state)
+		outer = outer->sub_state;
+	if(!outer || !outer->current_table || !outer->current_table->current_subdoc
+	   || !state->font_stack || !state->font_stack->text_attr)
+		return;
+	cell = outer->current_table->current_subdoc;
+	lo_inline_box_sides(style_struct, state->font_stack->text_attr,
+						style_value, color_value,
+						cell->backdrop.css_border_style,
+						cell->backdrop.css_border_color);
+	for(side = 0; side < 4; side++)
+	{
+		int32 px = lo_clamp_px(width[side] ? width[side] : all, 255);
+
+		cell->backdrop.css_border[side] = (uint8)px;
+		/* it replaces the table's own, which has some room already */
+		px -= cell->border_width;
+		room[side] = px > 0 ? px : 0;
+	}
+}
+
+/* Hands an image its own box (lo_ApplyImageBox reads it back): its
+ * margins, padding, border and background, and whether CSS floats it. */
 PRIVATE void
 lo_set_image_box(MWContext *context, lo_DocState *state,
 				 StyleStruct *style_struct, SS_Number *width[4],
-				 SS_Number *all, char *color_value, Bool floated,
-				 Bool block)
+				 SS_Number *all, char *style_value, char *color_value,
+				 Bool floated, Bool block)
 {
 	static char *const margin_keys[4] = { TOPMARGIN_STYLE,
 		RIGHTMARGIN_STYLE, BOTTOMMARGIN_STYLE, LEFTMARGIN_STYLE };
 	static char *const padding_keys[4] = { TOPPADDING_STYLE,
 		RIGHTPADDING_STYLE, BOTTOMPADDING_STYLE, LEFTPADDING_STYLE };
-	int32 space[4], bw[4], border;
-	Bool styled = FALSE;
+	int32 val[LO_IMAGE_BOX_VALUES];
+	uint8 style[4], red = 0, green = 0, blue = 0;
+	LO_Color color[4];
 	SS_Number *num;
-	char *value, *how;
-	int side;
+	char *value, how[LO_IMAGE_BOX_VALUES * 12 + 5 * 6 + 1];
+	int side, len = 0;
 
+	if(!state->font_stack || !state->font_stack->text_attr)
+		return;
+	XP_BZERO(val, sizeof(val));
+	lo_inline_box_sides(style_struct, state->font_stack->text_attr,
+						style_value, color_value, style, color);
 	for(side = 0; side < 4; side++)
 	{
 		num = STYLESTRUCT_GetNumber(style_struct, margin_keys[side]);
 		LO_AdjustSSUnits(num, margin_keys[side], context, state);
-		space[side] = lo_clamp_px(num, 1000);
-		STYLESTRUCT_FreeSSNumber(style_struct, num);
-
-		num = STYLESTRUCT_GetNumber(style_struct, padding_keys[side]);
-		LO_AdjustSSUnits(num, padding_keys[side], context, state);
-		space[side] += lo_clamp_px(num, 1000);
+		if(num)
+			val[side] = num->value > 1000 ? 1000
+				: num->value < -1000 ? -1000 : (int32)num->value;
 		STYLESTRUCT_FreeSSNumber(style_struct, num);
 
 		/* a block's go above and below its line */
 		if(block && (side == 0 || side == 2))
-			space[side] = 0;
+			val[side] = 0;
+		val[side] += LO_IMAGE_BOX_BIAS;
 
-		bw[side] = lo_clamp_px(width[side] ? width[side] : all, 255);
+		num = STYLESTRUCT_GetNumber(style_struct, padding_keys[side]);
+		LO_AdjustSSUnits(num, padding_keys[side], context, state);
+		val[4 + side] = lo_clamp_px(num, 1000);
+		STYLESTRUCT_FreeSSNumber(style_struct, num);
+
+		val[8 + side] = lo_clamp_px(width[side] ? width[side] : all, 255);
+		val[12 + side] = style[side];
 		value = STYLESTRUCT_GetString(style_struct, lo_bstyle_keys[side]);
 		if(value)
-			styled = TRUE;
+			val[18] = 1;
 		XP_FREEIF(value);
 	}
-	value = STYLESTRUCT_GetString(style_struct, BORDER_STYLE_STYLE);
-	if(value || (all && all->value <= 0))
-		styled = TRUE;
+	if(style_value || (all && all->value <= 0))
+		val[18] = 1;
+	val[16] = floated ? 1 : 0;
+
+	value = STYLESTRUCT_GetString(style_struct, BG_COLOR_STYLE);
+	if(value && LO_ParseStyleSheetRGB(value, &red, &green, &blue))
+		val[17] = 1;
 	XP_FREEIF(value);
 
-	border = styled ? bw[0] : -1;
-	if(bw[0] != bw[1] || bw[0] != bw[2] || bw[0] != bw[3])
-	{
-		border = 0;
-		for(side = 0; side < 4; side++)
-			space[side] += bw[side];
-	}
-
-	value = STYLESTRUCT_GetString(style_struct, lo_bcolor_keys[0]);
-	how = PR_smprintf("%ld,%ld,%ld,%ld,%ld,%d,%s", (long)space[0],
-					  (long)space[1], (long)space[2], (long)space[3],
-					  (long)border, floated ? 1 : 0,
-					  value ? value : (color_value ? color_value : ""));
-	XP_FREEIF(value);
-	if(how)
-	{
-		STYLESTRUCT_SetString(style_struct, STYLE_IMAGE_BOX, how, 0);
-		XP_FREE(how);
-	}
+	for(side = 0; side < LO_IMAGE_BOX_VALUES; side++)
+		len += sprintf(how + len, "%ld,", (long)val[side]);
+	for(side = 0; side < 4; side++)
+		len += sprintf(how + len, "%02x%02x%02x", color[side].red,
+					   color[side].green, color[side].blue);
+	sprintf(how + len, "%02x%02x%02x", red, green, blue);
+	STYLESTRUCT_SetString(style_struct, STYLE_IMAGE_BOX, how, 0);
 }
 
 /* TRUE for IMG and for INPUT TYPE=IMAGE */
@@ -4648,6 +5006,31 @@ lo_is_image_tag(MWContext *context, PA_Tag *tag)
 	rv = !strcasecomp((char *)buff, "image");
 	PA_FREE(buff);
 	return rv;
+}
+
+/* The edges of BODY's box, for a background of its own */
+PRIVATE void
+lo_note_body_margins(MWContext *context, lo_DocState *state,
+					 StyleStruct *style_struct, SS_Number *left,
+					 SS_Number *right)
+{
+	int32 *margin = state->top_state->body_margin;
+	SS_Number *n;
+
+	n = STYLESTRUCT_GetNumber(style_struct, TOPMARGIN_STYLE);
+	LO_AdjustSSUnits(n, TOPMARGIN_STYLE, context, state);
+	if(n)
+		margin[0] = (int32)n->value;
+	STYLESTRUCT_FreeSSNumber(style_struct, n);
+	n = STYLESTRUCT_GetNumber(style_struct, BOTTOMMARGIN_STYLE);
+	LO_AdjustSSUnits(n, BOTTOMMARGIN_STYLE, context, state);
+	if(n)
+		margin[2] = (int32)n->value;
+	STYLESTRUCT_FreeSSNumber(style_struct, n);
+	if(right)
+		margin[1] = (int32)right->value;
+	if(left)
+		margin[3] = (int32)left->value;
 }
 
 PRIVATE
@@ -4674,7 +5057,15 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	Bool is_image = lo_is_image_tag(context, tag);
 	Bool inline_image;
 	char *ib_halign = NULL;
-	int32 left_margin_offset=0, right_margin_offset=0;
+	int32 mm[LO_MARK_VALUES];	/* the margins, for LO_MARK_PUSH_MARGINS */
+	int32 left_pct, right_pct, width_pct;
+	int32 cell_border[4] = { 0, 0, 0, 0 };
+	int32 css_height_px = 0, css_leading = 0;
+	Bool has_leading = FALSE, pushed_margins = FALSE;
+	Bool is_cell = (tag->type == P_TABLE_DATA || tag->type == P_TABLE_HEADER);
+	Bool row_part = (tag->type == P_TABLE_ROW || tag->type == P_THEAD
+					 || tag->type == P_TBODY || tag->type == P_TFOOT
+					 || tag->type == P_COLGROUP || tag->type == P_COL);
 	Bool is_table_relayout_begin_dummy_tag=FALSE;
 
     if(!style_struct)
@@ -4717,7 +5108,8 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	}
 
 	/* add a linebreak for block elements, but not for floats, which
-	 * leave the line open (lo_LayoutTag has closed any P) */
+	 * leave the line open. HTML's own blocks have closed any P by now;
+	 * an inline element made a block stays inside it. */
 	display_prop = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE);
 	if(!is_table_relayout_begin_dummy_tag
 	   && lo_is_floated_block(style_struct, tag))
@@ -4726,52 +5118,47 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	}
 	else if(display_prop && !strcasecomp(display_prop, BLOCK_STYLE))
 	{
-		if (state->in_paragraph)
-		{
-			lo_CloseParagraph(context, &state, tag, 2);
-		}
-
 		lo_SetLineBreakState(context, state, FALSE,
-							 LO_LINEFEED_BREAK_PARAGRAPH, 1, FALSE);
+							 LO_LINEFEED_BREAK_HARD, 1, FALSE);
 	}
 	else if(display_prop && !strcasecomp(display_prop, LIST_ITEM_STYLE))
 	{
 		/* a block box; lo_place_list_marker adds its bullet once the
 		 * margins are set */
-		if (state->in_paragraph)
-		{
-			lo_CloseParagraph(context, &state, tag, 2);
-		}
-
 		lo_SetLineBreakState(context, state, FALSE,
 							 LO_LINEFEED_BREAK_HARD, 1, FALSE);
 	}
 	XP_FREEIF(display_prop);
 
+	XP_BZERO(mm, sizeof(mm));
 	left_margin = STYLESTRUCT_GetNumber(style_struct, LEFTMARGIN_STYLE);
+	left_pct = lo_percent_of(left_margin);
 	LO_AdjustSSUnits(left_margin, LEFTMARGIN_STYLE, context, state);
 	right_margin = STYLESTRUCT_GetNumber(style_struct, RIGHTMARGIN_STYLE);
+	right_pct = lo_percent_of(right_margin);
 	LO_AdjustSSUnits(right_margin, RIGHTMARGIN_STYLE, context, state);
 
 	
-	/* don't allow negative margins */
-	if(left_margin 
-#ifndef ALLOW_NEG_MARGINS
-		&& left_margin->value > 0
-#endif
-	   )
-		left_margin_offset = (int32)left_margin->value;
-
-	if(right_margin && right_margin->value > 0)
-		right_margin_offset = (int32)right_margin->value;
-
-	/* the body's margins replace the page's built-in ones */
 	if(tag->type == P_BODY)
 	{
+		/* the body's margins replace the page's built-in ones */
 		if(left_margin)
-			left_margin_offset = (int32)left_margin->value - state->win_left;
+			mm[LO_MM_LEFT] = (int32)left_margin->value - state->win_left;
 		if(right_margin)
-			right_margin_offset = (int32)right_margin->value - state->win_right;
+			mm[LO_MM_RIGHT] = (int32)right_margin->value - state->win_right;
+		lo_note_body_margins(context, state, style_struct, left_margin,
+							 right_margin);
+	}
+	else
+	{
+		if(left_pct)
+			mm[LO_MM_LEFT_PCT] = left_pct;
+		else if(left_margin)
+			mm[LO_MM_LEFT] = (int32)left_margin->value;
+		if(right_pct)
+			mm[LO_MM_RIGHT_PCT] = right_pct;
+		else if(right_margin)
+			mm[LO_MM_RIGHT] = (int32)right_margin->value;
 	}
 
 	left_padding   = STYLESTRUCT_GetNumber(style_struct, LEFTPADDING_STYLE);
@@ -4784,7 +5171,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	/* text-indent is inherited: a block without its own takes the
 	 * nearest open element's */
 	if(!text_indent && state->top_state->style_stack
-	   && lo_is_block_box(style_struct, tag))
+	   && !lo_is_list_tag(tag) && lo_is_block_box(style_struct, tag))
 	{
 		StyleStruct *outer;
 		int32 i;
@@ -4801,6 +5188,13 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	LO_AdjustSSUnits(text_indent, TEXTINDENT_STYLE, context, state);
 
 	text_width = STYLESTRUCT_GetNumber(style_struct, WIDTH_STYLE);
+	/* "auto" reads as a number, 0 */
+	if(text_width && lo_style_is_auto(style_struct, WIDTH_STYLE))
+	{
+		STYLESTRUCT_FreeSSNumber(style_struct, text_width);
+		text_width = NULL;
+	}
+	width_pct = lo_percent_of(text_width);
 	LO_AdjustSSUnits(text_width, WIDTH_STYLE, context, state);
 
 	/* process bottom margin and padding in PopTag
@@ -4860,6 +5254,28 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	else
 		lo_clear_inline_box(state, style_struct);
 
+	if(is_cell && !is_table_relayout_begin_dummy_tag)
+	{
+		SS_Number *side_width[4];
+		char bottom[12];
+
+		side_width[0] = bordertopwidth_value;
+		side_width[1] = borderrightwidth_value;
+		side_width[2] = borderbottomwidth_value;
+		side_width[3] = borderleftwidth_value;
+		lo_set_cell_border(state, style_struct, side_width,
+						   borderwidth_value, border_style_value,
+						   border_color_value, cell_border);
+		mm[LO_MM_LEFT] += cell_border[3];
+		mm[LO_MM_RIGHT] += cell_border[1];
+		if(cell_border[2])
+		{
+			sprintf(bottom, "%ld", (long)cell_border[2]);
+			STYLESTRUCT_SetString(style_struct, STYLE_CELL_BOTTOM_BORDER,
+								  bottom, 0);
+		}
+	}
+
 	/* an image lays out and draws its own box, floated or not */
 	inline_image = is_image && (align_value
 								|| !lo_is_block_box(style_struct, tag));
@@ -4872,8 +5288,9 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		side_width[2] = borderbottomwidth_value;
 		side_width[3] = borderleftwidth_value;
 		lo_set_image_box(context, state, style_struct, side_width,
-						 borderwidth_value, border_color_value,
-						 align_value != NULL, !inline_image);
+						 borderwidth_value, border_style_value,
+						 border_color_value, align_value != NULL,
+						 !inline_image);
 		if(inline_image)
 			STYLESTRUCT_SetString(style_struct, STYLE_IS_INLINE, "1", 0);
 	}
@@ -4929,41 +5346,77 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	else if(!inline_box)
 	{
 		/* add the paddings to the margin widths since there will not
-		 * be a table 
+		 * be a table; a TABLE's go inside its cells (lo_BeginTable)
 		 */
-		if(left_padding && left_padding->value > 0)
-			left_margin_offset += (int32)left_padding->value;
+		if(left_padding && left_padding->value > 0 && tag->type != P_TABLE)
+			mm[LO_MM_LEFT] += (int32)left_padding->value;
 
-		if(right_padding && right_padding->value > 0)
-			right_margin_offset += (int32)right_padding->value;
+		if(right_padding && right_padding->value > 0 && tag->type != P_TABLE)
+			mm[LO_MM_RIGHT] += (int32)right_padding->value;
 	}
 
-
-	/* margin: auto on a block with a width: both auto centres it, a
-	 * left auto pushes it right. right_margin 5000 is the min-width
-	 * pass, where the space isn't known.
-	 */
-	if(text_width && text_width->value >= 0 && !align_value
-	   && state->right_margin != 5000
-	   && lo_is_block_box(style_struct, tag)
-	   && lo_style_is_auto(style_struct, LEFTMARGIN_STYLE))
+	/* the width the margins go round, and auto ones share the rest of */
+	if(text_width && text_width->value >= 0 && !align_value)
 	{
-		Bool auto_right = lo_style_is_auto(style_struct, RIGHTMARGIN_STYLE);
-		int32 outer = (int32)text_width->value;
-		int32 free_space;
-
-		if(left_padding && left_padding->value > 0)
-			outer += (int32)left_padding->value;
-		if(right_padding && right_padding->value > 0)
-			outer += (int32)right_padding->value;
+		if(width_pct)
+			mm[LO_MM_WIDTH_PCT] = width_pct;
+		else
+			mm[LO_MM_WIDTH] = (int32)text_width->value;
 		if(use_table_for_box)
-			outer += lo_border_px(borderleftwidth_value, borderwidth_value)
-			       + lo_border_px(borderrightwidth_value, borderwidth_value);
-		free_space = state->right_margin - state->left_margin - outer;
-		if(!auto_right && right_margin && right_margin->value > 0)
-			free_space -= (int32)right_margin->value;
-		if(free_space > 0)
-			left_margin_offset += auto_right ? free_space / 2 : free_space;
+		{
+			if(left_padding && left_padding->value > 0)
+				mm[LO_MM_WIDTH] += (int32)left_padding->value;
+			if(right_padding && right_padding->value > 0)
+				mm[LO_MM_WIDTH] += (int32)right_padding->value;
+			mm[LO_MM_WIDTH] +=
+				lo_border_px(borderleftwidth_value, borderwidth_value)
+				+ lo_border_px(borderrightwidth_value, borderwidth_value);
+		}
+		if(lo_is_block_box(style_struct, tag))
+		{
+			if(lo_style_is_auto(style_struct, LEFTMARGIN_STYLE))
+				mm[LO_MM_FLAGS] |= LO_MM_AUTO_LEFT;
+			if(lo_style_is_auto(style_struct, RIGHTMARGIN_STYLE))
+				mm[LO_MM_FLAGS] |= LO_MM_AUTO_RIGHT;
+		}
+	}
+	if(align_value)
+		mm[LO_MM_FLAGS] |= LO_MM_FLOAT;
+	if(is_cell)
+		mm[LO_MM_FLAGS] |= LO_MM_CELL;
+
+	/* the space above: only at the start of a line. A float's is part of
+	 * the room it takes up (lo_EndTable). */
+	if(state->at_begin_line && !inline_box && !ib_box && !inline_image
+	   && !(align_value && use_table_for_box)
+	   && !is_table_relayout_begin_dummy_tag)
+	{
+		SS_Number *top_margin = STYLESTRUCT_GetNumber(style_struct,
+													  TOPMARGIN_STYLE);
+
+		LO_AdjustSSUnits(top_margin, TOPMARGIN_STYLE, context, state);
+		if(top_margin)
+			lo_AddStyleMark(context, state, LO_MARK_TOP_MARGIN,
+							FEUNITS_Y((int32)top_margin->value, context),
+							tag->type == P_BODY);
+		STYLESTRUCT_FreeSSNumber(style_struct, top_margin);
+	}
+
+	if(!is_table_relayout_begin_dummy_tag && !row_part)
+	{
+		char *clear = STYLESTRUCT_GetString(style_struct, CLEAR_STYLE);
+
+		if(clear)
+		{
+			int32 side = !strcasecomp(clear, "left") ? LO_CLEAR_TO_LEFT
+				: !strcasecomp(clear, "right") ? LO_CLEAR_TO_RIGHT
+				: !strcasecomp(clear, "both") ? LO_CLEAR_TO_BOTH
+				: LO_CLEAR_NONE;
+
+			if(side != LO_CLEAR_NONE)
+				lo_AddStyleMark(context, state, LO_MARK_CLEAR, side, 0);
+			XP_FREE(clear);
+		}
 	}
 
 	if(inline_box)
@@ -4975,49 +5428,40 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 							borderleftwidth_value, border_style_value,
 							border_color_value);
 	}
-	else if(!ib_box
-			&& (left_margin_offset || right_margin_offset
-				|| (text_width && !use_table_for_box)))
+	/* an image or form control is inline: its width sizes it
+	 * (layimage.c, layform.c), and new margins would send the line back
+	 * to the left edge. A float's table takes its width, so it doesn't
+	 * narrow the line here. The dummy tag that starts a table's relayout
+	 * already has margins. */
+	else if(!ib_box && !row_part
+			&& (mm[LO_MM_LEFT] || mm[LO_MM_LEFT_PCT] || mm[LO_MM_RIGHT]
+				|| mm[LO_MM_RIGHT_PCT] || mm[LO_MM_WIDTH]
+				|| mm[LO_MM_WIDTH_PCT])
+			&& !is_table_relayout_begin_dummy_tag
+			&& !is_image
+			&& tag->type != P_INPUT && tag->type != P_SELECT
+			&& tag->type != P_TEXTAREA && tag->type != P_BUTTON)
 	{
-		/* only set the list to be pop'd for styles outside
-		 * a table created by this tag
-		 *
-		 * TRICKY!: don't set margins for the dummy tag that started
-		 * a table, since a table already has established margins
-		 */
-		/* an image or form control is inline: its width sizes it
-		 * (layimage.c, layform.c), and new margins would send the line
-		 * back to the left edge, and make a percentage width one of
-		 * itself. A float's table takes its width, so it doesn't
-		 * narrow the line here.
-		 */
-		if(!is_table_relayout_begin_dummy_tag
-		   && !is_image
-		   && tag->type != P_INPUT && tag->type != P_SELECT
-		   && tag->type != P_TEXTAREA && tag->type != P_BUTTON)
-		{
-			int32 line_x = state->x;
-
-			STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_MARGINS, "1", 0);
-			lo_SetNewMarginsForStyle(state, 
-									 tag, 
-									 style_struct, 
-									 (text_width && !align_value)
-									 ? (int32)text_width->value : 0,
-									 left_margin_offset, 
-									 right_margin_offset);
-			if(align_value && !state->at_begin_line)
-				state->x = line_x;
-		}
+		STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_MARGINS, "1", 0);
+		pushed_margins = TRUE;
+		lo_AddMarginsMark(context, state, mm);
 	}
 
 		/* handle text alignment here too, even though it's not really a font */
 	align_property = (inline_box || inline_image) ? NULL
 					 : STYLESTRUCT_GetString(style_struct, TEXT_ALIGN_STYLE);
-	/* an inline-block's or float's text-align is its cell's, not the
-	 * line's */
-	if (ib_box || (align_value && use_table_for_box
-				   && !is_table_relayout_begin_dummy_tag))
+	/* a block image is alone on its line: auto margins align it */
+	if(is_image && !inline_image)
+	{
+		XP_FREEIF(align_property);
+		align_property = NULL;
+		if(lo_style_is_auto(style_struct, LEFTMARGIN_STYLE))
+			align_property = XP_STRDUP(
+				lo_style_is_auto(style_struct, RIGHTMARGIN_STYLE)
+				? "center" : "right");
+	}
+	/* a box's text-align is its cell's, not the line's */
+	if (use_table_for_box && !is_table_relayout_begin_dummy_tag)
 	{
 		ib_halign = align_property;
 		align_property = NULL;
@@ -5033,12 +5477,30 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			else if (tag->type == P_CENTER)
 				ib_halign = XP_STRDUP("center");
 		}
+		if (!ib_halign && state->align_stack)
+		{
+			switch (state->align_stack->alignment)
+			{
+				case LO_ALIGN_RIGHT:
+					ib_halign = XP_STRDUP("right");
+					break;
+				case LO_ALIGN_CENTER:
+					ib_halign = XP_STRDUP("center");
+					break;
+				case LO_ALIGN_JUSTIFY:
+					ib_halign = XP_STRDUP("justify");
+					break;
+				default:
+					break;
+			}
+		}
 	}
 	if (align_property)
 	{
 	  	intn alignment = lo_EvalDivisionAlignParam(align_property);
 
-		lo_PushAlignment(state, tag->type, alignment);
+		lo_AddStyleMark(context, state, LO_MARK_PUSH_ALIGN, tag->type,
+						alignment);
 		STYLESTRUCT_SetString(style_struct, 
 							  STYLE_NEED_TO_POP_ALIGNMENT,
 							  "1",
@@ -5053,10 +5515,8 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	 */
 	if(state->at_begin_line)
 	{
-        int32 move_size;
 		SS_Number *ss_num=NULL;
 		char *line_height_char_prop;
-		SS_Number *top_margin;
 
 		line_height_char_prop = STYLESTRUCT_GetString(style_struct, LINE_HEIGHT_STYLE);
 
@@ -5091,65 +5551,34 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			 * element (lo_UpdateStateWhileFlushingLine); it may be
 			 * negative, and then lines overlap, as CSS allows
 			 */
-			lo_PushLineHeight(state, (int32)ss_num->value,
-				(int32)ss_num->value - cur_line_height);
-			STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_LINE_HEIGHT, "1", 0);
+			has_leading = TRUE;
+			css_height_px = (int32)ss_num->value;
+			css_leading = css_height_px - cur_line_height;
 
 			STYLESTRUCT_FreeSSNumber(style_struct, ss_num);
 		}
 
-		top_margin = (inline_box || ib_box || inline_image) ? NULL
-					 : STYLESTRUCT_GetNumber(style_struct, TOPMARGIN_STYLE);
-		LO_AdjustSSUnits(top_margin, TOPMARGIN_STYLE, context, state);
-
-		/* don't apply y offset if we are in the table
-		 * relayout step
-		 */
-		if(!is_table_relayout_begin_dummy_tag
-			&& top_margin 
-#ifndef ALLOW_NEG_MARGINS
-			&& top_margin->value > -1
-#endif
-			)
+		/* a box's goes inside its cell */
+		if(has_leading && !use_table_for_box)
 		{
-			int32 prev_line_dist = lo_calc_distance_to_bottom_of_prev_line(state);
-			int32 top_px = FEUNITS_Y((int32)top_margin->value, context);
-
-			/* collapse with the gap already below the previous line
-			 * (its bottom margin): the larger positive margin wins; a
-			 * negative one is added to it
-			 */
-			if(tag->type == P_BODY && !state->end_last_line)
-				move_size = top_px - state->win_top;
-			else if(top_px >= 0)
-				move_size = top_px > prev_line_dist ? top_px - prev_line_dist : 0;
-			else
-				move_size = top_px;
-
-#ifndef ALLOW_NEG_MARGINS
-			if(move_size > 0)
-#endif
-				state->y += move_size;
+			lo_AddStyleMark(context, state, LO_MARK_PUSH_LEADING,
+							css_height_px, css_leading);
+			STYLESTRUCT_SetString(style_struct,
+								  STYLE_NEED_TO_POP_LINE_HEIGHT, "1", 0);
 		}
 
-		STYLESTRUCT_FreeSSNumber(style_struct, top_margin);
-
-#ifdef ALLOW_NEG_MARGINS
-			if(state->y < 0)
-				state->y = 0;
-#endif
-
 		/* now add top padding if there is any and we arn't using table padding */
-		if(!use_table_for_box && !inline_box && !inline_image)
+		if(!use_table_for_box && !inline_box && !inline_image && !row_part
+		   && tag->type != P_TABLE)
 		{
 			SS_Number *top_padding    = STYLESTRUCT_GetNumber(style_struct, TOPPADDING_STYLE);
 			LO_AdjustSSUnits(top_padding, TOPPADDING_STYLE, context, state);
 	
-			if(top_padding && top_padding->value > 0)
-			{
-				move_size = (int32)top_padding->value;
-        		state->y += FEUNITS_Y(move_size, context);
-			}
+			if((top_padding && top_padding->value > 0) || cell_border[0])
+				lo_AddStyleMark(context, state, LO_MARK_ADD_Y,
+								FEUNITS_Y((int32)lo_clamp_px(top_padding, 10000),
+										  context) + cell_border[0],
+								0);
 
 			STYLESTRUCT_FreeSSNumber(style_struct, top_padding);
 		}
@@ -5164,8 +5593,10 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		&& !is_table_relayout_begin_dummy_tag)
 	{
 		/* begin a table */
-		lo_DocState *prev_state;
+		lo_DocState *prev_state, *outer_state = state;
 		LO_TextAttr tmp_attr, *attr;
+		int32 frame_w = 0, frame_h = 0;
+		Bool css_fill = FALSE;
 
 		SS_Number *top_padding, *bottom_padding;
 
@@ -5188,7 +5619,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
         char *bottompad_attr=NULL;
         char *leftpad_attr=NULL;
         char *rightpad_attr=NULL;
-        char *cellspace_attr=NULL;
+        char *cellspace_attr="0";
         char *cols_attr=NULL;
 
 		/* begin table row attributes */
@@ -5220,7 +5651,6 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		 * pass, where the width isn't known.
 		 */
 		{
-			int32 frame_w = 0, frame_h = 0;
 			SS_Number *css_height;
 
 			if(left_padding && left_padding->value > 0)
@@ -5230,27 +5660,16 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			frame_w += lo_border_px(borderleftwidth_value, borderwidth_value)
 			         + lo_border_px(borderrightwidth_value, borderwidth_value);
 
-			if(text_width && text_width->value >= 0)
+			/* with no width it fills the space between the margins, as
+			 * lo_SetTableDimensions finds it then: a cell's first pass,
+			 * before the cell has a width, only measures its contents */
+			if(width_pct)
+				;
+			else if(text_width && text_width->value >= 0)
 				width_attr = PR_smprintf("%ld",
 					(int32)text_width->value + frame_w);
-			else if(!align_value && !ib_box && state->right_margin != 5000)
-			{
-				int32 avail = state->right_margin - state->left_margin;
-				int32 full = state->win_width - state->win_left
-							 - state->win_right;
-
-				/* a cell's first pass, when the cell has no width yet
-				 * (allow_percent_width FALSE), measures its contents: a
-				 * pixel width here would force the cell, and an
-				 * inline-block, open to the whole line. A percentage is
-				 * ignored in that pass, so the box shrinks to fit, and
-				 * the relayout at the cell's real width resolves it */
-				if(!state->allow_percent_width && full > 0)
-					width_attr = PR_smprintf("%ld%%",
-						avail >= full ? 100L : (long)(avail * 100 / full));
-				else
-					width_attr = PR_smprintf("%ld", avail);
-			}
+			else
+				css_fill = (!align_value && !ib_box);
 
 			css_height = STYLESTRUCT_GetNumber(style_struct, HEIGHT_STYLE);
 			LO_AdjustSSUnits(css_height, HEIGHT_STYLE, context, state);
@@ -5310,6 +5729,16 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			border_left_attr = PR_smprintf("%ld", (int32)borderleftwidth_value->value);
 		if(borderrightwidth_value)
 			border_right_attr = PR_smprintf("%ld", (int32)borderrightwidth_value->value);
+		/* no border at all: none is drawn or given room (it would zero
+		 * every side, so not if there is one) */
+		if(!lo_border_px(bordertopwidth_value, borderwidth_value)
+		   && !lo_border_px(borderrightwidth_value, borderwidth_value)
+		   && !lo_border_px(borderbottomwidth_value, borderwidth_value)
+		   && !lo_border_px(borderleftwidth_value, borderwidth_value))
+		{
+			XP_FREEIF(border_attr);
+			border_attr = XP_STRDUP("0");
+		}
 
         		
     	bgcolor_attr = STYLESTRUCT_GetString(style_struct, BG_COLOR_STYLE);
@@ -5354,6 +5783,23 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 
 	    if(state->current_table && state->current_table->table_ele)
 			lo_set_side_borders(style_struct, state->current_table->table_ele);
+
+		if(state->current_table)
+		{
+			lo_TableRec *box = state->current_table;
+
+			box->css_box = TRUE;
+			box->css_fill = css_fill;
+			box->css_width_pct = width_pct;
+			box->css_frame = frame_w;
+			box->css_margins = pushed_margins;
+			if(css_fill)
+				box->table_width_fixed = (state->allow_percent_width
+										  && state->right_margin < 4000);
+			if(css_fill || width_pct)
+				lo_SetTableDimensions(state, box, state->allow_percent_width,
+									  state->allow_percent_height);
+		}
 
 		if((ib_box || align_value) && state->current_table)
 		{
@@ -5442,6 +5888,41 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
         if(tag->type == P_PARAGRAPH)
             state->in_paragraph = TRUE;
 
+		/* the lines inside have the block's line height, or the one it
+		 * inherits */
+		if(has_leading)
+			lo_AddStyleMark(context, state, LO_MARK_PUSH_LEADING,
+							css_height_px, css_leading);
+		else if(outer_state->line_height_stack)
+			lo_AddStyleMark(context, state, LO_MARK_PUSH_LEADING,
+							outer_state->line_height_stack->height,
+							outer_state->line_height_stack->leading);
+
+		/* the list goes on inside; an item's marker hangs outside its box,
+		 * unless it's floated */
+		if(tag->type == P_LIST_ITEM || lo_is_list_tag(tag))
+		{
+			lo_ListStack *list = outer_state->list_stack;
+			LO_DivStruct *div = lo_new_style_mark(context, state,
+												  LO_MARK_LIST);
+
+			if(div)
+			{
+				div->val[0] = list->type;
+				div->val[1] = list->level;
+				div->val[2] = list->value;
+				div->val[3] = list->bullet_type;
+				div->val[4] = list->compact;
+				if(tag->type == P_LIST_ITEM && !align_value)
+					div->val[5] = 1
+						+ lo_border_px(borderleftwidth_value,
+									   borderwidth_value)
+						+ ((left_padding && left_padding->value > 0)
+						   ? (int32)left_padding->value : 0);
+				lo_DoStyleMark(context, state, div, FALSE);
+			}
+		}
+
 		/* the font copied already has this tag's font properties: they
 		 * went on the outer state's font stack first. Applying them again
 		 * would compound a relative font-size. */
@@ -5449,8 +5930,10 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	}
 
 	/* add text indent to the current X position */
-	if(text_indent && !inline_box)
-		state->x += (int32)text_indent->value;
+	if(text_indent && !inline_box && !inline_image && !row_part
+	   && ((int32)text_indent->value || state->x != state->left_margin))
+		lo_AddStyleMark(context, state, LO_MARK_SHIFT_X,
+						(int32)text_indent->value, 1);
 
 	XP_FREEIF(align_value);
 	XP_FREEIF(ib_halign);
@@ -5471,6 +5954,17 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	STYLESTRUCT_FreeSSNumber(style_struct, borderbottomwidth_value);
 	STYLESTRUCT_FreeSSNumber(style_struct, borderrightwidth_value);
 	STYLESTRUCT_FreeSSNumber(style_struct, borderleftwidth_value);
+}
+
+/* white-space: whether lines may break in the element */
+PRIVATE void
+lo_set_style_wrap(lo_DocState *state, StyleStruct *style_struct, Bool wrap)
+{
+	if((state->breakable != FALSE) == (wrap != FALSE))
+		return;
+	STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_RESET_WRAP,
+						  state->breakable ? "1" : "0", 0);
+	state->breakable = wrap;
 }
 
 PRIVATE
@@ -5494,6 +5988,7 @@ lo_SetStyleSheetRandomProperties(MWContext *context,
 		}
 		else if(!strcasecomp(property, "NORMAL"))
 		{
+			lo_set_style_wrap(state, style_struct, TRUE);
 			if(state->preformatted == PRE_TEXT_YES)
 			{
 				state->preformatted = PRE_TEXT_NO;
@@ -5506,40 +6001,15 @@ lo_SetStyleSheetRandomProperties(MWContext *context,
 		}
 		else if(!strcasecomp(property, "NOWRAP"))
 		{
-			/* not currently supported */
+			if(state->preformatted == PRE_TEXT_YES)
+			{
+				state->preformatted = PRE_TEXT_NO;
+				FE_EndPreSection(context);
+				STYLESTRUCT_SetString(style_struct,
+									  STYLE_NEED_TO_RESET_PRE, "1", 0);
+			}
+			lo_set_style_wrap(state, style_struct, FALSE);
 		}
-		XP_FREE(property);
-	}
-
-	property = STYLESTRUCT_GetString(style_struct, CLEAR_STYLE);
-	if (property)
-	{
-		if (!strcasecomp(property, "left"))
-		{
-			lo_HardLineBreak(context, state, FALSE);
-			lo_FindLineMargins(context, state, TRUE);
-			lo_ClearToLeftMargin(context, state);
-		}
-		else if (!strcasecomp(property, "right"))
-		{
-			lo_HardLineBreak(context, state, FALSE);
-			lo_FindLineMargins(context, state, TRUE);
-			lo_ClearToRightMargin(context, state);
-		}
-		else if (!strcasecomp(property, "both"))
-		{
-			lo_HardLineBreak(context, state, FALSE);
-			lo_FindLineMargins(context, state, TRUE);
-			lo_ClearToBothMargins(context, state);
-		}
-		/* note that "none" means to not clear or BR at all */
-
-		/*
-		 * Reset the margins properly in case
-		 * we are inside a list.
-		 */
-		lo_FindLineMargins(context, state, TRUE);
-		state->x = state->left_margin;
 		XP_FREE(property);
 	}
 }
@@ -5716,15 +6186,21 @@ lo_IsEmptyTag(TagType type)
 
 }
 
+static Bool
+lo_is_desc_item(TagType type)
+{
+	return (type == P_DESC_TITLE || type == P_DESC_TEXT || type == P_NSDT);
+}
+
 /* An empty tag for the style stack: popped straight after it's laid
  * out, its style set before. LI, DT and DD are containers there (until
- * LO_ImplicitPop closes them), but still take their style before they're
- * laid out, for the marker and the item's margins.
+ * LO_ImplicitPop closes them), but an LI still takes its style before
+ * it's laid out, for the marker.
  */
 static Bool
 lo_style_empty(TagType type)
 {
-	if(type == P_LIST_ITEM || type == P_DESC_TITLE || type == P_DESC_TEXT || type == P_NSDT)
+	if(type == P_LIST_ITEM || lo_is_desc_item(type))
 		return FALSE;
 	return lo_IsEmptyTag(type);
 }
@@ -5742,7 +6218,11 @@ static void lo_ProcessFontTag( lo_DocState *state, PA_Tag *tag, int32 fontSpecif
 		old_attr = state->font_stack->text_attr;
 		lo_CopyTextAttr(old_attr, &tmp_attr);
 		tmp_attr.fontmask |= fontSpecifier;
-		tmp_attr.attrmask |= attrSpecifier;
+		if (attrSpecifier == LO_ATTR_STRIKEOUT
+			|| attrSpecifier == LO_ATTR_UNDERLINE)
+			lo_add_line(&tmp_attr, attrSpecifier);
+		else
+			tmp_attr.attrmask |= attrSpecifier;
 		attr = lo_FetchTextAttr(state, &tmp_attr);
 
 		lo_PushFont(state, tag->type, attr);
@@ -6367,6 +6847,105 @@ lo_open_inline_box(lo_DocState *state, PA_Tag *tag)
 	return TRUE;
 }
 
+/* TRUE for a list that needs a box: a background, a border or a float.
+ * Its style opens the box before the tag sets up the list, so the indent
+ * and the bullets are inside. */
+PRIVATE Bool
+lo_list_needs_box(MWContext *context, lo_DocState *state,
+				  StyleStruct *style_struct, PA_Tag *tag, Bool *floated)
+{
+	static char *keys[4] = { BORDERTOPWIDTH_STYLE, BORDERRIGHTWIDTH_STYLE,
+							 BORDERBOTTOMWIDTH_STYLE, BORDERLEFTWIDTH_STYLE };
+	SS_Number *width[4], **pwidth[4], *all;
+	char *value;
+	Bool rv;
+	int side;
+
+	*floated = FALSE;
+	if(!lo_is_list_tag(tag) || state->hide_content)
+		return FALSE;
+	value = STYLESTRUCT_GetString(style_struct, HORIZONTAL_ALIGN_STYLE);
+	*floated = value && strcasecomp(value, "none");
+	XP_FREEIF(value);
+	if(!lo_is_block_box(style_struct, tag) && !*floated)
+		return FALSE;
+	value = STYLESTRUCT_GetString(style_struct, DISPLAY_STYLE);
+	rv = value && !strcasecomp(value, NONE_STYLE);
+	XP_FREEIF(value);
+	if(rv)
+	{
+		*floated = FALSE;
+		return FALSE;
+	}
+	if(*floated || lo_style_has_bg_color(style_struct))
+		return TRUE;
+	value = STYLESTRUCT_GetString(style_struct, BG_IMAGE_STYLE);
+	rv = value && strcasecomp(value, "none");
+	XP_FREEIF(value);
+	if(rv)
+		return TRUE;
+
+	all = lo_get_border_width(context, state, style_struct,
+							  BORDERWIDTH_STYLE);
+	for(side = 0; side < 4; side++)
+	{
+		width[side] = lo_get_border_width(context, state, style_struct,
+										  keys[side]);
+		pwidth[side] = &width[side];
+	}
+	lo_resolve_side_widths(context, state, style_struct, pwidth, all);
+	for(side = 0; side < 4; side++)
+	{
+		if(lo_border_px(width[side], all))
+			rv = TRUE;
+		STYLESTRUCT_FreeSSNumber(style_struct, width[side]);
+	}
+	STYLESTRUCT_FreeSSNumber(style_struct, all);
+	return rv;
+}
+
+/* A list's or list item's style, set before its tag is laid out: the
+ * lines before it end first, so that its top margin and box start on a
+ * line of their own. */
+PRIVATE void
+lo_open_list_style(MWContext *context, lo_DocState **state,
+				   StyleStruct *style_struct, PA_Tag *tag, Bool floated,
+				   lo_DocState **outer)
+{
+	Bool item = (tag->type == P_LIST_ITEM);
+	char *margin;
+
+	(*state)->top_state->in_head = FALSE;
+	(*state)->top_state->in_body = TRUE;
+	if((*state)->in_paragraph)
+		lo_CloseParagraph(context, state, tag, 2);
+	if(!floated)
+	{
+		intn lines = 1;
+
+		if(item && !(*state)->at_begin_line)
+			(*state)->linefeed_state = 0;
+		if(!item && (*state)->list_stack->level == 0)
+		{
+			margin = STYLESTRUCT_GetString(style_struct, TOPMARGIN_STYLE);
+			if(!margin)
+				lines = 2;
+			XP_FREEIF(margin);
+		}
+		lo_SetLineBreakState(context, *state, FALSE,
+							 item ? LO_LINEFEED_BREAK_HARD
+								  : LO_LINEFEED_BREAK_PARAGRAPH,
+							 lines, FALSE);
+	}
+	if(!item)
+		STYLESTRUCT_SetString(style_struct, STYLE_LIST_BOX,
+							  floated ? "2" : "1", 0);
+	*outer = *state;
+	lo_SetStyleSheetProperties(context, style_struct, tag);
+	/* the style may have opened a box */
+	*state = lo_TopSubState((*state)->top_state);
+}
+
 /* A block tag made inline keeps only its font: headings are bold and
  * sized, ADDRESS is italic. */
 PRIVATE void
@@ -6536,6 +7115,45 @@ lo_frame_link(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	XP_FREEIF(height);
 }
 
+/* HTML comes before the style sheet, and nothing is put on the style stack
+ * until there is one, so HTML waits here for the first tag of the body
+ * that is. Its fonts and colour apply from there. */
+static void
+lo_push_html_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
+{
+	lo_TopState *top_state = state->top_state;
+	PA_Tag *html = top_state->html_tag;
+	StyleAndTagStack *stack = top_state->style_stack;
+
+	if(html == NULL || stack == NULL || state->in_relayout)
+		return;
+	switch(tag->type)
+	{
+		case P_TEXT:
+		case P_UNKNOWN:
+		case P_HEAD:
+		case P_TITLE:
+		case P_BASE:
+		case P_META:
+		case P_LINK:
+		case P_STYLE:
+		case P_SCRIPT:
+			return;
+		default:
+			break;
+	}
+	if(!STYLESTACK_IsSaveOn(stack)
+	   && !(html->data && XP_STRCASESTR((char *)html->data, PARAM_STYLE)))
+		return;
+	top_state->html_tag = NULL;
+	if(STYLESTACK_GetTagByIndex(stack, 0) == NULL
+	   && LO_PushTagOnStyleStack(context, state, html) == PUSH_TAG_SUCCESS)
+		lo_SetStyleSheetFontProperties(context, state,
+									   STYLESTACK_GetStyleByIndex(stack, 0),
+									   html, FALSE);
+	PA_FreeTag(html);
+}
+
 void
 lo_LayoutTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
@@ -6549,6 +7167,9 @@ lo_LayoutTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	Bool inline_box = FALSE;
 	Bool floated = FALSE;
 	Bool end_margin = FALSE;
+	Bool list_float = FALSE;
+	int list_box = 0;		/* 1, or 2 for a float */
+	lo_DocState *list_outer;
 	INTL_CharSetInfo c = LO_GetDocumentCharacterSetInfo(context);
 
 	XP_ASSERT(state);
@@ -6597,10 +7218,17 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 	 * Since we need to get the id and class out of
 	 * the tag->data call an LO function first 
 	 */
-	if(!tag->is_end)
+	if(tag->type == P_HTML)
+	{
+		if(!tag->is_end && !state->top_state->html_tag
+		   && !state->top_state->in_body)
+			state->top_state->html_tag = PA_CloneMDLTag(tag);
+	}
+	else if(!tag->is_end)
 	{
 		PushTagStatus push_status;
-		
+
+		lo_push_html_tag(context, state, tag);
  		push_status = LO_PushTagOnStyleStack(context, state, tag);
 
 		if(push_status == PUSH_TAG_SUCCESS) {
@@ -6635,7 +7263,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
          * we have already pop'd empty tags.
          */
 		if((tag->type != P_UNKNOWN || state->in_relayout)
-            && !lo_style_empty(tag->type))
+            && !lo_style_empty(tag->type) && tag->type != P_HTML)
 		{
 			inline_box = lo_open_inline_box(state, tag);
 
@@ -6645,7 +7273,19 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			   && (tag->type == P_PARAGRAPH || tag->type == P_NUM_LIST
 				   || tag->type == P_UNUM_LIST || tag->type == P_MENU
 				   || tag->type == P_DIRECTORY || tag->type == P_DESC_LIST))
+			{
+				char *flag = NULL;
+
 				end_margin = lo_top_style_has(state, BOTTOMMARGIN_STYLE);
+				if(tag->type != P_PARAGRAPH)
+					flag = STYLESTRUCT_GetString(STYLESTACK_GetStyleByIndex(
+							state->top_state->style_stack, 0), STYLE_LIST_BOX);
+				if(flag)
+				{
+					list_box = (*flag == '2') ? 2 : 1;
+					XP_FREE(flag);
+				}
+			}
 
 			/* pop the previous style tag, since this is an end tag */
 			LO_PopStyleTag(context, &state, tag);
@@ -6670,7 +7310,29 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 
 	LO_LockLayout();
 
-	if(!tag->is_end && lo_IsEmptyTag(tag->type))
+	list_outer = state;
+	if(!tag->is_end && style_struct && !inline_box
+	   && tag->type == P_LIST_ITEM && !state->hide_content
+	   && STYLESTRUCT_Count(style_struct) != 0)
+	{
+		char *side = STYLESTRUCT_GetString(style_struct,
+										   HORIZONTAL_ALIGN_STYLE);
+
+		list_float = side && strcasecomp(side, "none");
+		XP_FREEIF(side);
+		lo_open_list_style(context, &state, style_struct, tag, list_float,
+						   &list_outer);
+	}
+	else if(!tag->is_end && style_struct
+			&& lo_list_needs_box(context, state, style_struct, tag,
+								 &list_float))
+	{
+		lo_open_list_style(context, &state, style_struct, tag, list_float,
+						   &list_outer);
+		style_struct = NULL;
+	}
+	else if(!tag->is_end && lo_IsEmptyTag(tag->type)
+			&& !lo_is_desc_item(tag->type))
 	{
 		lo_SetStyleSheetProperties(context, style_struct, tag);
 	}
@@ -6680,6 +7342,15 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 	/* a block tag made display:inline lays out like SPAN */
 	if(inline_box)
 		lo_inline_block_font(state, tag);
+	/* the list itself ended with its box */
+	else if(tag->is_end && list_box)
+	{
+		if(list_box == 1)
+			lo_SetLineBreakState(context, state, FALSE,
+								 LO_LINEFEED_BREAK_PARAGRAPH,
+								 (state->list_stack->level == 0
+								  && !end_margin) ? 2 : 1, FALSE);
+	}
 	else
 	switch(tag->type)
 	  {
@@ -7139,6 +7810,11 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 					lo_PlaceListMarker(context, state, FALSE);
 				}
 				state->list_stack->bullet_type = list_type;
+				/* numbering goes on after an item's box */
+				if (state != list_outer && list_outer->sub_state != NULL)
+				{
+					list_outer->list_stack->value = state->list_stack->value;
+				}
 			}
 			break;
 
@@ -9272,8 +9948,18 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 					}
 				}
 
-				if (is_multicol == FALSE)
+				if (is_multicol == FALSE &&
+					alignment != ((state->align_stack != NULL)
+						? state->align_stack->alignment
+						: LO_ALIGN_LEFT))
 				{
+					lo_AddStyleMark(context, state,
+						LO_MARK_PUSH_ALIGN, tag->type,
+						alignment);
+				}
+				else if (is_multicol == FALSE)
+				{
+					/* no change, so a reflow needn't know */
 					lo_PushAlignment(state, tag->type, alignment);
 				}
 				else
@@ -9291,7 +9977,17 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				Bool is_multicol;
 
 				is_multicol = FALSE;
-				aptr = lo_PopAlignment(state);
+				aptr = NULL;
+				if (state->align_stack != NULL &&
+					state->align_stack->marked)
+				{
+					lo_AddStyleMark(context, state,
+						LO_MARK_POP_ALIGN, 0, 0);
+				}
+				else
+				{
+					aptr = lo_PopAlignment(state);
+				}
 				if (aptr != NULL)
 				{
 					if (aptr->type == P_MULTICOLUMN)
@@ -9512,7 +10208,7 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 
 	if(!tag->is_end)
 	{
-		if(!lo_IsEmptyTag(tag->type))
+		if(!lo_IsEmptyTag(tag->type) || lo_is_desc_item(tag->type))
 		{
 			lo_SetStyleSheetProperties(context, style_struct, tag);
 		}
@@ -9527,7 +10223,16 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 			/* the tag is not a container so pop it off of
 		 	 * the style stack
 		 	 */
-			LO_PopStyleTag(context, &state, tag);
+			if(top_state && top_state->style_stack
+			   && top_state->layout_blocking_element
+			   && top_state->layout_blocking_element->type == LO_IMAGE)
+			{
+				/* the image is placed once its size is known, and its
+				 * style has to last till then (lo_SetImageInfo) */
+				top_state->blocked_image_tag = tag->type;
+			}
+			else
+				LO_PopStyleTag(context, &state, tag);
 			style_struct = NULL;
 		}
 	}

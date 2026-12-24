@@ -28,9 +28,16 @@
 #define STYLE_NEED_TO_POP_TABLE 		"POP_TABLE"
 #define STYLE_NEED_TO_POP_LIST 			"POP_LIST"
 #define STYLE_INLINE_BOX			"INLINE_BOX"
+#define STYLE_LIST_BOX				"LIST_BOX"	/* "2" if it's a float */
 #define STYLE_IS_INLINE				"IS_INLINE"
 #define STYLE_END_INLINE_BOX		"END_INLINE_BOX"
 #define STYLE_IMAGE_BOX			"IMAGE_BOX"
+/* its numbers: margins (plus the bias, as they may be negative), padding,
+ * border widths, border styles, floated, filled, has a CSS border */
+#define LO_IMAGE_BOX_VALUES		19
+#define LO_IMAGE_BOX_BIAS		2000
+/* a table cell's CSS bottom border width */
+#define STYLE_CELL_BOTTOM_BORDER	"CELL_BOTTOM_BORDER"
 #define STYLE_NEED_TO_POP_MARGINS		"POP_MARGINS"
 #define STYLE_NEED_TO_POP_FONT 			"POP_FONT"
 #define STYLE_NEED_TO_POP_PRE 			"POP_PRE"
@@ -41,6 +48,7 @@
 #define STYLE_NEED_TO_POP_CONTENT_HIDING 	"POP_HIDE_CONTENT"
 
 #define STYLE_NEED_TO_RESET_PRE "RESET_PRE"
+#define STYLE_NEED_TO_RESET_WRAP "RESET_WRAP"	/* "1" if it was on */
 
 #define FONTSIZE_STYLE			"fontSize"
 #define FONTFACE_STYLE			"fontFamily"

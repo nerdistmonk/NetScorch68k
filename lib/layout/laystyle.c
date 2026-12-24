@@ -791,6 +791,13 @@ LO_ImplicitPop(MWContext *context, lo_DocState **state, PA_Tag *tag)
 	if(tag->is_end && tag->type != P_UNKNOWN && !(*state)->in_relayout)
 	{
 		char *name;
+		TagStruct *top = (*state)->top_state && (*state)->top_state->style_stack
+			? STYLESTACK_GetTagByIndex((*state)->top_state->style_stack, 0) : NULL;
+
+		/* the end of the box laytags.c makes for :first-letter */
+		if(tag->type == P_SPAN && top && top->name
+		   && !XP_STRCMP(top->name, "::first-letter"))
+			return FALSE;
 
 		if(lo_tag_own_name(tag, &name))
 		{
@@ -1040,6 +1047,9 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	SS_Number *pop_table;
 	XP_Bool is_inline = FALSE;
 	XP_Bool is_float;
+	XP_Bool row_part = (tag_type == P_TABLE_ROW || tag_type == P_THEAD
+						|| tag_type == P_TBODY || tag_type == P_TFOOT
+						|| tag_type == P_COLGROUP || tag_type == P_COL);
 
 	if(!(*state) || !context || !(*state)->top_state->style_stack || index < 0)
 		return;
@@ -1116,6 +1126,13 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 		XP_FREE(property);
 	}
 
+	if((property = STYLESTRUCT_GetString(top_style,
+										 STYLE_NEED_TO_RESET_WRAP)) != NULL)
+	{
+		(*state)->breakable = (*property == '1');
+		XP_FREE(property);
+	}
+
 	/* pop any necessary stacks */
 	if((pop_table = STYLESTRUCT_GetNumber(top_style, STYLE_NEED_TO_POP_TABLE)) != NULL)
 	{
@@ -1148,66 +1165,62 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
     	bottom_padding = is_inline ? NULL
 						 : STYLESTRUCT_GetNumber(top_style, BOTTOMPADDING_STYLE);
 		LO_AdjustSSUnits(bottom_padding, BOTTOMPADDING_STYLE, context, *state);
-    	if(bottom_padding && bottom_padding->value > 0)
-    	{
-        	int32 move_size = FEUNITS_Y((int32)bottom_padding->value, context);
-        	lo_SetSoftLineBreakState(context, *state, FALSE, 1);
-        	(*state)->y += move_size;
-    	}
+    	if(bottom_padding && bottom_padding->value > 0
+		   && !row_part && tag_type != P_TABLE)
+			lo_AddStyleMark(context, *state, LO_MARK_ADD_Y,
+				FEUNITS_Y((int32)bottom_padding->value, context), 0);
 		STYLESTRUCT_FreeSSNumber(top_style, bottom_padding);
+		property = STYLESTRUCT_GetString(top_style, STYLE_CELL_BOTTOM_BORDER);
+		if(property)
+		{
+			lo_AddStyleMark(context, *state, LO_MARK_ADD_Y,
+				XP_ATOI(property), 0);
+			XP_FREE(property);
+		}
 	}
 		
+	/* a block's last line ends with it, before its alignment and line
+	 * height do */
+	if(!is_inline && !is_float && !row_part && !(*state)->at_begin_line)
+	{
+		XP_Bool ends_line = FALSE;
+
+		property = STYLESTRUCT_GetString(top_style, DISPLAY_STYLE);
+		if(property && (!strcasecomp(property, BLOCK_STYLE)
+						|| !strcasecomp(property, LIST_ITEM_STYLE)))
+			ends_line = TRUE;
+		XP_FREEIF(property);
+		property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_ALIGNMENT);
+		if(property)
+			ends_line = TRUE;
+		XP_FREEIF(property);
+		property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_LINE_HEIGHT);
+		if(property)
+			ends_line = TRUE;
+		XP_FREEIF(property);
+		if(ends_line)
+			lo_AddStyleMark(context, *state, LO_MARK_BREAK, 0, 0);
+	}
+
 	property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_ALIGNMENT);
 	if(property)
 	{
-		lo_AlignStack *lptr;
-		/* flush the line to get the alignment correct */
-		if(!is_float)
-			lo_SetSoftLineBreakState(context, *state, FALSE, 1);
-		lptr = lo_PopAlignment(*state);
-        if (lptr != NULL)
-            XP_DELETE(lptr);
-        XP_FREE(property);
+		XP_FREE(property);
+		lo_AddStyleMark(context, *state, LO_MARK_POP_ALIGN, 0, 0);
+	}
+
+	property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_LINE_HEIGHT);
+	if(property)
+	{
+		XP_FREE(property);
+		lo_AddStyleMark(context, *state, LO_MARK_POP_LEADING, 0, 0);
 	}
 
 	/* a float after content on its line leaves that line open */
-	if(is_float && !(*state)->at_begin_line
-	   && (property = STYLESTRUCT_GetString(top_style,
-									STYLE_NEED_TO_POP_MARGINS)) != NULL)
+	if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_MARGINS)) != NULL)
 	{
-		lo_ListStack *lptr;
-
 		XP_FREE(property);
-		if((*state)->list_stack)
-		{
-			lptr = lo_PopList(*state, NULL);
-			if(lptr != NULL)
-				XP_DELETE(lptr);
-			lo_RestoreLineMargins(*state);
-		}
-	}
-	/* pop the last List */
-	else if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_MARGINS)) != NULL)
-	{
-		lo_ListStack *lptr;
-
-		XP_FREE(property);
-
-		if((*state)->list_stack)
-		{
-			lptr = lo_PopList(*state, NULL);
-        	if (lptr != NULL)
-        		XP_DELETE(lptr);
-        	(*state)->left_margin = (*state)->list_stack->old_left_margin;
-        	(*state)->right_margin = (*state)->list_stack->old_right_margin;
-
-			lo_SetSoftLineBreakState(context, *state, FALSE, 1);
-			/* the restored margins don't know about floats still
-			 * beside the line: put them back */
-			if((*state)->at_begin_line)
-				lo_FindLineMargins(context, *state, TRUE);
-			(*state)->x = (*state)->left_margin;
-		}	 
+		lo_AddStyleMark(context, *state, LO_MARK_POP_MARGINS, is_float, 0);
 	}
 
 	if((property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_LIST)) != NULL)
@@ -1218,23 +1231,10 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 	}
 
 	/* apply bottom margins */
-	if(bottom_margin && bottom_margin->value > 0)
-	{
-        int32 move_size = FEUNITS_Y((int32)bottom_margin->value, context);
-        lo_SetSoftLineBreakState(context, *state, FALSE, 1);
-        (*state)->y += move_size;
-	}
+	if(bottom_margin && (int32)bottom_margin->value != 0 && !row_part)
+		lo_AddStyleMark(context, *state, LO_MARK_ADD_Y,
+			FEUNITS_Y((int32)bottom_margin->value, context), 0);
 	STYLESTRUCT_FreeSSNumber(top_style, bottom_margin);
-
-	property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_LINE_HEIGHT);
-	if(property)
-	{
-		lo_LineHeightStack *lptr;
-		lptr = lo_PopLineHeight(*state);
-        if (lptr != NULL)
-            XP_DELETE(lptr);
-        XP_FREE(property);
-	}
 
 	/* pop layers last since they get pushed first */
 	property = STYLESTRUCT_GetString(top_style, STYLE_NEED_TO_POP_LAYER);

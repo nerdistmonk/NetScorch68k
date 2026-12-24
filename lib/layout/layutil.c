@@ -759,6 +759,10 @@ lo_EvalCellAlignParam(char *str)
 	{
 		alignment = LO_ALIGN_CENTER;
 	}
+	else if (pa_TagEqual("justify", str))
+	{
+		alignment = LO_ALIGN_JUSTIFY;
+	}
 	return(alignment);
 }
 
@@ -1281,6 +1285,9 @@ lo_CopyTextAttr(LO_TextAttr *old_attr, LO_TextAttr *new_attr)
 	new_attr->word_spacing = old_attr->word_spacing;
 	new_attr->valign = old_attr->valign;
 	new_attr->valign_px = old_attr->valign_px;
+	new_attr->line_set = old_attr->line_set;
+	XP_MEMCPY(new_attr->line_color, old_attr->line_color,
+			  sizeof(new_attr->line_color));
 	XP_MEMCPY(new_attr->box_border, old_attr->box_border,
 			  sizeof(new_attr->box_border));
 	XP_MEMCPY(new_attr->box_style, old_attr->box_style,
@@ -1329,6 +1336,9 @@ lo_FetchTextAttr(lo_DocState *state, LO_TextAttr *old_attr)
 			(attr_ptr->word_spacing == old_attr->word_spacing)&&
 			(attr_ptr->valign == old_attr->valign)&&
 			(attr_ptr->valign_px == old_attr->valign_px)&&
+			(attr_ptr->line_set == old_attr->line_set)&&
+			!XP_MEMCMP(attr_ptr->line_color, old_attr->line_color,
+					   sizeof(attr_ptr->line_color))&&
 			!XP_MEMCMP(attr_ptr->box_border, old_attr->box_border,
 					   sizeof(attr_ptr->box_border))&&
 			!XP_MEMCMP(attr_ptr->box_style, old_attr->box_style,
@@ -1504,6 +1514,10 @@ lo_ClearToLeftMargin(MWContext *context, lo_DocState *state)
 		mptr = mptr->next;
 		XP_DELETE(margin);
 	}
+	if (mptr->y_max > y)
+	{
+		y = mptr->y_max;
+	}
 	XP_DELETE(mptr);
 	state->y = y;
 	state->left_margin_stack = NULL;
@@ -1527,6 +1541,9 @@ lo_ClearToLeftMargin(MWContext *context, lo_DocState *state)
 	{
 		state->right_margin_stack = mptr;
 		state->right_margin = mptr->margin;
+		/* the block may end before the float does */
+		if (state->list_stack->old_right_margin < mptr->margin)
+			state->right_margin = state->list_stack->old_right_margin;
 	}
 	else
 	{
@@ -1567,6 +1584,10 @@ lo_ClearToRightMargin(MWContext *context, lo_DocState *state)
 		margin = mptr;
 		mptr = mptr->next;
 		XP_DELETE(margin);
+	}
+	if (mptr->y_max > y)
+	{
+		y = mptr->y_max;
 	}
 	XP_DELETE(mptr);
 	state->y = y;
@@ -1629,6 +1650,10 @@ lo_ClearToBothMargins(MWContext *context, lo_DocState *state)
 			mptr = mptr->next;
 			XP_DELETE(margin);
 		}
+		if (mptr->y_max > y)
+		{
+			y = mptr->y_max;
+		}
 		XP_DELETE(mptr);
 		state->y = y;
 		state->right_margin_stack = NULL;
@@ -1654,6 +1679,10 @@ lo_ClearToBothMargins(MWContext *context, lo_DocState *state)
 			margin = mptr;
 			mptr = mptr->next;
 			XP_DELETE(margin);
+		}
+		if (mptr->y_max > y)
+		{
+			y = mptr->y_max;
 		}
 		XP_DELETE(mptr);
 		if (y > state->y)
@@ -1996,6 +2025,9 @@ lo_FindLineMargins(MWContext *context, lo_DocState *state, Bool updateFE)
 	{
 		state->right_margin_stack = mptr;
 		state->right_margin = mptr->margin;
+		/* the block may end before the float does */
+		if (state->list_stack->old_right_margin < mptr->margin)
+			state->right_margin = state->list_stack->old_right_margin;
 	}
 	else
 	{
@@ -2057,7 +2089,8 @@ lo_RestoreLineMargins(lo_DocState *state)
 	{
 		if (mptr->y_min >= 0)
 		{
-			state->right_margin = mptr->margin;
+			if (mptr->margin < state->right_margin)
+				state->right_margin = mptr->margin;
 			break;
 		}
 	}

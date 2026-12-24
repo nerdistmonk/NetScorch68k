@@ -235,6 +235,15 @@ static short sc_big, sc_small;
 static int sc_on;
 static short sp_letter, sp_word;
 
+/* A line (LO_LINE_*) that isn't the colour of its text: its parent's */
+static int other_line_color(const LO_TextAttr *a, int line)
+{
+	const LO_Color *c = &a->line_color[line];
+
+	return (a->line_set & (1 << line)) && (c->red != a->fg.red
+		|| c->green != a->fg.green || c->blue != a->fg.blue);
+}
+
 static void set_font(const LO_TextAttr *a)
 {
 	short face = 0, size, base, id = -1;
@@ -252,7 +261,8 @@ static void set_font(const LO_TextAttr *a)
 		face |= bold;
 	if (a->fontmask & LO_FONT_ITALIC)
 		face |= italic;
-	if (a->attrmask & LO_ATTR_UNDERLINE)
+	if ((a->attrmask & LO_ATTR_UNDERLINE)
+	    && !other_line_color(a, LO_LINE_UNDER))
 		face |= underline;
 	TextFace(face);
 	if (a->point_size >= 1.0)
@@ -466,12 +476,20 @@ static void draw_inline_box(LO_TextStruct *text, const Rect *r,
 	draw_side_borders(&o, w, style, color);
 }
 
+/* One line of a text decoration, at y */
+static void draw_line(const LO_TextAttr *a, int line, short x, short w, short y)
+{
+	set_color((a->line_set & (1 << line)) ? &a->line_color[line] : &a->fg, 1);
+	MoveTo(x, y);
+	LineTo((short)(x + w - 1), y);
+}
+
 static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 {
 	FontInfo fi;
 	Rect r;
 	char *s = (char *)text->text;
-	short x, base;
+	short x, base, run;
 
 	if (!V->port || !text->text_attr || !s)
 		return;
@@ -503,22 +521,19 @@ static void draw_text(LO_TextStruct *text, int32 start, int32 end, int need_bg)
 	set_color(&text->text_attr->fg, 1);
 	MoveTo(x, base);
 	(void)sc_text(s, (short)start, (short)(end - start + 1), 1);
-	/* QuickDraw has no strikeout style: rule through the middle of the
-	 * lowercase letters, about a third of the ascent up. */
-	if (text->text_attr->attrmask & LO_ATTR_STRIKEOUT) {
-		short y = (short)(base - (fi.ascent + 1) / 3);
-		short w = sc_text(s, (short)start, (short)(end - start + 1), 0);
-
-		MoveTo(x, y);
-		LineTo((short)(x + w - 1), y);
-	}
-	if (text->text_attr->attrmask & LO_ATTR_OVERLINE) {
-		short y = (short)(base - fi.ascent);
-		short w = sc_text(s, (short)start, (short)(end - start + 1), 0);
-
-		MoveTo(x, y);
-		LineTo((short)(x + w - 1), y);
-	}
+	/* QuickDraw underlines text only in its own colour, and has no
+	 * strikeout style: rule through the middle of the lowercase letters,
+	 * about a third of the ascent up. */
+	run = (short)(r.right - r.left);
+	if ((text->text_attr->attrmask & LO_ATTR_UNDERLINE)
+	    && other_line_color(text->text_attr, LO_LINE_UNDER))
+		draw_line(text->text_attr, LO_LINE_UNDER, x, run, (short)(base + 1));
+	if (text->text_attr->attrmask & LO_ATTR_STRIKEOUT)
+		draw_line(text->text_attr, LO_LINE_THROUGH, x, run,
+			  (short)(base - (fi.ascent + 1) / 3));
+	if (text->text_attr->attrmask & LO_ATTR_OVERLINE)
+		draw_line(text->text_attr, LO_LINE_OVER, x, run,
+			  (short)(base - fi.ascent));
 	ForeColor(blackColor);
 }
 
@@ -573,28 +588,15 @@ static char *qdfe_TranslateISOText(MWContext *cx, int charset, char *s)
 	return s;
 }
 
-/* The page background: its colour and, if it has loaded, the BODY backdrop
- * tiled from the document's origin (r is in document coordinates). */
+/* The page background (r is in document coordinates). */
 static void paint_page(MWContext *cx, const Rect *r)
 {
-	lo_TileMode tile = LO_TILE_BOTH;
-	LO_ImageStruct *bd = cx ? LO_GetDocBackdrop(cx, &tile) : NULL;
-	Rect a = *r, t;
-
-	if (!bd || bd->is_transparent || tile != LO_TILE_BOTH)
+	if (cx)
+		LO_DrawPageBackground(cx, &V->bg, V->doc_h, r->left, r->top,
+				      (uint32)(r->right - r->left),
+				      (uint32)(r->bottom - r->top));
+	else
 		fill_rect(r, &V->bg);
-	if (!bd)
-		return;
-	/* Like the compositor's background layer: one row and/or column only
-	 * when CSS limits the tiling. */
-	SetRect(&t, -32767, -32767, 32767, 32767);
-	if ((int)tile & LO_TILE_HORIZ)
-		t.top = 0, t.bottom = (short)bd->height;
-	if ((int)tile & LO_TILE_VERT)
-		t.left = 0, t.right = (short)bd->width;
-	if (SectRect(&a, &t, &a))
-		IL_DisplaySubImage(bd->image_req, 0, 0, a.left, a.top,
-				   a.right - a.left, a.bottom - a.top);
 }
 
 static void qdfe_EraseBackground(MWContext *cx, int loc, int32 x, int32 y,
@@ -961,10 +963,31 @@ static void qdfe_DisplayCell(MWContext *cx, int loc, LO_CellStruct *c)
 	const LO_Color *color = &V->bg;
 	int32 style = BORDER_INSET;
 	Rect r;
-	short w[4];
+	short w[4], i;
 
 	USE_VIEW(cx);
-	if (!V->port || c->border_width <= 0)
+	if (!V->port)
+		return;
+	if (c->backdrop.css_border[0] || c->backdrop.css_border[1] ||
+	    c->backdrop.css_border[2] || c->backdrop.css_border[3]) {
+		static const short order[4] = { 0, 3, 2, 1 };
+		int32 styles[4];
+		const LO_Color *colors[4];
+
+		for (i = 0; i < 4; i++) {
+			w[i] = c->backdrop.css_border[order[i]];
+			styles[i] = c->backdrop.css_border_style[order[i]];
+			colors[i] = &c->backdrop.css_border_color[order[i]];
+		}
+		SetPort(V->port);
+		SetRect(&r, (short)(c->x + c->x_offset),
+			(short)(c->y + c->y_offset),
+			(short)(c->x + c->x_offset + c->width),
+			(short)(c->y + c->y_offset + c->height));
+		draw_side_borders(&r, w, styles, colors);
+		return;
+	}
+	if (c->border_width <= 0)
 		return;
 	if (table && table->table_ele) {
 		color = &table->table_ele->border_color;

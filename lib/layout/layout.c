@@ -2015,11 +2015,17 @@ lo_ProcessBodyTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 {
 	if (tag->is_end == FALSE)
 	{
+		int32 *margin = state->top_state->body_margin;
+
 		if ((state->end_last_line == NULL)&&
 		    ((state->top_state->body_attr & BODY_ATTR_MARGINS) == 0))
 		{
 			lo_BodyMargins(context, state, tag);
 		}
+		margin[0] = state->win_top;
+		margin[1] = state->win_right;
+		margin[2] = state->win_bottom;
+		margin[3] = state->win_left;
 		if (UserOverride == FALSE || context->type == MWContextDialog)
 		{
 			lo_BodyBackground(context, state, tag, FALSE);
@@ -3821,6 +3827,7 @@ lo_FinishLayout(MWContext *context, lo_DocState *state, int32 mocha_event)
 	}
 
     lo_FreeLayoutData(context, state);
+	lo_page_background_done(context, top_state);
 
 	if (state->display_blocked != FALSE)
 	{
@@ -5576,6 +5583,12 @@ lo_set_image_info(MWContext *context, int32 ele_id, int32 width, int32 height)
 		image->width = width;
 		image->height = height;
 		lo_FinishImage(context, state, image);
+		if (top_state->blocked_image_tag)
+		{
+			LO_PopStyleTagByIndex(context, &state,
+				(TagType)top_state->blocked_image_tag, 0);
+			top_state->blocked_image_tag = 0;
+		}
 		lo_FlushBlockage(context, state, main_doc_state);
 	}
 	else if (top_state->tags != NULL)
@@ -6164,6 +6177,11 @@ lo_InternalDiscardDocument(MWContext *context, lo_DocState *state,
 	if ( bWholeDoc )
 	{
 		lo_FreeDocBackdrop(state->top_state);
+		if (state->top_state->html_tag != NULL)
+		{
+			PA_FreeTag(state->top_state->html_tag);
+			state->top_state->html_tag = NULL;
+		}
 		XP_FREEIF(state->top_state->inline_stream_blocked_base_url);
         XP_FREEIF(state->top_state->main_stream_blocked_base_url);
         XP_FREEIF(state->top_state->base_url);

@@ -620,69 +620,62 @@ lo_BodyForeground(MWContext *context, lo_DocState *state, PA_Tag *tag)
 }
 
 
-static void
-lo_GetStyleSheetBodyBackgroundAndColor(MWContext *context,
-                                       lo_DocState *state, 
-                                       char **image_urlp,
-                                       char **color_str,
-									   lo_TileMode *tile_mode)
+/* An element's CSS background: strings to free, and FALSE if it has
+ * neither a colour nor an image. */
+static Bool
+lo_style_background(MWContext *context, lo_DocState *state, StyleStruct *ss,
+                    char **image_urlp, char **color_str, lo_Backdrop *at)
 {
-    char *image_url;
-    char *absolute_image_url;
-	char *tile_mode_prop;
-	StyleStruct *ss;
-	(void)context;
-
-    /* Set defaults in case something goes wrong below. */
-    *color_str = NULL;
-    *image_urlp = NULL;
-    
-    /* //CLM: This is null in Editor (sometimes?)*/
-    if(!state->top_state->style_stack)
-        return;
-  
-    /* get the top style */
-    ss = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
-
-	/* see if it has a bgcolor attribute */
-	if(!ss)
-		return;
+	uint8 red, green, blue;
+	char *value;
 
 	*color_str = STYLESTRUCT_GetString(ss, BG_COLOR_STYLE);
-
-	image_url = STYLESTRUCT_GetString(ss, BG_IMAGE_STYLE);
-
-	if(!image_url)
-		return;
-
-	if(!strcasecomp(image_url, "none"))
+	if(*color_str && !LO_ParseStyleSheetRGB(*color_str, &red, &green, &blue))
 	{
-		XP_FREE(image_url);
-		return;	
+		XP_FREE(*color_str);
+		*color_str = NULL;
 	}
 
-	absolute_image_url = NET_MakeAbsoluteURL(state->top_state->base_url, 
-											 lo_ParseStyleSheetURL(image_url));
-	XP_FREE(image_url);
+	*image_urlp = NULL;
+	value = STYLESTRUCT_GetString(ss, BG_IMAGE_STYLE);
+	if(value && strcasecomp(value, "none"))
+		*image_urlp = NET_MakeAbsoluteURL(state->top_state->base_url,
+										  lo_ParseStyleSheetURL(value));
+	XP_FREEIF(value);
 
-	if(!absolute_image_url)
-		return;
-    
-    *image_urlp = absolute_image_url;
-
-	/* get the tiling mode */
-	tile_mode_prop = STYLESTRUCT_GetString(ss, BG_REPEAT_STYLE);
-	if(tile_mode_prop)
+	value = STYLESTRUCT_GetString(ss, BG_REPEAT_STYLE);
+	if(value)
 	{
-		if(!strcasecomp(tile_mode_prop, BG_REPEAT_NONE_STYLE))
-			*tile_mode = LO_NO_TILE;
-		else if(!strcasecomp(tile_mode_prop, BG_REPEAT_X_STYLE))
-			*tile_mode = LO_TILE_HORIZ;
-		else if(!strcasecomp(tile_mode_prop, BG_REPEAT_Y_STYLE))
-			*tile_mode = LO_TILE_VERT;
-		else 
-			*tile_mode = LO_TILE_BOTH;
+		if(!strcasecomp(value, BG_REPEAT_NONE_STYLE))
+			at->tile_mode = LO_NO_TILE;
+		else if(!strcasecomp(value, BG_REPEAT_X_STYLE))
+			at->tile_mode = LO_TILE_HORIZ;
+		else if(!strcasecomp(value, BG_REPEAT_Y_STYLE))
+			at->tile_mode = LO_TILE_VERT;
+		else
+			at->tile_mode = LO_TILE_BOTH;
+		XP_FREE(value);
 	}
+
+	value = STYLESTRUCT_GetString(ss, BG_POSITION_STYLE);
+	if(value)
+	{
+		lo_parse_bg_position(context, state, ss, value, at);
+		XP_FREE(value);
+	}
+	return *color_str || *image_urlp;
+}
+
+/* The style of an open element of this name, index deep in the stack. */
+static StyleStruct *
+lo_style_of(lo_DocState *state, int32 index, const char *name)
+{
+	StyleAndTagStack *stack = state->top_state->style_stack;
+	TagStruct *tag = stack ? STYLESTACK_GetTagByIndex(stack, index) : NULL;
+
+	if(!tag || !tag->name || strcasecomp(tag->name, name))
+		return NULL;
+	return STYLESTACK_GetStyleByIndex(stack, index);
 }
 
 
@@ -722,7 +715,7 @@ lo_FreeBackdropImage(LO_ImageStruct *image)
 
 static void
 lo_set_doc_backdrop(MWContext *context, lo_TopState *top_state, char *url,
-                    lo_TileMode tile_mode)
+                    const lo_Backdrop *at)
 {
     LO_ImageStruct *image = top_state->doc_backdrop;
 
@@ -732,7 +725,7 @@ lo_set_doc_backdrop(MWContext *context, lo_TopState *top_state, char *url,
             return;
         top_state->doc_backdrop = image;
     }
-    top_state->doc_backdrop_tile = tile_mode;
+    top_state->doc_backdrop_at = *at;
     LO_SetImageURL(context, context->img_cx, image, url,
                    top_state->force_reload);
 }
@@ -745,6 +738,11 @@ lo_FreeDocBackdrop(lo_TopState *top_state)
     if (top_state->backdrop_redraw_timeout) {
         FE_ClearTimeout(top_state->backdrop_redraw_timeout);
         top_state->backdrop_redraw_timeout = NULL;
+    }
+    XP_FREEIF(top_state->body_bg.url);
+    if (top_state->body_image) {
+        lo_FreeBackdropImage(top_state->body_image);
+        top_state->body_image = NULL;
     }
     if (!image)
         return;
@@ -787,19 +785,54 @@ lo_LoadCellBackdrop(MWContext *context, lo_TopState *top_state,
     lo_LoadBackdrop(context, top_state, &cell->backdrop, &cell->cell_bg_image);
 }
 
-LO_ImageStruct *
-LO_GetDocBackdrop(MWContext *context, lo_TileMode *tile_mode)
+void
+LO_DrawPageBackground(MWContext *context, LO_Color *bg, int32 doc_h,
+                      int32 x, int32 y, uint32 width, uint32 height)
 {
     lo_TopState *top_state = lo_FetchTopState(XP_DOCID(context));
-    LO_ImageStruct *image;
+    LO_ImageStruct *image = top_state ? top_state->doc_backdrop : NULL;
+    lo_Backdrop at;
+    int32 view_w, view_h;
 
-    if (!top_state || !(image = top_state->doc_backdrop) || image->is_icon ||
-        !image->image_req ||
+    if (image && (image->is_icon || !image->image_req ||
+        image->width <= 0 || image->height <= 0 ||
         (image->image_status != IL_IMAGE_COMPLETE &&
-         image->image_status != IL_FRAME_COMPLETE))
-        return NULL;
-    *tile_mode = top_state->doc_backdrop_tile;
-    return image;
+         image->image_status != IL_FRAME_COMPLETE)))
+        image = NULL;
+    /* An opaque backdrop tiled both ways hides the colour: don't flash it. */
+    if (!image || image->is_transparent ||
+        top_state->doc_backdrop_at.tile_mode != LO_TILE_BOTH)
+        FE_EraseBackground(context, FE_VIEW, x, y, width, height, bg);
+    if (!top_state || !top_state->doc_state)
+        return;
+    view_w = top_state->doc_state->win_width;
+    view_h = top_state->doc_state->win_height;
+
+    if (image) {
+        /* placed in the page, or the window if that is larger, but drawn
+           wherever the page colour is */
+        at = top_state->doc_backdrop_at;
+        if (at.pos_pct & 1)
+            at.pos_x = (view_w - image->width) * at.pos_x / 100;
+        if (at.pos_pct & 2)
+            at.pos_y = ((doc_h > view_h ? doc_h : view_h) - image->height) *
+                       at.pos_y / 100;
+        at.pos_pct = 0;
+        lo_display_backdrop(context, NULL, image, &at, 0, 0,
+                            x + (int32)width, y + (int32)height,
+                            x, y, width, height);
+    }
+    if (top_state->body_box) {
+        const int32 *margin = top_state->body_margin;
+        int32 bottom = top_state->page_done ? doc_h - margin[2]
+                                            : y + (int32)height;
+
+        lo_display_backdrop(context, top_state->body_bg.bg_color,
+                            top_state->body_image, &top_state->body_bg,
+                            margin[3], margin[0],
+                            view_w - margin[3] - margin[1],
+                            bottom - margin[0], x, y, width, height);
+    }
 }
 
 /* Redraw the visible page once a backdrop (the page's or a cell's) has
@@ -833,39 +866,81 @@ lo_backdrop_loaded(MWContext *context)
             FE_SetTimeout(lo_backdrop_redraw, context, 0);
 }
 
+/* The page's height is known now: draw again what depends on it. */
+void
+lo_page_background_done(MWContext *context, lo_TopState *top_state)
+{
+    top_state->page_done = TRUE;
+    if (top_state->body_box ||
+        (top_state->doc_backdrop && (top_state->doc_backdrop_at.pos_pct & 2)))
+        lo_backdrop_loaded(context);
+}
+
+/* HTML has a background, so that is the page's, and BODY's own covers just
+ * BODY's box (inside its margins). Takes BODY's color_str and image_url and
+ * gives back HTML's. */
+static void
+lo_background_from_html(MWContext *context, lo_DocState *state,
+                        char **image_url, char **color_str, LO_Color *rgb,
+                        lo_Backdrop *at)
+{
+    lo_TopState *top_state = state->top_state;
+    StyleStruct *ss = lo_style_of(state, 1, "HTML");
+    lo_Backdrop html_at;
+    char *html_image, *html_color;
+
+    XP_BZERO(&html_at, sizeof(html_at));
+    html_at.tile_mode = LO_TILE_BOTH;
+    if (!ss || top_state->body_box ||
+        !lo_style_background(context, state, ss, &html_image, &html_color,
+                             &html_at))
+        return;
+
+    top_state->body_box = TRUE;
+    top_state->body_bg = *at;
+    top_state->body_bg.bg_color = NULL;
+    top_state->body_bg.url = *image_url;
+    if (*color_str) {
+        top_state->body_color = *rgb;
+        top_state->body_bg.bg_color = &top_state->body_color;
+        state->text_bg = *rgb;
+        XP_FREE(*color_str);
+    }
+    if (*image_url)
+        lo_LoadBackdrop(context, top_state, &top_state->body_bg,
+                        &top_state->body_image);
+
+    *image_url = html_image;
+    *color_str = html_color;
+    *at = html_at;
+    if (html_color)
+        LO_ParseStyleSheetRGB(html_color, &rgb->red, &rgb->green, &rgb->blue);
+}
+
 void
 lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	Bool from_user)
 {
     LO_Color rgb;
-	PA_Block buff=NULL;
+	PA_Block buff;
 	char *color_str = NULL;
 	char *image_url = NULL;
     CL_Layer *layer;
-	lo_TileMode tile_mode = LO_TILE_BOTH;
+	lo_Backdrop at;
+	StyleStruct *ss = lo_style_of(state, 0, "BODY");
+	Bool body_box = state->top_state->body_box;
 
-	/* if we are here then we must be in the BODY tag.
-	 * Get the top state from the style sheet and get BG color and
-	 * BG Image from it
-	 */
-	lo_GetStyleSheetBodyBackgroundAndColor(context,
-										   state, 
-										   &image_url,
-										   &color_str,
-										   &tile_mode);
+	/* a style sheet's background comes first */
+	XP_BZERO(&at, sizeof(at));
+	at.tile_mode = LO_TILE_BOTH;
+	if(ss)
+		lo_style_background(context, state, ss, &image_url, &color_str, &at);
 
     /* If there isn't a style sheet backdrop get one from the BODY's
        BACKGROUND attribute, if present */
     if (!image_url)
         image_url = lo_ParseBackgroundAttribute(context, state, tag);
 
-    /*
-     * Get the BGCOLOR parameter.  This is for a color background
-     * instead of an image backdrop.  BACKGROUND if it exists overrides
-     * the BGCOLOR specification.
-     *
-     * If color_str is already set then we got the color from a stylesheet
-     */
     if(!color_str)
 	{
 		buff = lo_FetchParamValue(context, tag, PARAM_BGCOLOR);
@@ -873,14 +948,14 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
             PA_LOCK(color_str, char *, buff);
             LO_ParseRGB(color_str, &rgb.red, &rgb.green, &rgb.blue);
             PA_UNLOCK(buff);
-            PA_FREE(buff);
         }
 	}
 	else
-    {
         LO_ParseStyleSheetRGB(color_str, &rgb.red, &rgb.green, &rgb.blue);
-		XP_FREE(color_str);
-	}
+
+	if (!from_user && !lo_InsideLayer(state))
+		lo_background_from_html(context, state, &image_url, &color_str,
+								&rgb, &at);
 
     layer = lo_CurrentLayer(state);
 
@@ -897,9 +972,8 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	/* Set the document's solid background color */
 	if (color_str && !lo_InsideLayer(state)) {
 		state->top_state->doc_specified_bg = TRUE;
-		state->text_bg.red = rgb.red;
-		state->text_bg.green = rgb.green;
-		state->text_bg.blue = rgb.blue;
+		if (body_box || !state->top_state->body_bg.bg_color)
+			state->text_bg = rgb;
 	}
     
 	if (!context->compositor) {
@@ -929,15 +1003,16 @@ lo_BodyBackground(MWContext *context, lo_DocState *state, PA_Tag *tag,
 			state->top_state->doc_specified_bg = TRUE;
 		if (context->compositor) {
 			LO_SetLayerBackdropURL(layer, image_url);
-			lo_SetLayerBackdropTileMode(layer, tile_mode);
+			lo_SetLayerBackdropTileMode(layer, at.tile_mode);
 		}
 		else if (!lo_InsideLayer(state))
 			lo_set_doc_backdrop(context, state->top_state, image_url,
-			                    tile_mode);
-		XP_FREE(image_url);
+			                    &at);
 	}
     }
-    
+	XP_FREEIF(image_url);
+	XP_FREEIF(color_str);
+
     lo_BodyForeground(context, state, tag);
 }
 
@@ -1425,16 +1500,33 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 
 }
 
-/* Gives an image the CSS box lo_set_image_box worked out. */
+/* The colour RRGGBB in hex at str. */
+PRIVATE LO_Color
+lo_hex_color(const char *str)
+{
+	LO_Color color;
+	unsigned int red = 0, green = 0, blue = 0;
+
+	(void)sscanf(str, "%2x%2x%2x", &red, &green, &blue);
+	XP_MEMSET(&color, 0, sizeof(color));
+	color.red = (uint8)red;
+	color.green = (uint8)green;
+	color.blue = (uint8)blue;
+	return color;
+}
+
+/* Gives an image the CSS box lo_set_image_box worked out. Its border
+ * width from HTML is known by now. */
 PRIVATE void
 lo_ApplyImageBox(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	LO_ImageStruct *image)
 {
 	StyleStruct *style;
 	PA_Block buff;
-	char *how;
-	long space[4], border;
-	int floated, used = 0, side;
+	char *how, *next;
+	long val[LO_IMAGE_BOX_VALUES];
+	int side, i;
+	Bool plain = TRUE;
 
 	if (state->top_state->style_stack == NULL)
 		return;
@@ -1442,29 +1534,121 @@ lo_ApplyImageBox(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	how = style ? STYLESTRUCT_GetString(style, STYLE_IMAGE_BOX) : NULL;
 	if (how == NULL)
 		return;
-	if (sscanf(how, "%ld,%ld,%ld,%ld,%ld,%d,%n", &space[0], &space[1],
-		&space[2], &space[3], &border, &floated, &used) == 6 && used > 0)
+	next = how;
+	for (i = 0; i < LO_IMAGE_BOX_VALUES; i++)
+	{
+		val[i] = XP_STRTOUL(next, &next, 10);
+		if (*next == ',')
+			next++;
+	}
+	/* then the colours: four sides and the background */
+	if (XP_STRLEN(next) != 5 * 6)
+	{
+		XP_FREE(how);
+		return;
+	}
+	for (side = 0; side < 4; side++)
+	{
+		image->css_space[side] = (int16)(val[side] - LO_IMAGE_BOX_BIAS);
+		image->css_pad[side] = (int16)val[4 + side];
+		image->css_border[side] = (uint8)val[8 + side];
+		image->css_style[side] = (uint8)val[12 + side];
+		image->css_color[side] = lo_hex_color(next + side * 6);
+	}
+	image->css_bg = lo_hex_color(next + 4 * 6);
+	image->css_filled = (uint8)val[17];
+
+	if (!val[18])	/* CSS says nothing about its border */
 	{
 		for (side = 0; side < 4; side++)
-			image->css_space[side] = (int16)space[side];
-		if (border >= 0)
-			image->border_width = border;
-		if (how[used] != '\0' && LO_ParseStyleSheetRGB(how + used,
-			&image->border_color.red, &image->border_color.green,
-			&image->border_color.blue))
-			image->has_border_color = TRUE;
-
-		/* only HTML's ALIGN has a built-in gap; CSS has margins */
-		if (floated)
 		{
-			buff = lo_FetchParamValue(context, tag, PARAM_HSPACE);
-			if (buff != NULL)
-				PA_FREE(buff);
-			else
-				image->border_horiz_space = 0;
+			image->css_border[side] = (uint8)
+				(image->border_width > 255 ? 255 : image->border_width);
+			image->css_style[side] = BORDER_SOLID;
+			if (image->text_attr != NULL)
+				image->css_color[side] = image->text_attr->fg;
 		}
 	}
+	for (side = 0; side < 4; side++)
+	{
+		if (image->css_pad[side] ||
+			image->css_border[side] != image->css_border[0] ||
+			(image->css_border[side] && val[18] &&
+			 (image->css_style[side] != BORDER_SOLID ||
+			  XP_MEMCMP(&image->css_color[side], &image->css_color[0],
+						sizeof(LO_Color)) != 0)))
+		{
+			plain = FALSE;
+		}
+	}
+	if (image->css_filled)
+		plain = FALSE;
+	if (plain)
+	{
+		if (val[18])
+		{
+			image->border_width = image->css_border[0];
+			image->border_color = image->css_color[0];
+			image->has_border_color = TRUE;
+		}
+	}
+	else
+	{
+		image->css_framed = TRUE;
+		image->border_width = 0;
+		for (side = 0; side < 4; side++)
+			image->css_space[side] = (int16)(image->css_space[side] +
+				image->css_pad[side] + image->css_border[side]);
+	}
+
+	/* only HTML's ALIGN has a built-in gap; CSS has margins */
+	if (val[16])
+	{
+		buff = lo_FetchParamValue(context, tag, PARAM_HSPACE);
+		if (buff != NULL)
+			PA_FREE(buff);
+		else
+			image->border_horiz_space = 0;
+	}
 	XP_FREE(how);
+}
+
+/* The prefetch (lo_BlockedImageLayout) placed the image before its style
+ * was known: its alignment and float again, and the gap that goes with
+ * a float. */
+PRIVATE void
+lo_restyle_image_align(MWContext *context, lo_DocState *state, PA_Tag *tag,
+	LO_ImageStruct *image)
+{
+	Bool floating = FALSE;
+	PA_Block buff;
+	char *str;
+
+	image->image_attr->alignment = LO_ALIGN_BASELINE;
+	buff = lo_FetchParamValue(context, tag, PARAM_ALIGN);
+	if (buff != NULL)
+	{
+		PA_LOCK(str, char *, buff);
+		image->image_attr->alignment = lo_EvalAlignParam(str, &floating);
+		PA_UNLOCK(buff);
+		PA_FREE(buff);
+	}
+	if (state->top_state->style_stack)
+		lo_EvalStyleSheetAlignment(
+			STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0),
+			&(image->image_attr->alignment), &floating);
+
+	if (floating)
+		image->ele_attrmask |= LO_ELE_FLOATING;
+	else
+		image->ele_attrmask &= ~LO_ELE_FLOATING;
+	buff = lo_FetchParamValue(context, tag, PARAM_HSPACE);
+	if (buff != NULL)
+		PA_FREE(buff);
+	else
+		image->border_horiz_space = FEUNITS_X(floating
+			? IMAGE_DEF_FLOAT_HORIZONTAL_SPACE
+			: IMAGE_DEF_HORIZONTAL_SPACE, context);
 }
 
 
@@ -1598,6 +1782,7 @@ lo_PartialFormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		image->text_attr = lo_FetchTextAttr(state, &tmp_attr);
 	}
 
+	lo_restyle_image_align(context, state, tag, image);
 	lo_ApplyImageBox(context, state, tag, image);
 	lo_FillInImageGeometry( state, image );
 
@@ -3602,9 +3787,11 @@ void lo_LayoutInflowImage(MWContext *context, lo_DocState *state, LO_ImageStruct
 	 * room there it goes inside. */
 	if (image->image_attr->attrmask & LO_ATTR_MARKER)
 	{
-		int32 x = state->x - image_width - lo_marker_gap(state);
+		int32 hang = state->list_stack->marker_out;
+		int32 x = state->x - image_width - lo_marker_gap(state)
+			- (hang ? hang - 1 : 0);
 
-		if (x < state->win_left)
+		if (!hang && x < state->win_left)
 		{
 			image->image_attr->attrmask &= ~LO_ATTR_MARKER;
 			image->image_attr->attrmask |= LO_ATTR_MARKER_IN;

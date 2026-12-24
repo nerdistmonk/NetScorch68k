@@ -294,6 +294,7 @@ lo_init_block_cell(MWContext *context, lo_DocState *state, lo_Block *block)
     cell->backdrop.url = NULL;
     cell->backdrop.pos_x = cell->backdrop.pos_y = 0;
     cell->backdrop.pos_pct = 0;
+    XP_BZERO(cell->backdrop.css_border, sizeof(cell->backdrop.css_border));
 	cell->border_width = 0;
 	cell->border_vert_space = 0;
 	cell->border_horiz_space = 0;

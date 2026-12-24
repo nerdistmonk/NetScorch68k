@@ -98,6 +98,8 @@ void lo_LayoutTextBlock (MWContext * context,
                          Bool flushLastLine );
 static void lo_FlushText (MWContext * context,
                           lo_DocState * state );
+static void lo_note_first_line_fonts (lo_DocState * state,
+                                      LO_TextBlock * block );
 static void lo_SetupBreakState (LO_TextBlock * block );
 
 Bool lo_GrowTextBlock (LO_TextBlock * block,
@@ -150,6 +152,8 @@ LO_TextBlock * lo_NewTextBlock ( MWContext * context,
 	block->next = NULL;
 	block->prev = NULL;
 	block->text_attr = NULL;
+	block->first_line_attr = NULL;
+	block->next_lines_attr = NULL;
 	block->anchor_href = NULL;
 	block->label = 0;
 	block->title = 0;
@@ -217,6 +221,7 @@ LO_TextBlock * lo_NewTextBlock ( MWContext * context,
 	if ( state->font_stack != NULL )
 		{
 		block->text_attr = state->font_stack->text_attr;
+		lo_note_first_line_fonts(state, block);
 		}
 		
 	if (state->breakable != FALSE)
@@ -254,6 +259,8 @@ lo_SetDefaultFontAttr(lo_DocState *state, LO_TextAttr *tptr,
 	tptr->word_spacing = 0;
 	tptr->valign = LO_VALIGN_BASELINE;
 	tptr->valign_px = 0;
+	tptr->line_set = 0;
+	XP_MEMSET(tptr->line_color, 0, sizeof(tptr->line_color));
 	XP_MEMSET(tptr->box_border, 0, sizeof(tptr->box_border));
 	XP_MEMSET(tptr->box_style, BORDER_NONE, sizeof(tptr->box_style));
 	tptr->box_color[0] = tptr->box_color[1] = tptr->box_color[2] =
@@ -323,6 +330,7 @@ lo_PushAlignment(lo_DocState *state, intn tag_type, int32 alignment)
 
 	aptr->type = tag_type;
 	aptr->alignment = alignment;
+	aptr->marked = FALSE;
 
 	aptr->next = state->align_stack;
 	state->align_stack = aptr;
@@ -921,7 +929,7 @@ lo_SetLineBreakState(MWContext *context,
 	/* check for the style sheet display: inline property.
  	 * ignore newlines if it is set
 	 */
-	if(state->top_state && state->top_state->style_stack)
+	if(!relayout && state->top_state && state->top_state->style_stack)
 	{
 		StyleStruct *style = STYLESTACK_GetStyleByIndex(
 												state->top_state->style_stack,
@@ -2403,6 +2411,30 @@ XP_TRACE(("LineBreak, flush text.\n"));
 #define UPPERCASE  1
 #define LOWERCASE  2
 
+/* Mac Roman's accented small letters, each followed by its capital */
+static const unsigned char lo_mac_case[] = {
+	0x87, 0xE7, 0x88, 0xCB, 0x89, 0xE5, 0x8A, 0x80, 0x8B, 0xCC, 0x8C, 0x81,
+	0x8D, 0x82, 0x8E, 0x83, 0x8F, 0xE9, 0x90, 0xE6, 0x91, 0xE8, 0x92, 0xEA,
+	0x93, 0xED, 0x94, 0xEB, 0x95, 0xEC, 0x96, 0x84, 0x97, 0xEE, 0x98, 0xF1,
+	0x99, 0xEF, 0x9A, 0x85, 0x9B, 0xCD, 0x9C, 0xF2, 0x9D, 0xF4, 0x9E, 0xF3,
+	0x9F, 0x86, 0xBE, 0xAE, 0xBF, 0xAF, 0xCF, 0xCE, 0xD8, 0xD9
+};
+
+static char
+lo_change_case(char c, XP_Bool upper, XP_Bool mac_roman)
+{
+	unsigned char uc = (unsigned char)c;
+	uint i;
+
+	if(uc < 0x80)
+		return (char)(upper ? XP_TO_UPPER(uc) : XP_TO_LOWER(uc));
+	if(mac_roman)
+		for(i = 0; i < sizeof lo_mac_case; i += 2)
+			if(uc == lo_mac_case[i + (upper ? 0 : 1)])
+				return (char)lo_mac_case[i + (upper ? 1 : 0)];
+	return c;
+}
+
 /* transform the text inline.
  * "capitalize" : uppercase first letter of each word.
  * "uppercase" : uppercase every letter
@@ -2410,7 +2442,7 @@ XP_TRACE(("LineBreak, flush text.\n"));
  * else : do nothing
  */
 PRIVATE void
-lo_transform_text(char *ptr, int method)
+lo_transform_text(char *ptr, int method, XP_Bool mac_roman)
 {
 	XP_Bool possible_first_letter = TRUE;
 
@@ -2423,7 +2455,7 @@ lo_transform_text(char *ptr, int method)
 				{
 					if(possible_first_letter)
 					{
-						*ptr = XP_TO_UPPER(*ptr);
+						*ptr = lo_change_case(*ptr, TRUE, mac_roman);
 						possible_first_letter = FALSE;
 					}
 				}
@@ -2434,11 +2466,11 @@ lo_transform_text(char *ptr, int method)
 				break;
 
 			case UPPERCASE:
-				*ptr = XP_TO_UPPER(*ptr);
+				*ptr = lo_change_case(*ptr, TRUE, mac_roman);
 				break;
 
 			case LOWERCASE:
-				*ptr = XP_TO_LOWER(*ptr);
+				*ptr = lo_change_case(*ptr, FALSE, mac_roman);
 				break;
 
 			default:
@@ -2454,12 +2486,15 @@ lo_transform_text(char *ptr, int method)
 PRIVATE void
 lo_transform_style_text(lo_DocState *state, char *ptr)
 {
+	XP_Bool mac_roman;
 	StyleStruct *style_struct;
 	char *method = NULL;
 	int32 i;
 
 	if(!state || !state->top_state || !state->top_state->style_stack)
 		return;
+	mac_roman = (state->font_stack && state->font_stack->text_attr
+				 && state->font_stack->text_attr->charset == CS_MAC_ROMAN);
 	for(i = 0; !method; i++)
 	{
 		style_struct = STYLESTACK_GetStyleByIndex(
@@ -2469,11 +2504,11 @@ lo_transform_style_text(lo_DocState *state, char *ptr)
 		method = STYLESTRUCT_GetString(style_struct, TEXT_TRANSFORM_STYLE);
 	}
 	if(!strcasecomp(method, "capitalize"))
-		lo_transform_text(ptr, CAPITALIZE);
+		lo_transform_text(ptr, CAPITALIZE, mac_roman);
 	else if(!strcasecomp(method, "lowercase"))
-		lo_transform_text(ptr, LOWERCASE);
+		lo_transform_text(ptr, LOWERCASE, mac_roman);
 	else if(!strcasecomp(method, "uppercase"))
-		lo_transform_text(ptr, UPPERCASE);
+		lo_transform_text(ptr, UPPERCASE, mac_roman);
 	XP_FREE(method);
 }
 
@@ -3621,6 +3656,14 @@ lo_InheritFontChange(lo_DocState *state, LO_TextAttr *attr,
 		tmp_attr.valign = new_parent->valign;
 		tmp_attr.valign_px = new_parent->valign_px;
 	}
+	if (attr->line_set == old_parent->line_set &&
+		XP_MEMCMP(attr->line_color, old_parent->line_color,
+				  sizeof(attr->line_color)) == 0)
+	{
+		tmp_attr.line_set = new_parent->line_set;
+		XP_MEMCPY(tmp_attr.line_color, new_parent->line_color,
+				  sizeof(tmp_attr.line_color));
+	}
 	new_attr = lo_FetchTextAttr(state, &tmp_attr);
 	return(new_attr != NULL ? new_attr : attr);
 }
@@ -3644,6 +3687,49 @@ lo_rebase_fonts(lo_DocState *state, lo_FontStack *fptr, lo_FontStack *stop,
 	fptr->text_attr = lo_InheritFontChange(state, fptr->text_attr,
 										   my_old_parent, my_new_parent);
 	return(fptr->text_attr);
+}
+
+/* A text block made in a :first-line: works out its font once that ends. */
+static void
+lo_note_first_line_fonts(lo_DocState *state, LO_TextBlock *block)
+{
+	lo_FontStack *fptr, *below;
+	LO_TextAttr *attr;
+
+	if (state->top_state->fl_state != state)
+		return;
+	for (fptr = state->font_stack; fptr != NULL &&
+		 fptr->tag_type != LO_FIRST_LINE_FONT; fptr = fptr->next)
+		;
+	if (fptr == NULL)
+		return;
+	for (below = fptr; below != NULL &&
+		 below->tag_type == LO_FIRST_LINE_FONT; below = below->next)
+		;
+	if (below == NULL)
+		return;
+	attr = lo_InheritFontChange(state, block->text_attr, fptr->text_attr,
+								below->text_attr);
+	if (attr == NULL)
+		return;
+	block->first_line_attr = block->text_attr;
+	block->next_lines_attr = attr;
+}
+
+/* A reflow's first line has ended: text still being laid out goes on in
+ * the font for the rest. */
+void
+lo_EndReflowFirstLine(lo_DocState *state)
+{
+	if (state->top_state->fl_reflow != state)
+		return;
+	state->top_state->fl_reflow = NULL;
+	if (state->cur_text_block != NULL &&
+		state->cur_text_block->next_lines_attr != NULL)
+	{
+		state->cur_text_block->text_attr =
+			state->cur_text_block->next_lines_attr;
+	}
 }
 
 /*
@@ -4016,6 +4102,7 @@ lo_FormatBullet(MWContext *context, lo_DocState *state,
 	LO_TextAttr *tptr;
 	PA_Block buff;
 	char *str;
+	int32 hang = state->list_stack->marker_out;
 
 #define MIN_BULLET_SIZE 5
 
@@ -4055,7 +4142,7 @@ lo_FormatBullet(MWContext *context, lo_DocState *state,
 	 * also subtract one to avoid the header code at the bottom
 	 * from triggering and messing up the alignment
 	 */
-	if(bullet->bullet_size*2 >= state->x-state->win_left)
+	if(!hang && bullet->bullet_size*2 >= state->x-state->win_left)
 	  bullet->bullet_size = ((state->x-state->win_left)/2)-1;
 
     /* enforce a minumum bullet size */
@@ -4065,8 +4152,9 @@ lo_FormatBullet(MWContext *context, lo_DocState *state,
 	if (bullet->inside)
 		bullet->x = state->x;
 	else
-		bullet->x = state->x - (2 * bullet->bullet_size);
-	if (bullet->x < state->win_left)
+		bullet->x = state->x - (2 * bullet->bullet_size)
+			- (hang ? hang - 1 : 0);
+	if (!hang && bullet->x < state->win_left)
 	{
 		bullet->x = state->win_left;
 	}
@@ -4107,7 +4195,7 @@ lo_UpdateStateAfterBullet(MWContext * context, lo_DocState *state,
 		if (bullet->bullet_type != BULLET_NONE)
 			state->x += 2 * bullet->width;
 	}
-	else if (bullet->x == state->win_left)
+	else if (bullet->x == state->win_left && !state->list_stack->marker_out)
 	{
 		state->x += (bullet->x_offset + (2 * bullet->width));
 	}
@@ -4223,6 +4311,7 @@ lo_FormatBulletStr(MWContext *context, lo_DocState *state,
 				   int32 *baseline)
 {
 	LO_TextInfo text_info;
+	int32 hang = state->list_stack->marker_out;
 
 	FE_GetTextInfo(context, bullet_text, &text_info);
 
@@ -4230,8 +4319,8 @@ lo_FormatBulletStr(MWContext *context, lo_DocState *state,
 		bullet_text->x = state->x;
 	else
 		bullet_text->x = state->x - (bullet_text->height / 2) -
-			bullet_text->width;
-	if (bullet_text->x < state->win_left)
+			bullet_text->width - (hang ? hang - 1 : 0);
+	if (!hang && bullet_text->x < state->win_left)
 	{
 		bullet_text->x = state->win_left;
 	}
@@ -5275,6 +5364,11 @@ LO_Element * lo_RelayoutTextBlock ( MWContext * context, lo_DocState * state, LO
 	LO_Element *	lo_ele;
 
 	state->cur_text_block = block;
+	if ( block->next_lines_attr != NULL )
+		{
+		block->text_attr = ( state->top_state->fl_reflow == state )
+			? block->first_line_attr : block->next_lines_attr;
+		}
 	
 	/*
 	 * Update some of the global state information
@@ -5621,6 +5715,8 @@ lo_CurrentTextBlock ( MWContext * context, lo_DocState * state )
 		textBlock->next = NULL;
 		textBlock->prev = NULL;
 		textBlock->text_attr = NULL;
+		textBlock->first_line_attr = NULL;
+		textBlock->next_lines_attr = NULL;
 		textBlock->anchor_href = NULL;
 		textBlock->label = 0;
 		textBlock->title = 0;

@@ -288,6 +288,10 @@ typedef struct LO_BlockInitializeStruct_struct {
  * if font face is specified then the "fixed" fontmask attribute 
  * should be ignored
  */
+#define LO_LINE_UNDER	0
+#define LO_LINE_THROUGH	1
+#define LO_LINE_OVER	2
+
 struct LO_TextAttr_struct {
     int16 size;
     int32 fontmask;   /* bold, italic, fixed */									 
@@ -301,6 +305,10 @@ struct LO_TextAttr_struct {
     int16 word_spacing;   /* CSS extra pixels per space */
     int16 valign;         /* CSS vertical-align, LO_VALIGN_* */
     int16 valign_px;      /* its pixels; see LO_VALIGN_* */
+    /* the colours of the lines the element that set them had, which its
+     * children keep; LO_LINE_* bits in line_set, else the text's own */
+    uint8 line_set;
+    LO_Color line_color[3];
     /* a CSS inline box's border and padding (top, right, bottom, left);
      * drawn round each text element, the sides only on the box's first
      * (LO_ELE_BOX_FIRST) and last (LO_ELE_BOX_LAST) elements */
@@ -381,6 +389,10 @@ typedef struct LO_TextBlock_struct {
 
     /* textblock specific */
     LO_TextAttr *	text_attr;
+    /* for a block started in a :first-line, its fonts in that line and
+     * after it, for a reflow; NULL otherwise */
+    LO_TextAttr *	first_line_attr;
+    LO_TextAttr *	next_lines_attr;
     LO_AnchorData *	anchor_href;
     uint16			ele_attrmask; /* breakable, secure, selected, etc. */
     uint16			format_mode;
@@ -558,8 +570,14 @@ struct LO_ImageStruct_struct {
     int16 label;		/* LABEL it is inside (numbered from 1), or 0 */
     int16 title;		/* TITLE that applies (numbered from 1), or 0 */
     int16 tabindex;		/* TABINDEX of an INPUT TYPE=IMAGE */
-    int16 css_space[4];		/* CSS margins and padding: top, right,
-				   bottom, left */
+    int16 css_space[4];		/* CSS margins: top, right, bottom, left;
+				   with css_framed, its border and padding too */
+    uint8 css_framed;		/* the CSS box below is drawn, and
+				   border_width is 0 */
+    uint8 css_filled;		/* it has a background colour, css_bg */
+    uint8 css_border[4], css_style[4];	/* widths, BORDER_* */
+    int16 css_pad[4];
+    LO_Color css_color[4], css_bg;
     uint8 has_border_color;
     LO_Color border_color;	/* CSS border-color, if it has one */
 };
@@ -583,6 +601,10 @@ typedef struct {
     lo_TileMode tile_mode;      /* CSS tiling mode for backdrop image */
     int32 pos_x, pos_y;         /* CSS background-position, in pixels */
     uint8 pos_pct;              /* or percentages: 1 for pos_x, 2 for pos_y */
+    /* a table cell's CSS border, drawn with it: top, right, bottom, left */
+    uint8 css_border[4];        /* widths; all 0 if it has none */
+    uint8 css_border_style[4];  /* BORDER_* */
+    LO_Color css_border_color[4];
 } lo_Backdrop;
 
 struct LO_SubDocStruct_struct {
@@ -1311,12 +1333,50 @@ typedef struct LO_Span_struct {
 
 } LO_SpanStruct;
 
+/* What an LO_DIV does. LO_MARK_NONE is an invisible line anchor; the rest
+ * record a change CSS made to the layout state, so that a reflow, which
+ * only sees the elements, makes it again (lo_DoStyleMark). */
+#define LO_MARK_NONE		0
+#define LO_MARK_SHIFT_X		1	/* px, 1 if from the left margin */
+#define LO_MARK_TOP_MARGIN	2	/* px, 1 if it's the body's */
+#define LO_MARK_ADD_Y		3	/* px, below the current line */
+#define LO_MARK_PUSH_MARGINS	4	/* LO_MM_* */
+#define LO_MARK_POP_MARGINS	5	/* 1 to leave the line open */
+#define LO_MARK_PUSH_ALIGN	6	/* tag type, alignment */
+#define LO_MARK_POP_ALIGN	7
+#define LO_MARK_PUSH_LEADING	8	/* line height, leading */
+#define LO_MARK_POP_LEADING	9
+#define LO_MARK_CLEAR		10	/* LO_CLEAR_TO_* */
+#define LO_MARK_BREAK		11
+#define LO_MARK_BOX_START	12	/* px; an inline box with a border */
+#define LO_MARK_BOX_END		13	/* px */
+#define LO_MARK_FIRST_LINE	14	/* a line with :first-line rules starts */
+#define LO_MARK_LIST		15	/* a list item's or list's box starts:
+								 * the list's type, level, number, bullet and
+								 * COMPACT, then how far out bullets hang + 1 */
+
+/* The values of LO_MARK_PUSH_MARGINS; percentages are times 100 */
+#define LO_MM_LEFT		0
+#define LO_MM_LEFT_PCT		1
+#define LO_MM_RIGHT		2
+#define LO_MM_RIGHT_PCT		3
+#define LO_MM_WIDTH		4	/* 0 if not set */
+#define LO_MM_WIDTH_PCT		5
+#define LO_MM_FLAGS		6
+#define LO_MARK_VALUES		7
+
+#define LO_MM_AUTO_LEFT		1
+#define LO_MM_AUTO_RIGHT	2
+#define LO_MM_FLOAT		4	/* a float's: beside the other floats */
+#define LO_MM_CELL		8	/* a table cell's: its width sizes the
+					   cell, so it's used just once */
+
 typedef struct LO_Div_struct {
     LO_Any lo_any;
 
     Bool is_end;
-    /* should probably keep some stuff in here... perhaps
-       the tag, so we can look up the inline style. */
+    int16 mark;			/* LO_MARK_* */
+    int32 val[LO_MARK_VALUES];
 } LO_DivStruct;
 
 union LO_Element_struct {

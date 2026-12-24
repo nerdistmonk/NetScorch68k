@@ -187,6 +187,7 @@ typedef struct lo_FontStack_struct {
 typedef struct lo_AlignStack_struct {
 	intn type;
 	int32 alignment;
+	Bool marked;		/* pushed by a style mark: pop it with one */
 	struct lo_AlignStack_struct *next;
 } lo_AlignStack;
 
@@ -200,6 +201,8 @@ typedef struct lo_ListStack_struct {
 	int8 quote_type;
     int32 mquote_line_num; /* First line to put the mquote bullets on. */
 	int32 mquote_x; /* How far to indent the mquote. */
+	int32 marker_out; /* 0, or 1 + pixels: markers hang outside the cell,
+					   * past its padding and border */
 	int32 old_left_margin;
 	int32 old_right_margin;
 	struct lo_ListStack_struct *next;
@@ -377,6 +380,11 @@ typedef struct lo_TableRec_struct {
 	int32 ib_placed_yoff;		/* table_ele->y_offset its cells match */
 	Bool no_cell_borders;		/* a CSS box or FIELDSET: cells unbordered */
 	Bool spans_failed;		/* out of memory: a row or column has no span */
+	Bool css_box;			/* the box of a CSS block or float */
+	Bool css_fill;			/* as wide as the space between the margins */
+	Bool css_margins;		/* the block pushed margins of its own */
+	int32 css_width_pct;		/* width: N%, times 100 */
+	int32 css_frame;		/* px the width leaves out: padding, borders */
 } lo_TableRec;
 
 #define LO_RULES_ALL	0
@@ -822,7 +830,15 @@ struct lo_TopState_struct {
     PA_Tag **tags_end;		/* End of held tags list */
     /* BODY backdrop when there is no compositor (no background layer) */
     LO_ImageStruct *doc_backdrop;
-    lo_TileMode doc_backdrop_tile;
+    lo_Backdrop doc_backdrop_at;	/* its tiling and position */
+    /* BODY's own background, when HTML has one that covers the page */
+    Bool body_box;
+    LO_Color body_color;		/* used if body_bg.bg_color is set */
+    lo_Backdrop body_bg;
+    LO_ImageStruct *body_image;
+    int32 body_margin[4];	/* top, right, bottom, left */
+    Bool page_done;		/* layout has finished: the height is known */
+    PA_Tag *html_tag;		/* <HTML>, until it goes on the style stack */
     void *backdrop_redraw_timeout;	/* pending redraw once a backdrop has loaded */
     PRPackedBool doc_specified_bg;
     PRPackedBool nothing_displayed;
@@ -943,6 +959,9 @@ struct lo_TopState_struct {
     StyleStruct *pe_line;
     StyleStruct *fl_style;
     struct lo_DocState_struct *fl_state;
+    intn blocked_image_tag;	/* the type of the tag of the image that
+				 * blocks layout, if its style is still open */
+    struct lo_DocState_struct *fl_reflow;	/* the same, in a reflow */
     struct lo_CSSLoad *css_load;	/* style sheet being fetched (laycss.c) */
     /* position: relative (laystyle.c): element id ranges shifted as
      * their lines are flushed, and the largest vertical shift, which
@@ -1014,6 +1033,10 @@ extern Bool lo_ChangeText ( LO_TextBlock * block, char * text );
 extern void lo_FlushLineBuffer(MWContext *, lo_DocState *);
 extern void lo_FlushTextBlock ( MWContext *context, lo_DocState *state );
 extern void lo_EndInlineBox(MWContext *context, lo_DocState *state, char *how);
+extern void lo_AddStyleMark(MWContext *context, lo_DocState *state, int16 mark,
+							int32 val0, int32 val1);
+extern void lo_DoStyleMark(MWContext *context, lo_DocState *state,
+						   LO_DivStruct *div, Bool relayout);
 extern void lo_ResetFontStack(MWContext *, lo_DocState *);
 extern void lo_ChangeBodyTextFGColor(MWContext *context, lo_DocState *state, LO_Color *color);
 extern void lo_PushFont(lo_DocState *, intn, LO_TextAttr *);
@@ -1041,6 +1064,13 @@ extern char *lo_ParseBackgroundAttribute(MWContext *,
                                          lo_DocState *, PA_Tag *);
 extern void lo_BodyBackground(MWContext *, lo_DocState *, PA_Tag *, Bool);
 extern void lo_FreeDocBackdrop(lo_TopState *);
+extern void lo_display_backdrop(MWContext *, LO_Color *, LO_ImageStruct *,
+				const lo_Backdrop *, int32 cx, int32 cy,
+				int32 w, int32 h, int32 x, int32 y,
+				uint32 width, uint32 height);
+extern void lo_page_background_done(MWContext *, lo_TopState *);
+extern void lo_parse_bg_position(MWContext *, lo_DocState *, StyleStruct *,
+				 char *, lo_Backdrop *);
 extern void lo_LoadCellBackdrop(MWContext *, lo_TopState *, LO_CellStruct *);
 extern void lo_LoadBackdrop(MWContext *, lo_TopState *, lo_Backdrop *,
                             LO_ImageStruct **);
@@ -1147,6 +1177,7 @@ extern void lo_PlaceListMarker(MWContext *, lo_DocState *, Bool numbered);
 /* :first-line's font stack entries, which lo_PopFont keeps on top */
 #define LO_FIRST_LINE_FONT	(-3)
 extern void lo_EndFirstLine(lo_DocState *);
+extern void lo_EndReflowFirstLine(lo_DocState *);
 extern void lo_ClearPseudoElements(lo_TopState *);
 extern void lo_BeginRelative(MWContext *, lo_DocState *, StyleStruct *);
 extern void lo_EndRelative(lo_DocState *);

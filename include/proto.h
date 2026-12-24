@@ -390,9 +390,11 @@ extern void LO_Relayout( MWContext *context, ED_TagCursor *pCursor,
 
 #endif /*EDITOR*/
 
-/* The BODY backdrop to tile under the page when there is no compositor:
-   NULL unless it has loaded. */
-extern LO_ImageStruct *LO_GetDocBackdrop( MWContext *context, lo_TileMode *tile_mode );
+/* Draws the page's background over an area of it when there is no
+   compositor: the page colour bg, its backdrop once loaded, and BODY's own
+   background when HTML has one too. doc_h is the document's height. */
+extern void LO_DrawPageBackground( MWContext *context, LO_Color *bg,
+	int32 doc_h, int32 x, int32 y, uint32 width, uint32 height );
 
 extern void LO_SetBaseURL( MWContext *pContext, char *pURL );
 extern char* LO_GetBaseURL( MWContext *pContext );

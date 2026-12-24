@@ -1489,10 +1489,8 @@ lo_rl_FitFloat( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 		LO_Element *save_line_list = state->line_list;
 		LO_Element *save_elements_after_table = NULL;
 		LO_Element *ele = NULL;
-		int32 save_old_left, save_old_right;
 		int32 line_x = state->x;
 		Bool mid_line = !state->at_begin_line;
-		lo_TableRec *table = (lo_TableRec *)table_ele->table;
 
 		/* We want to layout the table that is in the float list on the doc state in
 		   relay_state.  So we need to save the float list and non-TABLE and non-CELL
@@ -1522,43 +1520,8 @@ lo_rl_FitFloat( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 		state->float_list = NULL;
 		state->line_list = NULL;
 		
-		/* the reflow knows nothing of CSS block margins: place the
-		 * float between the ones it had the first time */
-		save_old_left = state->list_stack->old_left_margin;
-		save_old_right = state->list_stack->old_right_margin;
-		state->list_stack->old_left_margin =
-			(lo_ele->lo_float.left_margin > save_old_left)
-			? lo_ele->lo_float.left_margin : save_old_left;
-		state->list_stack->old_right_margin =
-			(lo_ele->lo_float.right_margin < save_old_right)
-			? lo_ele->lo_float.right_margin : save_old_right;
-		/* but beside text that has lost them, they would put it on
-		 * top of the words */
-		if (mid_line && table != NULL)
-		{
-			state->list_stack->old_left_margin =
-				save_old_left + table->ib_margin[3];
-			state->list_stack->old_right_margin =
-				save_old_right - table->ib_margin[1];
-		}
-		if (state->left_margin_stack == NULL)
-			state->left_margin = state->list_stack->old_left_margin;
-		else if (mid_line && table != NULL)
-			state->left_margin += table->ib_margin[3];
-		if (state->right_margin_stack == NULL)
-			state->right_margin = state->list_stack->old_right_margin;
-		else if (mid_line && table != NULL)
-			state->right_margin -= table->ib_margin[1];
-
 		/* Layout the table onto relay_state->doc_state */
 		lo_rl_FitTable( relay_state, (LO_Element *)table_ele );
-
-		state->list_stack->old_left_margin = save_old_left;
-		state->list_stack->old_right_margin = save_old_right;
-		if (state->left_margin_stack == NULL)
-			state->left_margin = save_old_left;
-		if (state->right_margin_stack == NULL)
-			state->right_margin = save_old_right;
 
 		/* Restore line list, float list */
 		state->line_list = save_line_list;
@@ -1682,8 +1645,13 @@ static LO_Element * lo_rl_FitSpan( lo_RelayoutState *relay_state, LO_Element *lo
 
 static LO_Element * lo_rl_FitDiv( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 {
-	/* only position: relative's invisible line anchors; skip them */
-	return lo_tv_GetNextLayoutElement( relay_state->doc_state, lo_ele, TRUE);
+	LO_Element *next = lo_tv_GetNextLayoutElement( relay_state->doc_state, lo_ele, TRUE);
+
+	/* position: relative's invisible line anchors are made anew */
+	if (((LO_DivStruct *)lo_ele)->mark != LO_MARK_NONE)
+		lo_DoStyleMark( relay_state->context, relay_state->doc_state,
+						(LO_DivStruct *)lo_ele, TRUE );
+	return next;
 }
 
 /* 
@@ -1712,6 +1680,7 @@ void lo_rl_AppendLinefeedAndFlushLine( MWContext *context, lo_DocState *state, L
 	lo_FlushLineBuffer(context, state);
 
 	lo_UpdateStateWhileFlushingLine( context, state );
+	lo_EndReflowFirstLine( state );
 	
 	if (createNewLF)
 		linefeed = lo_NewLinefeed(state, context, break_type, clear_type);

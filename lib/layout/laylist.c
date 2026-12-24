@@ -41,6 +41,7 @@ lo_DefaultList(lo_DocState *state)
 	lptr->compact = FALSE;
 	lptr->bullet_type = BULLET_BASIC;
 	lptr->quote_type = QUOTE_NONE;
+	lptr->marker_out = 0;
 	lptr->old_left_margin = state->win_left;
 	lptr->old_right_margin = state->win_width - state->win_right;
 	lptr->next = NULL;
@@ -124,6 +125,7 @@ lo_PushList(lo_DocState *state, PA_Tag *tag, int8 quote_type)
     lptr->quote_type = quote_type;
     lptr->mquote_line_num = mquote_line_num;
     lptr->mquote_x = mquote_x;
+	lptr->marker_out = 0;
 
 	lptr->next = state->list_stack;
 	state->list_stack = lptr;

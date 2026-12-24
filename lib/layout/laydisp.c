@@ -365,6 +365,42 @@ lo_DisplayJavaApp(MWContext *context, LO_JavaAppStruct *java_app)
 }
 #endif
 
+/* Draw an image's CSS box: the background behind the image and its padding,
+   and the border round them. */
+static void
+lo_display_image_frame(MWContext *context, LO_ImageStruct *image)
+{
+    LO_TableStruct frame;
+    int i, side;
+
+    XP_BZERO(&frame, sizeof(frame));
+    frame.type = LO_TABLE;
+    frame.x = image->x + image->x_offset - image->css_pad[3];
+    frame.y = image->y + image->y_offset - image->css_pad[0];
+    frame.width = image->width + image->css_pad[1] + image->css_pad[3];
+    frame.height = image->height + image->css_pad[0] + image->css_pad[2];
+    if (image->css_filled && frame.width > 0 && frame.height > 0) {
+        /* a border as thick as half the box fills it */
+        side = (int)(frame.width < frame.height ? frame.width : frame.height);
+        FE_DisplayBorder(context, FE_VIEW, (int)frame.x, (int)frame.y,
+                         (int)frame.width, (int)frame.height, side / 2 + 1,
+                         &image->css_bg, LO_SOLID);
+    }
+    frame.x -= image->css_border[3];
+    frame.y -= image->css_border[0];
+    frame.width += image->css_border[1] + image->css_border[3];
+    frame.height += image->css_border[0] + image->css_border[2];
+    frame.border_top_width = image->css_border[0];
+    frame.border_right_width = image->css_border[1];
+    frame.border_bottom_width = image->css_border[2];
+    frame.border_left_width = image->css_border[3];
+    for (i = 0; i < 4; i++) {
+        frame.border_side_style[i] = image->css_style[i];
+        frame.border_side_color[i] = image->css_color[i];
+    }
+    FE_DisplayTable(context, FE_VIEW, &frame);
+}
+
 /* Make the image layer visible and draw the image border.  Should only be called
    if there is a compositor. */
 static void
@@ -376,6 +412,9 @@ lo_DisplayImage(MWContext *context, LO_ImageStruct *image)
     
     /* Allow the compositor to start drawing the image layer. */
     lo_ActivateImageLayer(context, image);
+
+    if (image->css_framed)
+        lo_display_image_frame(context, image);
 
     /* The image border, if present, draws in the parent of the image layer. */
     if (bw) {
@@ -412,6 +451,9 @@ lo_DisplayImageWithoutCompositor(MWContext *context, LO_ImageStruct *image)
 
     /* lo_internal_image redraws an image that is already on screen. */
     image->ele_attrmask |= LO_ELE_DRAWN;
+
+    if (image->css_framed)
+        lo_display_image_frame(context, image);
 
     if (image->is_icon) {
         lo_DisplayIcon(context, image, x, y);
@@ -500,6 +542,13 @@ lo_ClipImage(MWContext *context, LO_ImageStruct *image,
 {
 	int32 sub_x, sub_y;
 	uint32 sub_w, sub_h;
+
+	/* the box round it may need drawing when the image itself doesn't */
+	if (image->css_framed)
+	{
+		lo_DisplayImageWithoutCompositor(context, image);
+		return;
+	}
 
 	/*
 	 * If the two don't overlap, do nothing.
@@ -686,7 +735,7 @@ lo_backdrop_origin(int32 at, int32 size, int32 img, int32 pos, Bool pct)
  * position (the box's corner by default), over the box (cx, cy, w, h)
  * clipped to the refresh rectangle, as a background layer would draw them.
  */
-static void
+void
 lo_display_backdrop(MWContext *context, LO_Color *bg_color,
 		    LO_ImageStruct *image, const lo_Backdrop *backdrop,
 		    int32 cx, int32 cy, int32 w, int32 h,

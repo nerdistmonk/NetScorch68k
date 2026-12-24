@@ -61,7 +61,7 @@ typedef struct lo_cell_data_struct {
 
 /* CSS background-position, "X Y" as the style sheet parser leaves it:
  * each a percentage or a length. */
-static void
+void
 lo_parse_bg_position(MWContext *context, lo_DocState *state,
 					 StyleStruct *style_struct, char *value,
 					 lo_Backdrop *backdrop)
@@ -486,6 +486,7 @@ lo_BeginCaptionSubDoc(MWContext *context, lo_DocState *state,
     subdoc->backdrop.tile_mode = LO_TILE_BOTH;
     subdoc->backdrop.pos_x = subdoc->backdrop.pos_y = 0;
     subdoc->backdrop.pos_pct = 0;
+    XP_BZERO(subdoc->backdrop.css_border, sizeof(subdoc->backdrop.css_border));
 	subdoc->state = NULL;
 
 	subdoc->vert_alignment = LO_ALIGN_CENTER;
@@ -1105,6 +1106,7 @@ lo_BeginCellSubDoc(MWContext *context,
     subdoc->backdrop.tile_mode = LO_TILE_BOTH;
     subdoc->backdrop.pos_x = subdoc->backdrop.pos_y = 0;
     subdoc->backdrop.pos_pct = 0;
+    XP_BZERO(subdoc->backdrop.css_border, sizeof(subdoc->backdrop.css_border));
 
 	if (relayout == FALSE)
 	{
@@ -2758,7 +2760,11 @@ lo_RelayoutCaptionSubdoc(MWContext *context, lo_DocState *state, lo_TableCaption
 
 	/* reset line_height stack */
 	while (new_state->line_height_stack)
-		lo_PopLineHeight(new_state);
+	{
+		lo_LineHeightStack *height = lo_PopLineHeight(new_state);
+
+		XP_DELETE(height);
+	}
 
 	/* 
 	 * Initialize the alignment stack for this state
@@ -5359,6 +5365,7 @@ lo_BeginTableAttributes(MWContext *context,
     table->backdrop.url = NULL;
     table->backdrop.pos_x = table->backdrop.pos_y = 0;
     table->backdrop.pos_pct = 0;
+    XP_BZERO(table->backdrop.css_border, sizeof(table->backdrop.css_border));
     table->backdrop.tile_mode = LO_TILE_BOTH;
 	table->bg_image = NULL;
 
@@ -5398,6 +5405,11 @@ lo_BeginTableAttributes(MWContext *context,
 	XP_BZERO(table->ib_margin, sizeof(table->ib_margin));
 	table->ib_placed_yoff = 0;
 	table->no_cell_borders = FALSE;
+	table->css_box = FALSE;
+	table->css_fill = FALSE;
+	table->css_margins = FALSE;
+	table->css_width_pct = 0;
+	table->css_frame = 0;
 	table->spans_failed = FALSE;
 	table->row_list = NULL;
 	table->row_ptr = NULL;
@@ -5435,6 +5447,7 @@ lo_BeginTableAttributes(MWContext *context,
 	table->current_subdoc->backdrop.bg_color = NULL;
     table->current_subdoc->backdrop.url = NULL;
     table->current_subdoc->backdrop.tile_mode = LO_TILE_BOTH;
+    XP_BZERO(table->current_subdoc->backdrop.css_border, sizeof(table->current_subdoc->backdrop.css_border));
 
 	table->default_cell_width = 0;
 	table->fixed_width_remaining = 0;
@@ -8263,8 +8276,8 @@ fprintf(stderr, "lo_EndTable called\n");
 		if (rule_row != NULL)
 			rule_row = rule_row->next;
 	}
-	cell_x = cell_x + table->table_ele->border_left_width;
-	cell_y = cell_y + table->table_ele->border_top_width;
+	cell_x = cell_x + table->table_ele->border_right_width;
+	cell_y = cell_y + table->table_ele->border_bottom_width;
 	if (table->draw_borders == TABLE_BORDERS_OFF)
 	{
 		cell_x += table_pad;
@@ -8440,9 +8453,12 @@ fprintf(stderr, "lo_EndTable called\n");
 		push_right = 0;
 		if (state->at_begin_line != FALSE)
 		{
+			/* the width has the borders in it; HTML tables have
+			 * always been given their width again */
 			int32 width = table->table_ele->width +
+				(table->css_box ? 0 :
 				table->table_ele->border_left_width +
-				table->table_ele->border_right_width +
+				table->table_ele->border_right_width) +
 				(2 * table->table_ele->border_horiz_space);
 
 			while (width > state->right_margin - state->left_margin &&
@@ -8513,7 +8529,8 @@ fprintf(stderr, "lo_EndTable called\n");
 		lo_AddMarginStack(state,
 			table->table_ele->x, table->table_ele->y,
                         table->table_ele->width, table->table_ele->line_height,
-                        table->table_ele->border_left_width + 
+                        table->css_box ? 0 :
+                        	table->table_ele->border_left_width +
                         	table->table_ele->border_right_width,
                         table->table_ele->border_vert_space,
 			table->table_ele->border_horiz_space,
@@ -8534,9 +8551,7 @@ fprintf(stderr, "lo_EndTable called\n");
 									  : table->ib_margin[1];
 				mptr->y_max += table->ib_margin[2];
 
-				/* a line's first float has its top margin above it
-				 * already; one after content carries its own */
-				if (state->at_begin_line == FALSE && table->ib_margin[0])
+				if (table->ib_margin[0])
 				{
 					int32 top = table->ib_margin[0];
 
@@ -9035,6 +9050,23 @@ void lo_SetTableDimensions( lo_DocState *state, lo_TableRec *table, int32 allow_
 {
 	int32 val;
 
+	if (table->css_fill || table->css_width_pct > 0)
+	{
+		if (allow_percent_width == FALSE)
+			val = 0;
+		else if (table->css_fill)
+			val = state->right_margin - state->left_margin;
+		else
+		{
+			lo_ListStack *block = state->list_stack;
+
+			if (table->css_margins && block->next != NULL)
+				block = block->next;
+			val = (block->old_right_margin - block->old_left_margin) *
+				table->css_width_pct / 10000 + table->css_frame;
+		}
+		table->width = (val < 0) ? 0 : val;
+	}
 	if (table->percent_width > 0) 
 	{
 		val = table->percent_width;
