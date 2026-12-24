@@ -3222,3 +3222,16 @@ to an empty box beside the image. A floated image after text stays on the line
 if it fits. With CSS `float`, the gap to the text is the CSS margin, so none
 unless the page asks; `ALIGN=left/right` keeps Netscape's 3 pixels. The page
 is `claude/testpages/imgbox.html`.
+
+## CSS 1 paint order and floats (December 2026)
+
+- Every box's background and border is drawn before floats, and floats before
+  text (`lo_paint_phase`), so a block pulled up by a negative margin no longer
+  hides the text above. While a page loads, overlapping lines are drawn again
+  (`lo_RedrawPulledUp`). 5.5.01, 5.5.03, 5.5.05.
+- An auto-width block beside a float draws its background and border on under
+  the float (`bleed_left`, `bleed_right`). 5.5.25c. The box itself is still
+  narrowed, so its text doesn't widen again below the float.
+- After a float at the start of a line, word widths are measured from the
+  float's edge, so it no longer inflates a table cell's minimum width. 4.1.1.
+

@@ -5064,6 +5064,8 @@ lo_BeginTableAttributes(MWContext *context,
 	table_ele->border_color.blue = 0;
 
 	table_ele->ele_attrmask = 0;
+	table_ele->bleed_left = 0;
+	table_ele->bleed_right = 0;
 
 	table_ele->sel_start = -1;
 	table_ele->sel_end = -1;
@@ -8415,6 +8417,22 @@ fprintf(stderr, "lo_EndTable called\n");
 		lo_AlignStack *aptr;
 		int32 indent;
 
+		/* floats beside a block narrow its lines, but its background
+		 * and border run on under them (CSS 9.5) */
+		table->table_ele->bleed_left = 0;
+		table->table_ele->bleed_right = 0;
+		if (table->css_box && table->css_fill && state->list_stack != NULL)
+		{
+			int32 bleed;
+
+			bleed = state->left_margin - state->list_stack->old_left_margin;
+			if (state->left_margin_stack != NULL && bleed > 0)
+				table->table_ele->bleed_left = bleed;
+			bleed = state->list_stack->old_right_margin - state->right_margin;
+			if (state->right_margin_stack != NULL && bleed > 0)
+				table->table_ele->bleed_right = bleed;
+		}
+
 		state->x = cell_x;
 		state->baseline = 0;
 		state->line_height = cell_y - state->y;
@@ -8666,6 +8684,9 @@ fprintf(stderr, "lo_EndTable called\n");
 		{
 			lo_FindLineMargins(context, state, (! relayout));
 			state->x = state->left_margin;
+			/* measure words from the float's edge: beside it they
+			 * can also drop below, so it isn't part of min_width */
+			state->break_holder = state->x;
 		}
 		lo_EndFloatClear(context, state, (! relayout));
 

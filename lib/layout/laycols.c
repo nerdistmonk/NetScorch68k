@@ -794,6 +794,8 @@ lo_EndMulticolumn(MWContext *context, lo_DocState *state, PA_Tag *tag,
 	table_ele->next = NULL;
 	table_ele->prev = NULL;
 	table_ele->table = NULL;
+	table_ele->bleed_left = 0;
+	table_ele->bleed_right = 0;
 	lo_AppendToLineList(context, state, (LO_Element *)table_ele, 0);
 
 	while (cell_list != NULL)

@@ -1404,6 +1404,18 @@ extern int32 lo_ResolveInputType(char *);
 extern Bool lo_IsValidTarget(char *);
 extern Bool lo_IsAnchorInDoc(lo_DocState *, char *);
 
+/* What a display pass draws. CSS paints every in-flow box's background and
+ * border before any text, so a later box pulled over an earlier one doesn't
+ * hide its text, and floats go between the two. */
+typedef enum
+{
+	LO_PAINT_ALL,
+	LO_PAINT_BOXES,
+	LO_PAINT_CONTENT
+} lo_PaintPhase;
+
+extern lo_PaintPhase lo_paint_phase;
+
 extern void lo_DisplayElement(MWContext *context, LO_Element *tptr,
 			      int32 base_x, int32 base_y,
 			      int32 x, int32 y,

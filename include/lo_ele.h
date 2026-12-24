@@ -996,6 +996,9 @@ struct LO_TableStruct_struct {
     int16 sel_start;
     int16 sel_end;
     int32 inter_cell_space;  /*cmanske: CELLSPACING value - used when drawing table selection feedback */
+    /* how far a CSS box's background and border reach under floats
+     * beside it */
+    int32 bleed_left, bleed_right;
     void *table;		/* Actually a lo_TableRec *.  Added for relayout */
 };
 

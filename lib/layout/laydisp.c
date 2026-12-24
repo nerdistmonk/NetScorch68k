@@ -826,6 +826,29 @@ lo_display_table_background(MWContext *context, LO_TableStruct *table_ele,
 			    x, y, width, height);
 }
 
+/* The box table whose background reaches under floats, for it or its cell */
+static LO_TableStruct *
+lo_bleeding_box(LO_Element *tptr)
+{
+	LO_TableStruct *box = NULL;
+
+	if (tptr->type == LO_TABLE)
+		box = &tptr->lo_table;
+	else if (tptr->type == LO_CELL && tptr->lo_cell.table != NULL)
+		box = ((lo_TableRec *)tptr->lo_cell.table)->table_ele;
+	return (box && (box->bleed_left || box->bleed_right)) ? box : NULL;
+}
+
+/* Widen a box while its background or border is drawn, or (-1) put it back */
+static void
+lo_bleed(LO_Element *tptr, const LO_TableStruct *box, int sign)
+{
+	if (box == NULL)
+		return;
+	tptr->lo_any.x -= sign * box->bleed_left;
+	tptr->lo_any.width += sign * (box->bleed_left + box->bleed_right);
+}
+
 void
 lo_DisplayElement(MWContext *context, LO_Element *tptr,
 				  int32 base_x, int32 base_y,
@@ -833,10 +856,16 @@ lo_DisplayElement(MWContext *context, LO_Element *tptr,
 				  uint32 width, uint32 height)
 {
     LO_Any *any = &tptr->lo_any;
+    LO_TableStruct *box = lo_bleeding_box(tptr);
     XP_Rect bbox;
     
     lo_GetElementBbox(tptr, &bbox);
     XP_OffsetRect(&bbox, base_x, base_y);
+    if (box != NULL)
+    {
+        bbox.left -= box->bleed_left;
+        bbox.right += box->bleed_right;
+    }
 
     if (bbox.top >= (int32)(y + height))
 		return;
@@ -849,6 +878,13 @@ lo_DisplayElement(MWContext *context, LO_Element *tptr,
 
     if (bbox.right <= x )
 		return;
+
+    /* only tables and cells have boxes to paint */
+    if (lo_paint_phase == LO_PAINT_BOXES && tptr->type != LO_TABLE &&
+        tptr->type != LO_CELL)
+        return;
+    if (lo_paint_phase == LO_PAINT_CONTENT && tptr->type == LO_TABLE)
+        return;
 
     /* Temporarily translate to new coordinate system */
     any->x += base_x;
@@ -893,11 +929,13 @@ lo_DisplayElement(MWContext *context, LO_Element *tptr,
 		break;
 
     case LO_TABLE:
+		lo_bleed(tptr, box, 1);
 		if (!context->compositor)
 			lo_display_table_background(context,
 						    (LO_TableStruct *)tptr,
 						    x, y, width, height);
 		lo_DisplayTable(context, (LO_TableStruct *)tptr);
+		lo_bleed(tptr, box, -1);
 		break;
 
     case LO_EMBED:
@@ -938,12 +976,21 @@ lo_DisplayElement(MWContext *context, LO_Element *tptr,
 		 * BGCOLOR and BACKGROUND here (the area the layer would cover,
 		 * clipped to the refresh rectangle) before the contents.
 		 */
-		if (!context->compositor)
+		if (!context->compositor && lo_paint_phase != LO_PAINT_CONTENT)
+		{
+			lo_bleed(tptr, box, 1);
 			lo_display_cell_background(context, (LO_CellStruct *)tptr,
 						   x, y, width, height);
+			lo_bleed(tptr, box, -1);
+		}
 		lo_DisplayCellContents(context, (LO_CellStruct *)tptr,
 			    			   base_x, base_y, x, y, width, height);
-		lo_DisplayCell(context, (LO_CellStruct *)tptr);
+		if (lo_paint_phase != LO_PAINT_CONTENT)
+		{
+			lo_bleed(tptr, box, 1);
+			lo_DisplayCell(context, (LO_CellStruct *)tptr);
+			lo_bleed(tptr, box, -1);
+		}
 		break;
 
     case LO_SUBDOC:

@@ -30,6 +30,8 @@
 #define XP_WIN16
 #endif /* TEST_16BIT */
 
+lo_PaintPhase lo_paint_phase = LO_PAINT_ALL;
+
 void
 lo_DisplayCellContents(MWContext *context, LO_CellStruct *cell,
 					   int32 base_x, int32 base_y,
@@ -38,43 +40,48 @@ lo_DisplayCellContents(MWContext *context, LO_CellStruct *cell,
 {
 	LO_Element *eptr;
 	Bool moved = FALSE;
+	lo_PaintPhase outer = lo_paint_phase;
 
-	/* text goes over a floated image that a negative margin puts under it */
-	for (eptr = cell->cell_float_list; eptr; eptr = eptr->lo_any.next)
+	if (outer != LO_PAINT_CONTENT)
 	{
-		if (eptr->type == LO_IMAGE)
-			lo_DisplayElement(context, eptr, base_x, base_y, x, y,
-							  width, height);
+		lo_paint_phase = LO_PAINT_BOXES;
+		for (eptr = cell->cell_list; eptr; eptr = eptr->lo_any.next)
+		{
+			if (!LO_REL_MOVED(eptr))
+				lo_DisplayElement(context, eptr, base_x, base_y, x, y,
+								  width, height);
+		}
 	}
 
-	eptr = cell->cell_list;
-	while (eptr)
+	if (outer != LO_PAINT_BOXES)
 	{
-		if (LO_REL_MOVED(eptr))
-			moved = TRUE;
-		else
+		lo_paint_phase = LO_PAINT_ALL;
+		for (eptr = cell->cell_float_list; eptr; eptr = eptr->lo_any.next)
 			lo_DisplayElement(context, eptr, base_x, base_y, x, y,
 							  width, height);
-		eptr = eptr->lo_any.next;
+
+		lo_paint_phase = LO_PAINT_CONTENT;
+		for (eptr = cell->cell_list; eptr; eptr = eptr->lo_any.next)
+		{
+			if (LO_REL_MOVED(eptr))
+				moved = TRUE;
+			else
+				lo_DisplayElement(context, eptr, base_x, base_y, x, y,
+								  width, height);
+		}
+
+		/* position: relative's moved elements go on top */
+		lo_paint_phase = LO_PAINT_ALL;
+		for (eptr = moved ? cell->cell_list : NULL; eptr;
+			 eptr = eptr->lo_any.next)
+		{
+			if (LO_REL_MOVED(eptr))
+				lo_DisplayElement(context, eptr, base_x, base_y, x, y,
+								  width, height);
+		}
 	}
 
-	eptr = cell->cell_float_list;
-	while (eptr)
-	{
-		if (eptr->type != LO_IMAGE)
-			lo_DisplayElement(context, eptr, base_x, base_y, x, y,
-							  width, height);
-		eptr = eptr->lo_any.next;
-	}
-
-	/* position: relative's moved elements go on top */
-	for (eptr = moved ? cell->cell_list : NULL; eptr;
-		 eptr = eptr->lo_any.next)
-	{
-		if (LO_REL_MOVED(eptr))
-			lo_DisplayElement(context, eptr, base_x, base_y, x, y,
-							  width, height);
-	}
+	lo_paint_phase = outer;
 }
 
 

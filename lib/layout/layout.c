@@ -2869,6 +2869,36 @@ lo_RedrawMovedOver(MWContext *context, lo_DocState *state, int32 line_num)
 						   0x3fffffffL, 0x3fffffffL, LO_DRAW_MOVED);
 }
 
+/* A line has just been drawn: if a negative margin pulled it up over the
+ * one before, its box may have covered that text. Draw the overlap again,
+ * boxes first. */
+static void
+lo_RedrawPulledUp(MWContext *context, lo_DocState *state, int32 line_num)
+{
+	LO_Element **line_array;
+	LO_Element *first, *prev;
+	int32 top, bottom;
+
+	if (line_num <= 0 || state->display_blocked || !state->line_array)
+		return;
+	XP_LOCK_BLOCK(line_array, LO_Element **, state->line_array);
+	first = line_array[line_num];
+	XP_UNLOCK_BLOCK(state->line_array);
+	prev = first ? first->lo_any.prev : NULL;
+	if (prev == NULL)
+		return;
+	top = first->lo_any.y;
+	bottom = prev->lo_any.y + prev->lo_any.line_height;
+	if (top < bottom)
+	{
+		/* lines overlap: every redraw must take in the ones above */
+		if (bottom - top > state->top_state->rel_reach)
+			state->top_state->rel_reach = bottom - top;
+		lo_RefreshDocumentArea(context, state, 0, top, 0x3fffffffL,
+							   (uint32)(bottom - top));
+	}
+}
+
 /*************************************
  * Function: lo_PointToLine
  *
@@ -4961,6 +4991,7 @@ lo_RefreshDocumentArea(MWContext *context, lo_DocState *state, int32 x, int32 y,
 	LO_Element *eptr;
 	int32 i;
 	int32 top, bottom;
+	lo_PaintPhase outer = lo_paint_phase;	/* a subdoc is drawn in one */
 
 	if (state->display_blocked != FALSE)
 	{
@@ -4979,34 +5010,14 @@ lo_RefreshDocumentArea(MWContext *context, lo_DocState *state, int32 x, int32 y,
 			height + (uint32)(2 * reach), FALSE, &top, &bottom);
 	}
 
-	/* text goes over a floated image that a negative margin puts under it */
-	for (eptr = state->float_list; eptr != NULL; eptr = eptr->lo_any.next)
+	/* the boxes of all the lines first */
+	lo_paint_phase = LO_PAINT_BOXES;
+	for (i=top; bottom >= 0 && i <= bottom; i++)
 	{
-		if (eptr->type == LO_IMAGE)
-			lo_DisplayElement(context, eptr, state->base_x, state->base_y,
-							  x, y, width, height);
+		(void)lo_DisplayLinePass(context, state, i,
+				x, y, width, height, LO_DRAW_STILL);
 	}
-
-	/*
-	 * Display all these lines, if there are any.
-	 */
-	if (bottom >= 0)
-	{
-		Bool moved = FALSE;
-
-		for (i=top; i <= bottom; i++)
-		{
-			if (lo_DisplayLinePass(context, state, i,
-					x, y, width, height, LO_DRAW_STILL))
-				moved = TRUE;
-		}
-		/* position: relative's moved elements go on top */
-		for (i=top; moved && i <= bottom; i++)
-		{
-			lo_DisplayLinePass(context, state, i,
-				x, y, width, height, LO_DRAW_MOVED);
-		}
-	}
+	lo_paint_phase = LO_PAINT_ALL;
 
 	/*
 	 * Check the floating element list.
@@ -5031,12 +5042,35 @@ lo_RefreshDocumentArea(MWContext *context, lo_DocState *state, int32 x, int32 y,
 			if (sub_state->base_y < 0)
 				sub_state->display_blocked = FALSE;
 	    }
-	    if (eptr->type != LO_IMAGE)
-			lo_DisplayElement(context, eptr,
-							  state->base_x, state->base_y,
-							  x, y, width, height);
+		lo_DisplayElement(context, eptr,
+						  state->base_x, state->base_y,
+						  x, y, width, height);
 	    eptr = eptr->lo_any.next;
 	}
+
+	/*
+	 * Then what is in the lines, if there are any.
+	 */
+	if (bottom >= 0)
+	{
+		Bool moved = FALSE;
+
+		lo_paint_phase = LO_PAINT_CONTENT;
+		for (i=top; i <= bottom; i++)
+		{
+			if (lo_DisplayLinePass(context, state, i,
+					x, y, width, height, LO_DRAW_STILL))
+				moved = TRUE;
+		}
+		lo_paint_phase = LO_PAINT_ALL;
+		/* position: relative's moved elements go on top */
+		for (i=top; moved && i <= bottom; i++)
+		{
+			lo_DisplayLinePass(context, state, i,
+				x, y, width, height, LO_DRAW_MOVED);
+		}
+	}
+	lo_paint_phase = outer;
 }
 
 
@@ -8255,6 +8289,7 @@ void lo_UpdateStateAfterFlushingLine( MWContext *context, lo_DocState *state, LO
         lo_DisplayLine(context, state, (state->line_num - 2),
                        0, 0, 0x3fffffffL, 0x3fffffffL);
         lo_RedrawMovedOver(context, state, (state->line_num - 2));
+        lo_RedrawPulledUp(context, state, (state->line_num - 2));
     }
 
     /*
