@@ -6082,6 +6082,26 @@ lo_SetStyleSheetRandomProperties(MWContext *context,
 }
 
 
+/* FALSE if the style sheet makes the LI on top of the style stack other
+ * than a list item, so it has no marker and isn't counted (CSS1 5.6.1). */
+PRIVATE Bool
+lo_li_has_marker(lo_DocState *state)
+{
+	StyleStruct *style;
+	char *display;
+	Bool rv;
+
+	if(!state->top_state->style_stack)
+		return TRUE;
+	style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+	if(!style)
+		return TRUE;
+	display = STYLESTRUCT_GetString(style, DISPLAY_STYLE);
+	rv = !display || !strcasecomp(display, LIST_ITEM_STYLE);
+	XP_FREEIF(display);
+	return rv;
+}
+
 /* Puts the marker of a display:list-item box (other than LI, which
  * places its own) at the start of its first line. */
 PRIVATE void
@@ -7871,7 +7891,11 @@ XP_TRACE(("lo_LayoutTag(%d)\n", tag->type));
 				}
 
 				bullet_type = state->list_stack->bullet_type;
-				if ((bullet_type == BULLET_NUM)||
+				if (!lo_li_has_marker(state))
+				{
+					/* display: block and the like */
+				}
+				else if ((bullet_type == BULLET_NUM)||
 				    (bullet_type == BULLET_ALPHA_L)||
 				    (bullet_type == BULLET_ALPHA_S)||
 				    (bullet_type == BULLET_NUM_L_ROMAN)||

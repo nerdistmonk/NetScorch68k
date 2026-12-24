@@ -152,7 +152,6 @@ fixing. The CSS 1 spec decides what is right, not any one site.
 Box acid test (Acid1, 5.5.26c: `test5526c.htm` with `sec5526c.gif`; user
 uploads, not in the repo), run in the emulator: close, but
 
-- `display: block` list items still show a bullet.
 - A white strip shows to the right of the body's border (not traced).
 - The `DD` box is 11px too tall (not traced).
 
