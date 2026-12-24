@@ -1,0 +1,39 @@
+<HTML><HEAD><TITLE>Lists and PRE after text</TITLE></HEAD><BODY>
+<P>Passes if it loads: text before a list or PRE, in a cell or not, used to crash.</P>
+<TABLE BORDER=1 WIDTH=300><TR><TD>text<UL><LI>item</UL></TD></TR></TABLE>
+<HR>
+<TABLE BORDER=1 WIDTH=300><TR><TD>text<P>para</P><UL><LI>item</UL>after</TD></TR></TABLE>
+<HR>
+<TABLE BORDER=1 WIDTH=300><TR><TD>text<PRE>pre</PRE><UL><LI>item</UL>after</TD></TR></TABLE>
+<HR>
+<TABLE BORDER=1 WIDTH=300><TR><TD>text<PRE>
+pre
+</PRE><UL><LI>item</UL></TD></TR></TABLE>
+<HR>
+<TABLE BORDER=1><TR><TD><OL><LI>a<LI>b</OL></TD><TD><DL><DT>t<DD>d</DL></TD><TD><UL><LI><TABLE><TR><TD><UL><LI>n</UL></TD></TR></TABLE></UL></TD></TR></TABLE>
+<HR>
+<TABLE BORDER=1 WIDTH=300><TR><TD>text<PRE>pre
+two</PRE>after<ADDRESS>address</ADDRESS>after<LISTING>
+listing
+two
+</LISTING>after<P>para</P>
+<PRE>
+
+blank first
+a	tab <I>it</I> x
+</PRE><UL><LI>item</UL></TD></TR></TABLE>
+<HR>
+text<PRE>pre
+two</PRE>after<ADDRESS>address</ADDRESS>after<LISTING>
+listing
+two
+</LISTING>after<P>para</P>
+<PRE>
+
+blank first
+a	tab <I>it</I> x
+</PRE><UL><LI>item</UL>
+<HR>
+text<UL><LI>one<LI>two</UL>after<OL><LI>x</LI></OL><DL><DT>t<DD>d</DL><MENU><LI>m</MENU></UL></OL>end<UL><LI><UL><LI>in</UL></UL>
+<HR>
+</BODY></HTML>

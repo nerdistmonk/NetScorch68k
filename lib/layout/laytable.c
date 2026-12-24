@@ -4099,9 +4099,11 @@ lo_BeginTableCellAttributes(MWContext *context,
 						width_attr,
 						height_attr,
  						is_a_header, 
-						normal_borders ? table->draw_borders : 0,
+						normal_borders ? table->draw_borders :
+						table->css_box ? TABLE_BORDERS_GONE : TABLE_BORDERS_OFF,
 						FALSE);
-	/* cell reflow (lo_InitSubDocForBeginCell) must keep them off too */
+	/* cell reflow (lo_InitSubDocForBeginCell) must keep them off too.
+	 * OFF leaves the border's pixel as space, which a CSS box has none of. */
 	if (!normal_borders)
 		table->no_cell_borders = TRUE;
 
@@ -7412,6 +7414,19 @@ lo_place_inline_block(MWContext *context, lo_DocState *state,
 		state->min_width = min_width;
 }
 
+/* Beside another float the line's margins are that float's edges: a CSS
+ * float's own margins go inside them. */
+static void
+lo_add_float_margins(lo_DocState *state, lo_TableRec *table)
+{
+	if (!table->css_box || state->list_stack == NULL)
+		return;
+	if (state->left_margin > state->list_stack->old_left_margin)
+		state->left_margin += table->ib_margin[3];
+	if (state->right_margin < state->list_stack->old_right_margin)
+		state->right_margin -= table->ib_margin[1];
+}
+
 void
 lo_EndTable(MWContext *context, lo_DocState *state, lo_TableRec *table, Bool relayout)
 {
@@ -8453,7 +8468,9 @@ fprintf(stderr, "lo_EndTable called\n");
 			(state->right_margin_stack == NULL ||
 				state->right_margin_stack->y_min >= 0));
 
-		line_height = cell_y - state->y;
+		/* state->y is inside the top border by now */
+		line_height = cell_y - (table->css_box ? table->table_ele->y
+											   : state->y);
 
 		/* a float too wide for the room beside earlier floats goes
 		 * below them; the move down is applied when it is placed */
@@ -8468,8 +8485,11 @@ fprintf(stderr, "lo_EndTable called\n");
 				table->table_ele->border_right_width) +
 				(2 * table->table_ele->border_horiz_space);
 
-			if (lo_BeginFloatClear(context, state, LO_CLEAR_NONE,
-				(! relayout)))
+			Bool moved = lo_BeginFloatClear(context, state,
+				LO_CLEAR_NONE, (! relayout));
+
+			lo_add_float_margins(state, table);
+			if (moved)
 			{
 				push_right = state->left_margin - table->table_ele->x;
 			}
@@ -8480,6 +8500,7 @@ fprintf(stderr, "lo_EndTable called\n");
 			while (width > state->right_margin - state->left_margin &&
 				lo_ClearNextFloat(context, state, (! relayout)))
 			{
+				lo_add_float_margins(state, table);
 				save_state_y = state->y;
 				save_state_x = state->left_margin;
 				push_right = state->left_margin - table->table_ele->x;
@@ -8563,6 +8584,12 @@ fprintf(stderr, "lo_EndTable called\n");
 						 : state->left_margin_stack;
 			if (mptr != NULL && mptr->y_min < 0)
 			{
+				if (table->css_box && right &&
+					state->at_begin_line != FALSE)
+				{
+					mptr->margin = state->right_margin -
+						table->table_ele->width;
+				}
 				mptr->margin += right ? -table->ib_margin[3]
 									  : table->ib_margin[1];
 				mptr->y_max += table->ib_margin[2];
@@ -9216,7 +9243,8 @@ void lo_InitSubDocForBeginCell( MWContext *context, lo_DocState *state, lo_Table
 						NULL,
 						NULL,
  						table_cell->is_a_header, 
-						table->no_cell_borders ? 0 : table->draw_borders,
+						!table->no_cell_borders ? table->draw_borders :
+						table->css_box ? TABLE_BORDERS_GONE : TABLE_BORDERS_OFF,
 						TRUE);
 
 	/*

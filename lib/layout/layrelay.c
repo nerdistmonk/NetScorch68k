@@ -65,6 +65,7 @@ static void lo_rl_FitLayoutElements( lo_RelayoutState *relay_state, LO_Element *
 static lo_DocState *
 lo_rl_InitDocState( MWContext *context, lo_DocState *state, int32 width, int32 height, int32 margin_width, int32 margin_height );
 static void lo_UpdateHeightSpanForBeginRow(lo_TableRec *table);
+static void lo_rl_FlushLastLine( MWContext *context, lo_DocState *state );
 static void lo_rl_BeginTableRelayout( MWContext *context, lo_DocState *state, lo_TableRec *table);
 static LO_LinefeedStruct * lo_rl_RecreateElementListsFromCells( lo_DocState *state, LO_TableStruct *table, 
 															   LO_Element **lastElementInLastCell);
@@ -1148,11 +1149,8 @@ LO_Element * lo_rl_FitCell( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 	first = lo_tv_GetFirstLayoutElement(relay_state->doc_state);
 	lo_rl_FitLayoutElements(relay_state, first);
 
-	/* Dummy Floating elements on a new line at the end of a document were not getting put into
-	   the line_array.  This code should ensure that anything left on the line_list gets flushed
-	   to the line_array. */
-	if (relay_state->doc_state->line_list != NULL)
-		lo_AppendLineListToLineArray( relay_state->context, relay_state->doc_state, NULL);
+	/* the last line may be the cell's final one: end it like any other */
+	lo_rl_FlushLastLine( relay_state->context, relay_state->doc_state );
 
 	/* Restore relay state to original state */
 	lo_rl_CopyStateToCell( relay_state->doc_state, cell );

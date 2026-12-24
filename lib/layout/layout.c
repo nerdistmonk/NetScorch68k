@@ -7652,8 +7652,18 @@ lo_shift_line_element(LO_Element *tptr, int32 dy)
 
 /* CSS vertical-align on inline text (the text attribute's valign).
  * Text sits on the line's baseline; this raises or lowers it, then
- * grows the line to fit. top and bottom then go to the line's edges.
+ * grows the line to fit. top and bottom then go to the line's edges, and
+ * so does a top image: taller text after it moved it down.
  */
+static Bool
+lo_is_top_image(LO_Element *tptr)
+{
+	return tptr->type == LO_IMAGE
+		&& !(tptr->lo_image.ele_attrmask & LO_ELE_FLOATING)
+		&& tptr->lo_image.image_attr != NULL
+		&& tptr->lo_image.image_attr->alignment == LO_ALIGN_NCSA_TOP;
+}
+
 static void
 lo_apply_vertical_align(lo_DocState *state)
 {
@@ -7668,6 +7678,8 @@ lo_apply_vertical_align(lo_DocState *state)
 		LO_TextAttr *a;
 		int32 ascent, descent, raise;
 
+		if (lo_is_top_image(tptr))
+			any = TRUE;
 		if (tptr->type != LO_TEXT || !(a = tptr->lo_text.text_attr)
 		    || a->valign == LO_VALIGN_BASELINE)
 			continue;
@@ -7713,6 +7725,9 @@ lo_apply_vertical_align(lo_DocState *state)
 	{
 		LO_TextAttr *a;
 
+		if (lo_is_top_image(tptr))
+			lo_shift_line_element(tptr, tptr->lo_image.border_vert_space
+				+ tptr->lo_image.css_space[0] - tptr->lo_any.y_offset);
 		if (tptr->type != LO_TEXT || !(a = tptr->lo_text.text_attr))
 			continue;
 		if (a->valign == LO_VALIGN_TOP)

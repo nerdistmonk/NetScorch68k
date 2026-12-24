@@ -154,9 +154,9 @@ right. A cause marked (?) is suspected, not traced.
 **Result: 45 of 106 test pages pass, 61 fail.** 5.5.26c couldn't be run: its
 test is on a second page (`sec5526c-test.htm`) our copy of the suite lacks.
 
-**Fixes for these are in the code, but the suite hasn't been rerun yet.** They
-have only been checked with small test pages, so the list below stays until
-the rerun shows which are really gone.
+**The result and list below are from before the fixes.** Most of these are now
+fixed in the code. A full rerun is in progress; this section will be replaced
+with its result.
 
 Pass: 0.4, 1.2, 1.3, 1.4, 1.5, 1.7, 2.1, 3.1, 3.2, 5.2.2, 5.2.3, 5.2.4, 5.2.5,
 5.3.1, 5.3.2, 5.3.3, 5.3.4, 5.3.5, 5.3.7, 5.4.1, 5.4.2, 5.4.6, 5.5.01b,

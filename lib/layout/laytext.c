@@ -1752,6 +1752,14 @@ void lo_UpdateElementPosition ( lo_DocState * state, LO_Element * element )
 				CL_MoveLayer(element->lo_embed.objTag.layer,
 	                         element->lo_any.x, element->lo_any.y);
 			break;
+
+		case LO_DIV:
+			/* an inline box's sides keep their room (lo_DoStyleMark) */
+			if (element->lo_div.mark == LO_MARK_BOX_START
+				|| element->lo_div.mark == LO_MARK_BOX_END
+				|| element->lo_div.mark == LO_MARK_SHIFT_X)
+				state->x += element->lo_div.val[0];
+			break;
 		}
 }
 
@@ -2483,7 +2491,8 @@ lo_transform_text(char *ptr, int method, XP_Bool mac_roman)
 		switch(method)
 		{
 		case CAPITALIZE:
-				if(!(XP_IS_SPACE(*ptr)))
+				if(!XP_IS_SPACE(*ptr)
+				   && (unsigned char)*ptr != NON_BREAKING_SPACE)
 				{
 					if(possible_first_letter)
 					{
@@ -6797,6 +6806,22 @@ void lo_LayoutTextBlock ( MWContext * context, lo_DocState * state, Bool flushLa
 			
 			/* we're screwed, we just have to make this line too long */
 			}
+
+		/* When all that's left over is the space at the end, it hangs
+		 * off the line. A break here would be taken for the one after
+		 * the text, and a reflow drops it. */
+		if ( !allTextFits && !justify && lineLength > 0
+			&& block->buffer_read_index + 1 == block->buffer_write_index
+			&& XP_IS_SPACE ( block->text_buffer[ block->buffer_read_index ] )
+			&& (int32) width <= state->right_margin - state->x )
+			{
+			state->break_pos = lineLength;
+			state->break_width = width;
+			width = state->right_margin - state->x;
+			++lineLength;
+			++block->buffer_read_index;
+			allTextFits = TRUE;
+			}
 						
 		/* We may not necessarily want to flush the whole buffer out
 		 * to layout elements (the case where were processing part of
@@ -7855,8 +7880,12 @@ lo_ExtractPrevBreakCommand ( LO_TextBlock * block, Bool * multiByte, uint32 * co
 				{
 				readPrevCommand = FALSE;
 
-				/* this length was before the breaking space, add it back in */
-				--commandData;
+				/* this length was before the breaking space, add it back
+				 * in. A space with nothing after it is a step by itself. */
+				if ( commandData > 1 )
+					{
+					--commandData;
+					}
 				}
 			}
 		

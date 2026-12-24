@@ -3519,6 +3519,11 @@ lo_push_style_margins(MWContext *context, lo_DocState *state, int32 *val,
 		width = known ? width + val[LO_MM_WIDTH_PCT] * cb_width / 10000 : 0;
 	if(relayout && (flags & LO_MM_CELL))
 		width = 0;
+	/* these need the cell's width, even if it turns out to be the same */
+	if(!known && !relayout && !(flags & LO_MM_CELL)
+	   && (val[LO_MM_WIDTH_PCT] || val[LO_MM_LEFT_PCT]
+		   || val[LO_MM_RIGHT_PCT] || (width > 0 && (flags & LO_MM_AUTO_LEFT))))
+		state->must_relayout_subdoc = TRUE;
 
 	if(width > 0)
 	{
@@ -3614,6 +3619,15 @@ lo_DoStyleMark(MWContext *context, lo_DocState *state, LO_DivStruct *div,
 		case LO_MARK_BREAK:
 			lo_SetLineBreakState(context, state, FALSE,
 								 LO_LINEFEED_BREAK_SOFT, 1, relayout);
+			break;
+		case LO_MARK_BOX_START:
+		case LO_MARK_SHIFT_X:
+			/* no room for the box's left side: it wraps with its first
+			 * word. Text laid out past the margin wouldn't wrap at all. */
+			if(!state->at_begin_line && state->old_break_pos != -1
+			   && state->x <= state->right_margin
+			   && state->x + val[0] > state->right_margin)
+				lo_BreakOldElement(context, state);
 			break;
 		default:
 			break;
