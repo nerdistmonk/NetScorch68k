@@ -28,6 +28,11 @@ causes have not been traced.
   link to each `FRAME`; an `IFRAME` shows as a link followed by its
   fallback content. `target=` links open in the same window.
 
+- **Height of a line holding only `&shy;`** (HTML 4.01 9.3.3): soft
+  hyphens are hidden, so a table row or paragraph with nothing else in it
+  collapses, where Chrome keeps a line's height. Real pages all but never
+  do this.
+
 ## HTML5
 
 - **The rest of the named characters** (HTML 13.5): of HTML5's 2,000 or

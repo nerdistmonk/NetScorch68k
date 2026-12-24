@@ -7,9 +7,10 @@ web on its own, including HTTPS, with no proxy or helper computer.
 
 ## Target machines
 
-- System 7.5.3 or later, with Open Transport; tested here on 7.6.1. The
-  user has also run it on 7.5.3 and 8.1 (lightly: DuckDuckGo loads).
-  It needs Open Transport, so older systems without it are out.
+- System 7.1 or later, with Open Transport; tested here on 7.6.1 and
+  (a local page) 7.1. The user has also run it on 7.1 (Wikipedia), 7.5.3
+  and 8.1 (lightly: DuckDuckGo loads). It does not work on 7.0, and Open
+  Transport doesn't either (user, Dec 2026).
 - Minimum: a Mac IIci (68030, 25 MHz). Tested only in Basilisk68k's IIci
   setting (there is no real machine).
 - Reference: a Quadra 650 (68040, 33 MHz).
@@ -169,9 +170,6 @@ the letter (not looks); HTML5 only has to be readable and sensible.
 
 HTML 4.01:
 
-- `&shy;` is now hidden (words are never split there). Side effect: a
-  table row or paragraph holding nothing else collapses, where Chrome
-  keeps a line's height.
 - `18_2_1-BF-03`: the contents of `<SCRIPT src=...>` are printed when
   they are on more than one line, unless View > Tidy Page is on. Left so
   by choice with Tidy off: hiding them also hides the rest of a page

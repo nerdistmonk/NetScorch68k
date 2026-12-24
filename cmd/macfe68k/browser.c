@@ -24,6 +24,7 @@
 #include <Sound.h>
 #include <AppleEvents.h>
 #include <Files.h>
+#include <StandardFile.h>
 #include <Icons.h>
 #include <Scrap.h>
 #include <Resources.h>
@@ -93,7 +94,7 @@ static const struct {
 };
 #define ENGINE_N ((int)(sizeof engines / sizeof engines[0]))
 enum { FILE_NEW = 1, FILE_OPEN, FILE_OPEN_FILE, FILE_CLOSE, FILE_SAVE,
-       FILE_QUIT = 7 };
+       FILE_TEXT, FILE_QUIT = 8 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR, EDIT_ALL,
        EDIT_FIND = 9, EDIT_AGAIN, EDIT_PREFS = 12 };
 enum { GO_BACK = 1, GO_FORWARD, GO_HOME, GO_FIRST_PAGE = 5 };
@@ -2035,6 +2036,73 @@ static int findable(void)
 	return B && !B->loading && SHIST_GetCurrent(&B->cx->hist) != NULL;
 }
 
+/* File > Save All Text: the words on the page, as a SimpleText file. */
+static void save_text(void)
+{
+	History_entry *h;
+	StandardFileReply reply;
+	Str255 name;
+	char *text;
+	GrafPtr old;
+	long len, i;
+	short ref;
+	OSErr err;
+	int n;
+
+	if (!findable())
+		return;
+	text = qdfe_page_text(B->cx);
+	if (!text) {
+		fe_note("There is no text to save, or not enough memory.");
+		return;
+	}
+	if (!fe_wait_front()) {
+		XP_FREE(text);
+		return;
+	}
+	h = SHIST_GetCurrent(&B->cx->hist);
+	n = h->title ? (int)strlen(h->title) : 0;
+	if (n > 27)
+		n = 27;
+	if (n)
+		memcpy(name + 1, h->title, (size_t)n);
+	else
+		memcpy(name + 1, "Page", (size_t)(n = 4));
+	for (i = 1; i <= n; i++)
+		if (name[i] == ':' || name[i] < ' ')
+			name[i] = '-';
+	memcpy(name + 1 + n, ".txt", 4);
+	name[0] = (unsigned char)(n + 4);
+
+	GetPort(&old);
+	InitCursor();
+	StandardPutFile((ConstStr255Param)"\pSave text as:", name, &reply);
+	fe_modal_done();
+	SetPort(old);
+	if (!reply.sfGood) {
+		XP_FREE(text);
+		return;
+	}
+	len = (long)strlen(text);
+	err = reply.sfReplacing ? FSpDelete(&reply.sfFile) : noErr;
+	if (err == noErr)
+		err = FSpCreate(&reply.sfFile, 'ttxt', 'TEXT', reply.sfScript);
+	if (err == noErr) {
+		err = FSpOpenDF(&reply.sfFile, fsWrPerm, &ref);
+		if (err == noErr) {
+			err = FSWrite(ref, &len, text);
+			if (FSClose(ref) != noErr && err == noErr)
+				err = ioErr;
+		}
+		if (err != noErr)
+			FSpDelete(&reply.sfFile);
+	}
+	XP_FREE(text);
+	if (err != noErr)
+		fe_note("The text couldn't be saved. The disk may be full or "
+			"locked.");
+}
+
 /* Highlights the next match after the one now highlighted, going round to
  * the top at the end of the page. */
 static void find_next(void)
@@ -2776,6 +2844,7 @@ static void update_menus(void)
 	enable(GetMenuHandle(MENU_FILE), FILE_CLOSE,
 	       B != NULL || DL_IsWindow(FrontWindow()));
 	enable(GetMenuHandle(MENU_FILE), FILE_SAVE, savable_page() != NULL);
+	enable(GetMenuHandle(MENU_FILE), FILE_TEXT, findable());
 	update_edit_menu();
 	update_view_menu();
 	update_go_menu();
@@ -2830,6 +2899,8 @@ static void do_menu(long choice)
 			close_window(B);
 		else if (B && item == FILE_SAVE)
 			save_page();
+		else if (item == FILE_TEXT)
+			save_text();
 		break;
 	case MENU_EDIT:
 		if (item == EDIT_PREFS)
@@ -3214,7 +3285,7 @@ static void make_menus(void)
 	AppendResMenu(m, 'DRVR');
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_FILE, PSTR("\pFile"));
-	AppendMenu(m, PSTR("\pNew Window/N;Open Location\311/L;Open File\311/O;Close/W;Save Page\311/S;(-;Quit/Q"));
+	AppendMenu(m, PSTR("\pNew Window/N;Open Location\311/L;Open File\311/O;Close/W;Save Page\311/S;Save All Text\311;(-;Quit/Q"));
 	InsertMenu(m, 0);
 	m = NewMenu(MENU_EDIT, PSTR("\pEdit"));
 	AppendMenu(m, PSTR("\pUndo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;"

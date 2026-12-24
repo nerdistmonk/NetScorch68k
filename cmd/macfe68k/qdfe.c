@@ -3249,6 +3249,79 @@ static void write_report(MWContext *cx)
 }
 #endif
 
+typedef struct {
+	char *p;
+	size_t len, size;
+	int breaks; /* line ends at the end of p */
+	int failed;
+} page_text;
+
+static void text_add(page_text *t, const char *s, size_t n)
+{
+	if (t->failed)
+		return;
+	if (t->len + n + 1 > t->size) {
+		size_t size = (t->len + n + 1) * 2;
+		char *p = t->p ? XP_REALLOC(t->p, size) : XP_ALLOC(size);
+
+		if (!p) {
+			t->failed = 1;
+			return;
+		}
+		t->p = p;
+		t->size = size;
+	}
+	memcpy(t->p + t->len, s, n);
+	t->len += n;
+	t->p[t->len] = '\0';
+}
+
+/* Tables and boxes are cells, each holding its own list. */
+static void text_walk(page_text *t, LO_Element *e)
+{
+	for (; e; e = e->lo_any.next) {
+		if (e->type == LO_TEXT && e->lo_text.text &&
+		    e->lo_text.text_len > 0) {
+			char *s;
+
+			PA_LOCK(s, char *, e->lo_text.text);
+			text_add(t, s, (size_t)e->lo_text.text_len);
+			PA_UNLOCK(e->lo_text.text);
+			t->breaks = 0;
+		} else if (e->type == LO_LINEFEED) {
+			/* No blank first line, and never two blank lines. */
+			if (t->len && t->breaks < 2) {
+				text_add(t, "\r", 1);
+				t->breaks++;
+			}
+		} else if (e->type == LO_CELL) {
+			text_walk(t, e->lo_cell.cell_list);
+			text_walk(t, e->lo_cell.cell_float_list);
+		}
+	}
+}
+
+char *qdfe_page_text(MWContext *cx)
+{
+	lo_TopState *top = lo_FetchTopState(XP_DOCID(cx));
+	lo_DocState *state = top ? top->doc_state : NULL;
+	page_text t = { NULL, 0, 0, 0, 0 };
+	LO_Element **lines;
+
+	if (!state)
+		return NULL;
+	XP_LOCK_BLOCK(lines, LO_Element **, state->line_array);
+	if (lines && state->line_num > 1)
+		text_walk(&t, lines[0]);
+	XP_UNLOCK_BLOCK(state->line_array);
+	text_walk(&t, state->float_list);
+	if (t.failed && t.p) {
+		XP_FREE(t.p);
+		t.p = NULL;
+	}
+	return t.p;
+}
+
 void qdfe_idle(MWContext *cx)
 {
 	USE_VIEW(cx);

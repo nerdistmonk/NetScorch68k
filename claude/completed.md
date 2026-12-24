@@ -3260,3 +3260,12 @@ bugs were fixed and all 106 rerun. What's still open is in `plan.md`.
 - Large sheets are slow on the IIci (Bootstrap 3's 146 KB takes 7.3 s to
   parse); left as is.
 
+## Save All Text (December 2026)
+
+File > Save All Text writes the page's words to a TEXT file.
+`qdfe_page_text` walks layout's lists itself, floating cells last. Netscape's
+`LO_SelectAll`/`LO_GetSelectionText` (`laysel.c`) were tried first and
+dropped: nothing had ever called them, they asserted on a finished page
+(`end_last_line` is NULL by then), left out floats, and found their way out
+of table cells by screen position. Test page: `testpages/savetext.html`.
+

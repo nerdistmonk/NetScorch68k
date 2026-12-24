@@ -43,6 +43,9 @@ void qdfe_idle(MWContext *cx);
 void qdfe_refresh(MWContext *cx);
 /* Ask for the page area to be repainted at the next update event. */
 void qdfe_invalidate(MWContext *cx);
+/* The page's words, lines ending in CR, floating boxes last. NULL if there
+ * are none or memory runs out; free with XP_FREE. */
+char *qdfe_page_text(MWContext *cx);
 /* Drop keyboard focus, saving the field's text. Call before the document
  * is discarded. */
 void qdfe_blur(MWContext *cx);
