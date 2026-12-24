@@ -1848,6 +1848,25 @@ net_CacheConverter (FO_Present_Types format_out,
 			PR_Free(filename);
 		  }
 
+		/* temp names come from the clock since startup, so one can repeat
+		 * after a restart; never write over another page's copy */
+		if(new_filename && URL_s->SARCache == NULL)
+		{
+			char *base = PL_strdup(new_filename);
+			XP_File taken;
+			int n;
+
+			for(n = 1; base && new_filename
+				&& (taken = XP_FileOpen(new_filename, xpCache,
+										XP_FILE_READ_BIN)) != NULL; n++)
+			{
+				XP_FileClose(taken);
+				PR_Free(new_filename);
+				new_filename = PR_smprintf("%d-%s", n, base);
+			}
+			PR_FREEIF(base);
+		}
+
 		if(new_filename)
 		{
 			/* larubbio added 197 SAR cache checks */

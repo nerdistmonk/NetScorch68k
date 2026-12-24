@@ -184,8 +184,9 @@ Checked and not bugs:
 Open. The first five are the user's notes from the lost session; match and
 confirm each at runtime before fixing:
 
-- [ ] After restarting the Mac, the browser could show a different page's
-  saved (cached) copy. Not reproduced yet.
+- [x] After restarting the Mac, the browser could show a different page's
+  saved (cached) copy: temp names come from `TickCount`, which restarts, and
+  a new copy overwrote an old one with the same name.
 - [ ] Line spacing: blocks inside other blocks could get the wrong spacing.
   Not reproduced since the `line-height` fix above (nested boxes and %, px,
   number and normal values match Chrome).
