@@ -129,7 +129,7 @@ test list.
   sites usable on a 68030); a small Markdown to HTML converter for
   READMEs; more CSS (`var()`, `max-width`, `rgba()`/`hsl()`, `:not()`;
   only `rgb()` of these colour forms is parsed today, and `rem` is
-  already taken as 16px).
+  only understood in media queries).
 
 ## Open bugs (real sites, December 2026)
 
