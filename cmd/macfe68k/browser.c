@@ -2226,6 +2226,7 @@ static const struct control guide_keys[] = {
 static const struct control guide_mouse[] = {
 	{ "Mouse", NULL },
 	{ "Click a link", "Follow it" },
+	{ "Hold on a link", "Copy it or new window" },
 	{ "Hold on a picture", "Save Image" },
 	{ "Click the address", "Select all of it" },
 	{ "Shift-click in text", "Extend the selection" },
@@ -2990,21 +2991,47 @@ static void save_image(const char *addr)
 	NET_GetURL(url, FO_CACHE_AND_SAVE_AS, B->cx, save_exit);
 }
 
-/* Holding the button on a picture offers to save it. Returns whether the
- * click was used up that way; pt is in page coordinates. */
-static int image_hold(Point pt)
+static void copy_link(const char *addr)
 {
+	if (ZeroScrap() == noErr)
+		PutScrap((long)strlen(addr), 'TEXT', addr);
+}
+
+static void open_in_new_window(const char *addr)
+{
+	History_entry *h = SHIST_GetCurrent(&B->cx->hist);
+	char *from = h && h->address ? XP_STRDUP(h->address) : NULL;
+
+	if (new_window())
+		load(addr, NULL, NET_DONT_RELOAD, from);
+	else
+		SysBeep(10);
+	XP_FREEIF(from);
+}
+
+/* Holding the button on a link or a picture brings up its menu. Returns
+ * whether the click was used up that way; pt is in page coordinates. */
+static int hold_menu(Point pt)
+{
+	char *link = qdfe_link_at(B->cx, pt);
 	char *img = qdfe_image_at(B->cx, pt);
 	int type = img ? NET_URL_Type(img) : 0, held = 0;
 	unsigned long start = TickCount();
 	MenuHandle m;
 	Point now, g;
+	short item;
 
+	if (link && NET_URL_Type(link) == MOCHA_TYPE_URL) {
+		XP_FREE(link);
+		link = NULL;
+	}
 	if (type != HTTP_TYPE_URL && type != SECURE_HTTP_TYPE_URL &&
 	    type != FILE_TYPE_URL) {
 		XP_FREEIF(img);
-		return 0;
+		img = NULL;
 	}
+	if (!link && !img)
+		return 0;
 	while (!held && StillDown()) {
 		GetMouse(&now);
 		if (abs(now.h - pt.h) > 4 || abs(now.v - pt.v) > 4)
@@ -3012,17 +3039,31 @@ static int image_hold(Point pt)
 		held = TickCount() - start >= HOLD_TICKS;
 	}
 	if (held && (m = NewMenu(HOLD_MENU_ID, (ConstStr255Param)"\p"))) {
-		AppendMenu(m, PSTR("\pSave Image\311"));
+		if (link) {
+			AppendMenu(m, PSTR("\pCopy Link;Open in New Window"));
+			/* A mail address has no page to open. */
+			if (NET_URL_Type(link) == MAILTO_TYPE_URL)
+				DisableItem(m, 2);
+		}
+		if (img)
+			AppendMenu(m, PSTR("\pSave Image\311"));
 		InsertMenu(m, hierMenu);
 		/* Beside the pointer, so just letting go chooses nothing. */
 		g = now;
 		LocalToGlobal(&g);
-		if (LoWord(PopUpMenuSelect(m, g.v, (short)(g.h + 6), 0)) == 1)
-			save_image(img);
+		item = (short)LoWord(PopUpMenuSelect(m, g.v,
+						     (short)(g.h + 6), 0));
 		DeleteMenu(HOLD_MENU_ID);
 		DisposeMenu(m);
+		if (link && item == 1)
+			copy_link(link);
+		else if (link && item == 2)
+			open_in_new_window(link);
+		else if (img && item == (link ? 3 : 1))
+			save_image(img);
 	}
-	XP_FREE(img);
+	XP_FREEIF(link);
+	XP_FREEIF(img);
 	return held;
 }
 
@@ -3051,7 +3092,7 @@ static void content_click(EventRecord *ev)
 	pt = ev->where;
 	GlobalToLocal(&pt);
 	find_clear();
-	if (image_hold(pt))
+	if (hold_menu(pt))
 		return;
 	sub = qdfe_click(B->cx, pt, ev->modifiers);
 	if (sub) {
