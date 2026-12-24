@@ -5429,6 +5429,20 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		mm[LO_MM_FLAGS] |= LO_MM_FLOAT;
 	if(is_cell)
 		mm[LO_MM_FLAGS] |= LO_MM_CELL;
+	/* BODY's own background stops where its box does */
+	if(tag->type == P_BODY && mm[LO_MM_WIDTH] > 0)
+	{
+		int32 width = mm[LO_MM_WIDTH];
+
+		if(!use_table_for_box)
+		{
+			if(left_padding && left_padding->value > 0)
+				width += (int32)left_padding->value;
+			if(right_padding && right_padding->value > 0)
+				width += (int32)right_padding->value;
+		}
+		state->top_state->body_width = width;
+	}
 
 	/* the space above: only at the start of a line. A float's is part of
 	 * the room it takes up (lo_EndTable). */

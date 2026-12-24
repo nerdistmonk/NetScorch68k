@@ -3152,6 +3152,34 @@ lo_RelayoutCaptionSubdoc(MWContext *context, lo_DocState *state, lo_TableCaption
 }
 
 
+/* A CSS box with a set height isn't made taller by the bottom margin of a
+ * float in it; the floats themselves still make it grow. */
+static void
+lo_drop_float_margins(lo_TopState *top_state, lo_DocState *cell)
+{
+	lo_DocState *outer = top_state ? top_state->doc_state : NULL;
+	lo_MarginStack *mptr;
+	lo_TableRec *table;
+
+	while (outer != NULL && outer->sub_state != cell)
+		outer = outer->sub_state;
+	table = outer ? outer->current_table : NULL;
+	if (table == NULL || !table->css_box || table->height <= 0
+		|| table->percent_height > 0)
+		return;
+	for (mptr = cell->left_margin_stack; mptr != NULL; mptr = mptr->next)
+	{
+		mptr->y_max -= mptr->bottom_margin;
+		mptr->bottom_margin = 0;
+	}
+	for (mptr = cell->right_margin_stack; mptr != NULL; mptr = mptr->next)
+	{
+		mptr->y_max -= mptr->bottom_margin;
+		mptr->bottom_margin = 0;
+	}
+}
+
+
 LO_CellStruct *
 lo_RelayoutCell(MWContext *context, lo_DocState *state,
 	LO_SubDocStruct *subdoc, lo_TableCell *cell_ptr,
@@ -3487,6 +3515,7 @@ lo_RelayoutCell(MWContext *context, lo_DocState *state,
 	lo_CloseOutLayout(context, state);
 	*/
 	
+	lo_drop_float_margins(lo_FetchTopState(XP_DOCID(context)), state);
 	lo_EndLayoutDuringReflow( context, state );
 	
 
@@ -4187,6 +4216,8 @@ lo_EndTableCell(MWContext *context, lo_DocState *state, Bool relayout )
 #ifdef LOCAL_DEBUG
  fprintf(stderr, "lo_EndTableCell called\n");
 #endif /* LOCAL_DEBUG */
+
+	lo_drop_float_margins(lo_FetchTopState(XP_DOCID(context)), state);
 
 	/*
 	 * makes sure we are at the bottom
@@ -8625,6 +8656,7 @@ fprintf(stderr, "lo_EndTable called\n");
 				mptr->margin += right ? -table->ib_margin[3]
 									  : table->ib_margin[1];
 				mptr->y_max += table->ib_margin[2];
+				mptr->bottom_margin = table->ib_margin[2];
 
 				if (table->ib_margin[0])
 				{

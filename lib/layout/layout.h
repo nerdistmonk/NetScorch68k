@@ -174,6 +174,8 @@ typedef struct lo_SavedGridData_struct {
 typedef struct lo_MarginStack_struct {
 	int32 margin;
 	int32 y_min, y_max;
+	/* a CSS float's bottom margin, the last part of y_max */
+	int32 bottom_margin;
 	struct lo_MarginStack_struct *next;
 } lo_MarginStack;
 
@@ -845,6 +847,7 @@ struct lo_TopState_struct {
     lo_Backdrop body_bg;
     LO_ImageStruct *body_image;
     int32 body_margin[4];	/* top, right, bottom, left */
+    int32 body_width;		/* its box's, from CSS; 0 if it has none */
     Bool page_done;		/* layout has finished: the height is known */
     PA_Tag *html_tag;		/* <HTML>, until it goes on the style stack */
     void *backdrop_redraw_timeout;	/* pending redraw once a backdrop has loaded */

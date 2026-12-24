@@ -150,10 +150,9 @@ fixing. The CSS 1 spec decides what is right, not any one site.
   every parent size, in and out of tables).
 
 Box acid test (Acid1, 5.5.26c: `test5526c.htm` with `sec5526c.gif`; user
-uploads, not in the repo), run in the emulator: close, but
-
-- A white strip shows to the right of the body's border (not traced).
-- The `DD` box is 11px too tall (not traced).
+uploads, not in the repo): passes in the emulator. Boxes match the
+reference to within a pixel; lines wrap a little differently, as the fonts
+do.
 
 ## How to work on it
 

@@ -826,11 +826,14 @@ LO_DrawPageBackground(MWContext *context, LO_Color *bg, int32 doc_h,
         const int32 *margin = top_state->body_margin;
         int32 bottom = top_state->page_done ? doc_h - margin[2]
                                             : y + (int32)height;
+        int32 wide = view_w - margin[3] - margin[1];
+
+        if (top_state->body_width > 0 && top_state->body_width < wide)
+            wide = top_state->body_width;
 
         lo_display_backdrop(context, top_state->body_bg.bg_color,
                             top_state->body_image, &top_state->body_bg,
-                            margin[3], margin[0],
-                            view_w - margin[3] - margin[1],
+                            margin[3], margin[0], wide,
                             bottom - margin[0], x, y, width, height);
     }
 }

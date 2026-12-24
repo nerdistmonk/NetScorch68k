@@ -1405,6 +1405,7 @@ lo_AddMarginStack(lo_DocState *state, int32 x, int32 y,
 	}
 
 	mptr->y_min = y;
+	mptr->bottom_margin = 0;
 	if (y >= 0)
 	{
 		mptr->y_max = y + height + (2 * border_width) +
@@ -1721,7 +1722,8 @@ lo_float_beside(lo_DocState *state, lo_MarginStack **head, Bool right)
 
 	while ((mptr = *head) != NULL)
 	{
-		if (state->float_clear == FALSE && y > mptr->y_max)
+		/* y_max is the first row below the float */
+		if (state->float_clear == FALSE && y >= mptr->y_max)
 		{
 			*head = mptr->next;
 			XP_DELETE(mptr);
@@ -2138,7 +2140,7 @@ lo_ClearNextFloat(MWContext *context, lo_DocState *state, Bool updateFE)
 	{
 		return FALSE;
 	}
-	state->y = mptr->y_max + 1;
+	state->y = mptr->y_max;
 	lo_FindLineMargins(context, state, updateFE);
 	return TRUE;
 }

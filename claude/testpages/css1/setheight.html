@@ -1,0 +1,14 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<HTML><HEAD><TITLE>BODY's width and a box's set height</TITLE>
+<STYLE TYPE="text/css">
+HTML { background: blue }
+BODY { background: white; width: 300px; margin: 10px auto }
+DIV.tall { background: silver; height: 50px }
+DIV.f { float: left; width: 80px; height: 45px; background: red; margin-bottom: 20px }
+</STYLE></HEAD><BODY>
+<!-- White is 300px wide, at the left (BODY's auto margins don't centre
+     it). The silver box is 50px high: the red float's bottom margin
+     doesn't stretch it. -->
+<DIV CLASS="tall"><DIV CLASS="f">float</DIV></DIV>
+<P>after</P>
+</BODY></HTML>
