@@ -15,7 +15,7 @@ The only graphical web browser for System 7 with working source code available
 - Basic HTML5 Interpreter
 - xHTML 1.0 per W3C Appendix C specifications (xml is not supported)
 - HTTP 1.0, HTTP 1.1, HTTPS
-- CSS 1.X per W3C Specifications (With some lightweight CSS 2.2 additions)
+- CSS 1.X per W3C Specifications (Passes ACID 1 and the Meyer's CSS1 Suite)
 - TLS 1.1 and 1.2 via BearSSL
 - Gopher/GopherS
 - FTP
