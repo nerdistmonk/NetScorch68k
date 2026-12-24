@@ -35,6 +35,7 @@ The only graphical web browser for System 7 with working source code available
 - System 7.1 Minimum, System 7.6.1 preferred, System 8.1
 - Open Transport 1.1.1 Minimum, 1.1.2 preferred
 - Uses Quickdraw, works on any color depth
+- Basilisk68k required if you plan to emulate MacOS due to unfixed bugs in Basilisk II.
 
 ## Building
 
