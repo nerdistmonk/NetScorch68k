@@ -156,6 +156,37 @@ uploads, not in the repo): passes in the emulator. Boxes match the
 reference to within a pixel; lines wrap a little differently, as the fonts
 do.
 
+## Open bugs (HTML, December 2026)
+
+From a text comparison with Chrome of the W3C HTML 4.01 test suite, the
+HTML 3.2/4/5 sample pages and small probe pages, in the emulator. All
+HTML 4.01 elements and named characters are recognised, and no fault
+particular to 3.2 showed. Only what is drawn was checked, not clicking or
+form submission. Causes not traced. The 3.2 and 4.01 specs are held to
+the letter (not looks); HTML5 only has to be readable and sensible.
+
+HTML 4.01:
+
+- `&shy;` (also `&#173;`, `&#X00AD;`) prints as typed, mid-word too
+  (`hy&shy;phen`).
+- `13_3_1-BF-01`: nested `OBJECT`s naming pictures on an `https` server
+  that can't be reached lose the rest of the page, though it says
+  "Document: Done". With local missing pictures it is complete.
+- `18_2_1-BF-03`: the contents of `<SCRIPT src=...>` are printed when
+  the script is on an unreachable `https` server. A missing local script
+  is handled.
+
+HTML5:
+
+- The `hidden` attribute is ignored.
+- `<template>`, a closed `<dialog>` and `<datalist>` show their contents
+  (`pa_html5_element` means to hide the first two).
+- Many newer named characters print as typed (`&starf;`, `&num;`,
+  `&comma;`), as does `&#x80;` (HTML5 reads it as a euro sign).
+
+Not judged: tests whose pictures and frame pages are on w3.org (not in
+the user's copy of the suite, and the sandbox can't reach it).
+
 ## How to work on it
 
 - Our code is in `cmd/macfe68k`. Fix Netscape's code in place where it
