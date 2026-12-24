@@ -849,9 +849,14 @@ lo_CheckObjectBlockage(MWContext* context, lo_DocState* state, lo_ObjectStack* t
 
 
 
-void
+/*
+ * Returns TRUE for the blocked </OBJECT> of the object layout is waiting
+ * on: the caller must queue the tag, then call lo_CheckObjectBlockage().
+ */
+Bool
 lo_ProcessObjectTag(MWContext* context, lo_DocState* state, PA_Tag* tag, XP_Bool blocked)
 {
+	Bool fetch = FALSE;
 	lo_TopState* top_state = state->top_state;
 	lo_ObjectStack* top = top_state->object_stack;
 	LO_ObjectStruct* object = top ? top->object : NULL;
@@ -921,8 +926,15 @@ lo_ProcessObjectTag(MWContext* context, lo_DocState* state, PA_Tag* tag, XP_Bool
 			     */
 				top->read_params = TRUE;
 				
-				if (lo_CheckObjectBlockage(context, state, top))
+				if (top->object != NULL && top_state->layout_blocking_element
+				    == (LO_Element*) top->object)
 				{
+					/*
+					 * Not fetched yet: a fetch can fail at once, and the
+					 * tags it unblocks must include this one.
+					 */
+					fetch = TRUE;
+
 					/*
 					 * If we're blocked on this object, don't pop the
 					 * stack. When the blockage is cleared we want to
@@ -1010,6 +1022,7 @@ lo_ProcessObjectTag(MWContext* context, lo_DocState* state, PA_Tag* tag, XP_Bool
 			}
 		}
 	}
+	return fetch;
 }
 
 
@@ -1281,7 +1294,12 @@ lo_ClearObjectBlock(MWContext* context, LO_ObjectStruct* object)
 	{
 		lo_DocState* main_doc_state = top_state->doc_state;
 		lo_DocState* state = lo_CurrentSubState(main_doc_state);
-		lo_FlushBlockage(context, state, main_doc_state);
+		/* A flush already running (which started this fetch) refuses
+		 * to re-enter: just unblock it, and it carries on. */
+		if (top_state->flushing_blockage)
+			top_state->layout_blocking_element = NULL;
+		else
+			lo_FlushBlockage(context, state, main_doc_state);
 	}
 }
 

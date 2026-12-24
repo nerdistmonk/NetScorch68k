@@ -174,12 +174,12 @@ HTML 4.01:
 - `&shy;` is now hidden (words are never split there). Side effect: a
   table row or paragraph holding nothing else collapses, where Chrome
   keeps a line's height.
-- `13_3_1-BF-01`: nested `OBJECT`s naming pictures on an `https` server
-  that can't be reached lose the rest of the page, though it says
-  "Document: Done". With local missing pictures it is complete.
+- An `OBJECT` with no `</OBJECT>`, whose `data` has to be fetched,
+  loses the rest of the page.
 - `18_2_1-BF-03`: the contents of `<SCRIPT src=...>` are printed when
-  the script is on an unreachable `https` server. A missing local script
-  is handled.
+  they are on more than one line, whether or not the script can be
+  fetched: with no JavaScript, `lo_ProcessScriptTag` (`layscrip.c`)
+  returns before setting them to be swallowed.
 
 HTML5:
 

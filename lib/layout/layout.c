@@ -2095,6 +2095,7 @@ lo_BlockTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	lo_DocState *new_state;
 	char *save_base;
 	PRBool is_base;
+	Bool fetch_object = FALSE;
 
 	/*
 	 * All blocked tags should be at the top level of state
@@ -2189,7 +2190,7 @@ lo_BlockTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			lo_ProcessParamTag(context, new_state, tag, TRUE);
 			break;
 		case P_OBJECT:          
-			lo_ProcessObjectTag(context, new_state, tag, TRUE);
+			fetch_object = lo_ProcessObjectTag(context, new_state, tag, TRUE);
 			break;
 	}
 	/*
@@ -2247,6 +2248,10 @@ lo_BlockTag(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	tag->next = *tags_end;
 	*tags_end = tag;
 	*tags_end_ptr = &tag->next;
+
+	/* Last: it may unblock at once, laying out and freeing the queue */
+	if (fetch_object)
+		lo_CheckObjectBlockage(context, new_state, top_state->object_stack);
 }
 
 
