@@ -2493,7 +2493,10 @@ lo_transform_text(char *ptr, int method, XP_Bool mac_roman,
 				if(!XP_IS_SPACE(*ptr)
 				   && (unsigned char)*ptr != NON_BREAKING_SPACE)
 				{
-					if(possible_first_letter)
+					/* brackets and quotes before a word's first
+					 * letter don't count as it */
+					if(possible_first_letter
+					   && !((unsigned char)*ptr < 0x80 && ispunct((unsigned char)*ptr)))
 					{
 						*ptr = lo_change_case(*ptr, TRUE, mac_roman);
 						possible_first_letter = FALSE;
@@ -2531,16 +2534,21 @@ lo_transform_style_text(lo_DocState *state, char *ptr)
 	StyleStruct *style_struct;
 	char *method = NULL;
 	XP_Bool first_letter;
-	uint32 len;
 	int32 i;
 
 	if(!state)
 		return;
 	first_letter = !state->mid_word;
-	len = XP_STRLEN(ptr);
-	if(len)
-		state->mid_word = !XP_IS_SPACE(ptr[len - 1])
-			&& (unsigned char)ptr[len - 1] != NON_BREAKING_SPACE;
+	/* punctuation neither starts a word nor ends one */
+	for(i = 0; ptr[i]; i++)
+	{
+		unsigned char c = (unsigned char)ptr[i];
+
+		if(XP_IS_SPACE(c) || c == NON_BREAKING_SPACE)
+			state->mid_word = FALSE;
+		else if(c >= 0x80 || !ispunct(c))
+			state->mid_word = TRUE;
+	}
 	if(!state->top_state || !state->top_state->style_stack)
 		return;
 	mac_roman = (state->font_stack && state->font_stack->text_attr

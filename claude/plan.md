@@ -187,15 +187,20 @@ confirm each at runtime before fixing:
 - [ ] After restarting the Mac, the browser could show a different page's
   saved (cached) copy. Not reproduced yet.
 - [ ] Line spacing: blocks inside other blocks could get the wrong spacing.
-  Re-check against the `line-height` fix above.
+  Not reproduced since the `line-height` fix above (nested boxes and %, px,
+  number and normal values match Chrome).
 - [ ] Tables: after a wrapped line, the next item or paragraph can lose its
-  line break or gap. Not reproduced yet.
+  line break or gap. Not reproduced (lists, paragraphs, divs, headings and
+  boxes, in fixed and self-sizing tables).
 - [ ] Tables: one table runs wider than the window (4.1.1: a half-width float
   beside a paragraph in a cell), and the last line in a coloured block sits
   slightly too close.
-- [ ] Small: `medium` text comes out at two sizes (likely 5.2.6, which I had
-  wrongly cleared); one small image sits too low (5.4.4?); one letter isn't
-  capitalized (5.4.5?).
+- [x] Small: CSS `vertical-align: middle` centred an image on the baseline,
+  not half an x-height above it. 5.4.4.
+- [x] Small: `capitalize` left a word's first letter alone after a bracket
+  or quote. 5.4.5.
+- [ ] Small: `medium` text comes out at two sizes. Not reproduced: it measures
+  the same in every parent size, in and out of tables.
 - [ ] A non-floated block's background stops beside a float instead of
   running under it. 5.5.25c.
 - [ ] After a negative margin, the next block's background paints over the

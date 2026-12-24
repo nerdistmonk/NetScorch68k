@@ -70,6 +70,7 @@
 #define LO_ALIGN_NCSA_BOTTOM	7
 #define LO_ALIGN_NCSA_TOP	8
 #define LO_ALIGN_JUSTIFY	9
+#define LO_ALIGN_CSS_MIDDLE	10	/* half an x-height above the baseline */
 
 #define ICON_X_OFFSET 4
 #define ICON_Y_OFFSET 4

@@ -926,7 +926,7 @@ lo_EvalStyleSheetAlignment(StyleStruct *style_struct,
 		else if ((pa_TagEqual("middle", valign))||
 			(pa_TagEqual("center", valign)))
 		{
-			*alignment = LO_ALIGN_NCSA_CENTER;
+			*alignment = LO_ALIGN_CSS_MIDDLE;
 			*floating = FALSE;
 		}
 		else if ((pa_TagEqual("absmiddle", valign))||
@@ -999,6 +999,14 @@ lo_CalcAlignOffsets(lo_DocState *state, LO_TextInfo *text_info, intn alignment,
 			}
 			break;
 		case LO_ALIGN_NCSA_CENTER:
+		case LO_ALIGN_CSS_MIDDLE:
+		{
+			/* CSS centres half an x-height up, taken as a quarter of
+			 * the ascent */
+			int32 middle = state->baseline;
+
+			if (alignment == LO_ALIGN_CSS_MIDDLE)
+				middle -= text_info->ascent / 4;
 			*x_offset = 0;
 			/*
 			 * Center on baseline of current text.
@@ -1008,20 +1016,20 @@ lo_CalcAlignOffsets(lo_DocState *state, LO_TextInfo *text_info, intn alignment,
 			 * extend below or above the current line,
 			 * just increase y_offset to get it centered.
 			 */
-			if (((height / 2) <= state->baseline)&&
+			if (((height / 2) <= middle)&&
 				((height / 2) <= (state->line_height - 
-					state->baseline)))
+					middle)))
 			{
-				*y_offset = state->baseline -
+				*y_offset = middle -
 					(height / 2);
 			}
 			/*
 			 * Else the image extends over the bottom, but
 			 * not off the top.
 			 */
-			else if ((height / 2) <= state->baseline)
+			else if ((height / 2) <= middle)
 			{
-				*y_offset = state->baseline -
+				*y_offset = middle -
 					(height / 2);
 				*line_inc = *y_offset + height -
 					state->line_height;
@@ -1036,16 +1044,17 @@ lo_CalcAlignOffsets(lo_DocState *state, LO_TextInfo *text_info, intn alignment,
 			else
 			{
 				*y_offset = 0;
-				*baseline_inc = (height / 2) - state->baseline;
-				if ((state->baseline + (height / 2)) >
+				*baseline_inc = (height / 2) - middle;
+				if ((middle + (height / 2)) >
 					state->line_height)
 				{
-					*line_inc = state->baseline +
+					*line_inc = middle +
 						(height / 2) -
 						state->line_height;
 				}
 			}
 			break;
+		}
 		case LO_ALIGN_TOP:
 			*x_offset = 0;
 			/*
