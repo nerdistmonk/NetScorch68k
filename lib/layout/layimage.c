@@ -3833,9 +3833,10 @@ void lo_UpdateStateAfterImageLayout( lo_DocState *state, LO_ImageStruct *image, 
 			image->css_space[3];
 	if (image->image_attr->attrmask & LO_ATTR_MARKER_IN)
 		state->x += lo_marker_gap(state);
-	state->linefeed_state = 0;
+	/* like a bullet, a marker leaves a block in the item on its line */
+	if (!(image->image_attr->attrmask & (LO_ATTR_MARKER | LO_ATTR_MARKER_IN)))
+		state->linefeed_state = 0;
 	state->at_begin_line = FALSE;
-	/* like a bullet, a marker eats the item's leading space */
 	state->trailing_space =
 		(image->image_attr->attrmask & (LO_ATTR_MARKER | LO_ATTR_MARKER_IN)) != 0;
 	state->cur_ele_type = LO_IMAGE;

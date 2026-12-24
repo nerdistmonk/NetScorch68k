@@ -4134,6 +4134,7 @@ lo_PlaceListMarker(MWContext *context, lo_DocState *state, Bool numbered)
 							lo_marker_type(state, numbered),
 							state->list_stack->value);
 		XP_FREE(img);
+		state->marker_only = TRUE;
 		return;
 	}
 	XP_FREEIF(img);
@@ -4141,6 +4142,7 @@ lo_PlaceListMarker(MWContext *context, lo_DocState *state, Bool numbered)
 		lo_PlaceBulletStr(context, state);
 	else
 		lo_PlaceBullet(context, state);
+	state->marker_only = TRUE;
 }
 
 /* A marker image failed, so CSS1 5.6.3 says the list-style-type is

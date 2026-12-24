@@ -2757,6 +2757,7 @@ lo_RelayoutCaptionSubdoc(MWContext *context, lo_DocState *state, lo_TableCaption
 
 	/* we don't need min widths during relayout */
 	new_state->need_min_width = FALSE;
+	new_state->marker_only = FALSE;
 
 	/* reset line_height stack */
 	while (new_state->line_height_stack)
@@ -3410,6 +3411,7 @@ lo_RelayoutCell(MWContext *context, lo_DocState *state,
 	
 	/* we don't need min widths during relayout */
 	new_state->need_min_width = FALSE;
+	new_state->marker_only = FALSE;
     
     /* reset line_height stack */
     while(new_state->line_height_stack)

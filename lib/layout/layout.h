@@ -757,6 +757,7 @@ typedef struct lo_DocState_struct {
     LO_TextBlock * cur_text_block;
     Bool box_first_pending;   /* the next boxed text starts an inline box */
     LO_Element *box_last;     /* the last boxed text laid out */
+    Bool marker_only;         /* the line holds just a list item's marker */
     Bool need_min_width;
     uint32 src_text_offset;
 

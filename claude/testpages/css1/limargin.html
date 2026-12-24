@@ -1,0 +1,16 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<HTML><HEAD><TITLE>A CSS top margin on the first block in a list item</TITLE>
+<STYLE TYPE="text/css">
+.p { margin-top: 40px }
+</STYLE></HEAD><BODY>
+<!-- Each "40" line is 40px below the line above, its marker beside it. -->
+<P>before</P>
+<UL><LI><DIV CLASS="p">40 div in an item</DIV><LI><DIV CLASS="p">40 and in the next</DIV></UL>
+<UL><LI><P CLASS="p">40 paragraph in an item</P><LI><P CLASS="p">40 and the next</P></UL>
+<OL><LI><P CLASS="p">40 numbered</P><LI><DIV CLASS="p">40 numbered div</DIV></OL>
+<UL STYLE="list-style-position: inside"><LI><DIV CLASS="p">40, marker inside</DIV></UL>
+<UL STYLE="list-style-image: url(bul.gif)"><LI><DIV CLASS="p">40, image marker</DIV></UL>
+<UL><LI>text first<DIV CLASS="p">40 below the text, not moving its marker</DIV></UL>
+<TABLE><TR><TD><UL><LI><P CLASS="p">40 in a table</P></UL></TD></TR></TABLE>
+<P>after</P>
+</BODY></HTML>

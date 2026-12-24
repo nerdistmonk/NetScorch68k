@@ -911,6 +911,7 @@ lo_InitDocState(lo_DocState *state, MWContext *context,
 
 	state->cur_text_block = NULL;
 	state->need_min_width = FALSE;
+	state->marker_only = FALSE;
 	
 	return(state);
 }

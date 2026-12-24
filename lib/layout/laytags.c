@@ -3720,7 +3720,15 @@ lo_DoStyleMark(MWContext *context, lo_DocState *state, LO_DivStruct *div,
 					state->y = 0;
 			}
 			else
+			{
+				LO_Element *e;
+
+				old_y = state->y;
 				lo_add_block_margin(state, val[0]);
+				/* a list marker already on the line moves with it */
+				for(e = state->line_list; e != NULL; e = e->lo_any.next)
+					e->lo_any.y += state->y - old_y;
+			}
 			break;
 		case LO_MARK_ADD_Y:
 			if(val[1])
@@ -5464,9 +5472,12 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		state->top_state->body_width = width;
 	}
 
-	/* the space above: only at the start of a line. A float's is part of
-	 * the room it takes up (lo_EndTable). */
-	if(state->at_begin_line && !inline_box && !ib_box && !inline_image
+	/* the space above: only at the start of a line, which a list item's
+	 * marker doesn't end. A float's is part of the room it takes up
+	 * (lo_EndTable). */
+	if((state->at_begin_line
+		|| (state->marker_only && state->line_buf_len == 0))
+	   && !inline_box && !ib_box && !inline_image
 	   && !(align_value && use_table_for_box)
 	   && !is_table_relayout_begin_dummy_tag)
 	{

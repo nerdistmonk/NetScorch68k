@@ -143,10 +143,13 @@ fixing. The CSS 1 spec decides what is right, not any one site.
 Retested with layout reports: nothing lost a break after a wrapped line
 (4,824 cases) and `medium` measured the same everywhere. A coloured block
 ends right under its last line's letters, about 1px above Chrome's, which
-CSS1 allows. One spacing gap showed up and is still open:
+CSS1 allows.
 
-- `<LI><P>` gets no paragraph gap above it. A fix has to move the marker
-  too.
+Left alone as default styling, which CSS 1 doesn't set:
+
+- `<LI><P>` at the start of a nested list gets no blank line above it.
+- A heading's default margin is dropped at the top of a box with a border
+  or padding (16px less than Chrome; a CSS margin there is kept).
 
 Box acid test (Acid1, 5.5.26c: `test5526c.htm` with `sec5526c.gif`; user
 uploads, not in the repo): passes in the emulator. Boxes match the

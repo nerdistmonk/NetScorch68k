@@ -2896,6 +2896,11 @@ lo_AppendToLineList(MWContext *context, lo_DocState *state,
 		state->box_last = element;
 	}
 
+	/* none of these put anything on the line */
+	if (element->type != LO_DIV && element->type != LO_PARAGRAPH
+		&& element->type != LO_CENTER)
+		state->marker_only = FALSE;
+
 	element->lo_any.next = NULL;
 	element->lo_any.prev = NULL;
 	eptr = state->line_list;
