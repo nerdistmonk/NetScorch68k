@@ -50,9 +50,10 @@ char *qdfe_page_text(MWContext *cx);
  * is discarded. */
 void qdfe_blur(MWContext *cx);
 /* Tab: move the keyboard focus to the next stop on the page, or the
- * previous one if !forward, setting *top and *bottom to its extent in
+ * previous one if !forward, setting *left to *bottom to its extent in
  * document coordinates.  0 when there is none: the focus leaves the page. */
-int qdfe_tab(MWContext *cx, int forward, long *top, long *bottom);
+int qdfe_tab(MWContext *cx, int forward, long *left, long *top, long *right,
+	     long *bottom);
 /* The Location field has taken the focus. */
 void qdfe_tab_reset(MWContext *cx);
 /* A key for the stop with the focus ring; true if used.  It may set *sub

@@ -127,9 +127,10 @@ typedef struct bwin {
 	int search; /* Search menu item awaiting words, or 0 */
 	signed char btn_shown[BTN_N]; /* state as drawn; -1 = never */
 	ControlHandle vbar;
+	ControlHandle hbar; /* shown only for a page wider than the window */
 	MWContext *cx;
 	Rect page; /* page area at origin 0 */
-	short scroll_y;
+	short scroll_x, scroll_y;
 	int loading;
 	int doc_started; /* the load in progress has reached layout */
 	int stopped; /* Command-. stopped the current load */
@@ -212,13 +213,21 @@ static bwin *front_window(void)
 	return NULL;
 }
 
-static void page_state(void)
+/* The page area in page state's coordinates. */
+static Rect page_area(void)
 {
 	Rect r = B->page;
 
+	OffsetRect(&r, B->scroll_x, (short)(B->scroll_y - B->page.top));
+	return r;
+}
+
+static void page_state(void)
+{
+	Rect r = page_area();
+
 	SetPort(B->win);
-	SetOrigin(0, (short)(B->scroll_y - B->page.top));
-	OffsetRect(&r, 0, (short)(B->scroll_y - B->page.top));
+	SetOrigin(B->scroll_x, (short)(B->scroll_y - B->page.top));
 	ClipRect(&r);
 }
 
@@ -636,85 +645,148 @@ static short page_h(void)
 	return (short)(B->page.bottom - B->page.top);
 }
 
-static void update_bar(void)
+static short page_w(void)
 {
-	int32 w, h;
-	long max;
+	return (short)(B->page.right - B->page.left);
+}
 
-	qdfe_doc_size(B->cx, &w, &h);
-	max = (long)h - page_h();
-	if (max < 0)
-		max = 0;
-	if (max > 32000)
-		max = 32000;
-	if (max == GetControlMaximum(B->vbar))
-		return;
+/* Fits the page above the status strip, leaving room for the sideways bar
+ * if the page is wider than the window. */
+static void place_hbar(void)
+{
+	short bottom;
+
 	chrome_state();
-	SetControlMaximum(B->vbar, (short)max);
+	bottom = (short)(B->win->portRect.bottom - STATUS_H);
+	if (GetControlMaximum(B->hbar) > 0) {
+		B->page.bottom = (short)(bottom - (BAR_W - 1));
+		MoveControl(B->hbar, -1, B->page.bottom);
+		SizeControl(B->hbar, (short)(B->win->portRect.right - BAR_W + 3),
+			    BAR_W);
+		ShowControl(B->hbar);
+	} else {
+		B->page.bottom = bottom;
+		HideControl(B->hbar);
+	}
 	page_state();
 }
 
-/* Scroll the page so document row y is at the top. */
-static void scroll_to(long y)
+static short bar_max(long over)
 {
-	short dy;
+	if (over < 0)
+		return 0;
+	return (short)(over > 32000 ? 32000 : over);
+}
+
+static void update_bar(void)
+{
+	int32 w, h;
+	short max, was;
+
+	qdfe_doc_size(B->cx, &w, &h);
+	max = bar_max((long)w - page_w());
+	was = GetControlMaximum(B->hbar);
+	if (max != was) {
+		chrome_state();
+		SetControlMaximum(B->hbar, max);
+		if (!max != !was)
+			place_hbar();
+		if (B->scroll_x > max) {
+			B->scroll_x = max;
+			chrome_state();
+			InvalRect(&B->page);
+		}
+		page_state();
+	}
+	/* The sideways bar changes the page's height, so this comes second. */
+	max = bar_max((long)h - page_h());
+	if (max == GetControlMaximum(B->vbar))
+		return;
+	chrome_state();
+	SetControlMaximum(B->vbar, max);
+	page_state();
+}
+
+/* Scroll the page so document point x, y is at the top left. */
+static void scroll_view(long x, long y)
+{
+	short dx, dy;
 	Rect r;
 	RgnHandle junk;
 
+	if (x > GetControlMaximum(B->hbar))
+		x = GetControlMaximum(B->hbar);
+	if (x < 0)
+		x = 0;
 	if (y > GetControlMaximum(B->vbar))
 		y = GetControlMaximum(B->vbar);
 	if (y < 0)
 		y = 0;
+	dx = (short)(B->scroll_x - x);
 	dy = (short)(B->scroll_y - y);
-	if (!dy)
+	if (!dx && !dy)
 		return;
 	page_state();
-	r = B->page;
-	OffsetRect(&r, 0, (short)(B->scroll_y - B->page.top));
-	if (dy > -page_h() && dy < page_h()) {
+	r = page_area();
+	if (dx > -page_w() && dx < page_w() && dy > -page_h() &&
+	    dy < page_h()) {
 		junk = NewRgn();
-		ScrollRect(&r, 0, dy, junk);
+		ScrollRect(&r, dx, dy, junk);
 		DisposeRgn(junk);
 	}
+	B->scroll_x = (short)x;
 	B->scroll_y = (short)y;
 	page_state();
-	/* Redraw the rows that scrolled into view. */
-	r = B->page;
-	OffsetRect(&r, 0, (short)(B->scroll_y - B->page.top));
-	if (dy < 0 && -dy < page_h())
+	/* Redraw what scrolled into view: a strip if it moved one way. */
+	r = page_area();
+	if (!dx && dy < 0 && -dy < page_h())
 		r.top = r.bottom + dy;
-	else if (dy > 0 && dy < page_h())
+	else if (!dx && dy > 0 && dy < page_h())
 		r.bottom = r.top + dy;
+	else if (!dy && dx < 0 && -dx < page_w())
+		r.left = r.right + dx;
+	else if (!dy && dx > 0 && dx < page_w())
+		r.right = r.left + dx;
 	ClipRect(&r);
 	qdfe_refresh(B->cx);
 	chrome_state();
+	SetControlValue(B->hbar, B->scroll_x);
 	SetControlValue(B->vbar, B->scroll_y);
 	page_state();
 }
 
+static void scroll_to(long y)
+{
+	scroll_view(B->scroll_x, y);
+}
+
 static pascal void bar_action(ControlHandle c, short part)
 {
-	long y = B->scroll_y;
+	int across = c == B->hbar;
+	long at = across ? B->scroll_x : B->scroll_y;
+	long page = (across ? page_w() : page_h()) - LINE_H;
 
 	switch (part) {
 	case kControlUpButtonPart:
-		y -= LINE_H;
+		at -= LINE_H;
 		break;
 	case kControlDownButtonPart:
-		y += LINE_H;
+		at += LINE_H;
 		break;
 	case kControlPageUpPart:
-		y -= page_h() - LINE_H;
+		at -= page;
 		break;
 	case kControlPageDownPart:
-		y += page_h() - LINE_H;
+		at += page;
 		break;
 	default:
 		return;
 	}
-	scroll_to(y);
+	if (across)
+		scroll_view(at, B->scroll_y);
+	else
+		scroll_to(at);
 	chrome_state(); /* TrackControl expects the port as it left it */
-	(void)c;
 }
 
 static void bar_click(Point pt)
@@ -724,13 +796,17 @@ static void bar_click(Point pt)
 
 	chrome_state();
 	part = FindControl(pt, B->win, &c);
-	if (c != B->vbar || !part) {
+	if ((c != B->vbar && c != B->hbar) || !part) {
 		page_state();
 		return;
 	}
 	if (part == kControlIndicatorPart) {
-		if (TrackControl(c, pt, NULL))
-			scroll_to(GetControlValue(c));
+		if (TrackControl(c, pt, NULL)) {
+			if (c == B->hbar)
+				scroll_view(GetControlValue(c), B->scroll_y);
+			else
+				scroll_to(GetControlValue(c));
+		}
 	} else {
 		TrackControl(c, pt, (ControlActionUPP)bar_action);
 	}
@@ -1175,7 +1251,7 @@ static void fe_set_title(MWContext *c, char *title)
 static void fe_get_doc_position(MWContext *c, int where, int32 *x, int32 *y)
 {
 	(void)where;
-	*x = 0;
+	*x = window_of(c)->scroll_x;
 	*y = window_of(c)->scroll_y;
 }
 
@@ -1184,10 +1260,9 @@ static void fe_set_doc_position(MWContext *c, int where, int32 x, int32 y)
 	bwin *was = B;
 
 	(void)where;
-	(void)x;
 	B = window_of(c);
 	update_bar();
-	scroll_to(y);
+	scroll_view(x, y);
 	/* Layout positions the view after holding back drawing (restored
 	 * history position, #name targets) and expects the compositor to
 	 * repaint it all; without one, repaint the whole view here. */
@@ -1209,6 +1284,11 @@ static void fe_layout_new_doc(MWContext *c, URL_Struct *url, int32 *w,
 	SHIST_AddDocument(c, SHIST_CreateHistoryEntry(url, NULL));
 	if (url && url->address)
 		set_loc(url->address);
+	/* Layout takes the page's size from the view: give it all of it. */
+	B->scroll_x = 0;
+	chrome_state();
+	SetControlMaximum(B->hbar, 0);
+	place_hbar();
 	B = was;
 	layout_new_doc(c, url, w, h, mw, mh);
 }
@@ -2132,8 +2212,10 @@ static void find_next(void)
 		return;
 	}
 	LO_SelectText(B->cx, start, start_pos, end, end_pos, &x, &y);
-	if (y < B->scroll_y || y > B->scroll_y + page_h() - LINE_H) {
-		scroll_to(y - page_h() / 3);
+	if (y < B->scroll_y || y > B->scroll_y + page_h() - LINE_H ||
+	    x < B->scroll_x || x > B->scroll_x + page_w() - LINE_H) {
+		scroll_view(x < page_w() - LINE_H ? 0 : x - page_w() / 3,
+			    y - page_h() / 3);
 		page_state();
 	}
 	qdfe_invalidate(B->cx);
@@ -2214,7 +2296,7 @@ static const struct control guide_keys[] = {
 	{ "Command-]", "Forward" },
 	{ "Command-H", "Home" },
 	{ "Command-D", "Add or remove bookmark" },
-	{ "Up, Down arrows", "Scroll" },
+	{ "Up, Down, Left, Right arrows", "Scroll" },
 	{ "Page Up, Page Down", "Scroll a screenful" },
 	{ "Home, End", "Top, bottom of page" },
 	{ "Tab, Shift-Tab", "Next, previous link or field" },
@@ -3079,12 +3161,8 @@ static void content_click(EventRecord *ev)
 		toolbar_click(pt, ev->modifiers);
 		return;
 	}
-	if (pt.v >= B->page.bottom) {
-		page_state();
-		return;
-	}
-	if (pt.h >= B->page.right) {
-		bar_click(pt);
+	if (pt.h >= B->page.right || pt.v >= B->page.bottom) {
+		bar_click(pt); /* ignores the status strip */
 		return;
 	}
 	loc_focus(0);
@@ -3120,23 +3198,30 @@ static int focused_field(void)
  * field and round again. */
 static void tab_key(int forward)
 {
-	long top, bottom;
+	long left, top, right, bottom, x;
 
 	undo.typing = 0;
 	if (B->loc_active)
 		loc_focus(0);
 	page_state();
-	if (!qdfe_tab(B->cx, forward, &top, &bottom)) {
+	if (!qdfe_tab(B->cx, forward, &left, &top, &right, &bottom)) {
 		loc_focus(1);
 		chrome_state();
 		TESetSelect(0, 32767, B->loc);
 		page_state();
 		return;
 	}
+	x = B->scroll_x;
+	if (right - left > page_w() || left < x)
+		x = left - ARROW_STEP;
+	else if (right > x + page_w())
+		x = right - page_w() + ARROW_STEP;
 	if (bottom - top > page_h() || top < B->scroll_y)
-		scroll_to(top - ARROW_STEP);
+		scroll_view(x, top - ARROW_STEP);
 	else if (bottom > B->scroll_y + page_h())
-		scroll_to(bottom - page_h() + ARROW_STEP);
+		scroll_view(x, bottom - page_h() + ARROW_STEP);
+	else
+		scroll_view(x, B->scroll_y);
 }
 
 /* A key for the page's focus ring; true if used. */
@@ -3256,6 +3341,9 @@ static void do_event(EventRecord *ev)
 			;
 		} else if ((c == 0x1E || c == 0x1F) && !focused_field()) {
 			scroll_to(B->scroll_y + (c == 0x1E ? -ARROW_STEP : ARROW_STEP));
+		} else if ((c == 0x1C || c == 0x1D) && !focused_field()) {
+			scroll_view(B->scroll_x + (c == 0x1C ? -ARROW_STEP : ARROW_STEP),
+				    B->scroll_y);
 		} else if (!focused_field() && scroll_key(c, ev->modifiers)) {
 			;
 		} else {
@@ -3303,6 +3391,7 @@ static void do_event(EventRecord *ev)
 			B = b;
 			chrome_state();
 			HiliteControl(B->vbar, on ? 0 : 255);
+			HiliteControl(B->hbar, on ? 0 : 255);
 			if (B->loc_active && on)
 				TEActivate(B->loc);
 			else if (B->loc_active)
@@ -3359,10 +3448,12 @@ static void layout_chrome(void)
 	B->page = r;
 	B->page.top += TOOL_H;
 	B->page.right -= BAR_W - 1;
-	B->page.bottom -= STATUS_H;
 	chrome_state();
 	MoveControl(B->vbar, (short)(r.right - BAR_W + 1), (short)(B->page.top - 1));
-	SizeControl(B->vbar, BAR_W, (short)(B->page.bottom - B->page.top + 2));
+	SizeControl(B->vbar, BAR_W,
+		    (short)(r.bottom - STATUS_H - B->page.top + 2));
+	place_hbar(); /* sets page.bottom */
+	chrome_state();
 	SetRect(&B->loc_frame, (short)(4 + BTN_LEFT * (BTN_W + 2) + 6), 4,
 		(short)(r.right - 6 - (BTN_N - BTN_LEFT) * (BTN_W + 2)), 22);
 	r = B->loc_frame;
@@ -3408,7 +3499,8 @@ static int make_window(void)
 	SetPort(B->win);
 	SetRect(&r, 0, 0, BAR_W, BAR_W);
 	B->vbar = NewControl(B->win, &r, PSTR("\p"), false, 0, 0, 0, scrollBarProc, 0);
-	if (!B->vbar)
+	B->hbar = NewControl(B->win, &r, PSTR("\p"), false, 0, 0, 0, scrollBarProc, 0);
+	if (!B->vbar || !B->hbar)
 		return 0;
 	memset(B->btn_shown, -1, sizeof B->btn_shown);
 	TextFont(kFontIDGeneva);

@@ -77,10 +77,6 @@ as Mozilla adds and removes roots, and refresh
 ### 3. The modern web, readably
 
 - Form gaps: list drag-select.
-- No sideways scrolling: pages wider than the window (fixed-width tables,
-  big pictures, `PRE`) are cut off. Needs a bottom scrollbar, with
-  drawing, clicks, selection and form controls following it (mostly
-  `cmd/macfe68k/browser.c`). Check scrolling speed on the 68030.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.

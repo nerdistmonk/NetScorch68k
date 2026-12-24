@@ -102,8 +102,8 @@ left out:
   show square, flat, unrotated boxes, which read the same.
 
 - **The `rem` unit** (CSS Values 3): left out to be safe. Many `rem`
-  sizes suit big modern screens; with no sideways scrolling, a wide box
-  would be cut off. Declarations using it are skipped, except in media
+  sizes suit big modern screens, so a wide box would need sideways
+  scrolling to read. Declarations using it are skipped, except in media
   queries, where 1rem is 16px.
 
 - **`rgba()`, `hsl()` and `hsla()` colours** (CSS Color 3): we can't

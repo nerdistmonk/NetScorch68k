@@ -3298,6 +3298,19 @@ copy, not in the repo) were drawn in the emulator, served both as
 - Only the words and pictures drawn were compared, not fonts, colours,
   table spans or form controls' values.
 
+## Sideways scrolling of pages (24 December 2026)
+
+A page wider than the window gets a bottom scroll bar (`hbar` in
+`browser.c`), shown only then, above the status strip. Scrolling moves the
+port's origin, as vertical scrolling does, so drawing, clicks, pop-ups and
+form fields follow without changes. Left and right arrows scroll; Find and
+Tab bring their target into view sideways too. The bar is hidden before a
+new page is laid out, so layout always gets the whole height.
+
+Tried in the emulator (Quadra setting): bar, arrow keys, typing in a field,
+pop-up menu, link and Find far to the right, a narrow page, Back and
+shrinking the window. Reload and Back return to the left edge.
+
 ## Save All Text (December 2026)
 
 File > Save All Text writes the page's words to a TEXT file.

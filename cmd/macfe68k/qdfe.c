@@ -2907,7 +2907,8 @@ static int text_stop(LO_FormElementStruct *fe)
 	}
 }
 
-int qdfe_tab(MWContext *cx, int forward, long *top, long *bottom)
+int qdfe_tab(MWContext *cx, int forward, long *left, long *top, long *right,
+	     long *bottom)
 {
 	LO_TabStop *s, stop;
 	Rect r[RING_MAX], fr;
@@ -2955,9 +2956,15 @@ int qdfe_tab(MWContext *cx, int forward, long *top, long *bottom)
 		k = ring_rects(cx, &stop, r);
 	}
 	V->tab_from = stop.ele;
+	*left = k ? r[0].left : 0;
+	*right = k ? r[0].right : 0;
 	*top = k ? r[0].top : 0;
 	*bottom = k ? r[0].bottom : 0;
 	for (i = 1; i < k; i++) {
+		if (r[i].left < *left)
+			*left = r[i].left;
+		if (r[i].right > *right)
+			*right = r[i].right;
 		if (r[i].top < *top)
 			*top = r[i].top;
 		if (r[i].bottom > *bottom)
