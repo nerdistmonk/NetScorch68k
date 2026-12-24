@@ -175,9 +175,9 @@ HTML 4.01:
   table row or paragraph holding nothing else collapses, where Chrome
   keeps a line's height.
 - `18_2_1-BF-03`: the contents of `<SCRIPT src=...>` are printed when
-  they are on more than one line, whether or not the script can be
-  fetched: with no JavaScript, `lo_ProcessScriptTag` (`layscrip.c`)
-  returns before setting them to be swallowed.
+  they are on more than one line, unless View > Tidy Page is on. Left so
+  by choice with Tidy off: hiding them also hides the rest of a page
+  whose script tag is never closed, as Chrome does.
 
 HTML5:
 

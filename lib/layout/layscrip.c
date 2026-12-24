@@ -964,14 +964,18 @@ lo_ProcessScriptTag(MWContext *context, lo_DocState *state, PA_Tag *tag, JSObjec
 
                 /*
                  * If we are doing a <script src=""> mocha script but JS
-                 *   is turned off just ignore the tag
+                 *   is turned off just ignore the tag.  Its contents are
+                 *   then printed, unless View > Tidy Page is on: go on to
+                 *   swallow them, with nothing to fetch.
                  */
 		if (!LM_CanDoJS(context)) {
-                    top_state->in_script = SCRIPT_TYPE_UNKNOWN;
-                    XP_FREE(url);
+		    XP_FREEIF(url);
 		    XP_FREEIF(id);
 		    XP_FREEIF(archiveSrc);
-                    return;
+		    if (!LO_TidyPage) {
+			top_state->in_script = SCRIPT_TYPE_UNKNOWN;
+			return;
+		    }
                 }
             }
         }
