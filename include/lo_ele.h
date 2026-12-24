@@ -362,6 +362,9 @@ struct LO_TextInfo_struct {
 #endif /* DOM */
 #define	LO_ELE_BOX_FIRST		0x4000 /* text starts a CSS inline box */
 #define	LO_ELE_BOX_LAST			0x8000 /* text ends a CSS inline box */
+/* on a linefeed, which has no box: a heading's blank line, a margin though
+ * the break is hard */
+#define	LO_ELE_HEADING_GAP		0x4000
 
 /* TRUE if the text attributes draw an inline box round their text */
 #define LO_ATTR_HAS_BOX(a) \

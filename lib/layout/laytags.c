@@ -1709,6 +1709,25 @@ lo_process_multicolumn_tag(MWContext *context, lo_DocState *state, PA_Tag *tag)
   lo_ProcessMulticolumnElement(context, &state, multicolumn);
 }
 
+/* A heading's break: a hard one, but its blank line is a margin, which a CSS
+ * margin touching it merges with. */
+static void
+lo_heading_break(MWContext *context, lo_DocState *state)
+{
+	Bool blank_wanted = state->linefeed_state < 2;
+	int32 margin = lo_MarginBeforeBlankLine(state, LO_LINEFEED_BREAK_PARAGRAPH);
+	LO_Element *last;
+
+	lo_SetLineBreakState(context, state, FALSE, LO_LINEFEED_BREAK_HARD, 2, FALSE);
+	last = state->end_last_line;
+	if(blank_wanted && state->linefeed_state >= 2
+	   && last && last->type == LO_LINEFEED)
+	{
+		last->lo_linefeed.ele_attrmask |= LO_ELE_HEADING_GAP;
+		lo_MergeBlankLine(state, margin);
+	}
+}
+
 static void
 lo_process_header_tag(MWContext *context, lo_DocState *state, PA_Tag *tag, int text_attr_size)
 {
@@ -1723,7 +1742,7 @@ lo_process_header_tag(MWContext *context, lo_DocState *state, PA_Tag *tag, int t
 		LO_TextAttr tmp_attr;
 
 		/* lo_SetSoftLineBreakState(context, state, FALSE, 2); */
-		lo_SetLineBreakState ( context, state, FALSE, LO_LINEFEED_BREAK_HARD, 2, FALSE);
+		lo_heading_break(context, state);
 		lo_OpenHeader(context, state, tag);
 
 		old_attr = state->font_stack->text_attr;
@@ -1741,7 +1760,7 @@ lo_process_header_tag(MWContext *context, lo_DocState *state, PA_Tag *tag, int t
 
 		lo_CloseHeader(context, state);
 		/* lo_SetSoftLineBreakState(context, state, FALSE, 2); */
-		lo_SetLineBreakState ( context, state, FALSE, LO_LINEFEED_BREAK_HARD, 2, FALSE);
+		lo_heading_break(context, state);
 	}
 }
 
@@ -3476,7 +3495,8 @@ lo_blank_line_margin(lo_DocState *state)
 	LO_LinefeedStruct *blank = (LO_LinefeedStruct *)state->end_last_line;
 
 	if(state->linefeed_state >= 2 && blank && blank->type == LO_LINEFEED
-	   && blank->break_type != LO_LINEFEED_BREAK_HARD
+	   && (blank->break_type != LO_LINEFEED_BREAK_HARD
+		   || (blank->ele_attrmask & LO_ELE_HEADING_GAP))
 	   && blank->y + blank->y_offset + blank->line_height == state->y)
 		return blank->line_height;
 	return 0;

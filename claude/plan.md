@@ -143,10 +143,8 @@ fixing. The CSS 1 spec decides what is right, not any one site.
 Retested with layout reports: nothing lost a break after a wrapped line
 (4,824 cases) and `medium` measured the same everywhere. A coloured block
 ends right under its last line's letters, about 1px above Chrome's, which
-CSS1 allows. Two spacing gaps showed up and are still open:
+CSS1 allows. One spacing gap showed up and is still open:
 
-- A CSS margin before a heading's blank line adds to it instead of
-  merging (other blocks merge; headings break like `<BR>` does).
 - `<LI><P>` gets no paragraph gap above it. A fix has to move the marker
   too.
 

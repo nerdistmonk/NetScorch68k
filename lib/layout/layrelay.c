@@ -1676,7 +1676,11 @@ void lo_rl_AddBreakAndFlushLine( MWContext *context, lo_DocState *state, int32 b
 void lo_rl_AppendLinefeedAndFlushLine( MWContext *context, lo_DocState *state, LO_LinefeedStruct *linefeed, int32 break_type, uint32 clear_type,
 									  Bool breaking, Bool createNewLF)
 {
-	int32 margin = lo_MarginBeforeBlankLine(state, break_type);
+	/* filling in the linefeed again clears its attributes */
+	uint16 gap = (!createNewLF && linefeed)
+				 ? (linefeed->ele_attrmask & LO_ELE_HEADING_GAP) : 0;
+	int32 margin = lo_MarginBeforeBlankLine(state,
+					gap ? LO_LINEFEED_BREAK_PARAGRAPH : break_type);
 
 	/* flush any text */
 	lo_FlushLineBuffer(context, state);
@@ -1692,6 +1696,7 @@ void lo_rl_AppendLinefeedAndFlushLine( MWContext *context, lo_DocState *state, L
 
 	if (linefeed != NULL)
 	{
+		linefeed->ele_attrmask |= gap;
 		lo_AppendLineFeed( context, state, linefeed, breaking, FALSE );
 	}
 
