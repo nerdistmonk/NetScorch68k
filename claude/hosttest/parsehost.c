@@ -36,6 +36,7 @@ HK_CallHook(int32 id, void *extra, int32 window_id, char *str, char **ret)
 
 Bool LO_CheckForUnload(MWContext *cx) { (void)cx; return FALSE; }
 void LO_NetlibComplete(MWContext *cx) { (void)cx; }
+void LO_StreamEnded(MWContext *cx) { (void)cx; }
 JSBool LM_GetMochaEnabled(void) { return JS_FALSE; }
 JSBool LM_AttemptLockJS(JSLockReleaseFunc fn, void *data)
 {
