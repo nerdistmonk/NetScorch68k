@@ -680,12 +680,15 @@ static void qdfe_DisplayBullet(MWContext *cx, int loc, LO_BulletStruct *b)
 	SetRect(&r, (short)(b->x + b->x_offset), (short)(b->y + b->y_offset),
 		(short)(b->x + b->x_offset + b->width),
 		(short)(b->y + b->y_offset + b->height));
+	if (b->text_attr)
+		set_color(&b->text_attr->fg, 1);
 	if (b->bullet_type == BULLET_SQUARE)
 		PaintRect(&r);
 	else if (b->bullet_type == BULLET_ROUND)
 		FrameOval(&r);
 	else
 		PaintOval(&r);
+	ForeColor(blackColor);
 }
 
 static void draw_border(const Rect *r, const short w[4], int32 style,

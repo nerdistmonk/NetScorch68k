@@ -4804,6 +4804,7 @@ void lo_UpdateStateAfterLineBreak( MWContext *context,
 	state->trailing_space = FALSE;
 	state->line_height = 0;
 	state->break_holder = state->x;
+	state->float_clear = FALSE;
 
 	state->linefeed_state++;
 	if (state->linefeed_state > 2)
@@ -5191,6 +5192,7 @@ void lo_RelayoutTextElements ( MWContext * context,
 	uint32			lineWidth;
 	Bool			done;
 	Bool			fastPreformat;
+	Bool			reuse;
 	
 	/* start at the beginning of this text block */
 	block->buffer_read_index = 0;
@@ -5271,6 +5273,10 @@ void lo_RelayoutTextElements ( MWContext * context,
 	element = (LO_Element *) fromElement;
 	done = element == endElement;
 	fastPreformat = ( block->format_mode == PRE_TEXT_YES ) || ( block->format_mode == PRE_TEXT_COLS );
+
+	/* lo_LayoutFormattedText keeps the spaces between words, the minimum
+	 * width and the break positions in the state, so it needs all the text */
+	reuse = ( block->format_mode != PRE_TEXT_NO ) || lo_UseBreakTable ( block );
 	
 	while ( ( !done ) && ( element != NULL ) )
 		{
@@ -5295,7 +5301,7 @@ void lo_RelayoutTextElements ( MWContext * context,
                  */
 				lineWidth = state->right_margin - state->x;
 				
-				if ( fastPreformat || ( element->lo_text.doc_width == lineWidth ) )
+				if ( fastPreformat || ( reuse && element->lo_text.doc_width == lineWidth ) )
 					{
 					lo_PrepareElementForReuse ( context, state, element, element->lo_any.edit_element,
 							element->lo_any.edit_offset );

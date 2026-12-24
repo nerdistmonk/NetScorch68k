@@ -156,8 +156,7 @@ test is on a second page (`sec5526c-test.htm`) our copy of the suite lacks.
 
 **Fixes for these are in the code, but the suite hasn't been rerun yet.** They
 have only been checked with small test pages, so the list below stays until
-the rerun shows which are really gone. Known to be left: text beside two
-floats, the second with `clear`, starts level with the second (item 6).
+the rerun shows which are really gone.
 
 Pass: 0.4, 1.2, 1.3, 1.4, 1.5, 1.7, 2.1, 3.1, 3.2, 5.2.2, 5.2.3, 5.2.4, 5.2.5,
 5.3.1, 5.3.2, 5.3.3, 5.3.4, 5.3.5, 5.3.7, 5.4.1, 5.4.2, 5.4.6, 5.5.01b,

@@ -476,6 +476,7 @@ lo_rl_InitDocState( MWContext *context, lo_DocState *state, int32 width, int32 h
 	state->right_margin = state->win_width - state->win_right;
 	state->left_margin_stack = NULL;
 	state->right_margin_stack = NULL;
+	state->float_clear = FALSE;
 
 	state->break_holder = state->x;
 	state->min_width = 0;
@@ -1679,7 +1680,8 @@ void lo_rl_AppendLinefeedAndFlushLine( MWContext *context, lo_DocState *state, L
 	/* flush any text */
 	lo_FlushLineBuffer(context, state);
 
-	lo_UpdateStateWhileFlushingLine( context, state );
+	lo_UpdateStateWhileFlushingLine( context, state,
+		breaking && break_type == LO_LINEFEED_BREAK_SOFT );
 	lo_EndReflowFirstLine( state );
 	
 	if (createNewLF)

@@ -7582,6 +7582,13 @@ fprintf(stderr, "lo_EndTable called\n");
 	 * indent from lists into account.
 	 */
 	width_limit = (state->win_width - state->left_margin - state->win_right);
+	/* and don't pass the end of the block it's in */
+	if (state->list_stack->old_right_margin > state->left_margin &&
+		state->list_stack->old_right_margin - state->left_margin < width_limit)
+	{
+		width_limit = state->list_stack->old_right_margin -
+			state->left_margin;
+	}
 	if (table->width > 0)
 	{
 		width_limit = table->width;
@@ -8461,6 +8468,15 @@ fprintf(stderr, "lo_EndTable called\n");
 				table->table_ele->border_right_width) +
 				(2 * table->table_ele->border_horiz_space);
 
+			if (lo_BeginFloatClear(context, state, LO_CLEAR_NONE,
+				(! relayout)))
+			{
+				push_right = state->left_margin - table->table_ele->x;
+			}
+			if (state->float_clear != FALSE)
+			{
+				save_state_y = state->y;
+			}
 			while (width > state->right_margin - state->left_margin &&
 				lo_ClearNextFloat(context, state, (! relayout)))
 			{
@@ -8610,6 +8626,7 @@ fprintf(stderr, "lo_EndTable called\n");
 			lo_FindLineMargins(context, state, (! relayout));
 			state->x = state->left_margin;
 		}
+		lo_EndFloatClear(context, state, (! relayout));
 
 		if (min_table_width > save_doc_min_width)
 		{
@@ -9076,8 +9093,14 @@ void lo_SetTableDimensions( lo_DocState *state, lo_TableRec *table, int32 allow_
 		}
 		else
 		{
-			val = (state->win_width - state->win_left -
-				state->win_right) * val / 100;
+			lo_ListStack *block = state->list_stack;
+			int32 space = block->old_right_margin - block->old_left_margin;
+
+			/* of the block it's in, whose margins CSS may have set */
+			if (space <= 0)
+				space = state->win_width - state->win_left -
+					state->win_right;
+			val = space * val / 100;
 		}
 		if (val < 0)
 		{

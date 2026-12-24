@@ -661,6 +661,8 @@ lo_InitDocState(lo_DocState *state, MWContext *context,
 	state->right_margin = state->win_width - state->win_right;
 	state->left_margin_stack = NULL;
 	state->right_margin_stack = NULL;
+	state->float_clear = FALSE;
+	state->float_back_y = 0;
 
 	state->break_holder = state->x;
 	state->min_width = 0;
@@ -1066,7 +1068,8 @@ lo_FlushLineList(MWContext *context, lo_DocState *state, uint32 break_type, uint
 	*/
 	/* XP_WIN16 */
 
-	lo_UpdateStateWhileFlushingLine( context, state );
+	lo_UpdateStateWhileFlushingLine( context, state,
+		breaking && break_type == LO_LINEFEED_BREAK_SOFT );
 
 	/* :first-line's font ends with the line */
 	if (state->top_state->fl_state == state)
@@ -4971,6 +4974,14 @@ lo_RefreshDocumentArea(MWContext *context, lo_DocState *state, int32 x, int32 y,
 			height + (uint32)(2 * reach), FALSE, &top, &bottom);
 	}
 
+	/* text goes over a floated image that a negative margin puts under it */
+	for (eptr = state->float_list; eptr != NULL; eptr = eptr->lo_any.next)
+	{
+		if (eptr->type == LO_IMAGE)
+			lo_DisplayElement(context, eptr, state->base_x, state->base_y,
+							  x, y, width, height);
+	}
+
 	/*
 	 * Display all these lines, if there are any.
 	 */
@@ -5015,9 +5026,10 @@ lo_RefreshDocumentArea(MWContext *context, lo_DocState *state, int32 x, int32 y,
 			if (sub_state->base_y < 0)
 				sub_state->display_blocked = FALSE;
 	    }
-		lo_DisplayElement(context, eptr,
-						  state->base_x, state->base_y,
-						  x, y, width, height);
+	    if (eptr->type != LO_IMAGE)
+			lo_DisplayElement(context, eptr,
+							  state->base_x, state->base_y,
+							  x, y, width, height);
 	    eptr = eptr->lo_any.next;
 	}
 }
@@ -7762,7 +7774,8 @@ lo_apply_leading(lo_DocState *state)
 	state->line_height += leading;
 }
 
-void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
+/* wrapped: the line is full and its text goes on; justify only those */
+void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state, Bool wrapped )
 {
   int32 justification_remainder=0;
 
@@ -7821,7 +7834,7 @@ void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state )
 	{
 	  push_right = state->right_margin - state->x;
 	}
-      else if(state->align_stack->alignment == LO_ALIGN_JUSTIFY)
+      else if(state->align_stack->alignment == LO_ALIGN_JUSTIFY && wrapped)
 	{
 	  push_right = lo_calc_push_right_for_justify(state, &justification_remainder);
 	}
@@ -7957,6 +7970,12 @@ void lo_AppendLineFeed( MWContext *context, lo_DocState *state, LO_LinefeedStruc
 		else if (state->align_stack->alignment == LO_ALIGN_RIGHT)
 		{
 			linefeed->ele_attrmask |= LO_ELE_DELAY_RIGHT;
+		}
+		else if (state->align_stack->alignment == LO_ALIGN_JUSTIFY &&
+			breaking != FALSE)
+		{
+			/* its words are spread out in the second pass */
+			state->must_relayout_subdoc = TRUE;
 		}
 	}
 

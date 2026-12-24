@@ -1409,7 +1409,7 @@ lo_AddMarginStack(lo_DocState *state, int32 x, int32 y,
 
 	if (alignment == LO_ALIGN_RIGHT)
 	{
-		if (state->right_margin_stack == NULL)
+		if (state->right_margin_stack == NULL || state->float_clear)
 		{
 			mptr->margin = state->right_margin - width -
 				(2 * border_width) - (2 * border_horiz_space);
@@ -1697,6 +1697,111 @@ lo_ClearToBothMargins(MWContext *context, lo_DocState *state)
 }
 
 
+/*
+ * The float furthest in beside a line at the current y, or NULL. A float
+ * that clears another starts below the text placed after it, so one may
+ * still be to come. Floats the page has passed are let go, unless a
+ * clearing float is being placed: the page goes back up after that.
+ */
+static lo_MarginStack *
+lo_float_beside(lo_DocState *state, lo_MarginStack **head, Bool right)
+{
+	lo_MarginStack *found = NULL;
+	lo_MarginStack *mptr;
+	int32 y = state->y;
+
+	while ((mptr = *head) != NULL)
+	{
+		if (state->float_clear == FALSE && y > mptr->y_max)
+		{
+			*head = mptr->next;
+			XP_DELETE(mptr);
+			continue;
+		}
+		head = &mptr->next;
+		if (state->float_clear ? (y < mptr->y_min || y >= mptr->y_max)
+			: (y + state->default_line_height <= mptr->y_min))
+		{
+			continue;
+		}
+		if (found == NULL || (right ? mptr->margin < found->margin
+			: mptr->margin > found->margin))
+		{
+			found = mptr;
+		}
+	}
+	return found;
+}
+
+/*
+ * A float that clears others goes below them, but what follows it stays
+ * where it was. Go down to place it; lo_EndFloatClear comes back. FALSE if
+ * it needn't move.
+ */
+Bool
+lo_BeginFloatClear(MWContext *context, lo_DocState *state, int32 side,
+	Bool updateFE)
+{
+	lo_MarginStack *mptr;
+	int32 y;
+
+	if (state->float_clear != FALSE)
+	{
+		return FALSE;
+	}
+	lo_FindLineMargins(context, state, updateFE);
+	y = state->y;
+	/* a float never starts above an earlier one */
+	for (mptr = state->left_margin_stack; mptr != NULL; mptr = mptr->next)
+	{
+		if (mptr->y_min > y)
+			y = mptr->y_min;
+		if ((side == LO_CLEAR_TO_LEFT || side == LO_CLEAR_TO_BOTH) &&
+			mptr->y_max > y)
+			y = mptr->y_max;
+	}
+	for (mptr = state->right_margin_stack; mptr != NULL; mptr = mptr->next)
+	{
+		if (mptr->y_min > y)
+			y = mptr->y_min;
+		if ((side == LO_CLEAR_TO_RIGHT || side == LO_CLEAR_TO_BOTH) &&
+			mptr->y_max > y)
+			y = mptr->y_max;
+	}
+	if (y == state->y)
+	{
+		return FALSE;
+	}
+	state->float_clear = TRUE;
+	state->float_back_y = state->y;
+	state->y = y;
+	lo_FindLineMargins(context, state, updateFE);
+	state->x = state->left_margin;
+	return TRUE;
+}
+
+void
+lo_EndFloatClear(MWContext *context, lo_DocState *state, Bool updateFE)
+{
+	LO_Element *eptr;
+
+	if (state->float_clear == FALSE)
+	{
+		return;
+	}
+	/* put the float here, then go back up */
+	lo_FindLineMargins(context, state, updateFE);
+	state->float_clear = FALSE;
+	state->y = state->float_back_y;
+	for (eptr = state->line_list; eptr != NULL; eptr = eptr->lo_any.next)
+	{
+		eptr->lo_any.y = state->y;
+	}
+	lo_FindLineMargins(context, state, updateFE);
+	state->x = state->left_margin;
+}
+
+
 void
 lo_FindLineMargins(MWContext *context, lo_DocState *state, Bool updateFE)
 {
@@ -1962,40 +2067,6 @@ lo_FindLineMargins(MWContext *context, lo_DocState *state, Bool updateFE)
 	}
 
 	/*
-	 * Find where we hit the left margin, popping old
-	 * obsolete elements as we go.
-	 */
-	mptr = state->left_margin_stack;
-	while ((mptr != NULL)&&(state->y > mptr->y_max))
-	{
-		lo_MarginStack *margin;
-
-		margin = mptr;
-		mptr = mptr->next;
-		XP_DELETE(margin);
-	}
-	if (mptr != NULL)
-	{
-		state->left_margin_stack = mptr;
-		state->left_margin = mptr->margin;
-		/*
-		 * For a list wrapped around a floating image we may
-		 * need to be indented from the image edge.
-		 */
-		if (state->list_stack->old_left_margin > mptr->margin)
-		{
-			state->left_margin = state->list_stack->old_left_margin;
-		}
-	}
-	else
-	{
-		state->left_margin_stack = NULL;
-		state->left_margin = (state->list_stack != NULL)
-						   ? state->list_stack->old_left_margin
-						   : 0;
-	}
-
-	/*
 	 * Find floating elements just added to the right margin stack
 	 * from the last line, and set their absolute
 	 * coordinates.
@@ -2009,32 +2080,26 @@ lo_FindLineMargins(MWContext *context, lo_DocState *state, Bool updateFE)
 	}
 
 	/*
-	 * Find where we hit the right margin, popping old
-	 * obsolete elements as we go.
+	 * The margins are those of the floats beside this line, or the
+	 * block's own. For a list wrapped around a floating image we may
+	 * need to be indented from the image edge.
 	 */
-	mptr = state->right_margin_stack;
-	while ((mptr != NULL)&&(state->y > mptr->y_max))
+	state->left_margin = (state->list_stack != NULL)
+					   ? state->list_stack->old_left_margin
+					   : 0;
+	mptr = lo_float_beside(state, &state->left_margin_stack, FALSE);
+	if (mptr != NULL && mptr->margin > state->left_margin)
 	{
-		lo_MarginStack *margin;
-
-		margin = mptr;
-		mptr = mptr->next;
-		XP_DELETE(margin);
+		state->left_margin = mptr->margin;
 	}
-	if (mptr != NULL)
+	state->right_margin = (state->list_stack != NULL)
+						? state->list_stack->old_right_margin
+						: 0;
+	mptr = lo_float_beside(state, &state->right_margin_stack, TRUE);
+	/* the block may end before the float does */
+	if (mptr != NULL && mptr->margin < state->right_margin)
 	{
-		state->right_margin_stack = mptr;
 		state->right_margin = mptr->margin;
-		/* the block may end before the float does */
-		if (state->list_stack->old_right_margin < mptr->margin)
-			state->right_margin = state->list_stack->old_right_margin;
-	}
-	else
-	{
-		state->right_margin_stack = NULL;
-		state->right_margin = (state->list_stack != NULL)
-							? state->list_stack->old_right_margin
-							: 0;
 	}
 
 	/*
@@ -2051,12 +2116,14 @@ lo_FindLineMargins(MWContext *context, lo_DocState *state, Bool updateFE)
 Bool
 lo_ClearNextFloat(MWContext *context, lo_DocState *state, Bool updateFE)
 {
-	lo_MarginStack *mptr = state->left_margin_stack;
+	lo_MarginStack *mptr = lo_float_beside(state,
+		&state->left_margin_stack, FALSE);
+	lo_MarginStack *right = lo_float_beside(state,
+		&state->right_margin_stack, TRUE);
 
-	if (mptr == NULL || (state->right_margin_stack != NULL &&
-		state->right_margin_stack->y_max < mptr->y_max))
+	if (mptr == NULL || (right != NULL && right->y_max < mptr->y_max))
 	{
-		mptr = state->right_margin_stack;
+		mptr = right;
 	}
 	if (mptr == NULL)
 	{

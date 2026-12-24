@@ -39,6 +39,14 @@ lo_DisplayCellContents(MWContext *context, LO_CellStruct *cell,
 	LO_Element *eptr;
 	Bool moved = FALSE;
 
+	/* text goes over a floated image that a negative margin puts under it */
+	for (eptr = cell->cell_float_list; eptr; eptr = eptr->lo_any.next)
+	{
+		if (eptr->type == LO_IMAGE)
+			lo_DisplayElement(context, eptr, base_x, base_y, x, y,
+							  width, height);
+	}
+
 	eptr = cell->cell_list;
 	while (eptr)
 	{
@@ -53,7 +61,9 @@ lo_DisplayCellContents(MWContext *context, LO_CellStruct *cell,
 	eptr = cell->cell_float_list;
 	while (eptr)
 	{
-		lo_DisplayElement(context, eptr, base_x, base_y, x, y, width, height);
+		if (eptr->type != LO_IMAGE)
+			lo_DisplayElement(context, eptr, base_x, base_y, x, y,
+							  width, height);
 		eptr = eptr->lo_any.next;
 	}
 

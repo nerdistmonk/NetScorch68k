@@ -3575,6 +3575,7 @@ void lo_LayoutFloatImage( MWContext *context, lo_DocState *state, LO_ImageStruct
 	/* too wide for the room beside earlier floats: go below them */
 	if (state->at_begin_line != FALSE)
 	{
+		lo_BeginFloatClear(context, state, LO_CLEAR_NONE, updateFE);
 		while (image_width > state->right_margin - state->left_margin &&
 			lo_ClearNextFloat(context, state, updateFE))
 			;
@@ -3582,7 +3583,7 @@ void lo_LayoutFloatImage( MWContext *context, lo_DocState *state, LO_ImageStruct
 
 	if (right)
 	{
-		if (state->right_margin_stack == NULL)
+		if (state->right_margin_stack == NULL || state->float_clear)
 		{
 			image->x = state->right_margin - image_width;
 		}
@@ -3643,7 +3644,7 @@ void lo_LayoutFloatImage( MWContext *context, lo_DocState *state, LO_ImageStruct
 		lo_FindLineMargins(context, state, updateFE);
 		state->x = state->left_margin;
 	}
-
+	lo_EndFloatClear(context, state, updateFE);
 }
 
 void lo_LayoutInflowImage(MWContext *context, lo_DocState *state, LO_ImageStruct *image,

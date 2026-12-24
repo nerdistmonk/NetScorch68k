@@ -635,6 +635,9 @@ typedef struct lo_DocState_struct {
     int32 right_margin;
     lo_MarginStack *left_margin_stack;
     lo_MarginStack *right_margin_stack;
+    Bool float_clear;		/* below earlier floats, to place one that clears
+							 * them; float_back_y is where the text goes on */
+    int32 float_back_y;
 
     int32 text_divert;	/* the tag type of a text diverter (like P_TITLE) */
 
@@ -1086,6 +1089,9 @@ extern void lo_CopyTextAttr(LO_TextAttr *, LO_TextAttr *);
 extern LO_TextAttr *lo_FetchTextAttr(lo_DocState *, LO_TextAttr *);
 extern void lo_FindLineMargins(MWContext *, lo_DocState *, Bool updateFE);
 extern Bool lo_ClearNextFloat(MWContext *, lo_DocState *, Bool updateFE);
+extern Bool lo_BeginFloatClear(MWContext *, lo_DocState *, int32 side,
+	Bool updateFE);
+extern void lo_EndFloatClear(MWContext *, lo_DocState *, Bool updateFE);
 extern void lo_RestoreLineMargins(lo_DocState *);
 extern void lo_ShiftLineRight(LO_Element *line, int32 from_x, int32 dx);
 extern void lo_AddMarginStack(lo_DocState *, int32, int32, int32, int32,
@@ -1569,7 +1575,7 @@ extern void lo_UpdateFEProgressBar( MWContext *context, lo_DocState *state );
 extern void lo_UpdateFEDocSize( MWContext *context, lo_DocState *state );
 extern void lo_FillInLineFeed( MWContext *context, lo_DocState *state, int32 break_type, uint32 clear_type, LO_LinefeedStruct *linefeed );
 
-extern void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state );
+extern void lo_UpdateStateWhileFlushingLine( MWContext *context, lo_DocState *state, Bool wrapped );
 extern void lo_AppendLineFeed( MWContext *context, lo_DocState *state, LO_LinefeedStruct *linefeed, int32 breaking, Bool updateFE );
 extern void lo_UpdateStateAfterFlushingLine( MWContext *context, lo_DocState *state, LO_LinefeedStruct *linefeed, Bool inRelayout );
 extern void lo_AppendFloatInLineList( MWContext *context, lo_DocState *state, LO_Element *ele);

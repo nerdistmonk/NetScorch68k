@@ -3703,6 +3703,11 @@ lo_DoStyleMark(MWContext *context, lo_DocState *state, LO_DivStruct *div,
 			break;
 		}
 		case LO_MARK_CLEAR:
+			if(val[1] && state->at_begin_line)
+			{
+				lo_BeginFloatClear(context, state, val[0], TRUE);
+				break;
+			}
 			/* place the last line's floats first */
 			lo_FindLineMargins(context, state, TRUE);
 			if(val[0] == LO_CLEAR_TO_LEFT)
@@ -5414,7 +5419,15 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 				: LO_CLEAR_NONE;
 
 			if(side != LO_CLEAR_NONE)
-				lo_AddStyleMark(context, state, LO_MARK_CLEAR, side, 0);
+			{
+				char *flt = STYLESTRUCT_GetString(style_struct,
+												  HORIZONTAL_ALIGN_STYLE);
+
+				lo_AddStyleMark(context, state, LO_MARK_CLEAR, side,
+								flt && (!strcasecomp(flt, "left")
+										|| !strcasecomp(flt, "right")));
+				XP_FREEIF(flt);
+			}
 			XP_FREE(clear);
 		}
 	}
