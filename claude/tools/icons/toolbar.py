@@ -167,6 +167,23 @@ def styles():
                  "....KK....KK"])
 
 
+def images():
+    """A framed picture: sun and hills."""
+    return grid(["",
+                 "KKKKKKKKKKKKKKK",
+                 "KWWWWWWWWWWWWWK",
+                 "KWLLLLLLLLLLLWK",
+                 "KWLLLLLLLyyLLWK",
+                 "KWLLLLLLyyyyLWK",
+                 "KWLLLKLLLyyLLWK",
+                 "KWLLKBKLLLLLLWK",
+                 "KWLKBBBKLLKLLWK",
+                 "KWKBBBBBKKBKLWK",
+                 "KWBBBBBBBBBBKWK",
+                 "KWWWWWWWWWWWWWK",
+                 "KKKKKKKKKKKKKKK"])
+
+
 # (name, art, kind for one_bit), in button order
 BUTTONS = [("Back", lambda: arrow(True), "arrow"),
            ("Forward", lambda: arrow(False), "arrow"),
@@ -174,7 +191,8 @@ BUTTONS = [("Back", lambda: arrow(True), "arrow"),
            ("Stop", stop, "stop"),
            ("Home", home, "home"),
            ("Tidy Page", tidy, "reload"),
-           ("Style Sheets", styles, "reload")]
+           ("Style Sheets", styles, "reload"),
+           ("Images", images, "reload")]
 
 
 def one_bit(g, kind):

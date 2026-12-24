@@ -72,7 +72,7 @@ extern void CloseOpenTransport(void) __asm__("CLOSEOPENTRANSPORT");
 #define HOLD_TICKS 30	/* press on a picture for its menu */
 #define HOLD_MENU_ID 231
 #define GO_MENU_MAX 15 /* pages listed in the Go menu */
-#define MIN_W 268 /* the smallest a window can be sized */
+#define MIN_W 292 /* the smallest a window can be sized */
 #define MIN_H 120
 #define STAGGER 20 /* a new window is this far down and right of the last */
 #define PSTR(s) ((ConstStr255Param)(s))
@@ -111,7 +111,7 @@ enum { LOGIN_NAME = 5, LOGIN_PASS = 7 };
 /* Toolbar buttons; each has a 16x16 icon family, ID 130 + its index.
  * The View menu toggles come last, right of the Location field. */
 enum { BTN_BACK, BTN_FORWARD, BTN_RELOAD, BTN_STOP, BTN_HOME,
-       BTN_TIDY, BTN_STYLES, BTN_N };
+       BTN_TIDY, BTN_STYLES, BTN_IMAGES, BTN_N };
 #define BTN_LEFT BTN_TIDY /* how many are left of the field */
 #define BTN_ICON 130
 #define BTN_ENABLED 1 /* button state bits */
@@ -419,6 +419,14 @@ static XP_Bool style_sheets_on(void)
 	return on;
 }
 
+static int autoload_images(void)
+{
+	XP_Bool on = TRUE;
+
+	PREF_GetBoolPref("general.always_load_images", &on);
+	return on;
+}
+
 static int btn_enabled(int i)
 {
 	switch (i) {
@@ -441,7 +449,8 @@ static int btn_enabled(int i)
 static int btn_state(int i)
 {
 	int on = (i == BTN_TIDY && LO_TidyPage) ||
-		(i == BTN_STYLES && style_sheets_on());
+		(i == BTN_STYLES && style_sheets_on()) ||
+		(i == BTN_IMAGES && autoload_images());
 
 	return (btn_enabled(i) ? BTN_ENABLED : 0) | (on ? BTN_ON : 0);
 }
@@ -1611,14 +1620,6 @@ static void save_page(void)
 	NET_GetURL(url, FO_CACHE_AND_SAVE_AS, B->cx, save_exit);
 }
 
-static int autoload_images(void)
-{
-	XP_Bool on = TRUE;
-
-	PREF_GetBoolPref("general.always_load_images", &on);
-	return on;
-}
-
 /* Relays out the chrome after a size change and, if the width changed,
  * the page too. */
 static void window_resized(short old_w)
@@ -1978,9 +1979,17 @@ static void toggle_tidy(void)
 
 static void toggle_styles(void)
 {
-	PREF_SetBoolPref("browser.enable_style_sheets", !style_sheets_on());
-	if (btn_enabled(BTN_RELOAD))
 		resize_reload();
+}
+
+/* Loading pictures, as in Preferences. */
+static void toggle_images(void)
+{
+	PREF_SetBoolPref("general.always_load_images", !autoload_images());
+	if (btn_enabled(BTN_RELOAD)) {
+		B->cx->loadImages = FALSE; /* View > Load Images */
+		resize_reload();
+	}
 }
 
 static void button_action(int i)
@@ -2006,6 +2015,9 @@ static void button_action(int i)
 		break;
 	case BTN_STYLES:
 		toggle_styles();
+		break;
+	case BTN_IMAGES:
+		toggle_images();
 		break;
 	default:
 		break;
