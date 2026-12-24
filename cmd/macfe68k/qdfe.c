@@ -1444,14 +1444,25 @@ static void qdfe_GetFormElementInfo(MWContext *cx, LO_FormElementStruct *fe)
  * path and shows only its name. */
 enum { FIELD_PLAIN, FIELD_PASSWORD, FIELD_FILE };
 
-static void draw_field(const Rect *r, short base, PA_Block text, int mode,
-		       int disabled)
+/* Grey for an empty field's placeholder; dark enough to stay black on a
+ * black-and-white screen. */
+static void hint_ink(void)
+{
+	static const RGBColor grey = { 0x7070, 0x7070, 0x7070 };
+
+	RGBForeColor(&grey);
+}
+
+/* hint is drawn if the field is empty; NULL for none. */
+static void draw_field(const Rect *r, short base, PA_Block text,
+		       PA_Block hint, int mode, int disabled)
 {
 	FontInfo fi;
 	RgnHandle clip;
 	Rect in = *r;
 	char *s;
 	short i, n;
+	int hinting = 0;
 
 	fill_white(r);
 	FrameRect(r);
@@ -1459,11 +1470,21 @@ static void draw_field(const Rect *r, short base, PA_Block text, int mode,
 	use_font(1);
 	GetFontInfo(&fi);
 	s = lock_str(text);
+	if (hint && (!s || !*s)) {
+		unlock_str(text);
+		text = hint;
+		s = lock_str(text);
+		hinting = 1;
+		mode = FIELD_PLAIN;
+	}
 	if (s && mode == FIELD_FILE && strrchr(s, '/'))
 		s = strrchr(s, '/') + 1;
 	if (s && *s) {
 		clip = push_clip(&in);
-		ink(disabled);
+		if (hinting)
+			hint_ink();
+		else
+			ink(disabled);
 		MoveTo(in.left, (short)(base < 0 ? in.top + fi.ascent :
 					r->top + base));
 		n = (short)strlen(s);
@@ -1480,13 +1501,16 @@ static void draw_field(const Rect *r, short base, PA_Block text, int mode,
 
 /* Soft and hard wrap break long lines at COLS characters, at the last
  * space when there is one. */
-static void draw_textarea(const Rect *r, lo_FormElementTextareaData *ta)
+static void draw_textarea(const Rect *r, lo_FormElementTextareaData *ta,
+			  PA_Block hint)
 {
 	FontInfo fi;
 	RgnHandle clip;
 	Rect in = *r;
+	PA_Block text = ta->current_text;
 	char *s, *p, *end;
 	short y, line, len, cut, cols = (short)ta->cols;
+	int hinting = 0;
 
 	fill_white(r);
 	FrameRect(r);
@@ -1494,10 +1518,19 @@ static void draw_textarea(const Rect *r, lo_FormElementTextareaData *ta)
 	use_font(1);
 	GetFontInfo(&fi);
 	line = (short)(fi.ascent + fi.descent + fi.leading);
-	s = lock_str(ta->current_text);
+	s = lock_str(text);
+	if (hint && (!s || !*s)) {
+		unlock_str(text);
+		text = hint;
+		s = lock_str(text);
+		hinting = 1;
+	}
 	if (s) {
 		clip = push_clip(&in);
-		ink(ta->disabled);
+		if (hinting)
+			hint_ink();
+		else
+			ink(ta->disabled);
 		y = (short)(in.top + fi.ascent);
 		p = s;
 		while (*p && y - fi.ascent < in.bottom) {
@@ -1529,7 +1562,7 @@ static void draw_textarea(const Rect *r, lo_FormElementTextareaData *ta)
 		ForeColor(blackColor);
 		pop_clip(clip);
 	}
-	unlock_str(ta->current_text);
+	unlock_str(text);
 }
 
 static void draw_button(const Rect *r, const char *s, short base,
@@ -1875,17 +1908,19 @@ static void qdfe_DisplayFormElement(MWContext *cx, int loc,
 	case FORM_TYPE_TEXT:
 	case FORM_TYPE_PASSWORD:
 		draw_field(&r, b.base, d->ele_text.current_text,
+			   d == V->focus_data ? NULL : d->ele_text.placeholder,
 			   d->type == FORM_TYPE_PASSWORD ? FIELD_PASSWORD :
 			   FIELD_PLAIN, d->ele_text.disabled);
 		break;
 	case FORM_TYPE_FILE:
 		file_rects(d, &r, &fr, &br, &bt);
-		draw_field(&fr, -1, d->ele_text.current_text, FIELD_FILE,
+		draw_field(&fr, -1, d->ele_text.current_text, NULL, FIELD_FILE,
 			   d->ele_text.disabled);
 		draw_button(&br, browse_label, bt.base, d->ele_text.disabled);
 		break;
 	case FORM_TYPE_TEXTAREA:
-		draw_textarea(&r, &d->ele_textarea);
+		draw_textarea(&r, &d->ele_textarea, d == V->focus_data ? NULL :
+			      d->ele_textarea.placeholder);
 		break;
 	case FORM_TYPE_SUBMIT:
 	case FORM_TYPE_RESET:

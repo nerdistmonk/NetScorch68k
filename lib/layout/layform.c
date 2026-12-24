@@ -1123,6 +1123,17 @@ lo_form_input_text(MWContext *context, lo_DocState *state,
 	PA_UNLOCK(buff);
 	form_data->default_text = buff;
 
+	/* one line, like the value */
+	buff = lo_FetchParamValue(context, tag, PARAM_PLACEHOLDER);
+	if (buff != NULL)
+	{
+		PA_LOCK(tptr, char *, buff);
+		(void)lo_StripTextNewlines(tptr, XP_STRLEN(tptr));
+		tptr = FE_TranslateISOText(context, charset, tptr);
+		PA_UNLOCK(buff);
+	}
+	form_data->placeholder = buff;
+
 #ifdef OLD_FILE_UPLOAD
 	if ((form_data->default_text == NULL)&&(type == FORM_TYPE_FILE))
 	{
@@ -1263,6 +1274,17 @@ lo_form_textarea(MWContext *context, lo_DocState *state,
 	form_data->type = type;
 	form_data->name = lo_FetchParamValue(context, tag, PARAM_NAME);
 	form_data->default_text = NULL;
+	form_data->placeholder = lo_FetchParamValue(context, tag,
+												PARAM_PLACEHOLDER);
+	if (form_data->placeholder != NULL)
+	{
+		char *hint;
+
+		PA_LOCK(hint, char *, form_data->placeholder);
+		hint = FE_TranslateISOText(context,
+								   form_element->text_attr->charset, hint);
+		PA_UNLOCK(form_data->placeholder);
+	}
 
 	form_data->rows = DEF_TEXTAREA_ELE_ROWS;
 	buff = lo_FetchParamValue(context, tag, PARAM_ROWS);
@@ -4439,11 +4461,14 @@ lo_clone_form_element_data(LO_FormElementData *element_data)
 
 					new_form_data->name = lo_dup_block(form_data->name);
 					new_form_data->default_text = lo_dup_block(form_data->default_text);
+					new_form_data->placeholder = lo_dup_block(form_data->placeholder);
 					new_form_data->current_text = lo_dup_block(form_data->current_text);
 					new_form_data->encoding = form_data->encoding;
 
 					if ((PA_ALLOC_FAILED(new_form_data->name,
 							form_data->name))||
+						(PA_ALLOC_FAILED(new_form_data->placeholder,
+							form_data->placeholder))||
 						(PA_ALLOC_FAILED(new_form_data->default_text,
 							form_data->default_text))||
 						(PA_ALLOC_FAILED(new_form_data->current_text,
@@ -4466,9 +4491,12 @@ lo_clone_form_element_data(LO_FormElementData *element_data)
 					new_form_data->name = lo_dup_block(form_data->name);
 					new_form_data->default_text = lo_dup_block(form_data->default_text);
 					new_form_data->current_text = lo_dup_block(form_data->current_text);
+					new_form_data->placeholder = lo_dup_block(form_data->placeholder);
 
 					if ((PA_ALLOC_FAILED(new_form_data->name,
 							form_data->name))||
+						(PA_ALLOC_FAILED(new_form_data->placeholder,
+							form_data->placeholder))||
 						(PA_ALLOC_FAILED(new_form_data->default_text,
 							form_data->default_text))||
 						(PA_ALLOC_FAILED(new_form_data->current_text,

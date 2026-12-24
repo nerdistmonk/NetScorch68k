@@ -75,7 +75,7 @@ as Mozilla adds and removes roots, and refresh
 
 ### 3. The modern web, readably
 
-- Form gaps: list drag-select; the `placeholder` attribute isn't shown.
+- Form gaps: list drag-select.
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.

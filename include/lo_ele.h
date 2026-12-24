@@ -729,6 +729,7 @@ struct lo_FormElementTextData_struct {
 	int32 size;
 	int32 max_size;
 	int32 encoding;
+	PA_Block placeholder;
 };
 
 
@@ -748,6 +749,7 @@ struct lo_FormElementTextareaData_struct {
 	int32 cols;
 	uint8 auto_wrap;
 	PA_Tag *saved_tag;	/* mocha weazels need for threading */
+	PA_Block placeholder;
 };
 
 

@@ -105,6 +105,10 @@ lo_FreeFormElementData(LO_FormElementData *element_data)
 				{
 					PA_FREE(form_data->current_text);
 				}
+				if (form_data->placeholder != NULL)
+				{
+					PA_FREE(form_data->placeholder);
+				}
 			}
 			break;
 		case FORM_TYPE_SUBMIT:
@@ -165,6 +169,10 @@ lo_FreeFormElementData(LO_FormElementData *element_data)
 				if (form_data->current_text != NULL)
 				{
 					PA_FREE(form_data->current_text);
+				}
+				if (form_data->placeholder != NULL)
+				{
+					PA_FREE(form_data->placeholder);
 				}
 			}
 			break;
@@ -256,6 +264,11 @@ lo_CleanFormElementData(LO_FormElementData *element_data)
 					PA_FREE(form_data->default_text);
 					form_data->default_text = NULL;
 				}
+				if (form_data->placeholder != NULL)
+				{
+					PA_FREE(form_data->placeholder);
+					form_data->placeholder = NULL;
+				}
 			}
 			break;
 		case FORM_TYPE_SUBMIT:
@@ -331,6 +344,11 @@ lo_CleanFormElementData(LO_FormElementData *element_data)
 				{
 					PA_FREE(form_data->default_text);
 					form_data->default_text = NULL;
+				}
+				if (form_data->placeholder != NULL)
+				{
+					PA_FREE(form_data->placeholder);
+					form_data->placeholder = NULL;
 				}
 			}
 			break;

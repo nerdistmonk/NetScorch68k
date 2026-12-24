@@ -401,6 +401,7 @@
 #define PARAM_LOCALDATA "localdata"
 #define PARAM_DISABLED		"disabled"
 #define PARAM_READONLY		"readonly"
+#define PARAM_PLACEHOLDER	"placeholder"
 #define PARAM_DIR		"dir"
 #define PARAM_SPAN		"span"
 #define PARAM_LABEL		"label"
