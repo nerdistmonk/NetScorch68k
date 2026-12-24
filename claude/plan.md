@@ -149,8 +149,10 @@ fixing. The CSS 1 spec decides what is right, not any one site.
 - Small: `medium` text comes out at two sizes (it measures the same in
   every parent size, in and out of tables).
 
-Not yet run: test 5.5.26c of Eric Meyer's CSS 1 suite, as our copy lacks its
-second page (`sec5526c-test.htm`).
+Not yet run: test 5.5.26c of Eric Meyer's CSS 1 suite (the box acid test).
+The user has supplied its missing second page, `test5526c.htm`, and the
+reference picture `sec5526c.gif` (not in the repo); only its styles have
+been checked (`css1score.py`), not its layout.
 
 ## How to work on it
 

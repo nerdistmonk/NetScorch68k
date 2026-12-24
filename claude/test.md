@@ -392,7 +392,8 @@ Testing section) and find its clone through `$AB_DIR` (default
   2 s a page on the uncapped Quadra); `layoutcheck.py SUITE/css1
   OUTDIR/*.txt [-v]` compares block indents and spacing with Chrome. Its
   differences are leads to check against the spec: HR spacing, for one, is
-  each browser's own.
+  each browser's own. A report can be taken before a page has settled, so
+  rerun a page before believing that it changed between two builds.
 - `css1score.py SUITE/css1 CSSHOST [-v]`: scores the CSS parser and
   cascade against Chrome on the CSS1 test suite's pages, with no emulator
   (about 2 minutes; needs `google-chrome`). `CSSHOST` comes from `cmake -S
