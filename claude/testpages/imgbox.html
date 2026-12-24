@@ -1,0 +1,14 @@
+<html><head><title>CSS boxes on images</title></head><body>
+<p>Every image is a green circle in a 64 x 64 box. Borders must be drawn around the image itself, and no words may be covered.</p>
+<p>Same line, left <img src="test.gif" style="float:left"> touching the words, some words here some words here some words here some words here some words here some words here</p>
+<br clear=all><hr>
+<p>Same line, right <img src="test.gif" style="float:right;margin:10px;border:2px solid red"> 10 pixel margin and red border, some words here some words here some words here some words here some words here</p>
+<br clear=all><hr>
+<p>Not floated <img src="test.gif" style="margin:0 20px;border:3px solid blue"> on this line, blue border, 20 pixels each side</p>
+<hr>
+<p>Link, no border <a href="#"><img src="test.gif" style="border:none"></a> and with one <a href="#"><img src="test.gif"></a></p>
+<hr>
+<p><img src="test.gif" align=left>ALIGN=left keeps a 3 pixel gap, some words here some words here some words here some words here some words here</p>
+<br clear=all><hr>
+<table border width=400><tr><td>In a cell <img src="test.gif" style="float:left;margin:5px"> some words here some words here some words here some words here some words here</td></tr></table>
+</body></html>

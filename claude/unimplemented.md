@@ -167,8 +167,10 @@ left out:
 
 ## CSS 1 floats
 
-- **Floated images after text** go below the line even when they fit, and
-  can cover the start of the next line.
+- **Blocks in table cells** lose their left and right CSS margins.
+- **Image borders** are solid and the same on all sides. If the CSS widths
+  differ (only `border-bottom`, say), the space is kept but nothing is
+  drawn. Padding goes outside the border instead of inside it.
 - **Floated lists after text** go below the line even when they fit.
 - **`:first-letter` on a float** styles all of its first words, not one
   letter.

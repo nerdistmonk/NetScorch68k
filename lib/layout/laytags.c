@@ -4565,6 +4565,91 @@ lo_EndInlineBox(MWContext *context, lo_DocState *state, char *how)
 	state->x += (int32)trail;
 }
 
+/* Hands an image its own box (lo_ApplyImageBox reads it back): the space
+ * its margins and padding take on each side, its border and whether CSS
+ * floats it. An image has one border width, so sides that differ only
+ * take up room. A border of -1 is one CSS says nothing about. */
+PRIVATE void
+lo_set_image_box(MWContext *context, lo_DocState *state,
+				 StyleStruct *style_struct, SS_Number *width[4],
+				 SS_Number *all, char *color_value, Bool floated,
+				 Bool block)
+{
+	static char *const margin_keys[4] = { TOPMARGIN_STYLE,
+		RIGHTMARGIN_STYLE, BOTTOMMARGIN_STYLE, LEFTMARGIN_STYLE };
+	static char *const padding_keys[4] = { TOPPADDING_STYLE,
+		RIGHTPADDING_STYLE, BOTTOMPADDING_STYLE, LEFTPADDING_STYLE };
+	int32 space[4], bw[4], border;
+	Bool styled = FALSE;
+	SS_Number *num;
+	char *value, *how;
+	int side;
+
+	for(side = 0; side < 4; side++)
+	{
+		num = STYLESTRUCT_GetNumber(style_struct, margin_keys[side]);
+		LO_AdjustSSUnits(num, margin_keys[side], context, state);
+		space[side] = lo_clamp_px(num, 1000);
+		STYLESTRUCT_FreeSSNumber(style_struct, num);
+
+		num = STYLESTRUCT_GetNumber(style_struct, padding_keys[side]);
+		LO_AdjustSSUnits(num, padding_keys[side], context, state);
+		space[side] += lo_clamp_px(num, 1000);
+		STYLESTRUCT_FreeSSNumber(style_struct, num);
+
+		/* a block's go above and below its line */
+		if(block && (side == 0 || side == 2))
+			space[side] = 0;
+
+		bw[side] = lo_clamp_px(width[side] ? width[side] : all, 255);
+		value = STYLESTRUCT_GetString(style_struct, lo_bstyle_keys[side]);
+		if(value)
+			styled = TRUE;
+		XP_FREEIF(value);
+	}
+	value = STYLESTRUCT_GetString(style_struct, BORDER_STYLE_STYLE);
+	if(value || (all && all->value <= 0))
+		styled = TRUE;
+	XP_FREEIF(value);
+
+	border = styled ? bw[0] : -1;
+	if(bw[0] != bw[1] || bw[0] != bw[2] || bw[0] != bw[3])
+	{
+		border = 0;
+		for(side = 0; side < 4; side++)
+			space[side] += bw[side];
+	}
+
+	value = STYLESTRUCT_GetString(style_struct, lo_bcolor_keys[0]);
+	how = PR_smprintf("%ld,%ld,%ld,%ld,%ld,%d,%s", (long)space[0],
+					  (long)space[1], (long)space[2], (long)space[3],
+					  (long)border, floated ? 1 : 0,
+					  value ? value : (color_value ? color_value : ""));
+	XP_FREEIF(value);
+	if(how)
+	{
+		STYLESTRUCT_SetString(style_struct, STYLE_IMAGE_BOX, how, 0);
+		XP_FREE(how);
+	}
+}
+
+/* TRUE for IMG and for INPUT TYPE=IMAGE */
+PRIVATE Bool
+lo_is_image_tag(MWContext *context, PA_Tag *tag)
+{
+	PA_Block buff;
+	Bool rv;
+
+	if(tag->type != P_INPUT)
+		return tag->type == P_IMAGE || tag->type == P_NEW_IMAGE;
+	buff = lo_FetchParamValue(context, tag, PARAM_TYPE);
+	if(buff == NULL)
+		return FALSE;
+	rv = !strcasecomp((char *)buff, "image");
+	PA_FREE(buff);
+	return rv;
+}
+
 PRIVATE
 void
 lo_SetStyleSheetBoxProperties(MWContext *context,
@@ -4586,6 +4671,8 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	Bool use_table_for_box=FALSE;
 	Bool inline_box;
 	Bool ib_box;
+	Bool is_image = lo_is_image_tag(context, tag);
+	Bool inline_image;
 	char *ib_halign = NULL;
 	int32 left_margin_offset=0, right_margin_offset=0;
 	Bool is_table_relayout_begin_dummy_tag=FALSE;
@@ -4773,6 +4860,24 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	else
 		lo_clear_inline_box(state, style_struct);
 
+	/* an image lays out and draws its own box, floated or not */
+	inline_image = is_image && (align_value
+								|| !lo_is_block_box(style_struct, tag));
+	if(is_image)
+	{
+		SS_Number *side_width[4];
+
+		side_width[0] = bordertopwidth_value;
+		side_width[1] = borderrightwidth_value;
+		side_width[2] = borderbottomwidth_value;
+		side_width[3] = borderleftwidth_value;
+		lo_set_image_box(context, state, style_struct, side_width,
+						 borderwidth_value, border_color_value,
+						 align_value != NULL, !inline_image);
+		if(inline_image)
+			STYLESTRUCT_SetString(style_struct, STYLE_IS_INLINE, "1", 0);
+	}
+
 	/* an inline-block (not floated) is a one-cell table that sits on
 	 * the line (lo_EndTable): no line breaks, no full width, and its
 	 * margins space it on the line instead of moving the line's */
@@ -4783,7 +4888,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			 && tag->type != P_BODY && lo_is_inline_block(style_struct);
 
 	/* do backgrounds and floats using tables */
-	if(!inline_box && !(tag->type == P_TABLE
+	if(!inline_box && !is_image && !(tag->type == P_TABLE
          || tag->type == P_TABLE_DATA
          || tag->type == P_TABLE_HEADER
          || tag->type == P_TABLE_ROW
@@ -4887,7 +4992,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		 * narrow the line here.
 		 */
 		if(!is_table_relayout_begin_dummy_tag
-		   && tag->type != P_IMAGE && tag->type != P_NEW_IMAGE
+		   && !is_image
 		   && tag->type != P_INPUT && tag->type != P_SELECT
 		   && tag->type != P_TEXTAREA && tag->type != P_BUTTON)
 		{
@@ -4907,7 +5012,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	}
 
 		/* handle text alignment here too, even though it's not really a font */
-	align_property = inline_box ? NULL
+	align_property = (inline_box || inline_image) ? NULL
 					 : STYLESTRUCT_GetString(style_struct, TEXT_ALIGN_STYLE);
 	/* an inline-block's or float's text-align is its cell's, not the
 	 * line's */
@@ -4993,7 +5098,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 			STYLESTRUCT_FreeSSNumber(style_struct, ss_num);
 		}
 
-		top_margin = (inline_box || ib_box) ? NULL
+		top_margin = (inline_box || ib_box || inline_image) ? NULL
 					 : STYLESTRUCT_GetNumber(style_struct, TOPMARGIN_STYLE);
 		LO_AdjustSSUnits(top_margin, TOPMARGIN_STYLE, context, state);
 
@@ -5035,7 +5140,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 #endif
 
 		/* now add top padding if there is any and we arn't using table padding */
-		if(!use_table_for_box && !inline_box)
+		if(!use_table_for_box && !inline_box && !inline_image)
 		{
 			SS_Number *top_padding    = STYLESTRUCT_GetNumber(style_struct, TOPPADDING_STYLE);
 			LO_AdjustSSUnits(top_padding, TOPPADDING_STYLE, context, state);

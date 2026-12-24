@@ -1532,6 +1532,15 @@ lo_rl_FitFloat( lo_RelayoutState *relay_state, LO_Element *lo_ele )
 		state->list_stack->old_right_margin =
 			(lo_ele->lo_float.right_margin < save_old_right)
 			? lo_ele->lo_float.right_margin : save_old_right;
+		/* but beside text that has lost them, they would put it on
+		 * top of the words */
+		if (mid_line && table != NULL)
+		{
+			state->list_stack->old_left_margin =
+				save_old_left + table->ib_margin[3];
+			state->list_stack->old_right_margin =
+				save_old_right - table->ib_margin[1];
+		}
 		if (state->left_margin_stack == NULL)
 			state->left_margin = state->list_stack->old_left_margin;
 		else if (mid_line && table != NULL)

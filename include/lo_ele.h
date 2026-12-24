@@ -558,7 +558,14 @@ struct LO_ImageStruct_struct {
     int16 label;		/* LABEL it is inside (numbered from 1), or 0 */
     int16 title;		/* TITLE that applies (numbered from 1), or 0 */
     int16 tabindex;		/* TABINDEX of an INPUT TYPE=IMAGE */
+    int16 css_space[4];		/* CSS margins and padding: top, right,
+				   bottom, left */
+    uint8 has_border_color;
+    LO_Color border_color;	/* CSS border-color, if it has one */
 };
+
+#define LO_IMAGE_BORDER_COLOR(image) ((image)->has_border_color ? \
+    &(image)->border_color : &(image)->text_attr->fg)
 
 /* Tiling mode for implementing CSS's background-repeat property */
 typedef enum {

@@ -3213,5 +3213,12 @@ them, floats nested in blocks, cells and other floats keep the block's
 margins, and a floated block after text stays on that line if it fits
 (`claude/testpages/floattext.html`). `text-align` and `ALIGN` on a float now
 apply inside it. Resizing the window gives the same page as loading it at that
-size. `<table align=left>` after text follows the same rule. Floated images
-and lists don't yet: see `unimplemented.md`.
+size. `<table align=left>` after text follows the same rule. Floated lists
+don't yet: see `unimplemented.md`.
+
+Images, and `<input type=image>`, lay out and draw their own CSS box
+(`lo_set_image_box`, `lo_ApplyImageBox`). Before, the margins and border went
+to an empty box beside the image. A floated image after text stays on the line
+if it fits. With CSS `float`, the gap to the text is the CSS margin, so none
+unless the page asks; `ALIGN=left/right` keeps Netscape's 3 pixels. The page
+is `claude/testpages/imgbox.html`.

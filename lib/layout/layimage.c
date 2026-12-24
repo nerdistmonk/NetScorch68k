@@ -1425,6 +1425,48 @@ lo_BlockedImageLayout(MWContext *context, lo_DocState *state, PA_Tag *tag,
 
 }
 
+/* Gives an image the CSS box lo_set_image_box worked out. */
+PRIVATE void
+lo_ApplyImageBox(MWContext *context, lo_DocState *state, PA_Tag *tag,
+	LO_ImageStruct *image)
+{
+	StyleStruct *style;
+	PA_Block buff;
+	char *how;
+	long space[4], border;
+	int floated, used = 0, side;
+
+	if (state->top_state->style_stack == NULL)
+		return;
+	style = STYLESTACK_GetStyleByIndex(state->top_state->style_stack, 0);
+	how = style ? STYLESTRUCT_GetString(style, STYLE_IMAGE_BOX) : NULL;
+	if (how == NULL)
+		return;
+	if (sscanf(how, "%ld,%ld,%ld,%ld,%ld,%d,%n", &space[0], &space[1],
+		&space[2], &space[3], &border, &floated, &used) == 6 && used > 0)
+	{
+		for (side = 0; side < 4; side++)
+			image->css_space[side] = (int16)space[side];
+		if (border >= 0)
+			image->border_width = border;
+		if (how[used] != '\0' && LO_ParseStyleSheetRGB(how + used,
+			&image->border_color.red, &image->border_color.green,
+			&image->border_color.blue))
+			image->has_border_color = TRUE;
+
+		/* only HTML's ALIGN has a built-in gap; CSS has margins */
+		if (floated)
+		{
+			buff = lo_FetchParamValue(context, tag, PARAM_HSPACE);
+			if (buff != NULL)
+				PA_FREE(buff);
+			else
+				image->border_horiz_space = 0;
+		}
+	}
+	XP_FREE(how);
+}
+
 
 void
 lo_PartialFormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
@@ -1556,6 +1598,7 @@ lo_PartialFormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 		image->text_attr = lo_FetchTextAttr(state, &tmp_attr);
 	}
 
+	lo_ApplyImageBox(context, state, tag, image);
 	lo_FillInImageGeometry( state, image );
 
     /* During relayout the editor is not allowed to block. */
@@ -2100,6 +2143,7 @@ lo_FormatImage(MWContext *context, lo_DocState *state, PA_Tag *tag)
 	}
 
 
+	lo_ApplyImageBox(context, state, tag, image);
 	lo_FillInImageGeometry( state, image );
 
 
@@ -2273,8 +2317,10 @@ lo_FinishImage(MWContext *context, lo_DocState *state, LO_ImageStruct *image)
 		state->float_list = (LO_Element *)image;
 
 		/* Update its offsets */
-		image->x_offset += (int16)image->border_horiz_space;
-		image->y_offset += (int32)image->border_vert_space;	
+		image->x_offset += (int16)image->border_horiz_space +
+			image->css_space[3];
+		image->y_offset += (int32)image->border_vert_space +
+			image->css_space[0];
 
 		/* 
 		 * Append a dummy layout element in the line list.  When the relayout engine
@@ -3325,12 +3371,31 @@ void lo_FillInImageGeometry( lo_DocState *state, LO_ImageStruct *image )
 void lo_LayoutFloatImage( MWContext *context, lo_DocState *state, LO_ImageStruct *image, Bool updateFE )
 {
 	int32 image_width;
+	lo_MarginStack *mptr;
+	Bool right = (image->image_attr->alignment == LO_ALIGN_RIGHT);
+	Bool on_line;
 
 	image_width = image->width + (2 * image->border_width) + 
-		(2 * image->border_horiz_space);
+		(2 * image->border_horiz_space) +
+		image->css_space[1] + image->css_space[3];
 
+	/* after content on the line, it goes beside that if it fits and no
+	 * earlier float is waiting for the next line (as in lo_EndTable) */
+	on_line = (state->at_begin_line == FALSE &&
+		(state->left_margin_stack == NULL ||
+			state->left_margin_stack->y_min >= 0) &&
+		(state->right_margin_stack == NULL ||
+			state->right_margin_stack->y_min >= 0));
 
-	if (image->image_attr->alignment == LO_ALIGN_RIGHT)
+	/* too wide for the room beside earlier floats: go below them */
+	if (state->at_begin_line != FALSE)
+	{
+		while (image_width > state->right_margin - state->left_margin &&
+			lo_ClearNextFloat(context, state, updateFE))
+			;
+	}
+
+	if (right)
 	{
 		if (state->right_margin_stack == NULL)
 		{
@@ -3361,6 +3426,32 @@ void lo_LayoutFloatImage( MWContext *context, lo_DocState *state, LO_ImageStruct
 		image->border_width,
 		image->border_vert_space, image->border_horiz_space,
 		image->image_attr->alignment);
+
+	mptr = right ? state->right_margin_stack : state->left_margin_stack;
+	if (mptr != NULL && mptr->y_min < 0)
+	{
+		int32 space = image->css_space[1] + image->css_space[3];
+
+		mptr->margin += right ? -space : space;
+		mptr->y_max += image->css_space[0] + image->css_space[2];
+	}
+	else
+		on_line = FALSE;
+
+	if (on_line)
+	{
+		int32 line_x = state->x;
+		int32 dx = right ? 0 : mptr->margin - image->x;
+
+		if (right ? (line_x <= mptr->margin)
+			: (line_x + dx <= state->right_margin))
+		{
+			lo_FindLineMargins(context, state, updateFE);
+			lo_ShiftLineRight(state->line_list, image->x, dx);
+			state->x = line_x + dx;
+			state->break_holder += dx;
+		}
+	}
 
 	if (state->at_begin_line != FALSE)
 	{
@@ -3414,9 +3505,11 @@ void lo_LayoutInflowImage(MWContext *context, lo_DocState *state, LO_ImageStruct
 	}
 
 	image_width = image->width + (2 * image->border_width) +
-		(2 * image->border_horiz_space);
+		(2 * image->border_horiz_space) +
+		image->css_space[1] + image->css_space[3];
 	image_height = image->height + (2 * image->border_width) +
-		(2 * image->border_vert_space);
+		(2 * image->border_vert_space) +
+		image->css_space[0] + image->css_space[2];
 
 	/*
 	 * Will this image make the line too wide.
@@ -3502,8 +3595,8 @@ void lo_LayoutInflowImage(MWContext *context, lo_DocState *state, LO_ImageStruct
 		image_width, image_height,
 		&image->x_offset, &image->y_offset, line_inc, baseline_inc);
 
-	image->x_offset += (int16)image->border_horiz_space;
-	image->y_offset += (int32)image->border_vert_space;
+	image->x_offset += (int16)image->border_horiz_space + image->css_space[3];
+	image->y_offset += (int32)image->border_vert_space + image->css_space[0];
 
 	/* An outside marker hangs in the margin left of the text; with no
 	 * room there it goes inside. */
@@ -3534,7 +3627,8 @@ void lo_UpdateStateAfterImageLayout( lo_DocState *state, LO_ImageStruct *image, 
 		return;
 	
 	image_width = image->width + (2 * image->border_width) +
-		(2 * image->border_horiz_space);
+		(2 * image->border_horiz_space) +
+		image->css_space[1] + image->css_space[3];
 
 	state->baseline += (intn) baseline_inc;
 	state->line_height += (intn) (baseline_inc + line_inc);
@@ -3544,7 +3638,8 @@ void lo_UpdateStateAfterImageLayout( lo_DocState *state, LO_ImageStruct *image, 
 	 */
 	if (!(image->image_attr->attrmask & LO_ATTR_MARKER))
 		state->x = state->x + image->x_offset +
-			image_width - image->border_horiz_space;
+			image_width - image->border_horiz_space -
+			image->css_space[3];
 	if (image->image_attr->attrmask & LO_ATTR_MARKER_IN)
 		state->x += lo_marker_gap(state);
 	state->linefeed_state = 0;

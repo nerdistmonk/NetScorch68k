@@ -384,7 +384,7 @@ lo_DisplayImage(MWContext *context, LO_ImageStruct *image)
 
         FE_DisplayBorder(context, FE_VIEW, x - bw, y - bw,
                          image->width + 2 * bw, image->height + 2 * bw, bw,
-                         &image->text_attr->fg, LO_SOLID);
+                         LO_IMAGE_BORDER_COLOR(image), LO_SOLID);
     }
 }
 
@@ -426,7 +426,7 @@ lo_DisplayImageWithoutCompositor(MWContext *context, LO_ImageStruct *image)
 
     if (bw)
         FE_DisplayBorder(context, FE_VIEW, x - bw, y - bw, width + 2 * bw,
-                         height + 2 * bw, bw, &image->text_attr->fg, LO_SOLID);
+                         height + 2 * bw, bw, LO_IMAGE_BORDER_COLOR(image), LO_SOLID);
 }
 
 void
@@ -489,7 +489,7 @@ lo_DisplaySubImageWithoutCompositor(MWContext *context, LO_ImageStruct *image,
 
     if (bw)
         FE_DisplayBorder(context, FE_VIEW, x - bw, y - bw, width + 2 * bw,
-                         height + 2 * bw, bw, &image->text_attr->fg,
+                         height + 2 * bw, bw, LO_IMAGE_BORDER_COLOR(image),
                          LO_SOLID);
 }
 
