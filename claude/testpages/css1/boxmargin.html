@@ -1,0 +1,35 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<HTML><HEAD><TITLE>Margins at the foot of a coloured box</TITLE>
+<STYLE TYPE="text/css">
+P, DIV { font-size: 12px }
+.bg { background-color: silver }
+.big { margin-bottom: 30px }
+.pad { padding-bottom: 4px }
+.edge { border-bottom: solid 2px }
+.tall { height: 60px }
+</STYLE></HEAD><BODY>
+<!-- Each "after" should be as far below the text above it as in the first
+     pair, which has no colour, except as noted. -->
+<DIV><P>1 plain box</P></DIV>
+<P>after 1</P>
+<DIV CLASS="bg"><P>2 coloured box: same gap as 1, not coloured</P></DIV>
+<P>after 2</P>
+<DIV CLASS="bg"><DIV CLASS="bg"><P>3 box in a box: same</P></DIV></DIV>
+<P>after 3</P>
+<DIV CLASS="bg"><P CLASS="big">4 30px margin: 30px below</P></DIV>
+<P>after 4</P>
+<DIV CLASS="bg"><P>5 the box's own 30px</P></DIV>
+<P STYLE="margin-top: 30px">after 5: 30px, not the two added</P>
+<DIV CLASS="bg">6 loose text: unchanged</DIV>
+<P>after 6</P>
+<DIV CLASS="bg pad"><P>7 padding keeps the margin inside</P></DIV>
+<P>after 7</P>
+<DIV CLASS="bg edge"><P>8 so does a border</P></DIV>
+<P>after 8</P>
+<DIV CLASS="bg tall"><P>9 and a set height</P></DIV>
+<P>after 9</P>
+<TABLE BORDER><TR><TD>
+<DIV CLASS="bg"><P>10 in a table cell</P></DIV>
+<P>after 10</P>
+</TD></TR></TABLE>
+</BODY></HTML>

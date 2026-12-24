@@ -1043,6 +1043,9 @@ extern void lo_FlushTextBlock ( MWContext *context, lo_DocState *state );
 extern void lo_EndInlineBox(MWContext *context, lo_DocState *state, char *how);
 extern void lo_AddStyleMark(MWContext *context, lo_DocState *state, int16 mark,
 							int32 val0, int32 val1);
+/* The margin the last block in state left below it, at the start of a
+ * line; 0 if none. */
+extern int32 lo_TrailingMargin(lo_DocState *state);
 extern void lo_DoStyleMark(MWContext *context, lo_DocState *state,
 						   LO_DivStruct *div, Bool relayout);
 extern void lo_ResetFontStack(MWContext *, lo_DocState *);

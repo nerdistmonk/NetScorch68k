@@ -26,6 +26,9 @@
 #define NS_STYLE_NAME_ATTR "ns_ss_name"
 
 #define STYLE_NEED_TO_POP_TABLE 		"POP_TABLE"
+/* the box has no bottom border, padding or height: its last margin
+ * collapses with its own */
+#define STYLE_BOX_OPEN_BOTTOM		"BOX_OPEN_BOTTOM"
 #define STYLE_NEED_TO_POP_LIST 			"POP_LIST"
 #define STYLE_INLINE_BOX			"INLINE_BOX"
 #define STYLE_LIST_BOX				"LIST_BOX"	/* "2" if it's a float */

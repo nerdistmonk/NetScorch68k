@@ -1359,6 +1359,8 @@ typedef struct LO_Span_struct {
 #define LO_MARK_LIST		15	/* a list item's or list's box starts:
 								 * the list's type, level, number, bullet and
 								 * COMPACT, then how far out bullets hang + 1 */
+#define LO_MARK_TRIM_MARGIN	16	/* a box's last margin leaves it... */
+#define LO_MARK_BOX_MARGIN	17	/* ...for below it: px, 1 if it's a blank line */
 
 /* The values of LO_MARK_PUSH_MARGINS; percentages are times 100 */
 #define LO_MM_LEFT		0

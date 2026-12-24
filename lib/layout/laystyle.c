@@ -1124,6 +1124,20 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 
 		if(pop_table->value)
 		{
+			/* the box's last margin goes below it */
+			int32 inner = 0;
+			Bool blank = FALSE;
+
+			property = STYLESTRUCT_GetString(top_style, STYLE_BOX_OPEN_BOTTOM);
+			if(property)
+			{
+				XP_FREE(property);
+				inner = lo_TrailingMargin(*state);
+				blank = (*state)->linefeed_state >= 2;
+				if(inner > 0)
+					lo_AddStyleMark(context, *state, LO_MARK_TRIM_MARGIN, 0, 0);
+			}
+
 			/* unset the property to prevent reentrancy from popping the
 			 * table twice 
 			 */
@@ -1137,6 +1151,9 @@ LO_PopStyleTagByIndex(MWContext *context, lo_DocState **state,
 			doc_id = XP_DOCID(context);
 			top_state = lo_FetchTopState(doc_id);
 			*state = lo_TopSubState(top_state);
+			if(inner > 0)
+				lo_AddStyleMark(context, *state, LO_MARK_BOX_MARGIN, inner,
+								blank);
 		}
 
 		STYLESTRUCT_FreeSSNumber(top_style, pop_table);

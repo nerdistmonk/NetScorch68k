@@ -3468,6 +3468,30 @@ lo_TeardownList(MWContext *context, lo_DocState *state, PA_Tag *tag,
 		lo_UpdateStateAfterList(context, state, list, FALSE);
 }
 
+/* The height of the blank line a tag left by default, which is a margin
+ * too (<BR>'s is not); 0 if the last thing isn't one. */
+PRIVATE int32
+lo_blank_line_margin(lo_DocState *state)
+{
+	LO_LinefeedStruct *blank = (LO_LinefeedStruct *)state->end_last_line;
+
+	if(state->linefeed_state >= 2 && blank && blank->type == LO_LINEFEED
+	   && blank->break_type != LO_LINEFEED_BREAK_HARD
+	   && blank->y + blank->y_offset + blank->line_height == state->y)
+		return blank->line_height;
+	return 0;
+}
+
+int32
+lo_TrailingMargin(lo_DocState *state)
+{
+	if(!state->at_begin_line)
+		return 0;
+	if(state->margin_y >= 0 && state->y == state->margin_y)
+		return state->margin_pos + state->margin_neg;
+	return lo_blank_line_margin(state);
+}
+
 /* Moves down by a block's top or bottom margin. Margins that touch, with
  * no text, padding or border between, become one: the largest, less the
  * most negative. */
@@ -3478,16 +3502,8 @@ lo_add_block_margin(lo_DocState *state, int32 margin)
 
 	if(state->margin_y < 0 || state->y != state->margin_y)
 	{
-		LO_LinefeedStruct *blank = (LO_LinefeedStruct *)state->end_last_line;
-
-		state->margin_pos = 0;
+		state->margin_pos = lo_blank_line_margin(state);
 		state->margin_neg = 0;
-		/* the blank line a tag leaves by default is a margin too; <BR>'s
-		 * is not */
-		if(state->linefeed_state >= 2 && blank && blank->type == LO_LINEFEED
-		   && blank->break_type != LO_LINEFEED_BREAK_HARD
-		   && blank->y + blank->y_offset + blank->line_height == state->y)
-			state->margin_pos = blank->line_height;
 	}
 	before = state->margin_pos + state->margin_neg;
 	if(margin > state->margin_pos)
@@ -3697,6 +3713,24 @@ lo_DoStyleMark(MWContext *context, lo_DocState *state, LO_DivStruct *div,
 			break;
 		case LO_MARK_PUSH_MARGINS:
 			lo_push_style_margins(context, state, val, relayout);
+			break;
+		case LO_MARK_TRIM_MARGIN:
+		{
+			int32 margin = lo_TrailingMargin(state);
+
+			if(margin > 0)
+			{
+				state->y -= margin;
+				state->margin_y = -1;
+			}
+			break;
+		}
+		case LO_MARK_BOX_MARGIN:
+			lo_add_block_margin(state, val[0]);
+			/* as after a block with no box, the next one adds no blank
+			 * line of its own */
+			if(val[1])
+				state->linefeed_state = 2;
 			break;
 		case LO_MARK_POP_MARGINS:
 			lo_pop_style_margins(context, state, val[0] != 0);
@@ -5620,7 +5654,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 		lo_DocState *prev_state, *outer_state = state;
 		LO_TextAttr tmp_attr, *attr;
 		int32 frame_w = 0, frame_h = 0;
-		Bool css_fill = FALSE;
+		Bool css_fill = FALSE, has_height = FALSE;
 
 		SS_Number *top_padding, *bottom_padding;
 
@@ -5713,6 +5747,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 				STYLESTRUCT_FreeSSNumber(style_struct, pad);
 				frame_h += lo_border_px(bordertopwidth_value, borderwidth_value)
 				         + lo_border_px(borderbottomwidth_value, borderwidth_value);
+				has_height = TRUE;
 				height_attr = PR_smprintf("%ld",
 					(int32)css_height->value + frame_h);
 			}
@@ -5774,6 +5809,10 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	
 		/* mark that we are in a table */
 		STYLESTRUCT_SetString(style_struct, STYLE_NEED_TO_POP_TABLE, "1", 0);
+		if(!align_value && !ib_box && tag->type != P_BODY && !has_height
+		   && !(bottompad_attr && XP_ATOI(bottompad_attr) > 0)
+		   && !lo_border_px(borderbottomwidth_value, borderwidth_value))
+			STYLESTRUCT_SetString(style_struct, STYLE_BOX_OPEN_BOTTOM, "1", 0);
 
 		lo_BeginTableAttributes(context,
                         state,
