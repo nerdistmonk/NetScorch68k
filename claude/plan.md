@@ -144,6 +144,19 @@ Confirm each bug before fixing.
 - Each reload of Wikipedia's Terminator 2 article still loses about 45K
   of memory. Minor; not yet investigated.
 
+## Open bugs (CSS 1, December 2026)
+
+Found while testing floats and images. The CSS 1 spec decides what is right,
+not any one site.
+
+- Blocks inside table cells lose their left and right CSS margins.
+- A floated list (`UL`, `OL`) after text goes below the line even when it
+  fits.
+- `:first-letter` on a float styles all of its first words, not one letter.
+- An image has one border width, always solid. If the CSS widths differ
+  (only `border-bottom`, say), the space is kept but nothing is drawn.
+- An image's CSS padding goes outside its border instead of inside.
+
 ## How to work on it
 
 - Our code is in `cmd/macfe68k`. Fix Netscape's code in place where it

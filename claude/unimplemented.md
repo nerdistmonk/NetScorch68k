@@ -165,16 +165,6 @@ left out:
   page by a stylesheet) is big, almost unused, and being removed from
   Chrome.
 
-## CSS 1 floats
-
-- **Blocks in table cells** lose their left and right CSS margins.
-- **Image borders** are solid and the same on all sides. If the CSS widths
-  differ (only `border-bottom`, say), the space is kept but nothing is
-  drawn. Padding goes outside the border instead of inside it.
-- **Floated lists after text** go below the line even when they fit.
-- **`:first-letter` on a float** styles all of its first words, not one
-  letter.
-
 ## Forms
 
 - **Hidden lists and text boxes with View > Tidy Page**: when it is
