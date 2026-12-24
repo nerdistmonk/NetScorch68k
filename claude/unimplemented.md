@@ -28,6 +28,14 @@ causes have not been traced.
   link to each `FRAME`; an `IFRAME` shows as a link followed by its
   fallback content. `target=` links open in the same window.
 
+## HTML5
+
+- **The rest of the named characters** (HTML 13.5): of HTML5's 2,000 or
+  so names, the HTML 4.01 ones, a few others and those for keyboard
+  characters are known. The rest print as typed; most are characters the
+  Mac's fonts don't have. `&#x80;` isn't read as a euro sign, which
+  System 7's fonts predate.
+
 ## CSS
 
 NetScorch does CSS1, plus the CSS 2.1 combinators (`>`, `+`, `~`),
@@ -66,6 +74,15 @@ left out:
   `linear-gradient()`, `border-radius`): decoration, and each would
   need drawing code QuickDraw doesn't have, run on every redraw. Pages
   show square, flat, unrotated boxes, which read the same.
+
+- **The `rem` unit** (CSS Values 3): left out to be safe. Many `rem`
+  sizes suit big modern screens; with no sideways scrolling, a wide box
+  would be cut off. Declarations using it are skipped, except in media
+  queries, where 1rem is 16px.
+
+- **`rgba()`, `hsl()` and `hsla()` colours** (CSS Color 3): we can't
+  draw see-through colours, and the rest wasn't worth adding. The
+  declaration is skipped and the normal colour shows.
 
 ## Other standards
 

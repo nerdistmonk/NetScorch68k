@@ -127,9 +127,7 @@ test list.
 - **Ideas from the web tech review (Dec 2026)**, with the user, for
   after 1.0: render RSS/Atom feeds as a page of headlines (makes news
   sites usable on a 68030); a small Markdown to HTML converter for
-  READMEs; more CSS (`var()`, `max-width`, `rgba()`/`hsl()`, `:not()`;
-  only `rgb()` of these colour forms is parsed today, and `rem` is
-  only understood in media queries).
+  READMEs; more CSS (`var()`, `max-width`, `:not()`).
 
 ## Open bugs (real sites, December 2026)
 
@@ -184,8 +182,6 @@ HTML5:
 - Not a bug: with View > Tidy Page off, nothing a page marks as hidden
   is hidden (`<template>`, closed `<dialog>`, etc.). Without scripts it
   could never be revealed.
-- Many newer named characters print as typed (`&starf;`, `&num;`,
-  `&comma;`), as does `&#x80;` (HTML5 reads it as a euro sign).
 
 Not judged: tests whose pictures and frame pages are on w3.org (not in
 the user's copy of the suite, and the sandbox can't reach it).
