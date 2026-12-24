@@ -3130,11 +3130,16 @@ static int hold_menu(Point pt)
 		if (img)
 			AppendMenu(m, PSTR("\pSave Image\311"));
 		InsertMenu(m, hierMenu);
-		/* Beside the pointer, so just letting go chooses nothing. */
+		/* Beside the pointer, so just letting go chooses nothing: on
+		 * its left when the screen's edge would push the menu back
+		 * under it. */
 		g = now;
 		LocalToGlobal(&g);
-		item = (short)LoWord(PopUpMenuSelect(m, g.v,
-						     (short)(g.h + 6), 0));
+		CalcMenuSize(m);
+		g.h += 6;
+		if (g.h + (**m).menuWidth > qd.screenBits.bounds.right - 8)
+			g.h = (short)(g.h - 12 - (**m).menuWidth);
+		item = (short)LoWord(PopUpMenuSelect(m, g.v, g.h, 0));
 		DeleteMenu(HOLD_MENU_ID);
 		DisposeMenu(m);
 		if (link && item == 1)
