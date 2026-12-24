@@ -385,6 +385,12 @@ Testing section) and find its clone through `$AB_DIR` (default
 `/root/work/AppleBridge`); run them from that folder or put it on
 `sys.path`.
 
+- `css1score.py SUITE/css1 CSSHOST [-v]`: scores the CSS parser and
+  cascade against Chrome on the CSS1 test suite's pages, with no emulator
+  (about 2 minutes; needs `google-chrome`). `CSSHOST` comes from `cmake -S
+  claude/hosttest -B /tmp/nethost-build && make -C /tmp/nethost-build
+  csshost`. It doesn't check layout or drawing; see the top of the script.
+
 - `install.sh [image]`: with the emulator stopped, put `build/NetScorch.bin`
   on the disk image (default `system7-ab.img` next to the repo) and check
   the image with `fsck.hfs`.
