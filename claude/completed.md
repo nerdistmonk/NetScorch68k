@@ -3276,6 +3276,28 @@ is drawn was checked, not clicking or form submission. Tests whose pictures
 and frame pages are on w3.org were not judged (not in the user's copy of the
 suite). What is left out by choice is in `unimplemented.md`.
 
+## XHTML-Print test suite (24 December 2026)
+
+The 111 pages of the W3C suite (`xhtml-print/current/tests`, the user's
+copy, not in the repo) were drawn in the emulator, served both as
+`text/html` and as `application/xhtml+xml`, and compared with Chrome by
+`claude/tools/xhtmlcheck.py`. None crashed; all also parse cleanly in
+`parsehost` under ASan/UBSan.
+
+- Served as XHTML, 73 pages match Chrome word for word and 37 differ.
+  `xhtml_conform-BF-06` isn't compared: Chrome, reading it as HTML, loses
+  everything after its `<textarea ... />`.
+- Differences looked at and expected: drop-down lists' options, list
+  numbers and `<object>` pictures are counted differently; `NOSCRIPT` and
+  `<script src>` contents show; broken pictures show their ALT text, cut
+  off if the box is too small (`xhtml_conform-BF-10`); invisible
+  characters such as `&zwnj;` print as typed, which the suite allows.
+- One departure, left by choice (see `unimplemented.md`):
+  `<object type="unknown/unknown">` naming a JPEG shows the picture instead
+  of its fallback text (`3_10-BF-04`).
+- Only the words and pictures drawn were compared, not fonts, colours,
+  table spans or form controls' values.
+
 ## Save All Text (December 2026)
 
 File > Save All Text writes the page's words to a TEXT file.

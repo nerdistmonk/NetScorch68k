@@ -17,6 +17,13 @@ causes have not been traced.
 
 ## HTML 4.01
 
+- **`TYPE` on `<object>`** (HTML 4.01 13.3): the spec lets a browser skip
+  a type it doesn't support without downloading it, and show the fallback
+  content. NetScorch fetches the file anyway, so a picture labelled with
+  an unknown type still shows (XHTML-Print test `3_10-BF-04`). Real pages
+  rarely mislabel, and seeing the picture is usually what was wanted; the
+  cost is a possibly wasted download.
+
 - **ACCESSKEY** (HTML 4.01 17.11.2): a keyboard shortcut that focuses
   or activates a link or form control. The spec leaves the modifier key
   to the browser, browsers don't agree (Alt on Windows, Control-Option

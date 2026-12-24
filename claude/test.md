@@ -394,6 +394,11 @@ Testing section) and find its clone through `$AB_DIR` (default
   differences are leads to check against the spec: HR spacing, for one, is
   each browser's own. A report can be taken before a page has settled, so
   rerun a page before believing that it changed between two builds.
+- `xhtmlcheck.py SUITE/xhtml-print/current/tests OUTDIR [-v]`: compares the
+  words in layout reports of the W3C XHTML-Print tests with Chrome's (needs
+  `google-chrome`). Serve `.htm` as `application/xhtml+xml` to test XHTML
+  parsing, and give each URL a new query (`?x`) if the page was loaded
+  before, or the cached copy and its old type are used.
 - `css1score.py SUITE/css1 CSSHOST [-v]`: scores the CSS parser and
   cascade against Chrome on the CSS1 test suite's pages, with no emulator
   (about 2 minutes; needs `google-chrome`). `CSSHOST` comes from `cmake -S
