@@ -64,9 +64,7 @@ Each milestone ends with its exit test passing in the emulator.
 listed here; notes on finished work are in `claude/completed.md`.
 
 Still open from milestone 1: the download disk-full alert has never been
-seen, as no test fills the disk. Not planned: ACCESSKEY, HTTP/2 and
-HTTP/3 (see `unimplemented.md`), and HTTP pipelining (optional in the
-RFC, broken in practice).
+seen, as no test fills the disk.
 
 ### 2. HTTPS: upkeep
 
@@ -78,16 +76,9 @@ as Mozilla adds and removes roots, and refresh
 ### 3. The modern web, readably
 
 - Form gaps: list drag-select; the `placeholder` attribute isn't shown.
-- Real frames (after 1.0; frame links are done, see `completed.md`):
-  the front end has no child windows (`FE_MakeGridWindow` is a stub).
 
 **Exit test:** log in to a site on the test list and read UTF-8 articles
 with correct punctuation.
-
-#### CSS
-
-A large sheet is slow on the IIci (Bootstrap 3's 146 KB takes 7.3 s to
-parse); left as is. What's left out on purpose is in `unimplemented.md`.
 
 ### 4. Working without JavaScript
 
@@ -146,128 +137,20 @@ Confirm each bug before fixing.
 
 ## Open bugs (CSS 1, December 2026)
 
-Found by running Eric Meyer's CSS 1 test suite (127 pages) in the emulator.
-The CSS 1 spec decides what is right, not any one site. The suite repeats
-every test inside a table cell, and a page passes only if both copies are
-right. A cause marked (?) is suspected, not traced.
+The user's notes, none reproduced yet. Confirm each at runtime before
+fixing. The CSS 1 spec decides what is right, not any one site.
 
-**Result: 45 of 106 test pages pass, 61 fail.** 5.5.26c couldn't be run: its
-test is on a second page (`sec5526c-test.htm`) our copy of the suite lacks.
+- Line spacing: blocks inside other blocks could get the wrong spacing
+  (nested boxes and %, px, number and normal `line-height` match Chrome).
+- Tables: after a wrapped line, the next item or paragraph can lose its
+  line break or gap (tried lists, paragraphs, divs, headings and boxes, in
+  fixed and self-sizing tables).
+- Tables: the last line in a coloured block sits slightly too close.
+- Small: `medium` text comes out at two sizes (it measures the same in
+  every parent size, in and out of tables).
 
-**The result and list under "Before the fixes" are old.** All 106 pages were
-rerun on the committed code; only what follows is still open. Remove the old
-list once these are done.
-
-Retest, still open (the hidden-content choice in item 13 stays):
-
-Fixed, checked in the emulator:
-
-- [x] `text-transform: capitalize` capitalized again inside a word split by
-  an inline element. 5.4.5.
-- [x] A percentage or number `line-height` was inherited as a fixed length.
-  5.4.8.
-- [x] CSS `width` on `TABLE` was ignored (%, px, inline). 5.5.23.
-- [x] A negative `margin-left` was ignored inside a table cell. 5.5.04.
-- [x] A percentage `<HR width>` was applied twice (50% showed as 25%, 5% as a
-  dot). 4.1.4, 5.2.2.
-- [x] `padding: 0` left a list's default indent, and `padding-left` added to
-  it. 5.5.26b.
-
-Checked and not bugs:
-
-- 5.5.25d's black lines: the suite's `blank.gif` is missing (broken-image
-  outlines).
-- 5.5.26's "tall" float: two 50px images, one right under the other.
-- 5.5.26b's table beside the floats, which end below the article box; and
-  its `H1`, which is the built-in size.
-
-Open. The first five are the user's notes from the lost session; match and
-confirm each at runtime before fixing:
-
-- [x] After restarting the Mac, the browser could show a different page's
-  saved (cached) copy: temp names come from `TickCount`, which restarts, and
-  a new copy overwrote an old one with the same name.
-- [ ] Line spacing: blocks inside other blocks could get the wrong spacing.
-  Not reproduced since the `line-height` fix above (nested boxes and %, px,
-  number and normal values match Chrome).
-- [ ] Tables: after a wrapped line, the next item or paragraph can lose its
-  line break or gap. Not reproduced (lists, paragraphs, divs, headings and
-  boxes, in fixed and self-sizing tables).
-- [ ] Tables: the last line in a coloured block sits slightly too close. Not
-  reproduced.
-- [x] Small: CSS `vertical-align: middle` centred an image on the baseline,
-  not half an x-height above it. 5.4.4.
-- [x] Small: `capitalize` left a word's first letter alone after a bracket
-  or quote. 5.4.5.
-- [ ] Small: `medium` text comes out at two sizes. Not reproduced: it measures
-  the same in every parent size, in and out of tables.
-
-Before the fixes:
-
-Pass: 0.4, 1.2, 1.3, 1.4, 1.5, 1.7, 2.1, 3.1, 3.2, 5.2.2, 5.2.3, 5.2.4, 5.2.5,
-5.3.1, 5.3.2, 5.3.3, 5.3.4, 5.3.5, 5.3.7, 5.4.1, 5.4.2, 5.4.6, 5.5.01b,
-5.5.03b, 5.5.06, 5.5.06b, 5.5.08, 5.5.08b, 5.5.10, 5.5.11, 5.5.12, 5.5.14,
-5.5.15, 5.5.16, 5.5.17, 5.5.18b, 5.5.20b, 5.5.23, 5.5.24, 5.6.3, 5.6.4,
-5.6.5, 5.6.6, 6.3, 6.4.
-
-Fail: 1.1, 1.6, 2.3, 2.4, 2.5, 2.6, 4.1.1, 4.1.2, 4.1.4, 4.2, 4.3, 4.4, 4.5,
-5.2.6, 5.2.7, 5.3.6, 5.4.3, 5.4.4, 5.4.5, 5.4.7, 5.4.8, 5.5.01, 5.5.02,
-5.5.02b, 5.5.03, 5.5.04, 5.5.04b, 5.5.05, 5.5.05b, 5.5.07, 5.5.07b, 5.5.09,
-5.5.09b, 5.5.10b, 5.5.11b, 5.5.12b, 5.5.13, 5.5.13b, 5.5.14b, 5.5.15b,
-5.5.16b, 5.5.17b, 5.5.18, 5.5.19, 5.5.19b, 5.5.20, 5.5.21, 5.5.21b, 5.5.22,
-5.5.22b, 5.5.25, 5.5.25b, 5.5.25c, 5.5.25d, 5.5.26, 5.5.26b, 5.6.1, 5.6.2,
-6.1, 6.2, 7.1.
-
-1. **Images with a linked stylesheet** ignore `float` and `vertical-align`.
-   Traced: while the sheet loads, `lo_BlockedImageLayout` lays images out
-   without a style, and `lo_PartialFormatImage` (layimage.c) never runs
-   `lo_EvalStyleSheetAlignment` afterwards. 4.1.4, 5.4.4, 5.5.25, 5.5.25b.
-2. **Table cells and coloured or bordered boxes** (?). Such a box is a
-   one-cell table inside, so this may be one fault in the second layout
-   pass (layrelay.c). Checked with small pages: a span keeps its side
-   borders and margins in a plain paragraph and loses them once the
-   paragraph has a background.
-   - Side margins resize a block but don't move it; top and bottom margins
-     are lost and paragraphs run together. 4.1.1, 4.1.2, 5.5.01-5.5.05,
-     5.5.21, 6.1, 6.2.
-   - `line-height`, `text-indent` and `text-align: right` are ignored. 4.2,
-     4.4, 5.2.7, 5.4.7, 5.4.8, 5.5.02, 5.5.04, 5.5.07, 7.1.
-   - Inline elements lose left and right margins, padding and borders. All
-     the failing `b` pages from 5.5.02b to 5.5.22b.
-   - `:first-line` (2.3, 2.5) and `clear` (5.5.26) are ignored, `PRE` loses
-     its line breaks (5.3.5), list items run together (1.1), and spaces at
-     line ends vanish (5.5.25c).
-3. **Lists**: items ignore `margin-top` and lose their bullet when they
-   have side margins; text runs off the page. 5.5.01-5.5.05, 5.5.07, 5.5.09.
-   A list's background is only behind its text. A floated list (`UL`, `OL`)
-   after text goes below the line even when it fits.
-4. **`:first-letter`** styles the whole paragraph. 2.4, 2.6. It works in
-   `testpages/css1/pe-probe.html`.
-5. **Table cells** ignore CSS borders. 5.5.18-5.5.22.
-6. **Floated boxes**: padding and border are counted twice in the space a
-   float takes up (5.5.25d); `clear` on a float is ignored, and a block
-   beside floats with a left margin is pushed off the page (5.5.26b).
-7. **A bordered paragraph vanishes**, text included, right after one with a
-   50px bottom border. 5.5.13.
-8. **Page background**: `HTML`'s isn't drawn (4.5), and `right top` lands
-   top left (5.3.6).
-9. **Images**: `auto` margins don't centre or right-align them (4.3).
-   Padding goes outside the border, and one image changed width on a
-   redraw (4.4). An image has one border width, always solid; if the CSS
-   widths differ, the space is kept but nothing is drawn.
-10. **Text**
-    - The last line of a paragraph loses its `line-height`. 4.2, 5.2.7.
-    - A parent's underline skips bold and italic children, and takes the
-      child's colour. 5.4.3.
-    - `text-transform` leaves accented letters alone. 5.4.5.
-    - `white-space: nowrap` still wraps. 5.6.2.
-    - `font-size: medium` comes out at two sizes. 5.2.6.
-11. **`auto` margins** with `width: auto` shrink or shift the block. 4.1.2.
-12. The selector `HTML BODY TABLE P` doesn't match. 1.6.
-13. Text after an inline element set to `display: block` stays on its line.
-    5.6.1. (That page also shows `display: none` text; that is Tidy Page
-    being off, by choice.)
-14. Coloured or bordered boxes get about 4px of padding nobody asked for.
+Not yet run: test 5.5.26c of Eric Meyer's CSS 1 suite, as our copy lacks its
+second page (`sec5526c-test.htm`).
 
 ## How to work on it
 

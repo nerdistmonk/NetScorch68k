@@ -3235,3 +3235,28 @@ is `claude/testpages/imgbox.html`.
 - After a float at the start of a line, word widths are measured from the
   float's edge, so it no longer inflates a table cell's minimum width. 4.1.1.
 
+## CSS 1 test suite fixes (December 2026)
+
+Eric Meyer's suite (127 pages) was run in the emulator, with every test
+repeated inside a table cell. The first run passed 45 of 106 test pages; the
+bugs were fixed and all 106 rerun. What's still open is in `plan.md`.
+
+- Cells, coloured or bordered boxes and floats lay out twice, and the second
+  pass lost most CSS. Each style change is now an element both passes carry out.
+- Also fixed: list margins, backgrounds and floats; `:first-letter`; cell and
+  image borders; `nowrap`; `HTML`'s background and selector; percentage widths,
+  `auto` margins and margin collapsing; `PRE` in cells; a crash at the end of a
+  list on a page with no style sheet.
+- After the rerun: `capitalize` across inline elements and after brackets;
+  inherited percentage and number `line-height`; `TABLE` width; negative
+  `margin-left` in cells; percentage `HR` width; list padding;
+  `vertical-align: middle` on images.
+- The disk cache no longer reuses a file name after a restart (temp names come
+  from `TickCount`), which could show another page's cached copy.
+- Not bugs: 5.5.25d's black lines (the suite's `blank.gif` is missing);
+  5.5.26's "tall" float (two 50px images, stacked); 5.5.26b's table beside the
+  floats and its `H1` size. 5.6.1 shows `display: none` text because Tidy Page
+  is off, by choice.
+- Large sheets are slow on the IIci (Bootstrap 3's 146 KB takes 7.3 s to
+  parse); left as is.
+
