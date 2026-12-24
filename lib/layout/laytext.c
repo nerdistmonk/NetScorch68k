@@ -625,6 +625,37 @@ lo_NewLinefeed(lo_DocState *state,
 
 
 
+/* The CSS margin just above, if the break about to be made is a blank line
+ * left by default: the two touch, so are one margin. Ask before breaking. */
+int32
+lo_MarginBeforeBlankLine(lo_DocState *state, uint32 break_type)
+{
+	if(break_type == LO_LINEFEED_BREAK_HARD || !state->at_begin_line
+	   || state->linefeed_state != 1 || state->preformatted != PRE_TEXT_NO
+	   || state->margin_y < 0 || state->y != state->margin_y
+	   || state->margin_neg != 0)
+		return 0;
+	return state->margin_pos;
+}
+
+/* After that break: leaves the larger of the margin and the blank line. */
+void
+lo_MergeBlankLine(lo_DocState *state, int32 margin)
+{
+	LO_LinefeedStruct *blank = (LO_LinefeedStruct *)state->end_last_line;
+	int32 overlap;
+
+	if(margin <= 0 || !blank || blank->type != LO_LINEFEED)
+		return;
+	overlap = (margin < blank->line_height) ? margin : blank->line_height;
+	blank->y -= overlap;
+	state->y -= overlap;
+	/* still one margin, for whatever touches it next */
+	state->margin_y = state->y;
+	state->margin_pos = (margin > blank->line_height) ? margin
+													  : blank->line_height;
+}
+
 /*************************************
  * Function: lo_InsertLineBreak
  *
@@ -652,6 +683,7 @@ lo_InsertLineBreak(MWContext *context,
 {
 	/* int32 line_width; */
 	Bool scroll_at_bottom;
+	int32 margin = lo_MarginBeforeBlankLine(state, break_type);
 
 	scroll_at_bottom = FALSE;
 	/*
@@ -682,6 +714,7 @@ lo_InsertLineBreak(MWContext *context,
 	}
 
 	lo_UpdateStateAfterLineBreak( context, state, TRUE );
+	lo_MergeBlankLine(state, margin);
 
 	lo_UpdateFEProgressBar(context, state);
 

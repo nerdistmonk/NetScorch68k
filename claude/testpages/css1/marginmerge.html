@@ -1,0 +1,25 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<HTML><HEAD><TITLE>A CSS margin before a normal blank line</TITLE>
+<STYLE TYPE="text/css">
+.s { margin-bottom: 6px }
+.b { margin-bottom: 40px }
+</STYLE></HEAD><BODY>
+<!-- The margin and the next block's blank line become one, the larger:
+     the gap after "small" is the usual blank line, after "big" it is 40px. -->
+<DIV CLASS="s">1 small</DIV><P>paragraph</P>
+<DIV CLASS="b">2 big</DIV><P>paragraph</P>
+<DIV CLASS="s">3 small</DIV><UL><LI>list</UL>
+<DIV CLASS="b">4 big</DIV><UL><LI>list</UL>
+<DIV CLASS="s">5 small</DIV><DL><DT>term</DL>
+<DIV CLASS="b">6 big</DIV><H3>heading</H3>
+<DIV CLASS="s">7 small</DIV><BLOCKQUOTE>quote</BLOCKQUOTE>
+<DIV CLASS="b">8 big</DIV><PRE>preformatted
+
+after an empty line</PRE>
+<DIV CLASS="b">9 big, then a line break, which is not a margin</DIV><BR>text
+<TABLE><TR><TD><DIV CLASS="b">10 big in a table</DIV><P>paragraph</P>
+<DIV CLASS="s">11 small in a table</DIV><P>paragraph</P></TD></TR></TABLE>
+<DIV CLASS="b">12 big</DIV><DIV CLASS="s">small</DIV><P>paragraph</P>
+<TABLE WIDTH="90%"><TR><TD><TABLE WIDTH="100%"><TR><TD><DIV CLASS="b">13 big in
+nested tables, laid out again</DIV><P>paragraph</P>end</TD></TR></TABLE></TD></TR></TABLE>
+</BODY></HTML>

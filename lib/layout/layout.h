@@ -1049,6 +1049,8 @@ extern void lo_AddStyleMark(MWContext *context, lo_DocState *state, int16 mark,
 /* The margin the last block in state left below it, at the start of a
  * line; 0 if none. */
 extern int32 lo_TrailingMargin(lo_DocState *state);
+extern int32 lo_MarginBeforeBlankLine(lo_DocState *state, uint32 break_type);
+extern void lo_MergeBlankLine(lo_DocState *state, int32 margin);
 extern void lo_DoStyleMark(MWContext *context, lo_DocState *state,
 						   LO_DivStruct *div, Bool relayout);
 extern void lo_ResetFontStack(MWContext *, lo_DocState *);

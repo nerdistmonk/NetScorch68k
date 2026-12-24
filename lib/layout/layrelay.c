@@ -1676,6 +1676,8 @@ void lo_rl_AddBreakAndFlushLine( MWContext *context, lo_DocState *state, int32 b
 void lo_rl_AppendLinefeedAndFlushLine( MWContext *context, lo_DocState *state, LO_LinefeedStruct *linefeed, int32 break_type, uint32 clear_type,
 									  Bool breaking, Bool createNewLF)
 {
+	int32 margin = lo_MarginBeforeBlankLine(state, break_type);
+
 	/* flush any text */
 	lo_FlushLineBuffer(context, state);
 
@@ -1695,6 +1697,7 @@ void lo_rl_AppendLinefeedAndFlushLine( MWContext *context, lo_DocState *state, L
 
 	lo_UpdateStateAfterFlushingLine( context, state, linefeed, TRUE );
 	lo_UpdateStateAfterLineBreak( context, state, FALSE );
+	lo_MergeBlankLine(state, margin);
 	lo_UpdateFEProgressBar(context, state);
 }
 

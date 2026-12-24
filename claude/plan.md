@@ -140,14 +140,15 @@ Confirm each bug before fixing.
 The user's notes, none reproduced yet. Confirm each at runtime before
 fixing. The CSS 1 spec decides what is right, not any one site.
 
-- Line spacing: blocks inside other blocks could get the wrong spacing
-  (nested boxes and %, px, number and normal `line-height` match Chrome).
-- Tables: after a wrapped line, the next item or paragraph can lose its
-  line break or gap (tried lists, paragraphs, divs, headings and boxes, in
-  fixed and self-sizing tables).
-- Tables: the last line in a coloured block sits slightly too close.
-- Small: `medium` text comes out at two sizes (it measures the same in
-  every parent size, in and out of tables).
+Retested with layout reports: nothing lost a break after a wrapped line
+(4,824 cases) and `medium` measured the same everywhere. A coloured block
+ends right under its last line's letters, about 1px above Chrome's, which
+CSS1 allows. Two spacing gaps showed up and are still open:
+
+- A CSS margin before a heading's blank line adds to it instead of
+  merging (other blocks merge; headings break like `<BR>` does).
+- `<LI><P>` gets no paragraph gap above it. A fix has to move the marker
+  too.
 
 Box acid test (Acid1, 5.5.26c: `test5526c.htm` with `sec5526c.gif`; user
 uploads, not in the repo): passes in the emulator. Boxes match the
