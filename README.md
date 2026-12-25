@@ -1,6 +1,4 @@
 ![NetScorch](pics/scorchbw.png)
-# Status: Pre-Launch Sequence
-
 NetScorch68k is a web browser for 68k based Macintosh computers that uses Open Transport
 and renders with QuickDraw. It is cross-compiled on Linux with the Retro68 GCC toolchain.
 
@@ -8,7 +6,7 @@ The only graphical web browser for System 7 with working source code available
 
 ![Alt text describing the image](pics/css.png)
 
-## Download (version 1.0)
+## Downloads
 
 - [NetScorch68k-1.0.dsk](release/NetScorch68k-1.0.dsk?raw=true): a disk
   image holding NetScorch and its Read Me
