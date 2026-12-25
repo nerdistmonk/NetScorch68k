@@ -8,6 +8,14 @@ The only graphical web browser for System 7 with working source code available
 
 ![Alt text describing the image](pics/css.png)
 
+## Download (version 1.0)
+
+- [NetScorch68k-1.0.dsk](release/NetScorch68k-1.0.dsk?raw=true): a disk
+  image holding NetScorch and its Read Me
+- [NetScorch68k-1.0.bin](release/NetScorch68k-1.0.bin?raw=true): the
+  application alone, in MacBinary
+- [NetScorch Read Me](release/NetScorch%20Read%20Me?raw=true): the user guide
+
 ## Supported Technologies
 
 - GIF, PNG and JPEG image format
@@ -63,7 +71,7 @@ The folder layout is Netscape's.
 | `nsprpub` | Netscape's portability layer |
 | `include` | Shared headers |
 | `js`, `sun-java` | Headers the engine still expects; there is no JavaScript or Java |
-| `prototype` | The latest built app |
+| `release` | The 1.0 downloads |
 | `docs` | The user guide shipped with the app |
 | `claude` | Plan, notes, tests and tools |
 
