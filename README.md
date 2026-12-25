@@ -36,7 +36,7 @@ The only graphical web browser for System 7 with working source code available
 - Control Guide (Help menu): keyboard and mouse controls
 
 ## System Requirements
-- Motorola 68030 w/FPU Minimum, Motorola 68040 is highly recommended if you plan to use TLS/HTTPS
+- Motorola 68030 minimum, Motorola 68040 is highly recommended if you plan to use TLS/HTTPS
 - 24MB of System Memory (The Browser itself needs only 16MB)
 - 10MB Hard Disk Space
 - System 7.1 Minimum, System 7.6.1 preferred, System 8.1
