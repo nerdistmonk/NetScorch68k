@@ -44,35 +44,10 @@ The only graphical web browser for System 7 with working source code available
 - Uses Quickdraw, works on any color depth
 - Basilisk68k required if you plan to emulate MacOS due to unfixed bugs in Basilisk II.
 
-## Building
+## Developing
 
-You need the Retro68 m68k toolchain and CMake.
-
-    cmake -DCMAKE_TOOLCHAIN_FILE=<retro68>/m68k-apple-macos/cmake/retro68.toolchain.cmake -B build .
-    make -C build
-
-This produces `build/NetScorch.bin`, a MacBinary application. It needs System 7.1
-or later with Open Transport and a 12 MB memory partition (16 MB
-preferred); see System Requirements above.
-
-## Where everything is
-
-The folder layout is Netscape's.
-
-| Folder | What's in it |
-|---|---|
-| `cmd/macfe68k` | The Mac app: windows, menus, drawing, preferences, bookmarks |
-| `cmd/stubfe` | Netscape's blank front end, for features NetScorch lacks |
-| `lib` | Parsing (`libparse`), CSS (`libstyle`), page layout (`layout`), layers, character sets |
-| `network` | HTTP, FTP, Gopher, file, cache, cookies and TLS |
-| `modules` | Image and preference code, and the zlib, libpng and BearSSL libraries |
-| `jpeg`, `dbm` | JPEG decoder and the database behind the cache and cookies |
-| `nsprpub` | Netscape's portability layer |
-| `include` | Shared headers |
-| `js`, `sun-java` | Headers the engine still expects; there is no JavaScript or Java |
-| `release` | The 1.0 downloads |
-| `docs` | The user guide shipped with the app, and the [developer's handbook](docs/HANDBOOK.md) |
-| `claude` | Plan, notes, tests and tools |
+See the [developer's handbook](docs/HANDBOOK.md) for building, testing and
+finding your way around the source.
 
 ## Licence
 

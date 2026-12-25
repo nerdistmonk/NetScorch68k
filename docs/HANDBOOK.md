@@ -66,21 +66,32 @@ libraries' resource forks intact.
 ### Build the toolchain
 
 Build [Retro68](https://github.com/autc04/Retro68) from source. Allow
-about two hours on 2 cores and 4 GB of free disk. On Ubuntu 24.04:
+an hour or more, depending on your machine, and 4 GB of free disk. On
+Ubuntu 24.04:
 
     sudo apt install cmake ninja-build texinfo flex bison ruby libgmp-dev \
-        libmpfr-dev libmpc-dev libboost-all-dev zlib1g-dev hfsutils
-    git clone https://github.com/autc04/Retro68.git
+        libmpfr-dev libmpc-dev libboost-dev libboost-wave-dev \
+        libboost-filesystem-dev libboost-thread-dev libboost-regex-dev \
+        libboost-program-options-dev libboost-test-dev zlib1g-dev hfsutils
+    git clone --depth 1 https://github.com/autc04/Retro68.git
     cd Retro68
-    git checkout 64893d42abe4d4b0ea0285786616a12d38d62843
-    git submodule update --init
-    # now copy Interfaces&Libraries into InterfacesAndLibraries/
-    mkdir ../Retro68-build && cd ../Retro68-build
-    ../Retro68/build-toolchain.bash --no-ppc --universal
+    git submodule update --init --depth 1
 
-That commit (GCC 16.1.0) is the one NetScorch is known to build with. The
-toolchain ends up in `Retro68-build/toolchain`; `<dir>` below means that
-folder's parent.
+Before building:
+
+1. Copy `Interfaces&Libraries` into `InterfacesAndLibraries/`.
+2. To save disk space, add `--disable-libstdcxx-pch` to
+   `target_configargs` in the 68K GCC block of `build-toolchain.bash`.
+   Without it the build writes hundreds of MB of headers that are never
+   installed.
+
+Then, still in the `Retro68` folder:
+
+    mkdir ../Retro68-build && cd ../Retro68-build
+    ../Retro68/build-toolchain.bash --no-ppc --universal --ninja
+
+The toolchain ends up in `Retro68-build/toolchain`; `<dir>` below means
+that folder's parent.
 
 ### Build NetScorch
 
@@ -144,7 +155,7 @@ Underneath sit:
 - `jpeg/`, `dbm/`, `modules/libpng`, `modules/zlib`: JPEG, the cache
   database, PNG and decompression.
 
-`js/` and `sun-java/` hold only headers the engine still expects.
+`include/` holds the shared headers. `js/` and `sun-java/` hold only headers the engine still expects.
 `cmd/macfe` is Netscape's original Mac front end; only some of its headers
 are on the include path.
 
