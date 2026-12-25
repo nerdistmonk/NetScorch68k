@@ -42,7 +42,7 @@ resource 'DITL' (132) {
 	{
 		{298, 350, 318, 420}, Button { enabled, "OK" };
 		{10, 70, 28, 420}, StaticText { disabled,
-			"NetScorch68k - Web Browser for Macintosh" };
+			"NetScorch68k 1.0 - Web Browser for Macintosh" };
 		{34, 70, 66, 420}, StaticText { disabled,
 			"Designed by R.Shaklfrd (nerdistmonk) with programming "
 			"by Claude." };
