@@ -3977,6 +3977,7 @@ lo_adjust_border_thickness_for_style(StyleStruct *style_struct, SS_Number *width
 	{
 		width->value *= 3;	
 	}
+	XP_FREE(border_style_value);
 }
 
 /* letter-spacing or word-spacing in pixels. "normal" is 0; em and ex
@@ -4585,6 +4586,7 @@ lo_get_border_width(MWContext *context, lo_DocState *state, StyleStruct *style_s
 	}
 
 	LO_AdjustSSUnits(width, which_one, context, state);
+	XP_FREE(property);
 
 	return(width);
 }
@@ -6071,6 +6073,7 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 	STYLESTRUCT_FreeSSNumber(style_struct, text_indent);
 	STYLESTRUCT_FreeSSNumber(style_struct, text_width);
 
+	STYLESTRUCT_FreeSSNumber(style_struct, borderwidth_value);
 	STYLESTRUCT_FreeSSNumber(style_struct, bordertopwidth_value);
 	STYLESTRUCT_FreeSSNumber(style_struct, borderbottomwidth_value);
 	STYLESTRUCT_FreeSSNumber(style_struct, borderrightwidth_value);

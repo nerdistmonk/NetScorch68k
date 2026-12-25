@@ -5989,6 +5989,11 @@ lo_BeginTable(MWContext *context, lo_DocState *state, PA_Tag *tag)
 			bottompad_attr = PR_smprintf("%ld", (int32)bottom_padding->value);
 		}
 
+		STYLESTRUCT_FreeSSNumber(style_struct, left_padding);
+		STYLESTRUCT_FreeSSNumber(style_struct, right_padding);
+		STYLESTRUCT_FreeSSNumber(style_struct, top_padding);
+		STYLESTRUCT_FreeSSNumber(style_struct, bottom_padding);
+
 		/* a CSS width overrides the attribute */
 		{
 			int32 pct = lo_GetPercentWidthFromStyleSheet(state);
