@@ -125,19 +125,6 @@ test list.
   after 1.0: a small Markdown to HTML converter for READMEs; more CSS
   (`var()`, `max-width`, `:not()`).
 
-## Open bugs (real sites, December 2026)
-
-Real pages are replayed to the emulator from recordings (see Testing).
-Confirm each bug before fixing.
-
-- Each reload of Wikipedia's Terminator 2 article still loses about 15K
-  of memory (68K before the boxed-element fix). Much of what's left is
-  short strings such as "1px" that nothing frees.
-- Leak work in progress (24 Dec): 1e9b725 frees more border values and
-  table padding, but isn't measured yet (revert it if it misbehaves).
-  Before it, a page of 150 floats and 120 nested tables lost about 66K a
-  reload. Check both that page and Terminator 2 with `heapsnap.py`.
-
 ## How to work on it
 
 - The specs are the judge, not any one site: CSS 1 and HTML 3.2 and 4.01

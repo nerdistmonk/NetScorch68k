@@ -540,7 +540,11 @@ the plan, and open issues found along the way are listed in `plan.md`.
 - Boxed-element leak (24 Dec 2026). `lo_SetStyleSheetBoxProperties`
   (`laytags.c`) never freed the padding and border-width strings it made
   for a box's table. Reloading the Terminator 2 article, replayed, lost
-  about 68K a time; now about 15K (`heapsnap.py`).
+  about 68K a time; now about 15K (`heapsnap.py`). The rest was border
+  values in `laytags.c` and the padding values in `lo_BeginTable`
+  (`laytable.c`). With those freed too, memory in use was the same after
+  each reload: Terminator 2 (two readings), and a page of 150 floats and
+  120 nested tables that had lost about 66K a time (five readings).
 - Error dialogs say NetScorch, not Mozilla. `allxpstr.h` takes the
   product names from `xp_brand.h` when `FEATURE_CUSTOM_BRAND` is defined,
   a switch 1998 left for branded builds; `cmd/macfe68k/xp_brand.h` names
