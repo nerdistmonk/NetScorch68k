@@ -4,8 +4,6 @@ and renders with QuickDraw. It is cross-compiled on Linux with the Retro68 GCC t
 
 The only graphical web browser for System 7 with working source code available
 
-![Alt text describing the image](pics/css.png)
-
 ## Downloads
 
 - [NetScorch68k-1.0.dsk](release/NetScorch68k-1.0.dsk?raw=true): a disk
@@ -13,6 +11,8 @@ The only graphical web browser for System 7 with working source code available
 - [NetScorch68k-1.0.bin](release/NetScorch68k-1.0.bin?raw=true): the
   application alone, in MacBinary
 - [NetScorch Read Me](release/NetScorch%20Read%20Me?raw=true): the user guide
+
+![Alt text describing the image](pics/css.png)
 
 ## Supported Technologies
 
