@@ -71,7 +71,7 @@ The folder layout is Netscape's.
 | `include` | Shared headers |
 | `js`, `sun-java` | Headers the engine still expects; there is no JavaScript or Java |
 | `release` | The 1.0 downloads |
-| `docs` | The user guide shipped with the app |
+| `docs` | The user guide shipped with the app, and the [developer's handbook](docs/HANDBOOK.md) |
 | `claude` | Plan, notes, tests and tools |
 
 ## Licence
