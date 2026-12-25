@@ -31,7 +31,8 @@ The only graphical web browser for System 7 with working source code available
 - Bookmarks (add, remove and open from the Bookmarks menu; a few are included)
 - Search menu (DuckDuckGo, Bing, Yahoo, Kagi, Lycos, FrogFind, Wiby)
 - Save Page (the page's HTML, without its pictures)
-- Save Image (hold the mouse on a picture)
+- Save Image (hold the mouse button on a picture)
+- Copy Link (hold the mouse button on a link)
 - Control Guide (Help menu): keyboard and mouse controls
 
 ## System Requirements
