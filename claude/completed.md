@@ -537,6 +537,10 @@ the plan, and open issues found along the way are listed in `plan.md`.
   - Checked on the Quadra with a malloc tracker: 20 reloads of the start
     page left the block count and bytes unchanged; `form.html` kept
     "abc" across a reload.
+- Boxed-element leak (24 Dec 2026). `lo_SetStyleSheetBoxProperties`
+  (`laytags.c`) never freed the padding and border-width strings it made
+  for a box's table. Reloading the Terminator 2 article, replayed, lost
+  about 68K a time; now about 15K (`heapsnap.py`).
 - Error dialogs say NetScorch, not Mozilla. `allxpstr.h` takes the
   product names from `xp_brand.h` when `FEATURE_CUSTOM_BRAND` is defined,
   a switch 1998 left for branded builds; `cmd/macfe68k/xp_brand.h` names

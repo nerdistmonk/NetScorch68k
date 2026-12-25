@@ -5885,6 +5885,15 @@ lo_SetStyleSheetBoxProperties(MWContext *context,
 
 		XP_FREEIF(width_attr);
 		XP_FREEIF(height_attr);
+		XP_FREEIF(border_attr);
+		XP_FREEIF(border_top_attr);
+		XP_FREEIF(border_bottom_attr);
+		XP_FREEIF(border_left_attr);
+		XP_FREEIF(border_right_attr);
+		XP_FREEIF(toppad_attr);
+		XP_FREEIF(bottompad_attr);
+		XP_FREEIF(leftpad_attr);
+		XP_FREEIF(rightpad_attr);
 
 		if(state->sub_state)
 			state = state->sub_state;

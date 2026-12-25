@@ -130,8 +130,9 @@ test list.
 Real pages are replayed to the emulator from recordings (see Testing).
 Confirm each bug before fixing.
 
-- Each reload of Wikipedia's Terminator 2 article still loses about 45K
-  of memory. Minor; not yet investigated.
+- Each reload of Wikipedia's Terminator 2 article still loses about 15K
+  of memory (68K before the boxed-element fix). Much of what's left is
+  short strings such as "1px" that nothing frees.
 
 ## How to work on it
 
