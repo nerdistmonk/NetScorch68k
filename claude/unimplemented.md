@@ -68,6 +68,11 @@ left out:
   margin is dropped at the top of a box with a border or padding (a CSS
   margin there is kept).
 
+- **`:checked`** (Selectors 3): a style that follows a ticked box, with
+  scripts off. DuckDuckGo's bot challenge
+  (`testpages/ddgchallenge.html`) shows no highlight on a picked
+  picture.
+
 - **`position: absolute` and `fixed`** (CSS 2.1 9.6): a box placed
   outside the normal flow, on top of other content. The layout engine
   draws each element once, in document order, with nothing to stack

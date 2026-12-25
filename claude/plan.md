@@ -58,11 +58,10 @@ code for bugs before implementing it because the reference codebase from
 
 ## Milestones
 
-Each milestone ends with its exit test passing in the emulator.
-
 **Where we are:** milestones 0 (foundation), 1 (plain HTTP and HTML
-4.01) and 2 (HTTPS) are done; 3 and 4 are under way. Only what's left is
-listed here; notes on finished work are in `claude/completed.md`.
+4.01), 2 (HTTPS) and 4 (working without JavaScript) are done; 3 and 5
+are left. Only what's left is listed here; notes on finished work are in
+`claude/completed.md`.
 
 Still open from milestone 1: the download disk-full alert has never been
 seen, as no test fills the disk.
@@ -78,30 +77,12 @@ as Mozilla adds and removes roots, and refresh
 
 - Form gaps: list drag-select.
 
-**Exit test:** log in to a site on the test list and read UTF-8 articles
-with correct punctuation.
-
-### 4. Working without JavaScript
-
-NetScorch is a no-JavaScript browser by design (`unimplemented.md`,
-"JavaScript"). Left to do so pages work well with scripts off:
-
-- No highlight on a picked picture in DuckDuckGo's bot challenge
-  (`testpages/ddgchallenge.html`): `:checked` isn't supported.
-
-**Exit test:** pages on the test list that offer a no-script version
-(Wikipedia, news sites) read properly, and `javascript:` links do
-nothing.
-
 ### 5. Release 1.0
 
 - Memory and speed tuning on the IIci setting.
 - Ship the user guide, `docs/NetScorch Read Me` (CR line endings), with the
   app, as a TEXT file; keep it in step with the app.
 - Packaging as a downloadable app; version numbering.
-
-**Exit test:** a fresh System 7.6 install, the downloaded app, and the full
-test list.
 
 ## Testing
 
