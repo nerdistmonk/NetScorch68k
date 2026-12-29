@@ -12,6 +12,10 @@ The only graphical web browser for System 7 with working source code available
   application alone, in MacBinary
 - [NetScorch Read Me](release/NetScorch%20Read%20Me?raw=true): the user guide
 
+
+My main project thread can be found on the garden, all my active projects are on in the first post:
+[url]https://macintoshgarden.org/forum/basilisk68k-modernized-variant-of-basilisk-ii-64bit-linux[/url]
+
 ![Alt text describing the image](pics/css.png)
 
 ## Supported Technologies
