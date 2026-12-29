@@ -14,7 +14,7 @@ The only graphical web browser for System 7 with working source code available
 
 
 My main project thread can be found on the garden, all my active projects are on in the first post:
-[url]https://macintoshgarden.org/forum/basilisk68k-modernized-variant-of-basilisk-ii-64bit-linux[/url]
+https://macintoshgarden.org/forum/basilisk68k-modernized-variant-of-basilisk-ii-64bit-linux
 
 ![Alt text describing the image](pics/css.png)
 
